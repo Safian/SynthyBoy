@@ -353,6 +353,8 @@ public:
             if (pageTop_ == kPageEnvelope)
                 drawEnvelope (sb);
         }
+        else if (pageTop_ == 0 && stackDepth_ > 0)
+            drawNativeFullQFrame (sb);
         if (pageTop_ == kPageMods)
             mods_.draw (sb);   // the cut-outs of the native cells and the texts of the modulations page
     }
@@ -1556,6 +1558,51 @@ private:
         v.setNativeText (t::OscMissingPage, stackDepth_ == 1 ? missing.c_str() : "");   // the root page only (the detail pages have other display rectangles)
     }
 
+    void drawNativeFullQFrame (gpu::SceneBuilder& sb) const
+    {
+        if (ui::QGroup::wideDevice() || ! powerOn())
+            return;
+        auto drawFrame = [&] (const ui::Rect& frame) {
+            if (frame.empty())
+                return;
+            ui::Pen pen (sb, true);
+            ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
+            pen.qFocus (frame);
+        };
+        auto at = [] (const ui::Rect& r) noexcept -> ui::Rect { return { r.x, kTabY + r.y, r.w, r.h }; };
+        if (fullActive_ < 0 && tuneFocus_ >= 0 && full_.hasNativeTune() && isNativeRoutingActive())
+        {
+            drawFrame (at (oscmodel::abcpage::kTune));
+            return;
+        }
+        if (fullActive_ < 0 || fullActive_ >= nFullGroups_)
+            return;
+        const bool abc = sel_ != playosc::kNoise;
+        const bool standardAbc = abc && typeRaw_ != synthyboy::kOscTypeSub && typeRaw_ != synthyboy::kOscTypeGranular;
+        if (standardAbc)
+        {
+            namespace a = oscmodel::abcpage;
+            if (fullActive_ == 0)
+                drawFrame (ui::Rect::unite (at (a::blockAt (0)), at (a::blockAt (1))));
+            else if (fullActive_ == 1)
+            {
+                drawFrame (at (a::kRight));
+                drawFrame (at (a::warpBlockAt (2)));
+            }
+            else if (fullActive_ == 2)
+            {
+                drawFrame (at ({ a::kOutputTune.x, a::kOutputTune.y, a::kOutputTune.w, 176 }));
+                drawFrame (at (a::warpBlockAt (3)));
+            }
+            else if (fullActive_ == 3)
+                drawFrame (at (a::kTune));
+            return;
+        }
+        ui::Rect frame = groupRect (fullGroups_[fullActive_]);
+        if (! frame.empty())
+            drawFrame ({ frame.x - 3, frame.y - 1, frame.w + 6, frame.h + 4 });
+    }
+
     void drawNativeDetailQFrame (gpu::SceneBuilder& sb) const
     {
         if (ui::QGroup::wideDevice())
@@ -2078,7 +2125,15 @@ private:
         for (int i = 0; i < 4; ++i)
             g.id[i] = live[i];
     }
-    /** The groups of the full screen: Basic (the top row), then the blocks of the bottom band (the WARP group right after the first block of A, B, C), closed up from slot 1; a group with no live member is not made. */
+    /** The groups of the full screen matching the Osc A-D layout:
+        - Wavetable / Sample / Multisample / Spectral:
+            Bank 1 (Q1-Q4, bottom-left frameable on Key 61): Detune, Blend, Phase, Rand
+            Bank 2 (Q5-Q8): Frame/Pos, Warp 1 Type, Warp 1 Amount, Warp 1 Phase
+            Bank 3 (Q9-Q12): Level, Pan, Warp 2 Amount, Warp 2 Phase
+            Bank 4 (Q13-Q16): Tune (Oct, Sem, Fin, Crs)
+        - Sub: Basic (Level, Pan, Phase, Mono), Tune (Oct, Sem, Fin, Crs).
+        - Granular: Basic (Scan, Level, Pan), Grain, Playback, Tune, Velocity, Random.
+        - Noise: Basic (Level, Pan, On, Sound), plus preset blocks. */
     void buildFullGroups()
     {
         using oscmodel::PanelSlot;
@@ -2088,21 +2143,48 @@ private:
             return;
         const bool noise = sel_ == playosc::kNoise, abc = ! noise;
         const bool subType = abc && typeRaw_ == synthyboy::kOscTypeSub;
+        const bool granular = abc && typeRaw_ == synthyboy::kOscTypeGranular;
+        const auto live = [&] (int id) { const Item* it = item (id); return it != nullptr && it->hasCell && it->cell.shown && ! it->cell.rect.empty() ? id : -1; };
+        if (noise)
         {
-            const int ids[4] = { kBasic + 7, kBasic + 6, kPower, noise ? kBasic + 5 : kBasic + 1 };
+            const int ids[4] = { kBasic + 7, kBasic + 6, kPower, kBasic + 5 };
             addFullGroup ("Basic", ids);
         }
-        if (subType)
+        else if (subType)
         {
-            int mono[4] = { kSubMono, kWavePhase, -1, -1 };
-            addFullGroup ("Sub", mono);
+            const int ids[4] = { kBasic + 7, kBasic + 6, kWavePhase, kSubMono };
+            addFullGroup ("Basic", ids);
+            const int tune[4] = { kTuneOct, kTuneSem, kTuneFin, kTuneCrs };
+            addFullGroup ("Tune", tune);
             if (fullActive_ >= nFullGroups_)
                 fullActive_ = nFullGroups_ > 0 ? 0 : -1;
             return;
         }
+        else if (! granular)
+        {
+            const int posId = kPanel + static_cast<int> (positionSlot (kindOfRaw (typeRaw_)));
+            const int g1[4] = { kPanel + static_cast<int> (PanelSlot::Detune), live (kBlend), live (kWavePhase), live (kWaveRandom) };
+            addFullGroup ("Unison", g1);
+            const int g2[4] = { posId, full_.indexOf (PanelSlot::Warp) >= 0 ? kWarp1Type : -1,
+                                full_.warpApplies (0) ? kWarp1Amount : -1, full_.warpApplies (0) ? live (kWarp1Var) : -1 };
+            addFullGroup ("Warp 1", g2);
+            const int g3[4] = { kBasic + 7, kBasic + 6,
+                                ! L.warpSingle && full_.warpApplies (1) ? kWarp2Amount : -1,
+                                ! L.warpSingle && full_.warpApplies (1) ? live (kWarp2Var) : -1 };
+            addFullGroup ("Mix", g3);
+            const int g4[4] = { kTuneOct, kTuneSem, kTuneFin, kTuneCrs };
+            addFullGroup ("Tune", g4);
+            if (fullActive_ >= nFullGroups_)
+                fullActive_ = nFullGroups_ > 0 ? 0 : -1;
+            return;
+        }
+        else
+        {
+            const int posId = kPanel + static_cast<int> (positionSlot (kindOfRaw (typeRaw_)));
+            const int ids[4] = { posId, kBasic + 7, kBasic + 6, -1 };
+            addFullGroup ("Basic", ids);
+        }
         const oscmodel::PanelPreset& pp = *L.preset;
-        static const char* const kUnused = "";
-        (void) kUnused;
         for (int i = 0; i < pp.numQ; ++i)
         {
             int ids[4];
@@ -2117,24 +2199,11 @@ private:
             for (char* c = name + 1; *c; ++c)
                 *c = static_cast<char> (std::tolower (static_cast<unsigned char> (*c)));
             addFullGroup (name, ids);
-            if (i == 0 && full_.indexOf (PanelSlot::Warp) >= 0 && abc)
-            {
-                // the WARP group right after the unison group: [WARP 1 TYPE, WARP 1 AMOUNT, WARP 2 TYPE, WARP 2 AMOUNT]; the warp 2 members only when the screen shows the second slot, an amount only while its type is not Off
-                int wm[4] = { kWarp1Type, full_.warpApplies (0) ? kWarp1Amount : -1, -1, -1 };
-                if (! L.warpSingle)
-                {
-                    wm[2] = kWarp2Type;
-                    wm[3] = full_.warpApplies (1) ? kWarp2Amount : -1;
-                }
-                addFullGroup ("Warp", wm);
-            }
         }
-        if (abc)
+        if (granular)
         {
-            // the controls beside the preset, in groups of four (the removed page's groups): BLEND and the warp phases / OVERRIDE and VEL TRACK / the random grain values and LOOP / the granular VOICES
-            const auto live = [&] (int id) { const Item* it = item (id); return it != nullptr && it->hasCell && it->cell.shown && ! it->cell.rect.empty() ? id : -1; };
-            int ph[4] = { live (kBlend), full_.warpApplies (0) ? live (kWarp1Var) : -1, full_.warpApplies (1) ? live (kWarp2Var) : -1, -1 };
-            addFullGroup ("Phase", ph);
+            const int tune[4] = { kTuneOct, kTuneSem, kTuneFin, kTuneCrs };
+            addFullGroup ("Tune", tune);
             int vel[4] = { live (kVelOverride), live (kVelTrack), live (kGranVoices), -1 };
             addFullGroup ("Velocity", vel);
             int rnd[4] = { live (kLenRand), live (kPanRand), live (kLvlRand), live (kLoopGrains) };

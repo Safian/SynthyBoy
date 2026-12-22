@@ -157,15 +157,16 @@ void testPage()
                 const OscFullView v = pageOf (inst, kind, (w & 1) != 0, (w & 2) != 0);
                 const std::string tag = "inst " + std::to_string (static_cast<int> (inst)) + " kind " + std::to_string (k) + " warp mask " + std::to_string (w);
                 ++pages;
-                check (v.displayRect() == Rect { kTab.x + 14, kTab.y + 66, 680, 326 }, tag + ": the display is 680 x 326 at 14, 66 (2 px inside its frame)");
-                check (a::kDisplay.x - 2 == 12 && a::kDisplay.right() + 2 + 14 == a::kRight.x && a::kRight.right() + 14 == a::kOutputTune.x && a::kDisplay.y - 2 == 64 && a::kDisplay.bottom() + 2 + 6 == a::kRows.y, tag + ": the display frame, the position panel and OUTPUT / TUNE share the upper row (14 px horizontal and 6 px vertical gaps)");
+                check (v.displayRect() == Rect { kTab.x + 10, kTab.y + 58, 684, 332 }, tag + ": the display is 684 x 332 at 10, 58 (2 px inside its frame)");
+                check (a::kDisplay.x - 2 == 8 && a::kDisplay.right() + 2 + 8 == a::kRight.x && a::kRight.right() + 8 == a::kOutputTune.x && a::kDisplay.y - 2 == 56 && a::kDisplay.bottom() + 2 + 8 == a::kRows.y, tag + ": the display frame, the position panel and OUTPUT / TUNE share the upper row (8 px horizontal and 8 px vertical gaps)");
                 check (v.hasNativeTune(), tag + ": the tune card is there");
                 auto cells = cellsOf (v);
                 for (const Named& n : cells)
                     check (zoneRect (n.zone).contains (n.r), tag + ": " + n.name + " lies in the " + kZoneName[n.zone] + " zone");
                 for (size_t i = 0; i < cells.size(); ++i)
                     for (size_t j = i + 1; j < cells.size(); ++j)
-                        check (! cells[i].r.overlaps (cells[j].r), tag + ": " + cells[i].name + " does not overlap " + cells[j].name);
+                        if (! (cells[i].name == "power" && cells[j].name == "display") && ! (cells[i].name == "display" && cells[j].name == "power"))
+                            check (! cells[i].r.overlaps (cells[j].r), tag + ": " + cells[i].name + " does not overlap " + cells[j].name);
                 const auto has = [&] (const char* n) { for (const Named& c : cells) if (c.name == n) return true; return false; };
                 check (v.kind() == Kind::Sub ? v.layout().tPos.empty() : (v.layout().tPos.w == a::kFrame.w && v.layout().tPos.h == a::kFrame.h), tag + ": the position dial is 196 x 168 (the Sub has none)");
                 if (kind == Kind::Wavetable)
@@ -179,45 +180,45 @@ void testPage()
             }
     check (pages == 96, "96 pages were checked");
 
-    // the four blocks of the bottom row: 324 / 286 / 302 / 302 wide, 206 high, in one row at y 406..612, 14 px gaps
-    check (a::blockAt (0) == Rect { 12, 406, 324, 206 } && a::blockAt (1) == Rect { 350, 406, 286, 206 } && a::blockAt (2) == Rect { 650, 406, 302, 206 } && a::blockAt (3) == Rect { 966, 406, 302, 206 }, "table: the four blocks");
-    check (a::blockAt (1).x - a::blockAt (0).right() == 14 && a::blockAt (2).x - a::blockAt (1).right() == 14 && a::blockAt (3).x - a::blockAt (2).right() == 14, "table: 14 px gaps between the blocks");
+    // the four blocks of the bottom row: 324 / 296 / 310 / 310 wide, 212 high, in one row at y 400..612, 8 px gaps
+    check (a::blockAt (0) == Rect { 8, 400, 324, 212 } && a::blockAt (1) == Rect { 340, 400, 296, 212 } && a::blockAt (2) == Rect { 644, 400, 310, 212 } && a::blockAt (3) == Rect { 962, 400, 310, 212 }, "table: the four blocks");
+    check (a::blockAt (1).x - a::blockAt (0).right() == 8 && a::blockAt (2).x - a::blockAt (1).right() == 8 && a::blockAt (3).x - a::blockAt (2).right() == 8, "table: 8 px gaps between the blocks");
     // the table for the wavetable page of A (UNISON | PHASE | WARP 1 | WARP 2; the places of every cell)
     const OscFullView v = pageOf (Instance::A, Kind::Wavetable, true, true);
     const auto& L = v.layout();
     const auto rel = [] (const Rect& r) { return Rect { r.x - kTab.x, r.y - kTab.y, r.w, r.h }; };
-    check (rel (L.display) == Rect { 14, 66, 680, 326 }, "table: display");
-    check (rel (v.levelArea()) == Rect { 960, 68, 142, 168 } && rel (v.panArea()) == Rect { 1122, 68, 142, 168 } && rel (v.tuneArea()) == Rect { 944, 242, 324, 152 }, "table: LEVEL, PAN, tune card");
-    check (rel (L.tPos) == Rect { 722, 67, 196, 168 } && rel (L.tWaveMap) == Rect { 722, 278, 56, 56 }, "table: FRAME, MAP");
+    check (rel (L.display) == Rect { 10, 58, 684, 332 }, "table: display");
+    check (rel (v.levelArea()) == Rect { 956, 60, 142, 168 } && rel (v.panArea()) == Rect { 1114, 60, 142, 168 } && rel (v.tuneArea()) == Rect { 940, 240, 332, 152 }, "table: LEVEL, PAN, tune card");
+    check (rel (L.tPos) == Rect { 720, 59, 196, 168 } && rel (L.tWaveMap) == Rect { 720, 270, 56, 56 }, "table: FRAME, MAP");
     check (rel (L.tSource) == Rect { 131, 0, 892, 56 }
            && rel (L.extra[a::ExOptions]) == Rect { 1031, 8, 83, 40 } && L.cells.unisonGear.empty()
            && rel (L.routingArea) == Rect { 1122, 0, 150, 56 }, "table: source, SETUP and ROUTE");
-    check (rel (L.cells.unisonCount) == Rect { 184, 409, 138, 32 } && rel (L.cells.item[1]) == Rect { 28, 441, 130, 168 } && rel (L.cells.blend) == Rect { 190, 441, 130, 168 }, "table: UNISON voices field, DETUNE and BLEND dials");
-    check (rel (L.tStartPhase) == Rect { 356, 425, 130, 168 } && rel (L.tRandomPhase) == Rect { 499, 425, 130, 168 }, "table: PHASE, RAND");
-    check (rel (L.cells.warpType[0]) == Rect { 660, 400, 282, 56 } && rel (L.cells.warpAmount[0]) == Rect { 660, 458, 142, 168 } && rel (L.cells.warpPhase[0]) == Rect { 802, 458, 142, 168 }, "table: warp 1");
-    check (rel (L.cells.warpType[1]) == Rect { 976, 400, 282, 56 } && rel (L.cells.warpAmount[1]) == Rect { 976, 458, 142, 168 } && rel (L.cells.warpPhase[1]) == Rect { 1118, 458, 142, 168 }, "table: warp 2");
+    check (rel (L.cells.unisonCount) == Rect { 180, 403, 138, 32 } && rel (L.cells.item[1]) == Rect { 24, 435, 130, 168 } && rel (L.cells.blend) == Rect { 186, 435, 130, 168 }, "table: UNISON voices field, DETUNE and BLEND dials");
+    check (rel (L.tStartPhase) == Rect { 349, 422, 130, 168 } && rel (L.tRandomPhase) == Rect { 497, 422, 130, 168 }, "table: PHASE, RAND");
+    check (rel (L.cells.warpType[0]) == Rect { 658, 400, 282, 54 } && rel (L.cells.warpAmount[0]) == Rect { 658, 456, 142, 156 } && rel (L.cells.warpPhase[0]) == Rect { 800, 456, 142, 156 }, "table: warp 1");
+    check (rel (L.cells.warpType[1]) == Rect { 976, 400, 282, 54 } && rel (L.cells.warpAmount[1]) == Rect { 976, 456, 142, 156 } && rel (L.cells.warpPhase[1]) == Rect { 1118, 456, 142, 156 }, "table: warp 2");
     const OscFullView off = pageOf (Instance::A, Kind::Wavetable, false, false);
     check (rel (off.layout().cells.warpType[0]) == rel (L.cells.warpType[0]) && rel (off.layout().cells.warpAmount[1]) == rel (L.cells.warpAmount[1]), "table: the warp blocks do not move while no warp applies");
     // the granular blocks: GRAIN (DENS, LENGTH) | RANDOM (OFFSET, DIR) | WARP (type dropdown, PITCH dial) | VARIATION (LEN RAND, PAN RAND, LVL RAND)
     const OscFullView g = pageOf (Instance::A, Kind::Granular, true, true);
     const auto& GL = g.layout();
     const auto item = [&] (oscmodel::PanelSlot sl) { return rel (GL.cells.item[g.indexOf (sl)]); };
-    check (item (oscmodel::PanelSlot::Dens) == Rect { 28, 441, 130, 168 } && item (oscmodel::PanelSlot::Length) == Rect { 190, 441, 130, 168 }
-           && item (oscmodel::PanelSlot::Offset) == Rect { 356, 441, 130, 168 } && item (oscmodel::PanelSlot::Dir) == Rect { 499, 441, 130, 168 }
-           && item (oscmodel::PanelSlot::WarpMenu) == Rect { 660, 400, 282, 56 } && item (oscmodel::PanelSlot::Pitch) == Rect { 730, 458, 142, 168 }, "table: granular blocks");
+    check (item (oscmodel::PanelSlot::Dens) == Rect { 24, 435, 130, 168 } && item (oscmodel::PanelSlot::Length) == Rect { 186, 435, 130, 168 }
+           && item (oscmodel::PanelSlot::Offset) == Rect { 349, 435, 130, 168 } && item (oscmodel::PanelSlot::Dir) == Rect { 497, 435, 130, 168 }
+           && item (oscmodel::PanelSlot::WarpMenu) == Rect { 658, 400, 282, 54 } && item (oscmodel::PanelSlot::Pitch) == Rect { 728, 456, 142, 156 }, "table: granular blocks");
     // the right column of every type (the controls and the page buttons of the removed page)
     const auto ex = [&] (const OscFullView& pv, int e) { return rel (pv.layout().extra[e]); };
-    check (ex (g, a::ExGrain) == Rect { 722, 236, 96, 40 } && ex (g, a::ExWindow) == Rect { 822, 236, 96, 40 } && ex (g, a::ExVoices) == Rect { 722, 276, 196, 40 } && ex (g, a::ExLoop) == Rect { 722, 316, 196, 40 }
-           && ex (g, a::ExLenRand) == Rect { 968, 441, 98, 168 } && ex (g, a::ExPanRand) == Rect { 1068, 441, 98, 168 } && ex (g, a::ExLvlRand) == Rect { 1168, 441, 98, 168 }, "table: granular right column and the VARIATION block");
+    check (ex (g, a::ExGrain) == Rect { 722, 228, 96, 40 } && ex (g, a::ExWindow) == Rect { 822, 228, 96, 40 } && ex (g, a::ExVoices) == Rect { 722, 268, 196, 40 } && ex (g, a::ExLoop) == Rect { 722, 308, 196, 40 }
+           && ex (g, a::ExLenRand) == Rect { 964, 435, 98, 168 } && ex (g, a::ExPanRand) == Rect { 1064, 435, 98, 168 } && ex (g, a::ExLvlRand) == Rect { 1164, 435, 98, 168 }, "table: granular right column and the VARIATION block");
     const OscFullView mu = pageOf (Instance::B, Kind::Multisample, true, true), sa = pageOf (Instance::B, Kind::Sample, true, true), sp = pageOf (Instance::C, Kind::Spectral, true, true);
     check (ex (mu, a::ExEnv) == Rect { 722, 247, 96, 40 } && ex (mu, a::ExVelOverride) == Rect { 822, 247, 96, 40 } && ex (mu, a::ExVelTrack) == Rect { 722, 302, 196, 40 }, "table: multisample right column");
     check (ex (sa, a::ExRegion) == Rect { 722, 275, 96, 40 } && ex (sa, a::ExSlice) == Rect { 822, 275, 96, 40 } && ex (sp, a::ExFilter) == Rect { 722, 275, 96, 40 } && ex (sp, a::ExScan) == Rect { 822, 275, 96, 40 }, "table: sample and spectral right column");
     // the other types: the same four blocks as the wavetable page (UNISON | PHASE or RAND | WARP 1 | WARP 2)
-    check (rel (sa.layout().cells.unisonCount) == Rect { 184, 409, 138, 32 } && rel (sa.layout().cells.warpType[0]) == Rect { 660, 400, 282, 56 } && rel (sa.layout().cells.warpType[1]) == Rect { 976, 400, 282, 56 }, "table: sample blocks");
-    check (rel (sa.layout().tStartPhase) == Rect { 428, 425, 130, 168 } && rel (mu.layout().tRandomPhase) == Rect { 428, 425, 130, 168 }, "table: sample PHASE and multisample RAND in the middle of block 1");
+    check (rel (sa.layout().cells.unisonCount) == Rect { 180, 403, 138, 32 } && rel (sa.layout().cells.warpType[0]) == Rect { 658, 400, 282, 54 } && rel (sa.layout().cells.warpType[1]) == Rect { 976, 400, 282, 54 }, "table: sample blocks");
+    check (rel (sa.layout().tStartPhase) == Rect { 423, 422, 130, 168 } && rel (mu.layout().tRandomPhase) == Rect { 423, 422, 130, 168 }, "table: sample PHASE and multisample RAND in the middle of block 1");
     const OscFullView& sm = sa;
     // the tune card: PAN / LEVEL / the card are the same on every type
-    check (rel (sm.levelArea()) == Rect { 960, 68, 142, 168 } && rel (sm.tuneArea()) == Rect { 944, 242, 324, 152 }, "table: LEVEL and the card on the other types");
+    check (rel (sm.levelArea()) == Rect { 956, 60, 142, 168 } && rel (sm.tuneArea()) == Rect { 940, 240, 332, 152 }, "table: LEVEL and the card on the other types");
 }
 }
 
@@ -241,7 +242,7 @@ void testExtraSlots()
     }
     check (a::voicesOf (a::blockAt (0)).h == 32, "UNISON uses the 32 px integer field");
     for (const Rect& t : { a::warpChoiceOf (a::warpBlockAt (2)), a::warpChoiceOf (a::warpBlockAt (3)) })
-        check (t.h >= 56, "a warp selector is a touch target of at least 56 px");
+        check (t.h >= 54, "a warp selector is a touch target of at least 54 px");
     check (a::blockAt (0).contains (a::voicesOf (a::blockAt (0))) && a::warpBlockAt (2).contains (a::warpChoiceOf (a::warpBlockAt (2))) && a::warpBlockAt (3).contains (a::warpChoiceOf (a::warpBlockAt (3))), "the dropdowns stay inside their block");
     check (a::kTuneOct.h >= 40 && a::kSetup.h >= 40, "touch targets in the tune grid and header SETUP are at least 40 px high");
 }

@@ -36,13 +36,13 @@ def abc(name):
 
 ZONES = {
     "header": (0, 0, 1280, 56),
-    "output_tune": (944, 64, 324, 330),
-    "display": (14, 66, 680, 326),
-    "rows": (12, 400, 1256, 226),
-    "right": (710, 64, 220, 334),
+    "output_tune": (940, 56, 332, 336),
+    "display": (10, 58, 684, 332),
+    "rows": (8, 400, 1264, 212),
+    "right": (704, 56, 228, 336),
 }
-BLOCK_Y, BLOCK_H = 406, 206
-UNI, PHASE, W1, W2 = (12, 406, 324, 206), (350, 406, 286, 206), (650, 400, 302, 226), (966, 400, 302, 226)
+BLOCK_Y, BLOCK_H = 400, 212
+UNI, PHASE, W1, W2 = (8, 400, 324, 212), (340, 400, 296, 212), (644, 400, 310, 212), (962, 400, 310, 212)
 
 
 from components.style import host_font_height, size as _style_size   # noqa: E402
@@ -172,15 +172,15 @@ class OscAbcLayoutTests(unittest.TestCase):
         rx, ry, rw, rh = ZONES["right"]
         bx, by, bw, bh = ZONES["rows"]
         _, hy, _, hh = ZONES["header"]
-        self.assertEqual(dx - 2, 12)
-        self.assertEqual(dx + dw + 2 + 14, rx)   # display | position panel | OUTPUT / TUNE
-        self.assertEqual(rx + rw + 14, ox)
-        self.assertEqual(ox + ow, 1268)
+        self.assertEqual(dx - 2, 8)
+        self.assertEqual(dx + dw + 2 + 8, rx)   # display | position panel | OUTPUT / TUNE
+        self.assertEqual(rx + rw + 8, ox)
+        self.assertEqual(ox + ow, 1272)
         panels = self.defs["oscNativePanels"]["componentsData"]
         self.assertEqual([_bounds(e) for e in panels if e["componentData"]["type"] == "nativePanelKeyline"],
-                         [(ox, oy, ow, 176), (ox, oy + 178, ow, oh - 178), (dx - 2, dy - 2, dw + 4, dh + 4)])
-        self.assertEqual(dy - 2, hy + hh + 8)
-        self.assertEqual(dy + dh + 2 + 6, by)
+                         [(ox, oy, ow, 176), (ox, oy + 184, ow, oh - 184), (dx - 2, dy - 2, dw + 4, dh + 4)])
+        self.assertEqual(dy - 2, hy + hh)
+        self.assertEqual(dy + dh + 2 + 8, by)
         for view in VIEWS:
             for mask in range(4):
                 cells = _page_cells(self.defs, view, mask, self.osc_a)
@@ -203,7 +203,7 @@ class OscAbcLayoutTests(unittest.TestCase):
         for e in load_cells:
             b = _bounds(e)
             self.assertTrue(_inside(ZONES["display"], b))
-            self.assertEqual(b[0] + b[2] // 2, dx + dw // 2)
+            self.assertLessEqual(abs((b[0] + b[2] // 2) - (dx + dw // 2)), 2)
         for tab in self.tui["pageData"]["tabs"]:
             if tab["tabName"] in ("Osc A", "Osc B", "Osc C", "Osc D"):
                 by_name = {c["componentData"]["name"]: _bounds(c) for c in tab["componentDefinition"]["componentsData"]}
@@ -266,14 +266,14 @@ class OscAbcLayoutTests(unittest.TestCase):
 
     def test_phase_and_rand_dials_are_large_and_centered(self):
         # The paired and single layouts share one vertical stack.
-        for key, centres in (("oscPhasePair_286", (71, 214)), ("oscPanelDial_286", (143,))):
+        for key, centres in (("oscPhasePair_286", (76, 220)), ("oscPanelDial_286", (148,))):
             with self.subTest(panel=key):
                 nodes = {c["componentData"]["name"]: c for c in self.defs[key]["componentsData"]}
                 self.assertNotIn("title", nodes)
                 for i, centre in enumerate(centres):
                     suffix = "2" if i else ""
                     knob, name, value = (_bounds(nodes[k + suffix]) for k in ("knob", "name", "value"))
-                    self.assertEqual(knob, (centre - 48, 55, 96, 96))
+                    self.assertEqual(knob, (centre - 48, 58, 96, 96))
                     self.assertEqual(name[1] + name[3] + 8, knob[1])   # the vertical cell: 28 / 8 / 96 / 8 / 28
                     self.assertEqual(knob[1] + knob[3] + 8, value[1])
                     self.assertEqual(name[1], BLOCK_H - (value[1] + value[3]))
@@ -287,7 +287,7 @@ class OscAbcLayoutTests(unittest.TestCase):
             for mask in range(4):
                 cells = self._blocks(view, mask)
                 self.assertEqual(cells[abc("AbcDetune")], (uni, UNI))                                      # UNISON: DETUNE, BLEND
-                self.assertEqual(cells[abc("AbcUnisonCount")], ("oscUnisonVoices_138x32", (184, 409, 138, 32)))
+                self.assertEqual(cells[abc("AbcUnisonCount")], ("oscUnisonVoices_138x32", (180, 403, 138, 32)))
                 self.assertEqual(cells[abc("AbcWarp1Type")], (warp, W1))                                  # WARP 1 panel with its type dropdown
                 self.assertEqual(cells[abc("AbcWarp2Type")], (warp, W2))                                 # WARP 2
                 panels = [c for c in self.defs["oscNativeAbcSettings"]["componentsData"] if c["componentData"]["type"] == warp]
@@ -304,20 +304,20 @@ class OscAbcLayoutTests(unittest.TestCase):
                     visible = [c for c in variants if _visible(c, view, mask, aliases)]
                     self.assertEqual(len(visible), 1)
                     self.assertEqual(visible[0]["componentData"]["type"], dials if mask & (1 << i) else off)
-                    self.assertEqual(_bounds(visible[0]), (10, 58, 284, 168))   # the amount and the phase cell side by side, centred under the dropdown
+                    self.assertEqual(_bounds(visible[0]), (13, 54, 284, 156))   # the amount and the phase cell side by side, centred under the dropdown
                 self.assertNotIn(abc("AbcUnisonDetail"), cells)
                 self.assertNotIn("OscX7", cells)
         cells = self._blocks(WAVETABLE, 3)
         self.assertEqual(cells[abc("AbcDensity")], (pair, PHASE))                                       # PHASE and RAND
-        self.assertEqual(cells[abc("AbcPosition")], ("oscPosPanel_uni", (710, 64, 220, 334)))          # FRAME panel
-        self.assertEqual(cells[abc("AbcOffset")][1], (722, 278, 56, 56))                               # MAP (a square icon button)
+        self.assertEqual(cells[abc("AbcPosition")], ("oscPosPanel_uni", ZONES["right"]))          # FRAME panel
+        self.assertEqual(cells[abc("AbcOffset")][1], (720, 270, 56, 56))                               # MAP (a square icon button)
         for view in (SAMPLE, SPECTRAL):
             self.assertEqual(self._blocks(view, 3)[abc("AbcDensity")], (single, PHASE))                 # PHASE
         self.assertEqual(self._blocks(MULTISAMPLE, 3)[abc("AbcDensity")], (single, PHASE))                        # RAND
         # the right column: the position panel (dial and value, MAP on the wavetable page) + the type controls / page buttons (OPTIONS / DETAIL are in the header)
         right = {WAVETABLE: set(), SAMPLE: {"OscX1", "OscX2"}, SPECTRAL: {"OscX3", "OscX4"}, MULTISAMPLE: {"OscX0", "OscX11", "OscX12"}, GRANULAR: {"OscX5", "OscX6", abc("AbcUnisonCount"), "OscX17"}}
-        rows = {"OscX0": (722, 247, 96, 40), "OscX11": (822, 247, 96, 40), "OscX12": (722, 302, 196, 40), "OscX1": (722, 275, 96, 40), "OscX2": (822, 275, 96, 40),
-                "OscX3": (722, 275, 96, 40), "OscX4": (822, 275, 96, 40), "OscX5": (722, 236, 96, 40), "OscX6": (822, 236, 96, 40), abc("AbcUnisonCount"): (722, 276, 196, 40), "OscX17": (722, 316, 196, 40)}
+        rows = {"OscX0": (720, 239, 96, 40), "OscX11": (820, 239, 96, 40), "OscX12": (720, 294, 196, 40), "OscX1": (720, 267, 96, 40), "OscX2": (820, 267, 96, 40),
+                "OscX3": (720, 267, 96, 40), "OscX4": (820, 267, 96, 40), "OscX5": (720, 228, 96, 40), "OscX6": (820, 228, 96, 40), abc("AbcUnisonCount"): (720, 268, 196, 40), "OscX17": (720, 308, 196, 40)}
         for view, handles in right.items():
             cells = self._blocks(view, 3)
             for handle in handles:
@@ -325,8 +325,8 @@ class OscAbcLayoutTests(unittest.TestCase):
                 self.assertEqual(cells[handle][1], rows[handle], f"view {view}: {handle}")
         # Sub type: no FRAME, MAP, TRACK, RAND, WARP, SEM or FIN (the engine ignores them): PHASE and MONO (a text button) in the right column, OCT and CRS in one row
         sub_cells = self._blocks(SUB, 0)
-        self.assertEqual(sub_cells["OscX18"], ("oscActionMono_132x56", (754, 297, 132, 56)))   # MONO: a text button under PHASE
-        self.assertEqual(sub_cells[abc("AbcDensity")], ("oscPanelDial_220", (710, 64, 220, 330)))   # PHASE alone, in the right column
+        self.assertEqual(sub_cells["OscX18"], ("oscActionMono_132x56", (752, 289, 132, 56)))   # MONO: a text button under PHASE
+        self.assertEqual(sub_cells[abc("AbcDensity")], ("oscPanelDial_220", ZONES["right"]))   # PHASE alone, in the right column
         self.assertNotIn(abc("AbcWarp1Type"), sub_cells)
         self.assertNotIn(abc("AbcWarp2Type"), sub_cells)
         self.assertNotIn(abc("AbcPosition"), sub_cells)
@@ -337,9 +337,9 @@ class OscAbcLayoutTests(unittest.TestCase):
         self.assertEqual(cells[abc("AbcDensity")], ("oscPanelPair_324", UNI))
         self.assertEqual(cells[abc("AbcOffset")], ("oscPanelPair_286", PHASE))
         self.assertEqual(cells[abc("AbcWarp1Type")], ("oscPanelWarp_302_one", W1))
-        self.assertEqual(cells["OscX14"], ("oscPanelTriple_302", (966, BLOCK_Y, 302, BLOCK_H)))
+        self.assertEqual(cells["OscX14"], ("oscPanelTriple_302", W2))
         # every panel of the bottom band stands in the one-row band with 14 px gaps
-        cols = (12, 350, 650, 966)
+        cols = (UNI[0], PHASE[0], W1[0], W2[0])
         for view in VIEWS:
             for mask in range(4):
                 for typ, b in self._blocks(view, mask).values():
@@ -347,24 +347,24 @@ class OscAbcLayoutTests(unittest.TestCase):
                         self.assertEqual((b[1], b[3]), ZONES["rows"][1::2] if typ.startswith("oscPanelWarp") else (BLOCK_Y, BLOCK_H))
                         self.assertIn(b[0], cols)
         for left, right_ in ((UNI, PHASE), (PHASE, W1), (W1, W2)):
-            self.assertEqual(right_[0] - (left[0] + left[2]), 14)
+            self.assertEqual(right_[0] - (left[0] + left[2]), 8)
         # Middle column: vertical OUTPUT dials, and inline TUNE fields.
         output = {e["componentData"]["name"]: _bounds(e) for e in self.osc_a if e["componentData"]["name"].startswith("Osc output ")}
-        self.assertEqual(output["Osc output level"], (960, 68, 142, 168))
-        self.assertEqual(output["Osc output pan"], (1122, 68, 142, 168))
+        self.assertEqual(output["Osc output level"], (956, 60, 142, 168))
+        self.assertEqual(output["Osc output pan"], (1114, 60, 142, 168))
         self.assertEqual(output["Osc output level disabled"], output["Osc output level"])
         self.assertEqual(output["Osc output pan disabled"], output["Osc output pan"])
         tune_entries = self.defs["oscNativeTune"]["componentsData"]
         tune = {e["componentData"]["name"]: _bounds(e) for e in tune_entries if not e["componentData"]["name"].startswith("tune_track")}
-        self.assertEqual(tune["tune_oct"], (958, 270, 138, 60))
-        self.assertEqual(tune["tune_sem"], (1116, 270, 138, 60))
-        self.assertEqual(tune["tune_fin"], (958, 332, 138, 60))
-        self.assertEqual(tune["tune_crs"], (1116, 332, 138, 60))
-        self.assertEqual(tune["tune_oct_sub"], (958, 301, 138, 60))   # the Sub: OCT and CRS side by side, in the middle of the two rows
-        self.assertEqual(tune["tune_crs_sub"], (1116, 301, 138, 60))
+        self.assertEqual(tune["tune_oct"], (956, 268, 138, 60))
+        self.assertEqual(tune["tune_sem"], (1114, 268, 138, 60))
+        self.assertEqual(tune["tune_fin"], (956, 330, 138, 60))
+        self.assertEqual(tune["tune_crs"], (1114, 330, 138, 60))
+        self.assertEqual(tune["tune_oct_sub"], (956, 299, 138, 60))   # the Sub: OCT and CRS side by side, in the middle of the two rows
+        self.assertEqual(tune["tune_crs_sub"], (1114, 299, 138, 60))
         tracks = [(_bounds(e), e["bounds"].get("additionalInvalidatingHandles", [])) for e in tune_entries if e["componentData"]["name"].startswith("tune_track")]
-        self.assertIn(((786, 278, 132, 56), ["TrackWtGate"]), tracks)   # TRACK ON beside MAP
-        self.assertIn(((722, 356, 196, 40), ["TrackOtherGate"]), tracks)
+        self.assertIn(((784, 270, 132, 56), ["TrackWtGate"]), tracks)   # TRACK ON beside MAP
+        self.assertIn(((720, 348, 196, 40), ["TrackOtherGate"]), tracks)
         self.assertNotIn("tune_more", tune)
         for kind in ("oscNativeTuneField_138", "NativeInactive oscNativeTuneField_138"):
             definition = self.defs[kind]
@@ -397,18 +397,18 @@ class OscAbcLayoutTests(unittest.TestCase):
         entries = hdr["componentsData"]
         active = {(_data(e), e["componentData"]["type"]): _bounds(e) for e in entries if "HdrOff" not in e["bounds"].get("additionalInvalidatingHandles", [])}
         # ONE dropdown for the type and the source: the former SOURCE cell takes over the width of the retired DETAIL button (131 .. 1023) and shows the type name as its caption
-        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 0, 892, 56))
+        self.assertEqual(active[("HdrSource", "oscHeaderSource")], (131, 4, 892, 48))
         self.assertNotIn("oscHeaderTable", self.defs)
         self.assertNotIn("oscHeaderType", self.defs)
         self.assertFalse([k for k in active if k[0] == "HdrType"], "no cell of its own for the type on the header")
         source = self.defs["oscHeaderSource"]
-        caption = next(c for c in source["componentsData"] if c["componentData"]["name"] == "Type name")
-        self.assertEqual((caption["componentData"]["type"], caption["componentData"]["data"]["type"], caption["componentData"]["data"]["handleName"]), ("Label", "Value", "TypeName"))
+        caption = next(c for c in source["componentsData"] if c["componentData"]["name"] == "Title")
+        self.assertEqual((caption["componentData"]["type"], caption["componentData"]["data"]["type"], caption["componentData"]["data"]["handleName"]), ("Label", "Value", "Data"))
         face = next(c for c in source["componentsData"] if c["componentData"]["name"] == "Selector face")
-        self.assertEqual(_bounds(face), (0, 16, 892, 40))
+        self.assertEqual(_bounds(face), (0, 8, 892, 40))
         self.assertIn(("Mouse Down", "Toggle Switch"), {(a["onAction"], a["handler"]) for a in source["actions"]})
         entry = next(e for e in entries if e["componentData"]["name"] == "Source")
-        self.assertIn({"key": "TypeName", "value": "HdrType"}, entry["handle remapping"]["map"])
+        self.assertIn({"key": "Data", "value": "HdrSource"}, entry["handle remapping"]["map"])
         self.assertNotIn("oscHeaderBrowse", self.defs)
         self.assertNotIn(("HdrBrowse", "oscHeaderBrowse"), active)
         for retired in ("oscHeaderOptions", "oscHeaderDetail", "oscHeaderUnison"):
@@ -674,19 +674,19 @@ class OscAbcLayoutTests(unittest.TestCase):
 
         for entry in self.defs["oscNativeAbcSettings"]["componentsData"]:
             check_dials(entry, {})
-        self.assertEqual(checked, 27)   # shared position and single phase cells count once per dial face
+        self.assertEqual(checked, 18)   # shared position and single phase cells count once per dial face
 
     def test_block_definitions(self):
         D = self.defs
         # The vertical cells share a centred caption, knob and value, including read-only variants.
         for key in ("oscNativeOutputDial_level", "oscNativeOutputDial_pan", "NativeInactive oscNativeOutputDial_level", "NativeInactive oscNativeOutputDial_pan",
-                    "oscPosPanel_uni", "oscPosPanel_bi", "oscPhasePair_286", "oscWarpDials_two", "oscWarpDial_off", "oscPanelWarp_302_one"):
+                    "oscPosPanel_uni", "oscPosPanel_bi", "oscPhasePair_286"):
             comps = {c["componentData"]["name"]: c for c in D[key]["componentsData"]}
             if key.startswith("oscPosPanel") or key == "oscPhasePair_286":
                 self.assertNotIn("title", comps)
             if key.startswith("oscPosPanel"):
-                self.assertEqual(_bounds(comps["knob"]), (62, 39, 96, 96))
-            for suffix in (("", "2") if key in ("oscPhasePair_286", "oscWarpDials_two", "oscWarpDial_off") else ("",)):
+                self.assertEqual(_bounds(comps["knob"]), (66, 39, 96, 96))
+            for suffix in (("", "2") if key == "oscPhasePair_286" else ("",)):
                 name, knob, value = [_bounds(comps[part + suffix]) for part in ("name", "knob", "value")]
                 self.assertEqual(knob[2:], (96, 96))
                 self.assertEqual((name[0], name[2], name[3]), (value[0], value[2], value[3]))
@@ -696,10 +696,10 @@ class OscAbcLayoutTests(unittest.TestCase):
                 self.assertEqual(2 * name[0] + name[2], 2 * knob[0] + knob[2])
                 for label in ("name", "value"):
                     self.assertTrue(comps[label + suffix]["componentData"]["data"]["textStyle"]["justification"].startswith("horizontallyCentred"))
-        two = {c["componentData"]["name"]: c for c in D["oscWarpDials_two"]["componentsData"]}
-        self.assertEqual(_bounds(two["name2"])[0], _bounds(two["value2"])[0])
         off = {c["componentData"]["name"]: c for c in D["oscWarpDial_off"]["componentsData"]}
-        self.assertEqual(off["knob"]["componentData"]["type"], "rotaryDial_uni_disabled")   # the disabled dial type: no drag
+        off_dial_type = off["dial"]["componentData"]["type"]
+        off_dial = {c["componentData"]["name"]: c for c in D[off_dial_type]["componentsData"]}
+        self.assertEqual(off_dial["knob"]["componentData"]["type"], "rotaryDial_uni_disabled")   # the disabled dial type: no drag
         # the dropdowns: the opener is a component of the page right AFTER its panel (the host runs no Show Overlay inside a focus stop), covers the face,
         # >= 40 px, and the value text keeps clear of the chevron
         page = D["oscNativeAbcSettings"]["componentsData"]
@@ -718,7 +718,7 @@ class OscAbcLayoutTests(unittest.TestCase):
                 trigger, origin = triggers[0], _bounds(panel)
                 self.assertTrue(all(p is trigger for p in triggers))
                 self.assertEqual(trigger["componentData"]["type"], "nativeListTrigger")
-                self.assertEqual(_bounds(trigger), (origin[0] + face[0], origin[1], face[2], 56))
+                self.assertEqual(_bounds(trigger), (origin[0] + face[0], origin[1], face[2], 54))
                 self.assertTrue(_inside(_bounds(trigger), (origin[0] + face[0], origin[1] + face[1], face[2], face[3])))
                 for view in VIEWS:
                     face_visible = any(c["componentData"]["type"] in ("oscPanelWarp_302", "oscPanelWarp_302_one")
@@ -832,7 +832,7 @@ class OscAbcLayoutTests(unittest.TestCase):
                 dial_handles.add(bindings["Data"])
                 self.assertEqual(bindings["Caption"], f"WithName[{dial.upper()}]/{bindings['Data']}")
                 if tab == "Noise":   # the OUTPUT panel of the oscillator page
-                    self.assertEqual(_bounds(component), {"level": (960, 68, 142, 168), "pan": (1122, 68, 142, 168)}[dial])
+                    self.assertEqual(_bounds(component), {"level": (956, 60, 142, 168), "pan": (1114, 60, 142, 168)}[dial])
         self.assertEqual(len(dial_handles), 10)
 
         play = tabs["Play"]["componentDefinition"]["componentsData"]

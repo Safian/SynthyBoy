@@ -737,7 +737,7 @@ def dial_label_justification(rects):
     return "left verticallyCentred" if rects.get("name", rects["value"])[0] >= knob_x + knob_w else "horizontallyCentred verticallyCentred"
 
 
-def vertical_cell(width, height=None, *, caption=True):
+def vertical_cell(width, height=None, *, caption=True, name_height=None, gap=None):
     """The standard vertical dial cell (token `dial.vertical`) `width` px wide: (rects, text style, (width, height)). `rects` holds the caption above the knob (left out
     when `caption` is False: the caption is a field of its own), the knob centred, the value below it; `style` is the keyword arguments of `labelled_dial_definition`
     (glyph size and value font style of the token); `height` is the height of the cell the stack stands in (default: the height of the stack), the stack is
@@ -745,13 +745,15 @@ def vertical_cell(width, height=None, *, caption=True):
     the cell) gets them from here."""
     from components.style import host_font_height
     cell = _style_size("dial.vertical")
-    knob_y = (cell["name_height"] + cell["gap"]) if caption else 0
-    stack = knob_y + cell["diameter"] + cell["gap"] + cell["value_height"]
+    nh = cell["name_height"] if name_height is None else name_height
+    gp = cell["gap"] if gap is None else gap
+    knob_y = (nh + gp) if caption else 0
+    stack = knob_y + cell["diameter"] + gp + cell["value_height"]
     top = 0 if height is None else (height - stack) // 2
     rects = {"knob": ((width - cell["diameter"]) // 2, top + knob_y, cell["diameter"], cell["diameter"]),
-             "value": (0, top + knob_y + cell["diameter"] + cell["gap"], width, cell["value_height"])}
+             "value": (0, top + knob_y + cell["diameter"] + gp, width, cell["value_height"])}
     if caption:
-        rects = {"name": (0, top, width, cell["name_height"]), **rects}
+        rects = {"name": (0, top, width, nh), **rects}
     style = {"text_height": host_font_height(cell["font"]), "value_style": cell["value_style"]}   # the font token is the glyph size in px
     return rects, style, (width, stack if height is None else height)
 
@@ -762,8 +764,11 @@ def labelled_dial_cells(skins_dir, file):
     variants = _style_size("level.skin_labelled_dial_variants")
     for key, row in _style_size("level.skin_labelled_dials").items():
         if row["file"] == file:
-            rects, style, (width, height) = vertical_cell(row["width"], caption=not row.get("nameless"))
-            style.update(variants[row["variant"]])
+            variant = dict(variants[row["variant"]])
+            rects, style, (width, height) = vertical_cell(row["width"], caption=not row.get("nameless"),
+                                                          name_height=variant.pop("name_height", None),
+                                                          gap=variant.pop("gap", None))
+            style.update(variant)
             ring = {"focus": (0, 0, width, height), **rects}
             cells[key] = host_template_key_order(labelled_dial_definition(
                 ring, polarity=row["polarity"], skins_dir=skins_dir, focus=True, ring_focus="No",
@@ -1550,12 +1555,16 @@ def with_dial_focus_rings(definition):
         return definition
     from components.native.button.button import entry
     result = []
+    seen_rects = set()
     for part in parts:
         kind = part["componentData"]["type"]
         if kind.startswith("rotaryDial") and not kind.endswith("_disabled") and part["bounds"].get("boundsType") == "Absolute":
-            ring = entry("focus", "Focus", focus_ring_data(), [int(v) for v in part["bounds"]["bounds"].split()], focus="No")
-            ring["bounds"]["whenVisible"] = "WhenFocussed"
-            result.append(ring)
+            rect_key = part["bounds"]["bounds"]
+            if rect_key not in seen_rects:
+                seen_rects.add(rect_key)
+                ring = entry("focus", "Focus", focus_ring_data(), [int(v) for v in rect_key.split()], focus="No")
+                ring["bounds"]["whenVisible"] = "WhenFocussed"
+                result.append(ring)
         result.append(part)
     definition["componentsData"] = result
     return definition

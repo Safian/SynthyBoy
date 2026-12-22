@@ -46,18 +46,30 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
         if (typeIdx >= 0)
             oscType = static_cast<int> (std::lround (paramMirror[typeIdx].load (std::memory_order_relaxed)));
     }
-    if (! wg::populateWarpItems (
-            items,
-            [&] (int idx) { return synthyboy_mpc::ui::shownChoice (info.key, idx, info.choices[idx]); },
-            [&] (int idx) { return synthyboy::toNormalised (info, info.min + static_cast<float> (idx)); },
-            [&] (int idx)
-            {
-                // Spectral warps (76..98) only act on the Spectral oscillator (core/include/synthyboy/params.h:128, core/src/param_table.cpp:57).
-                if (idx >= synthyboy::kFirstSpectralWarp && oscType != synthyboy::kOscTypeSpectral)
-                    return false;
-                return true;
-            }))
-        return false;
+    const bool spectral = oscType == synthyboy::kOscTypeSpectral;
+    const nativeui::choicelist::CacheKey cacheKey {
+        nativeui::choicelist::CanonicalKind::WarpType, spectral ? 1 : 0, 0
+    };
+    if (const auto* cached = choiceListCache.find (cacheKey))
+    {
+        nativeui::choicelist::ChoiceListCache::materialize (*cached, items, 0);
+    }
+    else
+    {
+        if (! wg::populateWarpItems (
+                items,
+                [&] (int idx) { return synthyboy_mpc::ui::shownChoice (info.key, idx, info.choices[idx]); },
+                [&] (int idx) { return synthyboy::toNormalised (info, info.min + static_cast<float> (idx)); },
+                [&] (int idx)
+                {
+                    // Spectral warps (76..98) only act on the Spectral oscillator (core/include/synthyboy/params.h:128, core/src/param_table.cpp:57).
+                    if (idx >= synthyboy::kFirstSpectralWarp && ! spectral)
+                        return false;
+                    return true;
+                }))
+            return false;
+        choiceListCache.put (cacheKey, items);
+    }
     current = std::clamp (static_cast<int> (std::lround (paramMirror[paramIndex].load (std::memory_order_relaxed) - info.min)),
                           0, synthyboy::kNumWarpTypes - 1);
     return true;
@@ -101,15 +113,25 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const auto& info = synthyboy::paramTable()[engIdx];
         if (info.scale != synthyboy::Scale::stepped || info.choices == nullptr || info.numChoices < 2)
             return false;
-        PluginInstance* self = const_cast<PluginInstance*> (this);   // engineParamDisplay only reads the mirror
-        for (int i = 0; i < static_cast<int> (info.numChoices) && info.min + static_cast<float> (i) <= info.max; ++i)
+        const cl::CacheKey cacheKey { cl::CanonicalKind::EngineParam, engIdx, 0 };
+        if (const auto* cached = choiceListCache.find (cacheKey))
         {
-            const float plain = info.min + static_cast<float> (i);
-            engineParamDisplay (self, engIdx, plain, name, synthyboy_mpc::kParamStrBytes);
-            items.add (name, synthyboy::toNormalised (info, plain));
+            cl::ChoiceListCache::materialize (*cached, items, 0);
         }
-        synthyboy_mpc::shortName (info.name, name, sizeof name, synthyboy_mpc::kParamNameChars);
-        title (name);
+        else
+        {
+            PluginInstance* self = const_cast<PluginInstance*> (this);   // engineParamDisplay only reads the mirror
+            for (int i = 0; i < static_cast<int> (info.numChoices) && info.min + static_cast<float> (i) <= info.max; ++i)
+            {
+                const float plain = info.min + static_cast<float> (i);
+                engineParamDisplay (self, engIdx, plain, name, synthyboy_mpc::kParamStrBytes);
+                items.add (name, synthyboy::toNormalised (info, plain));
+            }
+            synthyboy_mpc::shortName (info.name, name, sizeof name, synthyboy_mpc::kParamNameChars);
+            title (name);
+            if (items.count > 0)
+                choiceListCache.put (cacheKey, items);
+        }
         current = std::clamp (static_cast<int> (std::lround (paramMirror[engIdx].load (std::memory_order_relaxed) - info.min)), 0, std::max (0, items.count - 1));
         return items.count > 0;
     }
@@ -199,12 +221,24 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             if (modelInfo == nullptr || modelInfo->choices == nullptr || static_cast<int> (modelInfo->numChoices) < nativeui::filterstyles::kModels)
                 return false;
             const int model = nativeui::fxStyleModel (cell.kind);
-            const int style = static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[cell.source], qReadNorm (cell.target))));
-            current = nativeui::filterstyles::populate (
-                items, model, std::clamp (style, 0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1)),
-                [&] (int m) { return synthyboy_mpc::ui::shownChoice (modelInfo->key, m, modelInfo->choices[m]); },
-                [&] (int m, int s) { return synthyboy_mpc::ui::shownFilterStyleNames (m, synthyboy::filters::filterModelStyleNames (m))[s]; });
-            title ("FILTER");
+            const int style = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[cell.source], qReadNorm (cell.target)))),
+                                          0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1));
+            const cl::CacheKey cacheKey { cl::CanonicalKind::FilterStyle, 0, 0 };
+            if (const auto* cached = choiceListCache.find (cacheKey))
+            {
+                cl::ChoiceListCache::materialize (*cached, items, 0);
+                current = nativeui::filterstyles::flatIndex (model, style);
+            }
+            else
+            {
+                current = nativeui::filterstyles::populate (
+                    items, model, style,
+                    [&] (int m) { return synthyboy_mpc::ui::shownChoice (modelInfo->key, m, modelInfo->choices[m]); },
+                    [&] (int m, int s) { return synthyboy_mpc::ui::shownFilterStyleNames (m, synthyboy::filters::filterModelStyleNames (m))[s]; });
+                title ("FILTER");
+                if (items.count > 0 && current >= 0)
+                    choiceListCache.put (cacheKey, items);
+            }
             return items.count > 0 && current >= 0;
         }
         return cellChoices (cell);
@@ -318,14 +352,26 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const auto& modelInfo = synthyboy::paramTable()[modelCell.source];
         if (modelInfo.choices == nullptr || static_cast<int> (modelInfo.numChoices) < nativeui::filterstyles::kModels)
             return false;
-        items.binding = menu.link;
         const int model = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (modelInfo, qReadNorm (modelCell.target)))), 0, nativeui::filterstyles::kModels - 1);
-        const int style = static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[menu.cell().source], qReadNorm (menu.cell().target))));
-        current = nativeui::filterstyles::populate (
-            items, model, std::clamp (style, 0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1)),
-            [&] (int m) { return synthyboy_mpc::ui::shownChoice (modelInfo.key, m, modelInfo.choices[m]); },
-            [&] (int m, int s) { return synthyboy_mpc::ui::shownFilterStyleNames (m, synthyboy::filters::filterModelStyleNames (m))[s]; });
-        title ("FILTER");
+        const int style = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[menu.cell().source], qReadNorm (menu.cell().target)))),
+                                      0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1));
+        const cl::CacheKey cacheKey { cl::CanonicalKind::FilterStyle, 0, 0 };
+        if (const auto* cached = choiceListCache.find (cacheKey))
+        {
+            cl::ChoiceListCache::materialize (*cached, items, menu.link);
+            current = nativeui::filterstyles::flatIndex (model, style);
+        }
+        else
+        {
+            current = nativeui::filterstyles::populate (
+                items, model, style,
+                [&] (int m) { return synthyboy_mpc::ui::shownChoice (modelInfo.key, m, modelInfo.choices[m]); },
+                [&] (int m, int s) { return synthyboy_mpc::ui::shownFilterStyleNames (m, synthyboy::filters::filterModelStyleNames (m))[s]; });
+            title ("FILTER");
+            if (items.count > 0 && current >= 0)
+                choiceListCache.put (cacheKey, items);
+            items.binding = menu.link;
+        }
         return items.count > 0 && current >= 0;
     }
     if (offset == nativeui::kFxDomainBase + nativeui::kFxModel)
@@ -384,9 +430,19 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             return false;
         // A shared routing handle can show another oscillator with identical destination names.
         // Covering the page renews the input revision only, leaving the binding intact.
-        items.binding = state.bindingRevision();
-        choiceNames (n::kDestinationNames, n::kLastRoute + 1, state.destination());
-        title ("Routing");
+        const cl::CacheKey cacheKey { cl::CanonicalKind::OscRouting, 0, 0 };
+        if (const auto* cached = choiceListCache.find (cacheKey))
+        {
+            cl::ChoiceListCache::materialize (*cached, items, state.bindingRevision());
+            current = std::clamp (state.destination(), 0, n::kLastRoute);
+        }
+        else
+        {
+            choiceNames (n::kDestinationNames, n::kLastRoute + 1, state.destination());
+            title ("Routing");
+            choiceListCache.put (cacheKey, items);
+            items.binding = state.bindingRevision();
+        }
         return true;
     }
 
@@ -524,17 +580,44 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const auto snapshot = std::atomic_load (&overlayContent);
         synthyboy_mpc::overlay::MacroNames macros;
         macros.load (snapshot ? snapshot->state.get() : nullptr);
+        uint64_t macroHash = 14695981039346656037ull;
+        for (int m = 0; m < 16; ++m)
+        {
+            const char* mn = macros.full (m);
+            if (mn != nullptr)
+                for (const char* c = mn; *c != '\0'; ++c)
+                    macroHash = (macroHash ^ static_cast<unsigned char> (*c)) * 1099511628211ull;
+            macroHash = (macroHash ^ 0xffull) * 1099511628211ull;
+        }
         const synthyboy_mpc::overlay::NamesScope scope (macros);
         if (field != n::Target)
         {
+            const cl::CacheKey cacheKey { cl::CanonicalKind::ModSource, field == n::Source ? 1 : 0, macroHash };
+            if (const auto* cached = choiceListCache.find (cacheKey))
+            {
+                cl::ChoiceListCache::materialize (*cached, items, link.link);
+                items.hasCurrent = field == n::Source && nativeLfoDetail.display().point != nativeui::lfodetail::MixedSources;
+                return items.count > 0;
+            }
             title (field == n::Source ? "Source" : "Add source");
             if (field == n::Source)
                 items.add ("NONE", range.encode (0));
             for (int i = 1; i <= last; ++i)
                 items.add (synthyboy_mpc::overlay::ModUi::sourceName (i), range.encode (i));
+            if (items.count > 0)
+                choiceListCache.put (cacheKey, items);
+            items.binding = link.link;
+            items.hasCurrent = field == n::Source && nativeLfoDetail.display().point != nativeui::lfodetail::MixedSources;
             return items.count > 0;
         }
 
+        const cl::CacheKey cacheKey { cl::CanonicalKind::ModDest, 0, macroHash };
+        if (const auto* cached = choiceListCache.find (cacheKey))
+        {
+            cl::ChoiceListCache::materialize (*cached, items, link.link);
+            items.hasCurrent = false;
+            return items.count > 0;
+        }
         title ("Add target");
         const auto& dest = ub::DestIndex::get();
         for (size_t group = 0; group < dest.groups.size(); ++group)
@@ -546,6 +629,10 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
             if (! items.addGroupRange (dest.groups[group].c_str(), first, items.count))
                 return false;
         }
+        if (items.count > 0)
+            choiceListCache.put (cacheKey, items);
+        items.binding = link.link;
+        items.hasCurrent = false;
         return items.count > 0;
     }
 
@@ -812,8 +899,14 @@ void PluginInstance::choiceListPoll (AEffect* e, double nowMsOverride)
     {
         const int handle = cl::slotHandle (applySlot);
         int current = 0;
-        if (choiceItems (handle, *choiceCheck, current, choiceListFromMixer) && choiceCheck->signature() == openedSig
-            && choiceListPreset == stateGeneration.load (std::memory_order_acquire))
+        bool validApply = false;
+        {
+            const std::lock_guard<std::mutex> owner (choiceListMutex);
+            validApply = choiceItems (handle, *choiceCheck, current, choiceListFromMixer)
+                         && choiceCheck->signature() == openedSig
+                         && choiceListPreset == stateGeneration.load (std::memory_order_acquire);
+        }
+        if (validApply)
         {
             applyChoiceSelection (e, handle, chosen, choiceListFromMixer);
             session.rearm (applySlot);

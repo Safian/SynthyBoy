@@ -280,25 +280,6 @@ class FakeCapture(unittest.TestCase):
             self.capture()
         self.assert_original()
 
-    def test_legitimate_baked_oscillator_frame_can_be_saved(self):
-        photo = self.device.photo.side_effect
-
-        def host_frame(out, allow_fallback=True):
-            path, _ = photo(out, allow_fallback)
-            return path, "overlay plane not available: the picture is the host alone"
-
-        self.device.photo.side_effect = host_frame
-        for view in ("osca", "oscnoise"):
-            with self.subTest(view=view):
-                row = {**PLAY, "capture_view": view}
-                self.catalog.write_text(json.dumps({"screens": [row]}))
-                self.path.write_bytes(self.original)
-                self.device.status_fields.return_value = {
-                    **VISIBLE, "view": view, "rest_phase": "resting", "rest_buffers": "2"
-                }
-                self.capture()
-                self.assertNotEqual(self.original, self.path.read_bytes())
-
     def test_native_detail_requires_a_readable_transparent_plane_and_host_sentinel(self):
         row = {"host_draws_screen": True}
         host = {"host_background": "on (sentinel read)"}

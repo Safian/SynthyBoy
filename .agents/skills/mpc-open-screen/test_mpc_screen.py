@@ -60,6 +60,9 @@ class FakeDevice:
             return (None, None)
         return ("visible", self.view)
 
+    def _startup_screen_with_frame(self):
+        return (*self.startup_screen(), None)
+
     def startup_screen(self):
         if self.unknown:
             return None, None, None

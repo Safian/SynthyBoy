@@ -90,7 +90,7 @@ public:
     bool hostBackground() const noexcept { return hostConfirmed(); }
 
     /** Reads the instance: the switches, the meters, the pages of the stack, the Q group. */
-    void update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input& in)
+    bool update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input& in)
     {
         (void) stack;
         nativeCellsAvailable_ = inst.nativeMixerCellsAvailable();
@@ -117,6 +117,11 @@ public:
         inst.setUiFullOpen (! nativeBase());   // a native root keeps the ordinary Overlay Instance frame, never Frame 24
         inst.setNativeMixerActive (nativeBase());
         publishQGroup (inst);
+        const uint32_t sig = (nativeBase() ? 1u : 0u) | (hostBackground() ? 2u : 0u) | (static_cast<uint32_t> (activeGroup_ + 2) << 2);
+        const bool dirty = ! hasDrawSig_ || sig != lastDrawSig_;
+        lastDrawSig_ = sig;
+        hasDrawSig_ = true;
+        return dirty;
     }
 
     /** The cover of the host's stale pixels (page_view_base.h drawGround; it is no drawing of the page): until the sentinel of the host's background is read the tab is covered by the canvas colour around the native strips, and the marker
@@ -137,8 +142,25 @@ public:
             drawNativeMarkerCovers (sb, "mixer");
     }
 
-    /** Nothing is drawn by the page itself: the strips, their names, the meters and the destinations are native cells of the skin. */
-    void draw (gpu::SceneBuilder&) const {}
+    /** On Key 61, draw the yellow Q-Link focus frame around the active 4-strip bank (wide devices map all banks at once). */
+    void draw (gpu::SceneBuilder& sb) const
+    {
+        if (ui::QGroup::wideDevice())
+            return;
+        ui::Rect frame;
+        for (int k = 0; k < binding::QTable<kMaxGroups>::kSlots; ++k)
+        {
+            const int strip = stripOfSlot (activeGroup_, k);
+            if (strip >= 0)
+                frame = frame.empty() ? stripRect (strip) : ui::Rect::unite (frame, stripRect (strip));
+        }
+        if (! frame.empty())
+        {
+            ui::Pen pen (sb, true);
+            ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
+            pen.qFocus (frame);
+        }
+    }
 
     /** Every control of the page is a native cell of the host skin: the overlay claims no touch of the tab. */
     bool covers (int, int) const noexcept { return false; }
@@ -182,6 +204,8 @@ public:
 private:
     int w_ = kCanvasW, h_ = kCanvasH;
     bool nativeCellsAvailable_ = false;
+    uint32_t lastDrawSig_ = 0;
+    bool hasDrawSig_ = false;
     DrawPass drawPass_ = DrawPass::All;
     int levelParams_[kStrips] {};
     bool levelEnabled_[kStrips] = {};

@@ -97,21 +97,21 @@ Reporting live values and requesting host metadata are separate. The queue coale
 
 A display calculation accepts the new content identity only when it finishes; budget deferral leaves it pending. The controller reads the immutable oscillator analysis paired with the published state. On recall, the powered OSC root can retain its detail if the type is unchanged, and an active PZ editor reloads saved points instead of committing its previous draft. LFO takes the new points and grid; FX selects the new rack if its previous module selection is stale. Input is validated against the current preset, source, view and binding revision. A stale release must not edit the recalled preset. Evidence: `views_host`, `osc_page_host`, `fx_native_ui_host`, `controller_host`.
 
+## Overlay scheduling, scene reuse and loader pill
+
+`ResourceScheduler` (`shell-mpc/overlay/resource_scheduler.h`) throttles background and display work across `Active`, `Loading` and `Idle` states. `SceneBuilder::copyFrom()` (`shell-mpc/overlay/gpu/scene.h`) reuses the last built scene in `describe()` without rebuilding geometry.
+
+`BasicPageView` (`OscPageUi`, `MixerUi`, `VoiceUi`) and `PlayView` use `bool`-returning `update()` dirty tracking so idle ticks skip scene rebuilds. `OverlayLoader` (`shell-mpc/ui/loader.h`) debounces the loading pill by 120 ms using theme tokens in `BasicPageView` and `PlayView`.
+
 ## Envelope graph
 
 Play and the Envelope editor share the [Envelope graph](../ui-components/env-graph.md). The ruler skips the Sustain band. The Note Off guide marks the start of the displayed Release curve.
 
 `ui_time_ruler_host` covers the graph's zoomed ruler, preservation of scale when a zoom starts from the filled picture, cross-unit reference geometry, cancellation, consecutive distinct handle taps and off-screen live dots.
 
-## Oscillator waveform static-in-host-primary and GPU handoff
+## Oscillator waveform on the GPU overlay plane
 
-The standalone native OSC root can transfer its settled waveform to a verified writable host framebuffer on XL. The region follows the Osc A–D graph on the left and excludes native controls, markings, titles and modal/picker areas. The adjacent Output dials and inline Tune fields belong to the native host. It requires the live native-background sentinel. Unsupported buffer formats or failures keep the GPU plane available.
-
-1. `OscPageUi::staticTransferSpec` permits a valid root wave that is settled, with no modal, keypad, open list or loading message. `RestKeeper` waits for presentation of the final GPU scene, verifies page and instance in each target framebuffer, blends the static region and keeps the scene as a bridge. The Key 61 uses the retained GPU picture instead of writing to the host primary.
-2. While resting, the keeper detects newly painted buffers and checks identity before any write. Blurred standby can reuse a verified static picture; a darkened picture takes the GPU dim path.
-3. Wake submits the bridge scene before thawing the OSC animation. Host pixels are restored only after the bridge presents, and only in verified buffers that still match the baked content.
-
-`rest_bake_host`, `rest_keeper_host`, `gpu_backend_host` and `osc_wave_handoff_host` exercise continuity, delayed acknowledgement, failure and modal isolation. XL captures in the `xl-t346-wave-handoff` evidence confirm the static waveform with the plane off and takeover during the POWER and 2D–STACK–2D round trips. Key 61 [m-176](../measurements/README.md#m-176) and [m-177](../measurements/README.md#m-177) cover sampled visibility and the retained GPU path; intervals between samples remain unverified. Historical blank samples are preserved in [m-175](../measurements/README.md#m-175).
+Both MPC XL and MPC Key 61 retain the settled oscillator waveform on the hardware GPU overlay plane with no new submits while idle. The overlay never writes into the host's primary framebuffer (`plane 34`), avoiding scanout tearing when the host repaints continuously (such as during transport playback). Key 61 [m-176](../measurements/README.md#m-176) and [m-177](../measurements/README.md#m-177) cover sampled visibility on the retained GPU path.
 
 The developer status report can also expose per-instance audio deadline counters and optional section timing; see [developer-only live diagnostics](../PERFORMANCE.md#developer-only-live-diagnostics). The optional native clip import reads on an instance-owned worker and applies its shape only in the matching editor context.
 

@@ -43,7 +43,7 @@ public:
         return out;
     }
 
-    void update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input& in)
+    bool update (IInstanceView& inst, UiStack& stack, double nowMs, const page::Input& in)
     {
         standbyNativeBackground_ = in.standbyNativeBackground;
         const auto generation = inst.stateGeneration();
@@ -68,7 +68,8 @@ public:
         }
         auto pull = [&] { osc_.update (inst, 1, stack, nowMs, std::clamp (inst.playSelection (1), 1, 6), std::clamp (inst.playSelection (2), 1, 10)); };
         pull();
-        if (updateNativeSettings (inst, stack, true))
+        const bool settingsChanged = updateNativeSettings (inst, stack, true);
+        if (settingsChanged)
         {
             if (! nativeRoot (stack))
                 hideNative (inst);
@@ -77,7 +78,8 @@ public:
                 updateNative (inst, stack);
             updateNativeSettings (inst, stack, false);
         }
-        if (updateNativeDetail (inst, stack, true))
+        const bool detailChanged = updateNativeDetail (inst, stack, true);
+        if (detailChanged)
         {
             if (! nativeRoot (stack))
             {
@@ -91,11 +93,40 @@ public:
             updateNativeDetail (inst, stack, false);
         }
         osc_.syncNativeModulations (inst, stack, nativeui::targets::Osc);
+        const OscMarks prevMarks = marks_;
         marks_ = OscMarks::of (inst, sel_, osc_.topPage());
-        display_.update (inst, sel_, in.targets, in.live, nowMs, counters_, holdAnimation_);
+        const bool displayChanged = display_.update (inst, sel_, in.targets, in.live, nowMs, counters_);
         osc_.setMultiFrame (display_.hasFrames());
         inst.setNativeText (nativeui::nativetext::OscMessage, display_.message());
         inst.setNativeOscWaveViewShown (hasWaveViewToggle());
+
+        // Compute lightweight state fingerprint for everything OscPageUi::draw() reads.
+        uint32_t sig = 2166136261u;
+        auto mix = [&sig] (int32_t v) noexcept { sig = (sig ^ static_cast<uint32_t> (v)) * 16777619u; };
+        mix (sel_);
+        mix (static_cast<int32_t> (preset_ & 0xffffffffu));
+        mix (static_cast<int32_t> (preset_ >> 32));
+        mix (osc_.topPage());
+        mix (hostBackground() ? 1 : 0);
+        mix (standbyNativeBackground_ ? 1 : 0);
+        mix (display_.valid() ? 1 : 0);
+        mix (marks_.any() ? 1 : 0);
+        mix (osc_.full().hasNativePower() ? 1 : 0);
+        mix (osc_.full().isNativeRoutingActive() ? 1 : 0);
+        const ui::Rect dr = osc_.displayRect();
+        mix (dr.x); mix (dr.y); mix (dr.w); mix (dr.h);
+        const ui::Rect pr = osc_.plotArea();
+        mix (pr.x); mix (pr.y); mix (pr.w); mix (pr.h);
+        const ui::Rect wf = waveViewFaces();
+        mix (wf.x); mix (wf.y); mix (wf.w); mix (wf.h);
+        const int* qt = osc_.qTargets();
+        for (int i = 0; i < 4; ++i)
+            mix (qt[i]);
+        const bool marksChanged = std::memcmp (&prevMarks, &marks_, sizeof (OscMarks)) != 0;
+        const bool sigChanged = (sig != lastDrawSig_) || ! hasDrawSig_;
+        lastDrawSig_ = sig;
+        hasDrawSig_ = true;
+        return displayChanged || settingsChanged || detailChanged || marksChanged || sigChanged || osc_.fingerDown() || osc_.topPage() != 0;
     }
 
     /** The picture: the page, the oscillator's display in its rectangle (the data under the live read-outs), the popups over it. */
@@ -386,48 +417,6 @@ public:
         setNativeRouting (true);
         osc_.full().setNativePower (true);
     }
-    void setHoldAnimation (bool hold) noexcept { holdAnimation_ = hold; }
-    bool staticTransferSpec (StaticTransferSpec& spec) const noexcept
-    {
-        if (! hostBackground())
-        {
-            spec.waitReason = "OSC native root not active";
-            return false;
-        }
-        if (osc_.listOpen() || nativeModal_ || osc_.isNativeRootLoadShown())
-        {
-            spec.waitReason = "OSC list, keypad or loader open";
-            return false;
-        }
-        const ui::Rect r = osc_.displayRect();
-        if (r.empty() || ! display_.valid() || display_.message()[0] != '\0')
-        {
-            spec.waitReason = "no rendered OSC waveform";
-            return false;
-        }
-        spec = {};
-        spec.eligible = true;
-        spec.settled = ! display_.animating() && ! display_.isHot() && ! display_.hasLivePlay();
-        spec.waitReason = display_.hasLivePlay() ? "OSC voice readout active" : "OSC waveform changing";
-        spec.region = { r.x, r.y, r.w, r.h };
-        auto addExclude = [&] (const ui::Rect& e) noexcept
-        {
-            if (! e.empty() && spec.numExcludes < StaticTransferSpec::kMaxExcludes)
-                spec.excludes[spec.numExcludes++] = { e.x, e.y, e.w, e.h };
-        };
-        if (osc_.full().hasNativePower())
-            addExclude (powerArea());
-        if (osc_.full().isNativeRoutingActive())
-            addExclude (routingArea());
-        addExclude (waveViewFaces());
-        uint32_t k = 2166136261u;
-        k = fnv (k, sel_);
-        k = fnv (k, display_.view());
-        k = fnv (k, display_.stackWeight() > 0.5f ? 1 : 0);
-        k = fnv (k, osc_.topPage());
-        spec.contentKey = k;
-        return true;
-    }
     ui::Rect selectorArea() const noexcept { return osc_.selectorArea(); }
     ui::Rect powerArea() const noexcept { return osc_.full().powerRect(); }
     ui::Rect routingArea() const noexcept { return osc_.routingArea(); }
@@ -615,6 +604,8 @@ private:
     OscUi& osc_;
     OscDisplay& display_;
     OscMarks marks_;
+    uint32_t lastDrawSig_ = 0;
+    bool hasDrawSig_ = false;
     ViewCounters counters_;
     int sel_ = 0, tabSelection_ = 0;
     uint64_t preset_ = 0;
@@ -626,7 +617,7 @@ private:
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
     bool standbyNativeBackground_ = false;
-    bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false, holdAnimation_ = false;
+    bool nativeSettingsPublished_ = false, nativeSettingsPowered_ = false;
 };
 
 }} // namespace synthyboy_mpc::overlay

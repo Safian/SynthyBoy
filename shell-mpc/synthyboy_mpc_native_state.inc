@@ -401,6 +401,14 @@
         choiceClose.cancel();
         screenListRequested.store (true, std::memory_order_release);
     }
+    /** Guarded screen-list request: ignores repeated opener writes (e.g. Data Dial turns on a focused dropdown) while any list is already up or requested. */
+    bool tryRequestScreenList() noexcept
+    {
+        if (listIsUp())
+            return false;
+        requestScreenList();
+        return true;
+    }
     // ---- list overlay status tracking (`nativeListOverlay`, gated on "Choice List Open")
     std::atomic<bool> listUp { false };                    // the list state the status lines show
     std::atomic<long long> listOpenedMs { -1 }, listClosedMs { -1 };   // steadyMs() of the last open and the last close
@@ -415,6 +423,7 @@
     std::atomic<bool> nativeOverlayReporting { false };
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
     std::unique_ptr<nativeui::choicelist::ChoiceList> choiceSession = std::make_unique<nativeui::choicelist::ChoiceList>();
+    mutable nativeui::choicelist::ChoiceListCache choiceListCache;   // display thread only: canonical cached list tables shared across screens/slots
     mutable std::array<nativeui::FxCell, nativeui::oscdetail::kMenus> oscDetailListHeld {};   // display thread only: see oscDetailListCell
     mutable std::array<nativeui::FxCell, nativeui::oscdetail::kCells> oscDetailValueHeld {};   // the same for the value cells of the grid (the Setup choices)
     std::unique_ptr<nativeui::choicelist::Items> choiceCheck = std::make_unique<nativeui::choicelist::Items>();          // display thread only: the rows again when a row is applied

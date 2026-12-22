@@ -140,6 +140,25 @@ struct SceneBuilder
 {
     explicit SceneBuilder (SceneData& s) : s_ (s) { std::memset (&s_, 0, offsetof (SceneData, ops)); }
     void begin (SceneKind kind, uint32_t viewIndex, int w, int h) { s_.kind = kind; s_.viewIndex = viewIndex; s_.w = w; s_.h = h; }
+    /** Copies only the used header, ops, vertices, and text bytes from a pre-built SceneData, stamping `viewIndex`. */
+    void copyFrom (const SceneData& src, uint32_t viewIndex) noexcept
+    {
+        s_.kind = src.kind;
+        s_.viewIndex = viewIndex;
+        s_.w = src.w;
+        s_.h = src.h;
+        s_.numPoints = src.numPoints;
+        s_.numDefault = src.numDefault;
+        s_.numOps = src.numOps;
+        s_.numText = src.numText;
+        if (src.numOps > 0)
+            std::memcpy (s_.ops, src.ops, static_cast<size_t> (std::min<uint32_t> (src.numOps, kMaxOps)) * sizeof (SceneOp));
+        if (src.numPoints > 0)
+            std::memcpy (s_.y, src.y, static_cast<size_t> (std::min<uint32_t> (src.numPoints, kMaxVertices)) * sizeof (float));
+        if (src.numText > 0)
+            std::memcpy (s_.text, src.text, static_cast<size_t> (std::min<uint32_t> (src.numText, kMaxText)));
+        overflow = false;
+    }
     SceneOp* add (OpCode op, uint32_t rgba)
     {
         if (s_.numOps >= static_cast<uint32_t> (kMaxOps)) { overflow = true; return nullptr; }

@@ -59,8 +59,6 @@
     "smooth.height": 72,
     "smooth.caption.font": 11,
     "smooth.value.font": 14,
-    "smooth.caption.hitbox.width": 60,
-    "smooth.caption.hitbox.height": 56,
     "name_value.width": 125,
     "name_value.box.width": 68,
     "name_value.pad": 8,
@@ -81,7 +79,6 @@
     "macro_card.target_height": 80,
     "button.face.radius": 8,
     "button.text.padding": 24,
-    "button.slot.width": 64,
     "selector.dropdown": {"inset": 3, "text_inset": 2, "chevron_lane": 28, "chevron_width": 12, "chevron_height": 7.2, "chevron_stroke": 2.2, "font": 26},
     "selector.dropdown.preview_font": 17,
     "selector.dropdown.chevron_gap": 4,
@@ -107,7 +104,6 @@
     "font.label": 14,
     "font.caption": 15,
     "font.body": 16,
-    "font.option": 17,
     "font.button": 18,
     "font.value": 20,
     "font.value.large": 22,
@@ -306,8 +302,6 @@
     "name_value.name_value_preview.rounded_rectangle": 1,
     "pan.sub_dial_definition.style.font.height": 15.0,
     "pan.sub_dial_definition.value": 24,
-    "selector.source.drawer_row": [0, 110, 426, 80],
-    "selector.source.drawer_name": [42, 0, 190, 80],
     "selector._value_label.geometry": 20.0,
     "selector.selector_definition.scale": 4,
     "selector.selector_definition.left": 54,
@@ -369,7 +363,6 @@
     "tune.tune_card.card.w": 278,
     "tune.tune_card.x0": 10,
     "tune.tune_card.resize": 278,
-    "tune.tune_track_button.rounded_rectangle": 1,
     "tune.tune_card.text": 12,
     "tune.tune_card.text.offset1": 8,
     "tune.draw_cell.comp.im": 1,
@@ -551,7 +544,6 @@
     "mixer_strip.fader.cap_line_inset": 4,
     "mixer_strip.fader.cap_line": 2,
     "mixer_strip.meter.width": 22,
-    "mixer_strip.meter.scale_pad": 4,
     "mixer_strip.rect.slider_value_v_source": [0, 228, 91, 24],
     "mixer_strip.rect.slider_value_v_bus": [0, 444, 91, 24],
     "mixer_strip.font.header": 16,
@@ -588,12 +580,14 @@
         "rndRateDial": {"file": "defs_lfo.json", "variant": "vertical", "polarity": "UniPolar", "width": 220},
         "oscNativeOutputDial_level": {"file": "defs_osc.json", "variant": "vertical", "polarity": "UniPolar", "width": 142, "inactive": "NativeInactive oscNativeOutputDial_level"},
         "oscNativeOutputDial_pan": {"file": "defs_osc.json", "variant": "vertical", "polarity": "BiPolar", "width": 142, "inactive": "NativeInactive oscNativeOutputDial_pan"},
+        "oscWarpDial": {"file": "defs_osc.json", "variant": "vertical_small_caption", "polarity": "UniPolar", "width": 142, "inactive": "NativeInactive oscWarpDial"},
         "oscNativeSetting_dial_uni": {"file": "defs_osc.json", "variant": "vertical", "polarity": "UniPolar", "width": 108},
         "oscSetupZoneDial": {"file": "defs_osc.json", "variant": "vertical", "polarity": "UniPolar", "width": 124}
     },
     "level.skin_labelled_dial_variants": {
         "vertical": {},
-        "vertical_value_caption": {"value_caption": true}
+        "vertical_value_caption": {"value_caption": true},
+        "vertical_small_caption": {"caption_height": 27.4, "name_height": 20, "gap": 6}
     },
     "selector.skin_list_variants": {
         "field": {"picture": "face", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
@@ -614,8 +608,7 @@
                          "title": {"height": 33.5, "justification": "horizontallyCentred verticallyCentred", "inset": 12, "narrow": 44, "top": 0},
                          "caption": {"name": "type name", "height": 15.0, "case": "Upper Case", "kind": "Value", "handle": "TypeName", "anchor": "cell", "inset": 0, "narrow": 0, "top": 0, "box": 16}},
         "header_type": {"picture": "dropdown", "height": 40, "button": {"name": "Open", "handle": "Data"},
-                        "title": {"height": 33.5, "justification": "horizontallyCentred verticallyCentred", "inset": 12, "narrow": 44, "top": 0},
-                        "caption": {"name": "Type name", "height": 14.0, "case": "Upper Case", "kind": "Value", "handle": "TypeName", "anchor": "cell", "inset": 14, "narrow": 0, "box_width": 300, "top": 1, "box": 14}},
+                        "title": {"height": 33.5, "justification": "horizontallyCentred verticallyCentred", "inset": 12, "narrow": 44, "top": 0}},
         "ground": {"picture": "none", "ground": "field.surface", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
                    "title": {"name": "value", "height": 20.0, "justification": "horizontallyCentred verticallyCentred", "inset": 2, "narrow": 4, "top": 0, "show": "Hide"}},
         "on_face": {"picture": "none", "height": 56, "button": {"name": "list open", "handle": "ListOpen"},
@@ -635,7 +628,7 @@
         "playLfoStyleTitled": {"file": "defs_play.json", "variant": "titled", "width": 194, "caption_text": "STYLE", "button_id": 9, "button_count": 12},
         "playLfoSyncTitled": {"file": "defs_play.json", "variant": "titled", "width": 194, "caption_text": "SYNC", "button_id": 10, "button_count": 12},
         "masterNative_selector_272x80": {"file": "defs_master.json", "variant": "master", "width": 272, "button_id": 1, "button_count": 2},
-        "oscHeaderSource": {"file": "defs_osc.json", "variant": "header_type", "width": 892, "y": 16, "button": "self"},
+        "oscHeaderSource": {"file": "defs_osc.json", "variant": "header_type", "width": 892, "y": 8, "button": "self"},
         "oscSetupChoice_Ratio_150": {"file": "defs_osc.json", "variant": "field", "width": 150, "caption_text": "RATIO SOURCE", "button_id": 1, "button_count": 2},
         "oscSetupChoice_Root_125": {"file": "defs_osc.json", "variant": "field", "width": 125, "caption_text": "ROOT", "button_id": 1, "button_count": 2},
         "oscSetupChoice_Detune_140": {"file": "defs_osc.json", "variant": "titled", "width": 140, "caption_text": "DETUNE MODE", "button_id": 1, "button_count": 2},
@@ -680,7 +673,7 @@
     "selector.skin_header_row": {"margin": 8, "gap": 8, "height": 40, "power": 40, "title_height": 39.5},
     "selector.skin_header_rows": {
         "oscHeaderAbc": {"file": "defs_osc.json", "title_width": 67, "title_kind": "Value", "route": "filterSelectorRoute_150x40", "slots": [
-            [{"name": "Source", "cell": "oscHeaderSource", "handles": {"Data": "HdrSource", "TypeName": "HdrType"}, "views": ["SettingsWavetable", "SettingsSubType"]}],
+            [{"name": "Source", "cell": "oscHeaderSource", "handles": {"Data": "HdrSource"}, "views": ["SettingsWavetable", "SettingsSubType"]}],
             [{"name": "Setup", "cell": "oscHeaderSetup", "handles": {"Data": "HdrOptions"}, "views": ["SettingsWavetable", "SettingsSubType"], "focus": "Children"}]]},
         "oscHeaderNoise": {"file": "defs_osc.json", "title_width": 70, "title_kind": "Name", "route": "oscHeaderRoute", "slots": [
             [{"name": "Kind", "cell": "oscHeaderKindButtons", "handles": {"Data": "HdrKind"}, "focus": "Children"}],
@@ -982,27 +975,27 @@
         "mixerStripFilterFrame": {"file": "defs_mixer.json", "strip": "filter"}
     },
     "level.skin_pair_panels": {
-        "oscPanelPair_286": {"file": "defs_osc.json", "size": [286, 206], "cells": [6, 149], "vertical": true},
-        "oscPhasePair_286": {"file": "defs_osc.json", "size": [286, 206], "cells": [6, 149], "untitled": true, "vertical": true},
-        "oscPanelDial_286": {"file": "defs_osc.json", "size": [286, 206], "cells": [78], "untitled": true, "vertical": true},
-        "oscPanelDial_220": {"file": "defs_osc.json", "size": [220, 330], "cells": [45], "untitled": true, "vertical": true, "content_y": 41},
-        "oscNoisePair_324": {"file": "defs_osc.json", "size": [324, 206], "cells": [16, 178], "untitled": true, "vertical": true, "polarities": ["BiPolar", "UniPolar"]},
-        "oscNoiseDial_324": {"file": "defs_osc.json", "size": [324, 206], "cells": [97], "untitled": true, "vertical": true},
-        "oscPanelPair_324": {"file": "defs_osc.json", "size": [324, 206], "cells": [16, 178], "vertical": true},
-        "oscPanelUnison": {"file": "defs_osc.json", "size": [324, 206], "cells": [16, 178], "vertical": true, "content_y": 35, "handle": "Dial", "title_rect": [14, 3, 144, 32], "title_font": 22},
-        "oscPanelTriple_302": {"file": "defs_osc.json", "size": [302, 206], "cells": [2, 102, 202], "cell_width": 98, "vertical": true, "title": "VARIATION"}
+        "oscPanelPair_286": {"file": "defs_osc.json", "size": [296, 212], "cells": [11, 155], "vertical": true},
+        "oscPhasePair_286": {"file": "defs_osc.json", "size": [296, 212], "cells": [11, 155], "untitled": true, "vertical": true},
+        "oscPanelDial_286": {"file": "defs_osc.json", "size": [296, 212], "cells": [83], "untitled": true, "vertical": true},
+        "oscPanelDial_220": {"file": "defs_osc.json", "size": [228, 336], "cells": [49], "untitled": true, "vertical": true, "content_y": 41},
+        "oscNoisePair_324": {"file": "defs_osc.json", "size": [324, 212], "cells": [16, 178], "untitled": true, "vertical": true, "polarities": ["BiPolar", "UniPolar"]},
+        "oscNoiseDial_324": {"file": "defs_osc.json", "size": [324, 212], "cells": [97], "untitled": true, "vertical": true},
+        "oscPanelPair_324": {"file": "defs_osc.json", "size": [324, 212], "cells": [16, 178], "vertical": true},
+        "oscPanelUnison": {"file": "defs_osc.json", "size": [324, 212], "cells": [16, 178], "vertical": true, "content_y": 35, "handle": "Dial", "title_rect": [14, 3, 144, 32], "title_font": 22},
+        "oscPanelTriple_302": {"file": "defs_osc.json", "size": [310, 212], "cells": [5, 106, 207], "cell_width": 98, "vertical": true, "title": "VARIATION"}
     },
     "level.skin_position_panels": {
-        "oscPosPanel_uni": {"file": "defs_osc.json", "size": [220, 334], "inset": [12, 3], "polarity": "UniPolar"},
-        "oscPosPanel_bi": {"file": "defs_osc.json", "size": [220, 334], "inset": [12, 3], "polarity": "BiPolar"}
+        "oscPosPanel_uni": {"file": "defs_osc.json", "size": [228, 336], "inset": [16, 3], "polarity": "UniPolar"},
+        "oscPosPanel_bi": {"file": "defs_osc.json", "size": [228, 336], "inset": [16, 3], "polarity": "BiPolar"}
     },
     "level.skin_osc_layers": {
-        "oscNativePanLayer": {"file": "defs_osc.json", "parameter": "pan", "rect": [1122, 68, 142, 168]},
-        "oscNativeLevelLayer": {"file": "defs_osc.json", "parameter": "level", "rect": [960, 68, 142, 168]}
+        "oscNativePanLayer": {"file": "defs_osc.json", "parameter": "pan", "rect": [1114, 60, 142, 168]},
+        "oscNativeLevelLayer": {"file": "defs_osc.json", "parameter": "level", "rect": [956, 60, 142, 168]}
     },
     "level.skin_dial_below_width": 130,
     "level.skin_step_level_diameter": 90,
-    "tune.osc_page": {"field_x": [958, 1116], "field_y": [270, 332], "field_width": 138, "track_x": 722, "track_width": 196, "track_height": 40, "track_y": 356, "track_wt_x": 786, "track_wt_width": 132, "track_wt_height": 56, "track_wt_y": 278},
+    "tune.osc_page": {"field_x": [956, 1114], "field_y": [268, 330], "field_width": 138, "track_x": 720, "track_width": 196, "track_height": 40, "track_y": 348, "track_wt_x": 784, "track_wt_width": 132, "track_wt_height": 56, "track_wt_y": 270},
     "panel.title": {"x": 14, "y": 4, "height": 28, "font": 16},
     "panel.keyline": 1,
     "osc.font_em": {"panel_title": 18, "field_caption": 13, "field_value": 22},

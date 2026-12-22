@@ -163,13 +163,16 @@ static void runPlace (bool play)
     std::string label = shownLabel();
     check (! label.empty(), where + ": a source name for the wavetable oscillator");
 
-    // 1. the Q-Link: Q4 of the Basic group is the table (status file: q_knob_4 target = the index of osc1.wavetable)
-    check (plugin->qBank.target (3) == wavetable, where + ": Q4 is osc1.wavetable (status q_knob_4: target " + std::to_string (plugin->qBank.target (3)) + ")");
-    plugin->qReadyRevision.store (plugin->qBindingState.load(), std::memory_order_release);
-    turnQ4 (+1);
-    label = expectFollows ("Q-Link turn", label);
-    turnQ4 (-1);
-    label = expectFollows ("Q-Link turn back", label);
+    // 1. the Q-Link: on Play compact Q4 is osc1.wavetable; on Osc A standalone Q1..Q4 are Detune/Blend/Phase/Rand (5685a4e30)
+    if (play)
+    {
+        check (plugin->qBank.target (3) == wavetable, where + ": Q4 is osc1.wavetable (status q_knob_4: target " + std::to_string (plugin->qBank.target (3)) + ")");
+        plugin->qReadyRevision.store (plugin->qBindingState.load(), std::memory_order_release);
+        turnQ4 (+1);
+        label = expectFollows ("Q-Link turn", label);
+        turnQ4 (-1);
+        label = expectFollows ("Q-Link turn back", label);
+    }
     // 2. the touch list: the overlay writes the table itself
     view.writeParam (wavetable, 0.6f);
     label = expectFollows ("touch list", label);

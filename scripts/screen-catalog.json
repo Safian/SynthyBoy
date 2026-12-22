@@ -4,7 +4,7 @@
     {
       "name": "play",
       "title": "Play",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "play1",
       "skin_tabs": "Play",
       "capture": {
@@ -14,12 +14,12 @@
         "dirty_ui": false,
         "view": "play1",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "2d50685081714418b7f54996c12e3616",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "b09eb4535173274955de3c1470ee508c774f8e4dc07f77789d4f03445778304f",
-        "photo_sha256": "fff5526eb80fa90ae873845597ad99bdc89763b454c64e4660b7f05b10921e6d",
-        "frame_sha256": "c2f4917d25c2d724ccdfb4ce701d63d5b354776694ae7aa2354fc8af616f9996"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "52d5b967585840d385b74f8f71174c6b",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "c9900c811bacc7fa0c7416dd6b36653b642d1cad7ab856083f2b7ed54cae47bb",
+        "photo_sha256": "cfe36a15917a23a548f1d938c7b1b68ad48af4a140a7fc0e6d4f6fa3a984e414",
+        "frame_sha256": "ee6abb3b91632ada83b3ff4b72e9394ac724fc3d9bc0d3c793251fba5864b312"
       }
     },
     {
@@ -28,7 +28,7 @@
       "capture_view": "play1",
       "skin_tabs": "Play",
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -36,18 +36,18 @@
         "dirty_ui": false,
         "view": "play1",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "b1ff9685c00a41418f757cdf6571f581",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "b09eb4535173274955de3c1470ee508c774f8e4dc07f77789d4f03445778304f",
-        "photo_sha256": "ca49eeddcf96bfb900a727dbbc58f4ecca26d9710155b43f2645e55632dc3e44",
-        "frame_sha256": "8a5bc261e1d4e17d7617488d0217345c5dbea098fad3a0a7c65ce764bb3aab3e"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "7c12d6fba0ef473e910fec4c4087a0d0",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "c9900c811bacc7fa0c7416dd6b36653b642d1cad7ab856083f2b7ed54cae47bb",
+        "photo_sha256": "036b084d9cfe78b90a150d69a78879c489b6d0aef611f01518c8d12e4992de02",
+        "frame_sha256": "277bfadcc145afe20558e444c17057a9e987551c97dd17eeb44825fc6a94e745"
       }
     },
     {
       "name": "macros",
       "title": "Macros",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "macros",
       "skin_tabs": "Macros",
       "show_reference": true,
@@ -60,18 +60,18 @@
         "dirty_ui": false,
         "view": "macros",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "83e0f5dd16fd4e51af0b3fced678c33a",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "e9934fbd685af23a5ac61d7a62654e8e6a90cd70776ab14ce9a338d27dc0559e",
-        "photo_sha256": "df60c54e98b1073baf277c1744b9fa14c9f06e44adb8492f35ae40843b85aad7",
-        "frame_sha256": "5c4223525fbaa02c250b4d84600683dbb6c93779331307823dced774e137119c"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "c0b1d3b941004a03bbc6c241e9ddc19a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5c7371c152196ab656b4ee4e87449d2d2768eed6a4e391eb43a515966509c7f4",
+        "photo_sha256": "5d06b4c10ebf35ad850bb499ce4e904ac1da244afa6e63b30aa5ed90d154f8d0",
+        "frame_sha256": "d65e77a0bdf24b65f157d297f5f30cfb996b0d44944bbf9404dc32fe8b81f6cd"
       }
     },
     {
       "name": "macro_targets",
       "title": "Macro Targets",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "macros",
       "skin_tabs": "Macros",
       "page_top": 50,
@@ -84,18 +84,18 @@
         "dirty_ui": false,
         "view": "macros",
         "page_top": 50,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "a080691860094d24a26cfdaac6513517",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "e9934fbd685af23a5ac61d7a62654e8e6a90cd70776ab14ce9a338d27dc0559e",
-        "photo_sha256": "9937ca4e66b3496811b00f70561f72325591a828ec5ba4abad8fc18db7d29da4",
-        "frame_sha256": "71c573d3db6908d05fe7a027ce1fa02d4acd052e31748c9baebc36d3963d2128"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "43fa439ccafb47b3a69d13ef8cb4a1c5",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5c7371c152196ab656b4ee4e87449d2d2768eed6a4e391eb43a515966509c7f4",
+        "photo_sha256": "dbc7ec1a7538d5c41802977c6c21e342b0ecd0758be1ef409014b265686f7465",
+        "frame_sha256": "ba3747d02724601d83f8a0917a3b96b5deacf0eae845997a1b5557350917f8f8"
       }
     },
     {
       "name": "macro_target_groups",
       "title": "Macro Target Groups",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "macros",
       "skin_tabs": "Macros",
       "page_top": 51,
@@ -109,19 +109,19 @@
         "dirty_ui": false,
         "view": "macros",
         "page_top": 51,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "8adf8be21c2e4a229aef680c531dbd11",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "e9934fbd685af23a5ac61d7a62654e8e6a90cd70776ab14ce9a338d27dc0559e",
-        "photo_sha256": "cd63fe253a4160634575044d894355c3c496ee4772ed4a0f9390785c2e7c7a7d",
-        "frame_sha256": "2ce80c8d7c37c8463879d70d25268007ae078c1d1ad1ad53aeeccc01ed0483d6",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "163351e487c34aff89234a76b3788d05",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5c7371c152196ab656b4ee4e87449d2d2768eed6a4e391eb43a515966509c7f4",
+        "photo_sha256": "d44cac5f8b7783319b1d873d97dc798e0e51a1d0feb95a678ee363e4025c08b3",
+        "frame_sha256": "16d112a025c03deff73026d19b546e1f5117f478112397d2b03e4137e9adba72",
         "list_open": true
       }
     },
     {
       "name": "macro_target_parameters",
       "title": "Macro Target Parameters",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "macros",
       "skin_tabs": "Macros",
       "page_top": 51,
@@ -135,19 +135,19 @@
         "dirty_ui": false,
         "view": "macros",
         "page_top": 51,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "cc860b1a589b4975b43efbcf86f8e8fb",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "e9934fbd685af23a5ac61d7a62654e8e6a90cd70776ab14ce9a338d27dc0559e",
-        "photo_sha256": "986d5771bffbd934d766e3e57be9794f020f45e4883aaca0a2d5ba280c8ad61e",
-        "frame_sha256": "0348ae4d5424a16f9195d410a9f03f12e48c33ea0e19ce41c0bfcde7aaf09895",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "99d2fe9cb7904e0992034a66de6bd3cb",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5c7371c152196ab656b4ee4e87449d2d2768eed6a4e391eb43a515966509c7f4",
+        "photo_sha256": "42dc7dfd26d620d29e73c6e970d77cbe1cb2aa9151f85d46b042f0d05fdfb848",
+        "frame_sha256": "a3c7bac1c0eb078ba665dba1f6c49a7ca624c57629faefb66627c78d3f5cb39b",
         "list_open": true
       }
     },
     {
       "name": "macro_rename",
       "title": "Name Macro",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "macros",
       "skin_tabs": "Macros",
       "page_top": 52,
@@ -160,18 +160,18 @@
         "dirty_ui": false,
         "view": "macros",
         "page_top": 52,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "ffb8560931b8463ea7ca02c2229ee0b4",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "e9934fbd685af23a5ac61d7a62654e8e6a90cd70776ab14ce9a338d27dc0559e",
-        "photo_sha256": "ba8d608152b8e3baf467227f6d3bc54aab0375952f51c8bfc475b554eedc047e",
-        "frame_sha256": "278d4a4f5ddd68a0f22db134ad522f218a11d0c59688d0a86f04eae497b6de7d"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "86d3d1625c1b489dadea8c7a34cb6cc8",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5c7371c152196ab656b4ee4e87449d2d2768eed6a4e391eb43a515966509c7f4",
+        "photo_sha256": "fae696b367bf6a9deb82d36b386c58ce68b5f706a308312e40ada688a053776b",
+        "frame_sha256": "3b64f6841bba9f5ea023292ed64300d659322547805a8acd33df819333fef947"
       }
     },
     {
       "name": "osc",
       "title": "Oscillator",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc [A-D]",
       "capture": {
@@ -181,18 +181,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "c95fe5fbbfe34f8e9c3b615f00288229",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "5f178e57dad6ab9d06103e19d5809f5ea823ec94b17c75dc0ff8fda46f7fd9f4",
-        "frame_sha256": "da49ffdb72b40855b045aff1741696bd73097a1568ae4121047efb113c943361"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "31fe8016b7d74df3b4d107582e1ba78a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "ad16219a9860a7828974b6d2ad301db00ff06d41f88f7e1bf6eed6fd716eb5b0",
+        "frame_sha256": "a998bf021b297cec5e593cffd1c8f3e10f4520e20bb6bd3bfd625b45f8dce0fc"
       }
     },
     {
       "name": "sub",
       "title": "Sub",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscd",
       "skin_tabs": "Osc D",
       "page_top": 0,
@@ -204,18 +204,18 @@
         "dirty_ui": false,
         "view": "oscd",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "0067f60999384ac1a1d366deb11c058d",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "3ed577c4f331fbf3970aabc88b6cb9dad3b3fe98f9870da3925758e0949db165",
-        "photo_sha256": "d8ce5f378dae2eaf1966332cfb7aa84e9a300372ee8c5ad395a03e81d5aba7d1",
-        "frame_sha256": "979e247aa215b69ceaa65b4e53b084eb5c591e247c62fc0d1b5ec37caa372d37"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "409977d8661f406287f6e2ea9acf06e8",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "4a583956da6b9c0b3a006ea937cd5344d63e9e048f66c6db76b3bc2293db3696",
+        "photo_sha256": "ec054022f34da1fda92cadd0e0004f06174d7d657d7ffc4b27f73fc11dc88143",
+        "frame_sha256": "d75e1fd5c5a0ed7788e131315d4edc412284da175ca3adef79feba6f0f850be4"
       }
     },
     {
       "name": "noise",
       "title": "Noise",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscnoise",
       "skin_tabs": "Noise",
       "capture": {
@@ -225,19 +225,19 @@
         "dirty_ui": false,
         "view": "oscnoise",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "8b2f3d7de1964748b4e9e87859f24811",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "f6d7782115016147abf1c706ee76204e1183b1a089fbe62f0a6b1632438c4629",
-        "photo_sha256": "576ff3d1f8344f7b08c46a6e0d4a78b27688aac12efd75b9a792eccf662a7c21",
-        "frame_sha256": "72460816ed83b4d82eff6a674cf39d1f25f7c4f4517adc5760273140496938b6"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "9e36624504ab4362ad8cb0699afd296a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "e0ed0bbc2063fe37c94813522bf391ff2e84a40e3c018a12e30a1c9c268e75ad",
+        "photo_sha256": "4b336c37abea3a07b56d708b99d19e666a958cbaa42aabe707dde2d33d78e4f8",
+        "frame_sha256": "63e85d42f1cd7555de4b22af6771ce76f1becde7a65b2ed7e1e2db4c8001476f"
       },
       "confirm_photo": true
     },
     {
       "name": "noise_sample",
       "title": "Noise sample",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscnoise",
       "skin_tabs": "Noise",
       "page_top": 0,
@@ -249,18 +249,18 @@
         "dirty_ui": false,
         "view": "oscnoise",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "ecd10e94afac4e298e9bc46018447f7e",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "f6d7782115016147abf1c706ee76204e1183b1a089fbe62f0a6b1632438c4629",
-        "photo_sha256": "b58f9bede1ab6f3ee553270d166a9c0965489082502f78af0a7a9381d49b8d29",
-        "frame_sha256": "152bb122a26b3599baa74237a9ad8735dc5e73990fba1f346c69272dda84d712"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "20dc5b0bdcfb4f5daeb8d22709f28005",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "e0ed0bbc2063fe37c94813522bf391ff2e84a40e3c018a12e30a1c9c268e75ad",
+        "photo_sha256": "a49ce38198204af13a9fe31d8bbafd7ca8cad8540f2037a78c05167029312f1c",
+        "frame_sha256": "40b67d5e313748a4e100e47857227f850a234b8fc9baa3797a9201db0b5baf77"
       }
     },
     {
       "name": "env",
       "title": "Env",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "env1",
       "skin_tabs": "Env *",
       "capture": {
@@ -270,18 +270,18 @@
         "dirty_ui": false,
         "view": "env1",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "e66da66e1e9b450bb48ddafb3dc8ad56",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "d1ed4c8f227ec0e4b874b555b9353bcb9b304a3c028bdf608de7efef9f348dc1",
-        "photo_sha256": "85853c3fe5bbb39509b8f04af824f9b9512a695a293c72ed32f72d2530a02a87",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "7d29a55e949b4dcc8f65e32fd3cb9843",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6a4590dc1cd0d6ecc1eefcd6b9d1831e1eea3ce0eddf95fdedab22c089cc29a4",
+        "photo_sha256": "412fb88d7cfcde227ba3d3aa08d94c284499233f2794712fc62e9caf34497ac6",
         "frame_sha256": "cab8dfb4da545923144372332441cf25306ca2488d4d1bf5dd137fc9de13d8a2"
       }
     },
     {
       "name": "lfo",
       "title": "LFO",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "lfo1",
       "skin_tabs": "LFO *",
       "status_is": {
@@ -294,11 +294,11 @@
         "dirty_ui": false,
         "view": "lfo1",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "e50a6857a7fe46a3b449d76e2b818485",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "37ad99bd2955d03b8a08fff6ff7d002e8bd89c69d9f0e2ffdd7bed1334f1b738",
-        "photo_sha256": "f7b28b463c683129a1097f2d06e326720e4cdf3bfa2201ea44889c2dd610342c",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "958cfd9b8f7c4bb9a50ad5eb15c7683f",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "f93b2370c996a9fbab609cde467a291748b9cf25fa37f836db15446f8b69fa55",
+        "photo_sha256": "d11da4639e794e3055e50f483396f248e73866df258b4bcc8f392a458c3f07df",
         "frame_sha256": "96b60c59f29bac44edb8cad381a8e194d5f3b1235313d30791bc6a4f43ac2eba",
         "status_is": {
           "lfo_edit": "no"
@@ -308,7 +308,7 @@
     {
       "name": "rnd",
       "title": "RND",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "rnd1",
       "skin_tabs": "RND *",
       "capture": {
@@ -318,18 +318,18 @@
         "dirty_ui": false,
         "view": "rnd1",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "33ce4db27d5142f18d95445f2b175d15",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "e08dede0a006d90dde614cb708f79ff8b99d8c99870a8888c9e3f772c6d4c287",
-        "photo_sha256": "ad6eeeb1644d4d3b770b19f9c498a105e98a574923a8afe31387194ec4ffab58",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "77c8da96e92a421da81f05c541c74e4d",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "7ff448af15834dfdab5b3baf5df0d3260f3b96c1f23845c48005b6467421b51c",
+        "photo_sha256": "f2eb86d9d1403b0a6773bccff738d4de834e7690cc6ace127f671970539328d1",
         "frame_sha256": "a9ca19e012293daf8ad904178ccd4c107c9977696d5e1522b8ef94efe1024881"
       }
     },
     {
       "name": "fx",
       "title": "FX",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "fx",
       "skin_tabs": "FX",
       "page_top": 0,
@@ -341,18 +341,18 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "2c1b44937eed4bfe99c96c22d3198263",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "2201eb4189ba1b4c0b0e0121ea20a8268ec7cdbf311ebc2324a28f81df447b0e",
-        "frame_sha256": "2584f5ce334d20a039b29f738c9484c5c58a72ceba1a378947faf494075e0235"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "a5a436681b6c4e2997652d1d45d0add1",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "da91f2d1d00d7fc94c9de56038a474c896262de0249f15b67bc28c1eaa4fe318",
+        "frame_sha256": "c568d83b63ec361e1f576c9c8d4638befd7c86deb9ef24e13141b16b6bbd2e01"
       }
     },
     {
       "name": "mixer",
       "title": "Mixer",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "show_reference": true,
       "capture_view": "mixer",
       "skin_tabs": "Mix",
@@ -363,18 +363,18 @@
         "dirty_ui": false,
         "view": "mixer",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "2bafa6b3cb604d92bb0752f0ece2cc11",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "8ce03ac4e9a18c07b9bc443105ef7f7ec9973e5a6cfbea326d344624652c4a23",
-        "photo_sha256": "bfcd0fbab6e95b4244e8cdad168f6278e712e5996bcbffa9ff9bca55313ca14b",
-        "frame_sha256": "ae006883cc2ca2751fdf2a915b7b85e11b0c587464d3c176210e14c752995be8"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "eeef2d0273344ee2ada5f1f988a7bbc6",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "9be9fb3efb8f94e2a104da930dc57c1463e97c45ee9fd19d9836d3a5756b2479",
+        "photo_sha256": "394fd307d7f5a68b96baf65bc6ef048145af187d2250eef2ee007babf0ba0f15",
+        "frame_sha256": "cfa3cfcaec88d34f1313aa43c7357a87c23128532212effca52a1925420f38f1"
       }
     },
     {
       "name": "filter",
       "title": "Filter",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "show_reference": true,
       "capture_view": "filter1",
       "skin_tabs": "Filter *",
@@ -385,18 +385,18 @@
         "dirty_ui": false,
         "view": "filter1",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "fdc92fd8fb9a4880905b729874f2433a",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "849759c63e9bee5d75e814798e42f2987b95b5f5bb143f2fb8afaeff97b6b547",
-        "photo_sha256": "fdcf42e8b3a6f7cf4dacdd0719151243617f16c2bc26b8e30d59024357a6a501",
-        "frame_sha256": "d636cf0dd30a03d3cd662d792a6ff50f3a52a1109d3061446ffe9c2ac182e21b"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "74752f9043ba4168b8ad053c9e67d574",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5ec6f82bf4fd19880da0d78be9ea8579eb4db2c2eb9178158457d62b87a03836",
+        "photo_sha256": "5e5b0094b6a1ff8ee00514126e26e098ca2fcd813876b665fb62dc4df4897896",
+        "frame_sha256": "cde11fcdb7241ef28ce571a44890c137b905616e8e592c434eed1b774de7af7f"
       }
     },
     {
       "name": "filter_formant",
       "title": "Filter Formant",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filter1",
       "skin_tabs": "Filter *",
       "page_top": 0,
@@ -408,18 +408,18 @@
         "dirty_ui": false,
         "view": "filter1",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "11af4d5f0819491a86730e9454eaf675",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "849759c63e9bee5d75e814798e42f2987b95b5f5bb143f2fb8afaeff97b6b547",
-        "photo_sha256": "3e5549a9caeda898c09db396d1317863797c900260e02e69b4dd1692d7bc2a46",
-        "frame_sha256": "c2b6e72b73b728ff27b34a8122b0c6bd201f7384000bba9fb924d361406c20e8"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "013ebf74d47648c083d9ba4400a82411",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5ec6f82bf4fd19880da0d78be9ea8579eb4db2c2eb9178158457d62b87a03836",
+        "photo_sha256": "4f5de22ecb60476ca73da5d837715ac49c7888eab47e9c4c86aedd6198adee45",
+        "frame_sha256": "a6781f46e189c05fa1f9b0d3409cabc2541fac9ebe73735b4d7d821ca1d406b6"
       }
     },
     {
       "name": "filter_comb",
       "title": "Filter Comb",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filter1",
       "skin_tabs": "Filter *",
       "page_top": 0,
@@ -431,18 +431,18 @@
         "dirty_ui": false,
         "view": "filter1",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "09e02d1e54fe4a2c882e3b11d8f9b4cc",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "849759c63e9bee5d75e814798e42f2987b95b5f5bb143f2fb8afaeff97b6b547",
-        "photo_sha256": "1a290ebdc76d48208b72a69e4b4bae191ed2bc2783f3c7e7bd7197900a7348f5",
-        "frame_sha256": "17727c2a64941d4016e11db0e3ccd7231cb056f5fceeb04e8e0388443c0e66d6"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "3be68c0b1b534f14a703c8e9143e3bc7",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5ec6f82bf4fd19880da0d78be9ea8579eb4db2c2eb9178158457d62b87a03836",
+        "photo_sha256": "998f7e16fc5add4e66478f6b0f975a95d75133c21a4f303cfb54b52181e14c67",
+        "frame_sha256": "60dac3cf2d9be7e9c5b1cf5bcc60c797af580d89554096cdd0eb7786921cfd83"
       }
     },
     {
       "name": "filter_pz_svf",
       "title": "Filter PZ SVF",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filter1",
       "skin_tabs": "Filter *",
       "page_top": 0,
@@ -454,18 +454,18 @@
         "dirty_ui": false,
         "view": "filter1",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "44ed47bc5da34ccdb72bdfb0b47fe3c7",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "849759c63e9bee5d75e814798e42f2987b95b5f5bb143f2fb8afaeff97b6b547",
-        "photo_sha256": "5adf3e42046b42efd6ae591c572fdc53cd6bbad6cec7050170057b67024b93c4",
-        "frame_sha256": "a44c5186fe3ec1b038f787667281947ceb6041b95b0796c93a8127efe7533ee9"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "fce0244da6ec4f2285cc7c8f4df62f79",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5ec6f82bf4fd19880da0d78be9ea8579eb4db2c2eb9178158457d62b87a03836",
+        "photo_sha256": "f979cfe7189d85f59ad01900f563d3d0b1d5ef09898920cb0fbeadfa39adc931",
+        "frame_sha256": "f032c7bfd0741d5ecd9eed8b9c6ff543f8527bd317ff58b9d804f0dd4d91ab40"
       }
     },
     {
       "name": "filter_pz_editor",
       "title": "Filter PZ curve editor",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filter1",
       "skin_tabs": "Filter *",
       "page_top": 25,
@@ -477,18 +477,18 @@
         "dirty_ui": false,
         "view": "filter1",
         "page_top": 25,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "8849b4b34a23471eb5bb8ed9ec541e13",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "849759c63e9bee5d75e814798e42f2987b95b5f5bb143f2fb8afaeff97b6b547",
-        "photo_sha256": "5a335fdc9a36ff63efbb3effd457c81516ddb9faa09ed4f5883669d4052111a8",
-        "frame_sha256": "ebc4b81a3e2e0c03b29ca3beb5428748c2b382b7171e81abfac031001af2d9fb"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "6388c61ce2e841c89c65f7db3d09db99",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5ec6f82bf4fd19880da0d78be9ea8579eb4db2c2eb9178158457d62b87a03836",
+        "photo_sha256": "99bb43887d5019404c05fbbde26cc278f3aa589c0d6385f25ade81575a38bfbd",
+        "frame_sha256": "8ecc25e39f1171bb21872df3fb82ebda18e2a4564e03e783ca4990526de77e17"
       }
     },
     {
       "name": "filter_dual",
       "title": "Filter F1+F2 view",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filter1",
       "skin_tabs": "Filter *",
       "page_top": 0,
@@ -500,18 +500,18 @@
         "dirty_ui": false,
         "view": "filter1",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "47a1d9f4bbb54eb198cc1ea180130f2b",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "849759c63e9bee5d75e814798e42f2987b95b5f5bb143f2fb8afaeff97b6b547",
-        "photo_sha256": "a1f2497bd41dcc2a67e7e3d263da6e1dba8e8f74275b443e8d9e50074bd7c3b3",
-        "frame_sha256": "d6b499c90dcaaaec5a222fa1f482bd50a414295b053f211eb986eae041303d53"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "a124b93608b94327afd14ef97c5f3ff4",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5ec6f82bf4fd19880da0d78be9ea8579eb4db2c2eb9178158457d62b87a03836",
+        "photo_sha256": "c2a14fbd1b957ba2169f0e2666f96ac2f4cc8f9ed83bec66ea11999fbae065cd",
+        "frame_sha256": "f7b39de7048783873066df55fbb2ce62b98db902309e5ae681c70a0420ba12c0"
       }
     },
     {
       "name": "filter_off",
       "title": "Filter 2 off",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filter2",
       "skin_tabs": "Filter *",
       "page_top": 0,
@@ -523,18 +523,18 @@
         "dirty_ui": false,
         "view": "filter2",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "95e9e43787744b62a914a19cef089869",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "849759c63e9bee5d75e814798e42f2987b95b5f5bb143f2fb8afaeff97b6b547",
-        "photo_sha256": "7f44fe2b45cc6eff1f88242709dd8b0f51084a17d8189612111304384bfea31c",
-        "frame_sha256": "0b65629fc8d9c029569df34f054088a9750a6731604eb85dc5b67842121662e6"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "fcc1ffa59e8b4341812fa800bf18fedb",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "5ec6f82bf4fd19880da0d78be9ea8579eb4db2c2eb9178158457d62b87a03836",
+        "photo_sha256": "5b88850b6492b674ce078fb5a8725391ee458d6127755701a21335ff9bde187d",
+        "frame_sha256": "add6d8b64e3983942353425471a3936eb6908c49aa8b7cd97ae9b9144c334d74"
       }
     },
     {
       "name": "mod",
       "title": "Mod",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "show_reference": true,
       "capture_view": "mod",
       "skin_tabs": "Mod",
@@ -545,12 +545,12 @@
         "dirty_ui": false,
         "view": "mod",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "92d0da92cc324d97bcb2ec381e4b5964",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "49289b013af92d9b270bfd280c6f673934904c0c3c4576a68e17948ff548bb66",
-        "photo_sha256": "b4a0a0332765932d4d64f852f088bacb739834c4cec18f1982e5da325114594f",
-        "frame_sha256": "82d17008628569931735970cd80c907e7c6f683c655b5a1ee333147cd267d317"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "975d6b606eac47aaa9f364d23a3fcd82",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "1faa00a224218bc8a48718e1d820b7d8f6da203a723405499a698c59c2a94edd",
+        "photo_sha256": "8a437ed9c901ac8cdd19c804ba066970ab6c36147d23d547328fe776950566ab",
+        "frame_sha256": "cad3f3874207b6380d357af65d172ccb2c3a205226fb93757667ae6f23be5c3e"
       },
       "confirm_photo": true
     },
@@ -562,7 +562,7 @@
       "page_top": 20,
       "confirm_photo": true,
       "host_draws_screen": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -570,12 +570,12 @@
         "dirty_ui": false,
         "view": "mod",
         "page_top": 20,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "2fbb0304a7154953b71e98d50db0af53",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "49289b013af92d9b270bfd280c6f673934904c0c3c4576a68e17948ff548bb66",
-        "photo_sha256": "b5dbbea09b9ee6e6ad593723feb40e8003a388122bab75e39fc081b2c08b2ad8",
-        "frame_sha256": "2b9cf8d043a739b41be9744d124ca3155b7ac6dd63bc533ffd30da9e523ff0f1"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "fbf766dea69a46e4a179b2ef1b6cf8cd",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "1faa00a224218bc8a48718e1d820b7d8f6da203a723405499a698c59c2a94edd",
+        "photo_sha256": "4e2b4daecabdca3cceccd751b9f4b142aa585462ea3a55ee254f391068642d34",
+        "frame_sha256": "973b755dee1425a30be7cd6f8f0552736b6a1cf23ee82a7b7229b944475d61a5"
       }
     },
     {
@@ -586,7 +586,7 @@
       "page_top": 0,
       "confirm_photo": true,
       "host_draws_screen": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -594,18 +594,18 @@
         "dirty_ui": false,
         "view": "mod",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "233f7355c15a40ee9d1d41a35062e77a",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "49289b013af92d9b270bfd280c6f673934904c0c3c4576a68e17948ff548bb66",
-        "photo_sha256": "15c1204dce1ff61d0d79df407d926a5aa5a06bb3aaf251d7b97ad27f9cf0ec5f",
-        "frame_sha256": "173c8210d3f675d33ce62a0e0b518be61a922da5ca998da8ec04bde4b31dfec5"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "c05ae634dfdc44ba9e2797975c02ce57",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "1faa00a224218bc8a48718e1d820b7d8f6da203a723405499a698c59c2a94edd",
+        "photo_sha256": "01d5a56119b3ab436f1a7449c77e0d526f3d04506862df22e4d608134d7a3a0d",
+        "frame_sha256": "970c4a53737a0187e2932ac2111b70cb517fd61609c7c17298b355d78ec1e25f"
       }
     },
     {
       "name": "master",
       "title": "Master",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "show_reference": true,
       "capture_view": "master",
       "skin_tabs": "Master",
@@ -616,18 +616,18 @@
         "dirty_ui": false,
         "view": "master",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "6906710b6cfd48d198cfdb5f4aaf67c1",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "c2dbe1641fc39afc22772700fdd14c2fd4e8458ffcc1ea4e678ad1184b62cbf2",
-        "photo_sha256": "da4a46d04ae078b528724fb7624115bbee992aa29bcdd4d530c13d6652e117f4",
-        "frame_sha256": "49e7d7965a8ee0d83c025f660ecdecd973ad0cf0281a834bff2c88a13c32012a"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "9ee7743f673d4d139edb954d83ca5fac",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "4f9a0026d9d1d02efc9203844bf40d52736f94d3168a66728605c4a0f3ca4e34",
+        "photo_sha256": "8a1a9832b220879c0d143e36a527e1b7e98569f0491d76ca922344aa10dd34b9",
+        "frame_sha256": "02162b9b3b39fc5d5a2046e3692d84137475eb76fdd7f9cfa48c50347de22387"
       }
     },
     {
       "name": "voice",
       "title": "Voice",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "voice",
       "skin_tabs": "Voice",
       "capture": {
@@ -637,18 +637,18 @@
         "dirty_ui": false,
         "view": "voice",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "41ebe8f7c4ea4382b08ce667a9f01a3a",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "6c0d20616df3cf76cd46b47aff3de014cb11c854c753870929f6a6ba286ab429",
-        "photo_sha256": "7d170e302f6bb083d7ef96c8499729d43eb6183e9b2d8f232073f0408ff28e2c",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "ecfd85925dda48ed8e20cef47fa505ff",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "c0a18daec09bb451450918c1f760b8cc8adb2852eaee1007dd4ad907d521df6b",
+        "photo_sha256": "aa100dd9cbffd57edb4da982acecb23fd3748e607772692045d54b0714d72f3a",
         "frame_sha256": "a9262f3c47b60b862a72188eb5113bf92a1d1e4728676cd44693856269bee372"
       }
     },
     {
       "name": "osc_setup",
       "title": "Oscillator Setup",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "show_reference": true,
       "capture_view": "osca",
       "skin_tabs": "Osc [A-D]",
@@ -661,18 +661,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 23,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "5b16119e00794ff2a4d82aa03740447c",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "f5d4d2150c976babfa2495afb998df68074d91a1ad18086e60e1da070bd669ea",
-        "frame_sha256": "7352c2f40d198aa3869310349f03a0c0aeb73be2e25c3efd0aa42fb4ed7146c9"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "d061ca94cac04e55924a3a7b8ae60401",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "77eed3b9bac896d2aa6ef3705d4a92eb45e3b6dbd063a1a7904b93e0ab5622d2",
+        "frame_sha256": "adf76c9eccca2021b72f8bfb631eef8a07658de0fef5a5be71e1db42e563cdef"
       }
     },
     {
       "name": "note",
       "title": "Note curve",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filternote",
       "skin_tabs": "Note",
       "capture": {
@@ -682,18 +682,18 @@
         "dirty_ui": false,
         "view": "filternote",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "1e37bb5eec3042c4922b245dd49d1a08",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "e5eed697ae4be4260cd0df70254fa88a6efa214f772359ce6a4b24c42b16af8e",
-        "photo_sha256": "885958d5b12b8c88284c231261de081c886efcd88e5c69fb47b5efe347152548",
-        "frame_sha256": "4251ed94a0448ec17e13f1bb8e8b2d93f2c47a592c71abdae111ec7182b4e576"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "846eb3b208c24198a871a40552465a7f",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "17f08ce0a6ecc63f72b746b71a5983c4774664681572704312d04580e1c9ba66",
+        "photo_sha256": "f175deb9e02c1865ea5774326cd5599f40244c15fee22bd9b250ba72e79ec95a",
+        "frame_sha256": "1c016cd1a3bec959b5b9cec4abfdcc422f32b15ac9cab5f963412200dfbf5629"
       }
     },
     {
       "name": "velo",
       "title": "Velocity curve",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "filtervelo",
       "skin_tabs": "Velo",
       "capture": {
@@ -703,18 +703,18 @@
         "dirty_ui": false,
         "view": "filtervelo",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "ea11d257f4634b37aa31d2958e6330a5",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "f3d5f64aef22fc6b66b1e6b66b5c64aad6697c389f5aa47fc147e5c380983210",
-        "photo_sha256": "4bc374b65a8438be0d5ab1c7a0e6e870ef3ca5d56175a0568d9d1fc457c5ebf8",
-        "frame_sha256": "d2ce5d5472e32f06b79e542841f5e7d705db32ec0a5b03f50b07fd52b9f38d53"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "ffaff61bf9974dc6a5c864e4ede7e3b5",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "3fdf06c97d2ed367e4052163d1814affb4653588e4920b8d3cc5b652771e74d2",
+        "photo_sha256": "5cf14314eda92a1eb44f5e275346f3af3dc8e340b758044e59ba3fb2f94c015a",
+        "frame_sha256": "7e788f5a4791adc5f6728bfaf85ee13992c4d0b083cad9aa15611a9a0011a250"
       }
     },
     {
       "name": "tuning",
       "title": "Tuning and MPE",
-      "status": "MPC XL hardware capture · AArch64 1e68cec30940",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "tuning",
       "skin_tabs": "Tuning",
       "capture": {
@@ -724,18 +724,18 @@
         "dirty_ui": false,
         "view": "tuning",
         "page_top": 0,
-        "source": "1e68cec30940ca02896fe11c4727e6760d439efb",
-        "receipt": "e651c44f76fc4f47a05359b88fbee226",
-        "package_sha256": "6656be1b1be09d1187cee38b4b0c15bcfa17afdda81c69b41e3b52908a88035f",
-        "ui_sha256": "f4d2df8b66c579daca4c85eb5eb5e262c0b93d46a5020f085c019158abb0cfc8",
-        "photo_sha256": "e47e8625c8ea4902591bcd6388e48b8ceda64fe74b691ce59d1568cf18d47072",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "24d03ff548c34858a1e7a20993e09799",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "63100c7a5d0f4166f537f0602f173f32b0cd3c4039e2eb72b337d48f8ac3a008",
+        "photo_sha256": "7c14e78e52c90ade1131f9e488308f0e337cbefff7a233595f01f323e3a4b870",
         "frame_sha256": "7049f88370c67b2124034f810fc3f478c0db7e26c01f15c68fc644263ebe9c07"
       }
     },
     {
       "name": "fx_splitter_lmh",
       "title": "FX Splitter L/M/H",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "fx",
       "skin_tabs": "FX",
       "page_top": 0,
@@ -747,18 +747,18 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "e82864f102324eb6987ca86cc17a6fc2",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "549b724e17be381f6f63711984bef507dede2c1d59ed036733fd1586ee237c72",
-        "frame_sha256": "15e7c6548e06bf770de0186f9f41cf26538ee01c24a4c263512208b66cee3852"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "c25c8c577d2f48d98d3f46f972af5bcc",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "3ffc6c88a699648975cb8fd0cf47e3d04cd26532c3548716b1c579b9c0e89d34",
+        "frame_sha256": "9227aa2893241481bf2bf553a2a4159ae0aaf4d81ab208ba91903a445ff66131"
       }
     },
     {
       "name": "fx_rack",
       "title": "FX rack",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "fx",
       "skin_tabs": "FX",
       "page_top": 0,
@@ -770,12 +770,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "c28ba4f4030d4d3a805ec4e0ae2e338f",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "014e966412641b9995285312a5947983e917e5a9ebb756fc9f5352d36aaf42e4",
-        "frame_sha256": "ee3ac9c37daf64df7aa30f0108cac881d5c1fd801e409c119b15a1866e0509ac"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "eed79ef38d36412faff6dbbc8d37228a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "1ebd33c54669172d1a9d13f58329f4b668d643c4189fcaf5d18a639d25823c80",
+        "frame_sha256": "84df28bc657f674eed3696d10b097ed566f1e7835a1fe52c85b7a64a22def490"
       }
     },
     {
@@ -785,7 +785,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -793,12 +793,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "b03334d10d1b49a8a22ce07e0868caee",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "0ffb53c46d82c9535418fe2f4937fa1c1fde7d973b38e360413c1c581e50cc17",
-        "frame_sha256": "cf2105fea1880ee693579f46fc28fe5d7221a65c843319f49cfb54edb7e22e5a"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "626b0df21aa5467fae8dfaeaa5c8479c",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "30a0019e87cd34450a056c2f2d3c07ec177c143de564e5799be892a159586da6",
+        "frame_sha256": "78b049ed31a62f1e0a9a9155bd30bb8294d5e7ff10e99c8c6dea28d54d39359d"
       }
     },
     {
@@ -808,7 +808,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -816,12 +816,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "bc8633358e184465aecd6f92ace2fbcd",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "82f067f04d51108326066be52cf2b164bc4574bb994a7b84603c92d8e706611f",
-        "frame_sha256": "3bdeb5d9e91753be81baa6033f98f657a83fbfc2a9f6580e5e2f679c911b9852"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "074cbd206f0848b4aaaed70f63e8bc0c",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "99720d04c4c4d714486813e2d287fbeaa85198467c7d3a4e54a8c2bf374e2397",
+        "frame_sha256": "2c669d6eec8d93d55bad3c00652fb1c895166fe95a6b3b0d9cba969a576e09e1"
       }
     },
     {
@@ -831,7 +831,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -839,12 +839,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "db389a4a35b14afc8e40e5418ca823ad",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "11d066ca3d07fb214303d1c780e2939d97266139507d0e095c9b5860ad648df3",
-        "frame_sha256": "ecc910aaed60091883d18b6aeb78c3489a912c5168a9da3e7808e93efa0ac20f"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "7165a3b170cc4051aab80a147a77de33",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "266f9493b7c82ece7360d6f67aef087d255eab7305026b65f4f76bc0ae788bc5",
+        "frame_sha256": "bf4472e84765c7fb01f5b443cf80681e20989e7857adc7049bda4af6f291acc6"
       }
     },
     {
@@ -854,7 +854,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -862,12 +862,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "069e3b430c4348e2ab413dfa6f0931dd",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "17bd048b8cad80d7034f327be38c0a7e749b5a3ea5750350b49d8a8392b36a6b",
-        "frame_sha256": "74f80030337f5f4fd4e367ced940b99c84b30e91bc0d22723c6cdea72ddf86c6"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "68141de70eed4abf83d5b77a20cb3c14",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "841f062dd215621dc75d5863cad0785ec110127fb5f0901c93c7c2171829097b",
+        "frame_sha256": "1814c4819b1129f18b4169d3669d5fc4bc91b2391cf2dda5b160cc15e9a22587"
       }
     },
     {
@@ -877,7 +877,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -885,12 +885,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "c1e7de704c0547f585893a745db4ae84",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "d928b70312ac95cfa82c3fad4b486c54b16a061db49c66c51572931a44936728",
-        "frame_sha256": "27a14c566cb04b584b5aded439787e18fbcbef9a46b182cf5245d41e5732ac1f"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "dd2665e86e7440fe9b11464c0925c036",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "408c7060a4bb429f3271dcf942e261f816c4f82276b8ac6a14becaf097bc7b41",
+        "frame_sha256": "f2da380396757bb6ee7eb35619d58d0060752c10ee05e0517c98a9841ec17c6c"
       }
     },
     {
@@ -900,7 +900,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -908,12 +908,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "e6dda9a7711f4f4f81f8cdbaaa311c95",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "eae6c3286d5862eef5fa21a5abc759b3e2aed938381de84da02831ef12b91763",
-        "frame_sha256": "68a1a7d8613d517885a817ed22a2fd9fb975b333c5d04ea312c060c7e36373a2"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "9e18607fb0bc409d89dcb731a1f428c9",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "66fa61e22ba2eaf2a9239c624c9d66d4762e11a0b6a711b113000784fdf870be",
+        "frame_sha256": "bd34a307b49c0a8c4f4134abf614615aff4d8554f03a49c2e883ad581422a1fd"
       }
     },
     {
@@ -923,7 +923,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -931,12 +931,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "021536c96abf4dba999bf58f62c72462",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "0f4516418c4f2f962bbc2ecbb7582e571574d9a4f92c910c83f571c1d4d9aa63",
-        "frame_sha256": "8b4478393a67f66a097208eece55476d5951ac6ead42382946a32c17ca189660"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "1a611b0ccc7845efbdcaa1d7685fd994",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "64a29ec31dba442f7bc509d74accd9d68d7f7c9a460b1f5e693a3723ec438da9",
+        "frame_sha256": "cea4ede01cd1610c55ad404d7ad69f55945f5041e30aabb0cb5063de88597cf9"
       }
     },
     {
@@ -946,7 +946,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -954,12 +954,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "3a9ce52a7fe44513b403176862cae657",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "2e918d6086bbb4fff75dbc3de0e1be7523c6bcd76f80c02452e11b496882e7d5",
-        "frame_sha256": "acb296719640396893eb70347ab100976d743082012df65f14841eb6bdaa945f"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "588bae89b2404442bae2132796f74075",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "959e1d6cdaebf11545b8207aa93234f5c5145b94e36ffdc4596a89d78c51b5c3",
+        "frame_sha256": "36d819b9c750abf39f9c390e702f87f9a0b9b0eaa0db4722846e7f8103dd1222"
       }
     },
     {
@@ -969,7 +969,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -977,12 +977,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "ad37a07db1f746a5a48c38780b3edd21",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "1919e1a7593f6d956d1bc24a0ff60e18824af3fcd1dbe15a67a3485a3990fdfe",
-        "frame_sha256": "bc7b61b9708ac4ea4cd19404cb7ac0ce9ea8389088f46de2c97d7788ce181004"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "a6680f3359644a86a7615d550d89042c",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "bb0d560a1056cd63b30d5dcdc1503320de6cc720dee0c0b33cab23da4e89a2e5",
+        "frame_sha256": "21cde985e4894299cb209ace4a4cbf2b82c289ce8b26a8f86ba21a4685484a00"
       }
     },
     {
@@ -992,7 +992,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1000,12 +1000,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "d506f08b2ddc4979b067deadd471724d",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "b11fd0df36eb2400cca9371f3173b87774f5adc21849cde5cdc04e4c9c409a6f",
-        "frame_sha256": "bc8a524a137d086e98ee90bac4de7568d0bf88ad2c56d4475523591c216d69f4"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "fa79d04444674dbf82e145507fd518e5",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "bdd0530642961b804eada3010b512527f3a56e9b8b13761e8b22dff8de28f55a",
+        "frame_sha256": "ad88d128f9be8c32bca4b02cd46292cb714c394db23a1ffbcf8f9e84aaf0b651"
       }
     },
     {
@@ -1015,7 +1015,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1023,12 +1023,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "e84c50c0066141c18588a5dd21bcbdbe",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "247708e8c99198a006035f5d9d6142f438c4f1354885c6d9bfc59ffb60e25f43",
-        "frame_sha256": "ea1dd62432d2da058da41039a240ab8d597415610f9c517408440dd6efa9b6db"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "102280219c32414cb8d472d69aeb71ed",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "b2f8ce830579ed6fe936860812bd562c8a13df61dd6cee928617fd08716950e4",
+        "frame_sha256": "f6d6b5a7d9a2662d37606eb8176b925e3099c9aaabcf2c4e1fbba5a0c4dcdf00"
       }
     },
     {
@@ -1038,7 +1038,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1046,12 +1046,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "bb7e4009d83f4b469d09c8cc6faa99fb",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "8f95b40f068e7b66bcf25c58a58112896fceffcbb7ead6bb6ca1748fc1a96c2f",
-        "frame_sha256": "303bf38e6d73742a87790a1a37dfdcc57ce996b3052a7c551bf4f90b24d6321f"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "49309a1aadcd47d1b0d12e687fc63b37",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "65420deb66e1c80f8fa688075cd25ea9df701a7d7b4e81ace1f6d64761134a43",
+        "frame_sha256": "40d7172ebaed8a36187ab4adc40e35d0d67d169e55f357ce55141a766eedf370"
       }
     },
     {
@@ -1061,7 +1061,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1069,12 +1069,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "5ba17b1c69d44d2aa61edd288c211563",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "33d0d9e5633e0a06f39ad7d536bdfd83975e0bad48ad8725ae6f9eea212f4f96",
-        "frame_sha256": "edcc653128961f2ce04b3cb4c7aa53ba4209a82a3825521552453f5b15758fbf"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "7b302482491e414d9bb43d6de687b127",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "5c596cf8dbe8ec95249762018a21af67c436e87e0c16096ed29e56ee3462ec8c",
+        "frame_sha256": "52900a35bb37a28b761c480410733485a69842018a598a8451448bff4b016c49"
       }
     },
     {
@@ -1084,7 +1084,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1092,12 +1092,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "9cb8a564c00341d4b3965f7b049180f0",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "e58cc3506f9c0c05dde4f3adf49f2b4f6ba971f5d8672e58815b41a7c4a8b18e",
-        "frame_sha256": "5d635cf80c6c6727210ded87b2a243a7819ef367c7fe41a700d2917e01ef3859"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "bdd0444b539d4ea88db20b174b0201a8",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "b64185022c542ac5b349107496c270db9e6f333d3d745bf97d58875ee19b662e",
+        "frame_sha256": "9bf8cd5e93ad7d798fd52effae007993dc1be4d4d483acfe8076e08c29251a9f"
       }
     },
     {
@@ -1107,7 +1107,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1115,12 +1115,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "2ec06af32a0d417eb6dfacf421b89be5",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "ce1a1fd250d0e43b6188ddd3db68dd9a173e528d72ed14b76c133c047ac46572",
-        "frame_sha256": "422f32d702f859d1b04cebe08608eafa70785c5c7a8a6f3243284039e82785b4"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "d7e002b09ca541ad891814b1bb95e0ae",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "9d04cd7d62785ded9d11c78f8d3d6752e886863b8944d54b3e5eb7af2b8e35b0",
+        "frame_sha256": "4e07fe8467da28e80324f338651509ac11a1844424362569bf2ec9f7f48f28e8"
       }
     },
     {
@@ -1130,7 +1130,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1138,12 +1138,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "81a0cdde9ddc40909dea7c511b8b6d1e",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "6b8bedf8c87d8870d4687b10379168b650b644071b782c81c2bbee0731bad229",
-        "frame_sha256": "4abac9e33bc88174b84e156d4ebf9923cb17a657eeba7fff21aea0062337bea2"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "5c958174e3ab4beea432339b6c48d0f7",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "77c1a55349d3a26206daf3beaff62ff612f03095dceef7f14da4c842ccf6e6ca",
+        "frame_sha256": "bf9df989ad4ff612f8d4fc7e8c45ae70e564f180592c1725e1c9d3d7482ae3f3"
       }
     },
     {
@@ -1153,7 +1153,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1161,12 +1161,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "5566c636685f45678cfee1d7f97a0252",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "d9ea4e33d16476998a16fa4fae3d5f0b2b1dbcfc0e1ba4f9f3e03f7cb0f372a1",
-        "frame_sha256": "bbd42522d209b1c9cb9fb842d4b836d9a6c9c0bc4667a0d83f224812c8e76180"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "05d96908ed4a4ca0bc489679bb502700",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "48e54359c7d1f1bbbdeb1b50f96e0edfafc8773bc9f668dc1c99b529112bfaad",
+        "frame_sha256": "7cce07388ee69260bf73a463d931d8d0786310dc3f21a6ce278c42694f20c6aa"
       }
     },
     {
@@ -1176,7 +1176,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1184,12 +1184,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "e8607489b9df419dafddf67cb094a9c8",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "3289dd37e5d2f77633d9641137b990d8034a7e970536e92c8faa0bd00b2e17f6",
-        "frame_sha256": "af36ce1874e2e27a45a2ec55712ec20f613a1537fdcc7f93702dc7d5b3e93e01"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "18506cbb8a234069847bbc7a0130a917",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "a0fe48b6613b38ea2ba8247ace14a84df5d8024cf05938f1c2797437f8090280",
+        "frame_sha256": "14c76787eed6d92bbbbd39f1f95bee75f4179f8e1f4bd57446ad76c9eb04832f"
       }
     },
     {
@@ -1199,7 +1199,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1207,12 +1207,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "81f13b15e6cf44e89078711123618413",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "9b4e00031cc0210a79b1fa8c8f7e95142f2150da41386b1f094a282111631a34",
-        "frame_sha256": "da32c36f5350dd96da97ffa673f4fcd1bdd0677e193b5d935f76bce2d52e60b9"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "ac47c0548c7b4c7088261ffbc157c70a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "5036f62c0f1b46440b1d29464b69a2e4e66b765bb966ad62177707f83d1cb4f3",
+        "frame_sha256": "a3826644efa962c11bf2702dba37c8ca905ef93ca139191edc590a63ecddd336"
       }
     },
     {
@@ -1222,7 +1222,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1230,12 +1230,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "92a136c470284e17bcf9b994be745da8",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "52efc8be7ffb1e2b47ad461c65685d62e8f1517b7c4d98f6a76546a283418744",
-        "frame_sha256": "9362417b978f7b2a0fc8845b56ec0380575146302cf8382902846fddb01f8de6"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "b89e24ef15d343cc89d1c1a5176524b9",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "7a132b24f955d2b6f681054109aee8cbdf9a10afd161ed5e9c5dd7cbdb328485",
+        "frame_sha256": "d3585506509eed57bf10f3c2ed6ef76949458ddf574a89cd8a89871e53bab40b"
       }
     },
     {
@@ -1245,7 +1245,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1253,12 +1253,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "99ac6390208b4c78a211af4de9cfea1a",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "18d8012a6734a914114a1fd595a09c8bcb4be2c1e3b8cb9dc0fb9e6bf49acfe3",
-        "frame_sha256": "0424ba5aedecc1fc2bf7741b0abb6b8551d429926130704ddbdbb3b8ab11c5dc"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "48483a9bcfcc4e65b24ebce2c2cc6f81",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "f964681ada4cc71ed65605f6d4c91c5daeb5a0a3b68a3517d2e9052633bb7c9e",
+        "frame_sha256": "2d3f7c06c31eecaaa154a088bc403858470cad6dcfb3e689f8c4ade8aab3f26d"
       }
     },
     {
@@ -1268,7 +1268,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1276,12 +1276,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "0e83bf86ef184792b9d17e83d900ef7f",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "40e93132d014905d1d44400efda278b0379fee5d684758ab5ba6a49348d5f5b1",
-        "frame_sha256": "3d0bf9c696e2fe6a1b3fc9931bbab9a7ba75e2994eb49d0d4c4102e7509f9e37"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "f7f3289c98c549c0995ad029c7f2244c",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "3e5f4eed22ef94467ba8795f43ba2baeb293b6a4c5020d8461be89e88c7f5fa9",
+        "frame_sha256": "fcfb7daa4ee6825d1bac41cc32fd2046ea9bd0f4150e9e8ab18533d2db7bd1b2"
       }
     },
     {
@@ -1291,7 +1291,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1299,12 +1299,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "53f9d7dd71684cb1a0e1efa3c9403fda",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "6b043fe6b0a834bb2e2b119c31a2b71a854a26dc740013d9dde146f4892118ab",
-        "frame_sha256": "73da51d8814c0d57767588821a8977907fdba532e2eb9ae75113ab32199ae0d4"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "72fe5701f29d41fba46ad9437def1ed8",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "db399ee43a864953aa76cccd7251a4a8b1a329f4065a27f6ef65c3e443e21c70",
+        "frame_sha256": "132de74d8dd186d1a42a70e58fd94bb6bbd59039ecb86b9976c89b472df6aa0d"
       }
     },
     {
@@ -1314,7 +1314,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1322,12 +1322,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "f0207d5c3e89442caf598e9db44c0ea8",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "7794da5f6c870bb8d2a9cd319e797233cd6fc1073c91e55c204b8997f0188a81",
-        "frame_sha256": "0f37ed2ea0b8b663decb4d233a538f5cafd87ec417ec9259edc9a82c5f3cbc3e"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "2f9bbb52ed624e408665dead38c3b53a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "fc988e8cd4eecaa4bfc4d064fcafee9f844929fa29bf4c65234c8fc1b32118d6",
+        "frame_sha256": "b36627a2d89fb451e763ada8024dd2734479b2704006ff3510b2774af434c2f3"
       }
     },
     {
@@ -1337,7 +1337,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1345,12 +1345,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "3d58718eb36e45f291fc2300def8ca6b",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "e132001cad4644aab57e4043e5f890ecc452d8848f70bf6d2eeb50115bc33e23",
-        "frame_sha256": "95f7ebe692adb6d4e6bdff6e1292ec0630e92aa711479f01610f3380a4704929"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "bfc8e50bd76b4e48bfaf2fe95d0a8851",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "e9cbc9d4bda23909a99465fdfc4fed5fefbcc6229c63fb9f0778e9094247e8f4",
+        "frame_sha256": "e4ef216325cbe951516bb666c573d27d5d3c73916c3c98d9404c388640a9444a"
       }
     },
     {
@@ -1360,7 +1360,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1368,12 +1368,12 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "b2fb106011f64e61bb49c18ea5ae0a26",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "8ffcda765c859c7ad17f3364666e95c16be9332c3edfdac4ec56e435a1ba4427",
-        "frame_sha256": "b7fd1fc44f9dccea833083ced8a8da40520235d1d20de812722ed497497e000e"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "966ff15a84764c4f8f9f9a5a5085d31e",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "2f6443ee01f97d1a5b492a44a0dc434545497f00c5092196b3691cc746bb41d1",
+        "frame_sha256": "5034160ce076d6ba52691014c69fa342f6c3f77dc115f8ac99d4769a28b9f926"
       }
     },
     {
@@ -1383,7 +1383,7 @@
       "skin_tabs": "FX",
       "page_top": 0,
       "confirm_photo": true,
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture": {
         "version": 1,
         "device": "xl",
@@ -1391,18 +1391,18 @@
         "dirty_ui": false,
         "view": "fx",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "768aa0fe5b1f4863b9d2495a13763b06",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "9852f4c0237193667ca083b5c556fc20d53d99d657cae81937ae774039c34434",
-        "photo_sha256": "370121fa8777ab0c3daad48a7d1e2cd4f807e432a4a9c9756b654419fab06560",
-        "frame_sha256": "87be4017e01e95622d5f852019416a7febfd910888120f22ec07b36100dfb3bb"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "699b7ecef96b4d6fafa90b0328fa8f20",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "6167fafdf21d8dc335e7621fcfd8168699992f3e3b33bf7d3bd95fe87ce05511",
+        "photo_sha256": "c753369096bb22cd3162782047469aed665e116e0bd4d24f1050da39d63ebcf5",
+        "frame_sha256": "cfd5b3b0609ec0b39af9799aaefa035b8e2c2dbe606617bc18f5479d0187a7d4"
       }
     },
     {
       "name": "osc_map",
       "title": "Wavetable Frame Map",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc [A-D]",
       "page_top": 16,
@@ -1413,18 +1413,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 16,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "e9ec57496c124b49bb5937eb852fc816",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "310c797f3cfa348390db4505d8056f4c3ea413c950f66c344f86d0067bff8e73",
-        "frame_sha256": "3ac42597790021a9a0146e869fb500013a744dfe0565b60bed43cbf93820a06c"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "54bc226f451a4062b7181c2167af85dc",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "db4a122419afd2f32e9a3f03a07d9c545d684b2c3e47d225d1a9db32be9778c6",
+        "frame_sha256": "2393859afca5ad3c88f5ae1c1aab819c4dafc8a632caefbd5467f67b7947040f"
       }
     },
     {
       "name": "osc_multi_env",
       "title": "Multisample Envelope",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc *",
       "page_top": 12,
@@ -1436,18 +1436,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 12,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "340bda2f8ea443df943b5eece7806f64",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "56407a4a4d1b833d62b8c357c1d3cb1c8dd0f07a03210bbbc37076920da00dee",
-        "frame_sha256": "117e7dc5ccdefff6ec3bcd9cb0ee916f295b6c488026b6dca501dc0ea3fffe7b"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "43524a9430a14911b321950389cb947a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "d1dd5cf857b1a9e0fbf6a88599a8e1d3da1e66dd332bba30a76fca42f06ddbf3",
+        "frame_sha256": "b13bf232747f15d7794fec0d179c7d426c87a7e236859cb359ae659349c1edbf"
       }
     },
     {
       "name": "osc_sample_region",
       "title": "Sample Region",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscb",
       "prepare": {
         "type": "Sample",
@@ -1463,18 +1463,18 @@
         "dirty_ui": false,
         "view": "oscb",
         "page_top": 18,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "aeb8a8c4022a49859beb3f37e36cc5b8",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "1efcdbf6df2df5305c5de2603dd3eb7e82adc65cc2f29570e7233a9c463ff106",
-        "frame_sha256": "653cfeecf7d1a75981febcc0110999cc461f059840d6d3fedc428328480d153b"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "7b46ee1b86924627b7af8ce5d0dbdffb",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "ba4f9759152f43b8317e42c4f1f9b12a68fdeddb8310984be3288db8e5c3c57b",
+        "frame_sha256": "9cc2257b2a22e066a207e069678c8c1e00fdbb0ed48e3364c0d95e3a0883167d"
       }
     },
     {
       "name": "osc_sample_slice",
       "title": "Sample Slices and Scan",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscb",
       "prepare": {
         "type": "Sample",
@@ -1490,18 +1490,18 @@
         "dirty_ui": false,
         "view": "oscb",
         "page_top": 19,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "6eeab0e6891341f59c2f265ef851830a",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "b79f50f7aaf6bdd15799b4ef43763365e72b130ad45755443525c1d5b4ede8b8",
-        "frame_sha256": "53e70d9107c924e2e72062b96d0cf57cf84f535a90d93286d54594a35c6e1d9b"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "81fe2ccfad7249e38d841abe040621fa",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "5add7ec9864d354b68c8c4a458794daefbfc8b56bc792c5f440ac77a17d7d123",
+        "frame_sha256": "3e2ab39ee10cb6f6095102c7fec09aed7c5915725ffa7159846214a625a90c3d"
       }
     },
     {
       "name": "osc_grain_engine",
       "title": "Grain Engine",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscb",
       "prepare": {
         "type": "Granular",
@@ -1517,18 +1517,18 @@
         "dirty_ui": false,
         "view": "oscb",
         "page_top": 20,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "5754f3ca156a4e97b93a6bb92eceb0e9",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "794e762bf9c1c1feaf4a25205a574cf0a6bb5277ef3815c7a1604a5dc902d054",
-        "frame_sha256": "26daa5cc6087785bcedefcdeca731c06cd66236dc2d8cb7460869d7257980273"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "a1e2662f8a1347d6ba5f96c6095aba48",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "784067d8801a16519ec24ce94dfa901d74578eb29476d1590489cbfc88cd9ed3",
+        "frame_sha256": "16d6822d88b769a054e8961d8423b120b2e31b486078bf08de1ebf20dea79a53"
       }
     },
     {
       "name": "osc_grain_window",
       "title": "Grain Window",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscb",
       "prepare": {
         "type": "Granular",
@@ -1544,18 +1544,18 @@
         "dirty_ui": false,
         "view": "oscb",
         "page_top": 11,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "bbf89dfc56c34368a56361593287140b",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "46740d9704504273242250b0e934d7107e75ce55ae4ee71d6574666cc13200b2",
-        "frame_sha256": "378f58e37703b944af632cab405dd656d67d0f38352955b18a555fbc9cedeffb"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "9cc9086cda1640ff989f472766662d4d",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "b22445f4ae0507b6371b6f7eefe7077b1bf59b4e0b8fa0bc754c9015fa474ecf",
+        "frame_sha256": "6bd96b26276e8ca74eaddc086a3f9b3bd6907d5b0504c7a904988ffd929fe7a7"
       }
     },
     {
       "name": "osc_spec_filter",
       "title": "Spectral Filter",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc *",
       "page_top": 21,
@@ -1567,18 +1567,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 21,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "626d88e7cd3d4e238726bb497742281f",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "7fa9b951d2f9ce4494d93871ec5ef74cce6779debc65845cc507a7f2b62cf149",
-        "frame_sha256": "2a9f79d887451f34a30a6f8e642af09f00a7c3c2023cfd924d4adc33b54f1d84"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "9f8cadc7fa9041b88aeb5155f5b6c50e",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "8f6e6cfcc380a23e8e9ded2aba80d1d5361f23ef3641a1bb920cd6a0a75fe7ae",
+        "frame_sha256": "9ad610cc0b4fddce38085311128c31f9289de850d56a0701d3ca9f42ead95f14"
       }
     },
     {
       "name": "osc_spec_scan",
       "title": "Spectral Scan",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc *",
       "page_top": 22,
@@ -1590,18 +1590,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 22,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "2d755bb0b77b421fa90f0158b39dd727",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "15680f6950d61c8ae98f615f8052f748dfac44b8a6d971a0db126b44cda6ce6a",
-        "frame_sha256": "86fa6fabad9e38144a8e4c4166662984d0dbcc2a5d1007dad3f4d69be0f6b57c"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "8f57fecda5a24e4ea9d4b6d1541a259f",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "866ee8b9941bc3bf43c3774d4eb81a92ec41645bace0bac0769c5963f31aee34",
+        "frame_sha256": "247806e60de8cb822921257e113edfb72e688f8773186594278268662d34e2bf"
       }
     },
     {
       "name": "osc_multi_root",
       "title": "Multisample root",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc *",
       "page_top": 0,
@@ -1613,18 +1613,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "25e77a819fd84d10a20e9d7df485e6a4",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "5d1907dab552a2d4698f42929cb273c24016e158258c9b810ad6af282cf96313",
-        "frame_sha256": "0c26da9a7c9a7201bd10d38abb657657f300811151db94277fc1a83914aa8a29"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "43baaa7190cd49efa510cc1d78d86fa2",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "76b640d485c55edede51706d9240d2ef07be05c86140f187b4262e2b8d3bb5c7",
+        "frame_sha256": "1c99f60c7df6e48089e813af0c905f9c57512cecc82583e3b3e87c704d066f9d"
       }
     },
     {
       "name": "osc_sample_root",
       "title": "Sample root",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscb",
       "prepare": {
         "type": "Sample",
@@ -1640,18 +1640,18 @@
         "dirty_ui": false,
         "view": "oscb",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "7c0334b533494d8293296cea0e77d59b",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "5525f4998e6c6e7c33dde18af18cd18e4f12d15f29ee65ebccb0303ddd3854ef",
-        "frame_sha256": "f54b10b3d88e8e0cac2776d90db06f608c4f5fa3bb7ea2e9a8b1d0b192c26644"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "86c194eefceb4b969023d4d5461e51f1",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "7c94590a51edc4b06aec5bb5473943ab346825f19c4acf458dc601f71703540c",
+        "frame_sha256": "01f5e4ad5969b1167154400422c021ce543a8791252dd787de7244d2be9c8ee4"
       }
     },
     {
       "name": "osc_grain_root",
       "title": "Granular root",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "oscb",
       "prepare": {
         "type": "Granular",
@@ -1667,18 +1667,18 @@
         "dirty_ui": false,
         "view": "oscb",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "8e348c8e7fdd493090bbe0d1d2bc27ae",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "97e500d88b898da1f21aec275b9f719fa01020034e00e3dd5431d755dca8cdad",
-        "frame_sha256": "0fa00209ba197bf64ac9702eb5cb07eaab439e0e68e09437d6df5cd8362e69c3"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "1d86da1c781348168ab414b9ad9bae0b",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "1ca0a5b713b6ec180d76153ab629d48fdf24597d86f74ddbba427db0bf49033b",
+        "frame_sha256": "991ebe468c80eaeb768f510cfe7313bce57d29a3726737427f107f2f442a0836"
       }
     },
     {
       "name": "osc_spectral_root",
       "title": "Spectral root",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc *",
       "page_top": 0,
@@ -1690,18 +1690,18 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "b3f6740affed4aac9b4eacfaccdf1f40",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "191dd3b648163db24b3a64e368df813d1f39cd17af3438fb5db304893c74582b",
-        "photo_sha256": "8b4a0725ee68b12bbf5dc2585c6afb50c0f6345cc0c22fca71e5d40e8ab85919",
-        "frame_sha256": "4dfe4d2937e507e9513b5b78e0e1a7f99416928429a59461607a18c5c63f1df9"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "529eb9e0f1fa4af782e4ff3235178484",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "a312c59f3de57c2ae15c7ace871fcbf8a139c34b9579ff692bf292a035c37944",
+        "photo_sha256": "039077983845a263c0050f98a52c99a45c0c4ccb300c476106cd2161a3aef857",
+        "frame_sha256": "fa47947f5f122d1d6405757e26889c5bec4ec3cf3de6b746ae73ed5211cadc9f"
       }
     },
     {
       "name": "lfo_shape_editor",
       "title": "LFO shape editor",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "lfo1",
       "skin_tabs": "LFO *",
       "status_is": {
@@ -1715,12 +1715,12 @@
         "dirty_ui": false,
         "view": "lfo1",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "ce813729f32f43ce9fb49abd5d274855",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "37ad99bd2955d03b8a08fff6ff7d002e8bd89c69d9f0e2ffdd7bed1334f1b738",
-        "photo_sha256": "30430383abf8949825a467354d8e59df04dfb04e698e1f1a2f49c98c517d7b1c",
-        "frame_sha256": "ec7143450ff9e034a3cf035ef507778305fe063461489cee93790bfb7013f8cf",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "8b713543c07b42d782154c108238f91f",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "f93b2370c996a9fbab609cde467a291748b9cf25fa37f836db15446f8b69fa55",
+        "photo_sha256": "ba2e55a79cf8152267d113047d87bb5cba18eb4ca18ab5cfee314e34d697b68b",
+        "frame_sha256": "7bfeac04295c1b727400766b8767817bd808553f3dbe1240db64955dcd0c4089",
         "status_is": {
           "lfo_edit": "yes",
           "lfo_mod": "no"
@@ -1730,7 +1730,7 @@
     {
       "name": "lfo_point_modulation",
       "title": "LFO shape editor, point modulation",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "lfo1",
       "skin_tabs": "LFO *",
       "capture": {
@@ -1740,12 +1740,12 @@
         "dirty_ui": false,
         "view": "lfo1",
         "page_top": 0,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "ebe66888be0b4211a97ea32db9d9451b",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "37ad99bd2955d03b8a08fff6ff7d002e8bd89c69d9f0e2ffdd7bed1334f1b738",
-        "photo_sha256": "a2de7b5a4ef50f312d8f0a45eae1f898cc588bfb8ba819473c5c38f4ec8f429d",
-        "frame_sha256": "657877d603846436814d875a47da1e3518835bf3f36323162c93367baa968316",
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "f41d42d7397f4e07b44fa0cbd7be2631",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "f93b2370c996a9fbab609cde467a291748b9cf25fa37f836db15446f8b69fa55",
+        "photo_sha256": "1c70aa15ca834d3947f24c3121012d2e74ca8242d027673eb3729e8c8f1c6ff1",
+        "frame_sha256": "7ac41ae6ab70a80f38d227f515be2a7aba90f8cee9a190bce2c26053fccc6721",
         "status_is": {
           "lfo_edit": "yes",
           "lfo_mod": "yes"
@@ -1759,7 +1759,7 @@
     {
       "name": "mod_targets",
       "title": "Modulation targets",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "mod",
       "skin_tabs": "Mod",
       "page_top": 22,
@@ -1771,18 +1771,18 @@
         "dirty_ui": false,
         "view": "mod",
         "page_top": 22,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "881916675db144e78ebdfd8f010ab9bc",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "49289b013af92d9b270bfd280c6f673934904c0c3c4576a68e17948ff548bb66",
-        "photo_sha256": "247a88defcc0785857357e0148d8be8d24cd4c091d98693cf264b7e9da8e970d",
-        "frame_sha256": "9f24dba142327b6649968e1c6dc3f47ca3ece24ab4b13d9ae628f083d81c60bb"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "6d3ccab3dfbd4ae2b638ae63e9ba885d",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "1faa00a224218bc8a48718e1d820b7d8f6da203a723405499a698c59c2a94edd",
+        "photo_sha256": "70f6cf4f610aa92f5903ff58b6b50d9b106f359f6a5daadd840bfecee2dfbae0",
+        "frame_sha256": "1b8051315d3c65c7158869d67416dca27c0b990553b869ed5d64769ce72650db"
       }
     },
     {
       "name": "control_modulations",
       "title": "Control Modulations",
-      "status": "MPC XL hardware capture · AArch64 c90cf4d5733a",
+      "status": "MPC XL hardware capture · AArch64 7534194fae96",
       "capture_view": "osca",
       "skin_tabs": "Osc A",
       "page_top": 14,
@@ -1794,12 +1794,12 @@
         "dirty_ui": false,
         "view": "osca",
         "page_top": 14,
-        "source": "c90cf4d5733adb36749b909baa809f2156f2350c",
-        "receipt": "dbef8af0ece640238a65bce9e8cdf2a9",
-        "package_sha256": "bbdb411305ed7464839e43c13efa0c05a4fca27c454e3eecb8dee3dab2b229a9",
-        "ui_sha256": "63d255c88f883e5286bacffc8a5b922362fbc19a14978b86ebad119ade160d81",
-        "photo_sha256": "a48b24f13f63ff3015603a69866c5ac990688a4eb05483e9130b9e4903e619d6",
-        "frame_sha256": "1a461ef4c1bdb4141bd93a598a0e34ae90b265fa36c5a762e3133c57f4db147c"
+        "source": "7534194fae9622a8a8fe0afcf63248b084880b45",
+        "receipt": "7a0568c05baa4a5f80f18f8961bbad0a",
+        "package_sha256": "93f5be68450b1cd5e5013208c7f5ea953cbe8a43bab78d8dd7b4fb5cb2fb3493",
+        "ui_sha256": "b9c9dc05bdc23b2a5fa7752ef36b56fde61e8c10d9c1c0d0606280389109aad8",
+        "photo_sha256": "9e76afbef54d7ccbb1443f861e6b0f304a42a7b27e2a9691bd06932d12e12e53",
+        "frame_sha256": "1bcb29878a706628764a3195f38d8c1aa46142f7f4ae33c823590a3905688d92"
       }
     }
   ]

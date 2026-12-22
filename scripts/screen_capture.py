@@ -77,15 +77,8 @@ def host_drawer(dev, status, row):
             and status.get("view") == "none" and dev.on_host_choice_popup())
 
 
-def baked_oscillator(status):
-    """The settled OSC waveform lives in the host buffer while its plane is off."""
-    buffers = status.get("rest_buffers", "")
-    return (status.get("view") in ("osca", "oscb", "oscc", "oscd", "oscnoise")
-            and status.get("rest_phase") == "resting" and buffers.isdecimal() and int(buffers) > 0)
-
-
 def complete_frame(row, note, before, after):
-    if note.startswith("overlay composed") or (baked_oscillator(before) and baked_oscillator(after)):
+    if note.startswith("overlay composed"):
         return True
     # Native detail pages may have a successfully read, completely transparent plane.
     return (row.get("host_draws_screen") is True

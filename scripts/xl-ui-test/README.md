@@ -36,7 +36,7 @@ send_helper arm64/drmgrab drmgrab
 send_helper pgrab-arm64 pgrab
 ```
 
-For Key 61 use `k61` instead of `xl` and the matching filenames above. Only `--capture-overlay` requires the plane grabber. On a resting oscillator the host frame already contains the graph. When the same resting view is confirmed before and after the grab, the runner records `baked_oscillator` and saves the host frame as the composite without a separate alpha image. If the default framebuffer is empty, the runner tries the other card (0 or 1). Use `--drm-card N` to pin one.
+For Key 61 use `k61` instead of `xl` and the matching filenames above. Only `--capture-overlay` requires the plane grabber. If the default framebuffer is empty, the runner tries the other card (0 or 1). Use `--drm-card N` to pin one.
 
 ## Run and report
 

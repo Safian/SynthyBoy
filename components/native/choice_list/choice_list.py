@@ -234,6 +234,7 @@ def build_trigger_definition():
         "ignoreMousePresses": False,
         "disableCoarseDataWheel": True,
         "componentsData": [
+            _component("Focus", "Focus", focus_ring_data(), "0 0 1 1", when="WhenFocussed", bounds_type="Proportional"),
             _component("list open", "Button", _tap_button_data(handle="ListOpen", count=2), "0 0 1 1", show="Hide", bounds_type="Proportional"),
         ],
     }

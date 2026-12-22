@@ -96,6 +96,14 @@ The 539-definition split-skin probe rendered Play on both models and LFO 1 on Ke
 
 - On MPC XL the LFO timing selector uses `kLfoBase + 21`. Hz, BPM, Dotted, Triplet and Key each highlighted their own label and matched the engine in [m-791](../measurements/README.md#m-791).
 
+## Choice list cache, opener storm guard and dropdown focus rings
+
+`ChoiceListCache` (`shell-mpc/choice_list_cache.h`) maintains a canonical LRU cache of built choice-list item tables shared across screens and slots (`OscRouting`, `WarpType`, `FilterStyle`, `ModSource`, `ModDest`, `EngineParam`).
+
+A unified opener storm guard (`tryRequestScreenList()` and the active-slot guard in `openNativeChoice()`) prevents repeated Data Dial turns on focused dropdowns from spamming list requests.
+
+Generated `selector.skin_list_cells` dropdowns (`components/native/selector/selector.py`) and `nativeListTrigger` (`components/native/choice_list/choice_list.py`) enable `WhenFocussed` `Focus` rings by default.
+
 ## Shared modulation route captions
 
 Removing a route invalidates pending row gestures before the remaining routes shift up. The shared editor republishes row captions, counts and add controls together. Removing the last oscillator route leaves **BACK** and **ADD SOURCE** available.

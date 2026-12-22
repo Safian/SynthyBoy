@@ -385,8 +385,34 @@ public:
         drawNativeMarkerCovers (sb, side_ == SideTuning ? "tuning" : "master");
     }
 
-    /** Nothing is drawn by the page itself: every control, the output meters, the voice meter and the glide curve (a film strip `Image` on the slope parameter, components/native/glide_curve) are skin elements. */
-    void draw (gpu::SceneBuilder&) const {}
+    /** On Key 61, draw the yellow Q-Link focus frame around the active block (wide devices map all banks at once). */
+    void draw (gpu::SceneBuilder& sb) const
+    {
+        if (pageTop_ != 0 || ui::QGroup::wideDevice())
+            return;
+        ui::Rect frame;
+        constexpr int blockGroups[kBlocks] { 0, 1, 2, 4, 5, 6, 7 };
+        for (int b = 0; b < kBlocks; ++b)
+            if (blockVisible (b) && blockGroups[b] == activeGroup_)
+            {
+                frame = blockRect (b);
+                break;
+            }
+        if (frame.empty())
+            for (int i = 0; i < 4; ++i)
+                if (const int r = liveRow (activeGroup_, i); r >= 0)
+                {
+                    const ui::Rect c = cellRect (kRows[r].id);
+                    if (! c.empty())
+                        frame = frame.empty() ? c : ui::Rect::unite (frame, c);
+                }
+        if (! frame.empty())
+        {
+            ui::Pen pen (sb, true);
+            ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
+            pen.qFocus (frame);
+        }
+    }
 
     // ---- access
     int side() const noexcept { return side_; }
