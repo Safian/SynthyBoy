@@ -1,6 +1,6 @@
 # Contributing to SynthyBoy
 
-Search [GitHub Issues](https://github.com/Safian/SynthyBoyVST/issues) before filing a bug or feature request. Include the MPC model, MPC OS and SynthyBoy version, steps to reproduce and, for sound issues, a small test project or `.sbpreset`.
+Search [GitHub Issues](https://github.com/Safian/SynthyBoy/issues) before filing a bug or feature request. Include the MPC model, MPC OS and SynthyBoy version, steps to reproduce and, for sound issues, a small test project or `.sbpreset`.
 
 ## License
 

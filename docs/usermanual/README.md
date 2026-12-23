@@ -50,7 +50,7 @@
 
 ## 12 · Customization
 
-[Customize SynthyBoy](skin-creation.md) · [MPC Skin Studio](https://github.com/Safian/MPCSkinStudio) · [Editor guide](https://github.com/Safian/MPCSkinStudio/blob/main/util/skine_editor/docs/usermanual/README.md)
+[Customize SynthyBoy](skin-creation.md) · [MPC Skin Studio](https://github.com/Safian/MPCSkinStudio) · [Editor guide](https://github.com/Safian/MPCSkinStudio/blob/main/docs/studio/usermanual/README.md)
 
 ## 13 · Hardware & Performance
 

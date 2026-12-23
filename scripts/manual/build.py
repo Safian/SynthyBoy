@@ -16,7 +16,7 @@ from lxml import html
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 ROOT = REPO / 'docs/usermanual'
-REMOTE = 'https://github.com/Safian/SynthyBoyVST/blob/develop/'
+REMOTE = 'https://github.com/Safian/SynthyBoy/blob/main/'
 NAME = 'SynthyBoy-Manual'
 
 

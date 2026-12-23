@@ -54,7 +54,7 @@ Build or stage the selected skin with `scripts/build-mpc.sh --arch arm64`
 `--skin-archive mpc-package/skins/Neon.zip`, or use `--skins skin`
 to build the editable reference directly.
 Add `--skin-only --xpl-presets off` to validate skin packaging without compiling.
-The archive uses the current runtime palette. The [Studio installation gate](https://github.com/Safian/MPCSkinStudio/blob/main/util/skine_editor/docs/delivery.md#deployment) requires the installed palette contract.
+The archive uses the current runtime palette. The [Studio installation gate](https://github.com/Safian/MPCSkinStudio/blob/main/docs/studio/delivery.md#deployment) requires the installed palette contract.
 
 ## State fields (struct Look)
 | Group | Fields |

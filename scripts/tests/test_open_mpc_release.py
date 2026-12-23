@@ -94,7 +94,7 @@ class TestOpenMpcRelease(unittest.TestCase):
         self.out_dir = self.tmp / "dist"
         self.out_dir.mkdir()
 
-        self.repo = "Safian/SynthyBoyVST"
+        self.repo = "Safian/SynthyBoy"
         self.license = "AGPL-3.0-or-later"
 
         # Create mock skin directory: Safian - VST - SynthyBoy

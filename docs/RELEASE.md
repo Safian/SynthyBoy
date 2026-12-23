@@ -41,11 +41,11 @@ Set `stage` to the extracted plugin folder, `open_mpc_tools` to the Open MPC too
 
 ```sh
 python3 "$open_mpc_tools/release.py" --so "$stage/VST/$binary" --skin "$stage" \
-  --entry "$entry" --version "$version" --repo Safian/SynthyBoyVST \
+  --entry "$entry" --version "$version" --repo Safian/SynthyBoy \
   --license AGPL-3.0-or-later --so-path "VST/$binary" -o dist/
 ```
 
-Check each resulting ZIP with `tools/catalog_check.py ARCHIVE --catalog --expect-id synthyboy --expect-repo Safian/SynthyBoyVST`. Both archives and the registry entry use the same catalog ID. The portable manifest encodes the SynthyBoy FourCC as hex. The skin validator checks the portable identity against both manifests before interpreting that value as `SfSB`. Record the SHA-256 of each ZIP. Before publishing, run the installer and uninstaller on each target. Check sound, factory preset loading, page changes, Q-Link input, and saving and reopening a test project. Record the release CPU measurements in the [measurement register](measurements/README.md). Record the checked combinations of plugin version, device and firmware in `tested.json` at the public repository root.
+Check each resulting ZIP with `tools/catalog_check.py ARCHIVE --catalog --expect-id synthyboy --expect-repo Safian/SynthyBoy`. Both archives and the registry entry use the same catalog ID. The portable manifest encodes the SynthyBoy FourCC as hex. The skin validator checks the portable identity against both manifests before interpreting that value as `SfSB`. Record the SHA-256 of each ZIP. Before publishing, run the installer and uninstaller on each target. Check sound, factory preset loading, page changes, Q-Link input, and saving and reopening a test project. Record the release CPU measurements in the [measurement register](measurements/README.md). Record the checked combinations of plugin version, device and firmware in `tested.json` at the public repository root.
 
 ### Catalog warnings
 
@@ -60,7 +60,7 @@ Check the minimum OS reported for each archive. The ARMv7 build linked against G
 From a clean source revision with the MPC SDK configured:
 
 ```sh
-scripts/release-candidate.sh --source-url https://github.com/Safian/SynthyBoyVST
+scripts/release-candidate.sh --source-url https://github.com/Safian/SynthyBoy
 ```
 
 The candidate checks photo freshness once before starting either job. The full suite includes the slow parameter audit. The candidate script runs `scripts/check-merged.sh --full` (including native packaging tests and `shell-mpc/accept.py`) alongside both release builds. It packages both architectures when they pass, without installing, pushing or tagging. Use `--sequential` for a single build slot or `--skip-check` only after a successful full check at that commit. See [release-candidate.sh](../scripts/release-candidate.sh) for output, jobs, screen base and dirty-tree options.

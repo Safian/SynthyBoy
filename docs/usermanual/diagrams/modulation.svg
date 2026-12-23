@@ -6,13 +6,13 @@
 <rect width="640" height="562" rx="16" fill="#101724"/>
 <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#f3f7fb">
 <text x="320" y="42" font-size="25" fill="#ffb56a" font-weight="700">Modulation  /  One moving macro</text>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/lfos.md" aria-label="LFO 1"><rect x="125" y="68" width="390" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/lfos.md" aria-label="LFO 1"><rect x="125" y="68" width="390" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="320.0" y="102" font-size="24" fill="#edf5ff" font-weight="700">LFO 1</text>
 <text x="320.0" y="132" font-size="20" fill="#c0d0e6" font-weight="400">Sine wave</text>
 </a>
 <path d="M320 152V228" stroke="#ffb56a" stroke-width="3" fill="none" marker-end="url(#arrow)" stroke-dasharray="7 6"/>
 <text x="422" y="197" font-size="20" fill="#ffb56a" font-weight="400">+50% UNI</text>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/play-and-macros.md#macros" aria-label="Macro 1"><rect x="125" y="232" width="390" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/play-and-macros.md#macros" aria-label="Macro 1"><rect x="125" y="232" width="390" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="320.0" y="266" font-size="24" fill="#edf5ff" font-weight="700">Macro 1</text>
 <text x="320.0" y="296" font-size="20" fill="#c0d0e6" font-weight="400">Start at 0%</text>
 </a>
@@ -20,11 +20,11 @@
 <path d="M320 348H477V414" stroke="#ffb56a" stroke-width="3" fill="none" marker-end="url(#arrow)" stroke-dasharray="7 6"/>
 <text x="89" y="387" font-size="20" fill="#ffb56a" font-weight="400">+35% UNI</text>
 <text x="550" y="387" font-size="20" fill="#ffb56a" font-weight="400">+15% UNI</text>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/filters.md" aria-label="Filter 1"><rect x="22" y="418" width="282" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/filters.md" aria-label="Filter 1"><rect x="22" y="418" width="282" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="163.0" y="452" font-size="24" fill="#edf5ff" font-weight="700">Filter 1</text>
 <text x="163.0" y="482" font-size="20" fill="#c0d0e6" font-weight="400">Cutoff</text>
 </a>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/oscillators.md" aria-label="Oscillator A"><rect x="336" y="418" width="282" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/oscillators.md" aria-label="Oscillator A"><rect x="336" y="418" width="282" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="477.0" y="452" font-size="24" fill="#edf5ff" font-weight="700">Oscillator A</text>
 <text x="477.0" y="482" font-size="20" fill="#c0d0e6" font-weight="400">Level</text>
 </a>
