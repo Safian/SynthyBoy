@@ -6,50 +6,50 @@
 <rect width="640" height="874" rx="16" fill="#101724"/>
 <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#f3f7fb">
 <text x="320" y="42" font-size="25" fill="#55e4d4" font-weight="700">SynthyBoy  /  Signal flow</text>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/oscillators.md" aria-label="Oscillators A–D"><rect x="22" y="67" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/oscillators.md" aria-label="Oscillators A–D"><rect x="22" y="67" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="162.0" y="101" font-size="24" fill="#edf5ff" font-weight="700">Oscillators A–D</text>
 <text x="162.0" y="131" font-size="20" fill="#c0d0e6" font-weight="400">Six engine types</text>
 </a>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/oscillators.md#noise" aria-label="Noise"><rect x="338" y="67" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/oscillators.md#noise" aria-label="Noise"><rect x="338" y="67" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="478.0" y="101" font-size="24" fill="#edf5ff" font-weight="700">Noise</text>
 <text x="478.0" y="131" font-size="20" fill="#c0d0e6" font-weight="400">Generator or sample</text>
 </a>
 <path d="M161 151V184H235V211" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
 <path d="M479 151V184H404V211" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/mixer.md" aria-label="Mixer  /  Sources"><rect x="130" y="215" width="380" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/mixer.md" aria-label="Mixer  /  Sources"><rect x="130" y="215" width="380" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="320.0" y="249" font-size="24" fill="#edf5ff" font-weight="700">Mixer  /  Sources</text>
 <text x="320.0" y="279" font-size="20" fill="#c0d0e6" font-weight="400">Level · pan · destination</text>
 </a>
 <path d="M162 299V352" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/filters.md" aria-label="Filter 1 / 2"><rect x="22" y="356" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/filters.md" aria-label="Filter 1 / 2"><rect x="22" y="356" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="162.0" y="390" font-size="24" fill="#edf5ff" font-weight="700">Filter 1 / 2</text>
 <text x="162.0" y="420" font-size="20" fill="#c0d0e6" font-weight="400">Parallel or series</text>
 </a>
 <defs><marker id="modarrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8"><path d="M0 0L8 4L0 8Z" fill="#ffb56a"/></marker></defs>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/modulation.md" aria-label="Mod matrix"><rect x="338" y="356" width="280" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/modulation.md" aria-label="Mod matrix"><rect x="338" y="356" width="280" height="84" rx="12" stroke="#ffb56a" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="478.0" y="390" font-size="24" fill="#edf5ff" font-weight="700">Mod matrix</text>
 <text x="478.0" y="420" font-size="20" fill="#c0d0e6" font-weight="400">Env · LFO · macro</text>
 </a>
 <path d="M338 398H306" stroke="#ffb56a" stroke-width="3" fill="none" marker-end="url(#modarrow)" stroke-dasharray="7 6"/>
 <path d="M162 440V500" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/mixer.md" aria-label="Mixer  /  F1, F2"><rect x="22" y="504" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/mixer.md" aria-label="Mixer  /  F1, F2"><rect x="22" y="504" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="162.0" y="538" font-size="24" fill="#edf5ff" font-weight="700">Mixer  /  F1, F2</text>
 <text x="162.0" y="568" font-size="20" fill="#c0d0e6" font-weight="400">Level · destination</text>
 </a>
 <path d="M302 545H334" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
 <text x="461" y="488" font-size="20" fill="#55e4d4" font-weight="400">B1 / B2 sends</text>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/fx.md" aria-label="Bus 1 / 2 FX"><rect x="338" y="504" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/fx.md" aria-label="Bus 1 / 2 FX"><rect x="338" y="504" width="280" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="478.0" y="538" font-size="24" fill="#edf5ff" font-weight="700">Bus 1 / 2 FX</text>
 <text x="478.0" y="568" font-size="20" fill="#c0d0e6" font-weight="400">Return to Main</text>
 </a>
 <path d="M162 588V614H235V643" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
 <path d="M478 588V614H404V643" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/fx.md" aria-label="Main FX"><rect x="130" y="647" width="380" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/fx.md" aria-label="Main FX"><rect x="130" y="647" width="380" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="320.0" y="681" font-size="24" fill="#edf5ff" font-weight="700">Main FX</text>
 <text x="320.0" y="711" font-size="20" fill="#c0d0e6" font-weight="400">Effects · optional splitters</text>
 </a>
 <path d="M320 731V764" stroke="#55e4d4" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
-<a xlink:href="https://github.com/Safian/SynthyBoyVST/blob/develop/docs/usermanual/en/master-and-voice.md" aria-label="Master"><rect x="130" y="768" width="380" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
+<a xlink:href="https://github.com/Safian/SynthyBoy/blob/main/docs/usermanual/en/master-and-voice.md" aria-label="Master"><rect x="130" y="768" width="380" height="84" rx="12" stroke="#55e4d4" stroke-width="1.5" fill="#1b2a3e"/>
 <text x="320.0" y="802" font-size="24" fill="#edf5ff" font-weight="700">Master</text>
 <text x="320.0" y="832" font-size="20" fill="#c0d0e6" font-weight="400">Volume · output</text>
 </a>

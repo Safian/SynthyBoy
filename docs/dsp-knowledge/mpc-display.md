@@ -115,7 +115,7 @@ Both MPC XL and MPC Key 61 retain the settled oscillator waveform on the hardwar
 
 The developer status report can also expose per-instance audio deadline counters and optional section timing; see [developer-only live diagnostics](../PERFORMANCE.md#developer-only-live-diagnostics). The optional native clip import reads on an instance-owned worker and applies its shape only in the matching editor context.
 
-GPU utilisation comes from a dynamically discovered devfreq node using the [Rockchip load format](https://docs.armsom.org/armsom-sige7#gpu-fixed-frequency-settings) (integer percent or percent at frequency); missing or unsupported values are reported as unavailable. The host fixture checks both data formats and missing-node behavior. This is a device-wide counter and is not a SynthyBoy-only measurement.
+GPU utilisation comes from a dynamically discovered devfreq node using the [Rockchip load format](https://docs.armsom.org/armsom-sige7) (integer percent or percent at frequency); missing or unsupported values are reported as unavailable. The host fixture checks both data formats and missing-node behavior. This is a device-wide counter and is not a SynthyBoy-only measurement.
 
 ## Play output modulation
 

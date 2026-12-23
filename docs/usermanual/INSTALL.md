@@ -15,7 +15,7 @@ Both devices were tested on MPC OS 3.10.1.12. Other models in the [release archi
 
 ## Where to copy the package
 
-1. Download the [release archive](https://github.com/Safian/SynthyBoyVST/releases) for your MPC architecture. Use the archive instructions for Open MPC or extract the native archive.
+1. Download the [release archive](https://github.com/Safian/SynthyBoy/releases) for your MPC architecture. Use the archive instructions for Open MPC or extract the native archive.
 2. Place the whole `Safian - VST - SynthyBoy` folder, with its [package contents](../MPC.md#package-layout), inside `VST2 Plugins` at the root of your internal drive, SD card or USB storage. Internal storage can also be mounted as `/internal`.
 3. [Enable external plugins](#enabling-external-plugins-in-mpc-os).
 

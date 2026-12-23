@@ -18,7 +18,7 @@ from mpc_skin_fixture import write_native_skin
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = ROOT / "scripts" / "package-mpc-release.py"
-SOURCE_URL = "https://github.com/Safian/SynthyBoyVST"
+SOURCE_URL = "https://github.com/Safian/SynthyBoy"
 
 
 def fake_elf(bits, machine, flags=0, endian=1):

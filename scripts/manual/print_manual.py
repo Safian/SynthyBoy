@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image, LongTable, PageBreak, Paragraph, SimpleDocTemplate, Table
 
 ROOT = Path(__file__).resolve().parents[2] / 'docs/usermanual'
-PRESETS = 'https://github.com/Safian/SynthyBoyVST/raw/develop/docs/usermanual/cookbook/assets/'
+PRESETS = 'https://github.com/Safian/SynthyBoy/raw/main/docs/usermanual/cookbook/assets/'
 W, H = A4
 MARGIN = 40
 WIDTH = W - 2 * MARGIN - 12
