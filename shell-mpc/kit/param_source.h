@@ -14,6 +14,8 @@
 // The conversions (the same as the table of SynthyBoy, docs/ARCHITECTURE.md 4.1, so that a plugin made with the kit behaves like it):
 //   linear    plain = min + (max - min) * normalised
 //   exp_skew  normalised = pow ((plain - min) / (max - min), skew)   (skew < 1 gives more room to the low end: a time or a frequency)
+//   log       plain = min * (max / min) ^ normalised   (a frequency)
+//   level     plain = max + 40 log10 (normalised) dB, min at 0   (an output level whose gain is the square of the knob)
 //   stepped   a choice or an integer: plain 0 .. max, normalised = plain / max; `choices` names them (numChoices names, the range is 0 .. numChoices - 1)
 #pragma once
 
@@ -26,7 +28,7 @@
 
 namespace mpckit {
 
-enum class Scale : uint8_t { linear, exp_skew, stepped };
+enum class Scale : uint8_t { linear, exp_skew, log, level, stepped };
 enum class Unit : uint8_t { none, dB, Hz, ms, percent, semitone, cents, beats, degrees, voices };
 
 /** What the kit needs to know about one parameter. Plain data, the strings are constants of the plugin (never freed). */
@@ -88,7 +90,7 @@ inline double noNegativeZero (double v, int decimals) noexcept
 }
 
 /** A value as text with its unit for the pages: "35%", "+12 ct", "420 Hz", "1.20 s", "-6.0 dB" (at most 15 characters). Rates under 100 Hz keep their decimals; a value that rounds to zero has no sign;
-    a pan (a percentage from -100 to 100 whose key is "pan" or ends in ".pan") reads C, L 50, R 50. It is the same function as ui_bind.h formatValue of SynthyBoy (the choice NAME of a stepped parameter
+    a pan (a percentage from -100 to 100 whose key is "pan" or ends in ".pan") reads C, L 25, R 50 (50 is the end of the knob). A sustain (env#.sustain) reads the level it holds, the square of its knob: envelope 1 in dB, the others in percent. It is the same function as ui_bind.h formatValue of SynthyBoy (the choice NAME of a stepped parameter
     is the caller's business: the page prints it, hostText () for the host). */
 inline void formatValue (const ParamDesc& pi, float plain, char* out, size_t cap) noexcept
 {
@@ -101,13 +103,20 @@ inline void formatValue (const ParamDesc& pi, float plain, char* out, size_t cap
         const size_t n = std::strlen (pi.key);
         if (std::strcmp (pi.key, "pan") == 0 || (n >= 4 && std::strcmp (pi.key + n - 4, ".pan") == 0))
         {
-            const double a = std::fabs (v);
+            const double a = 0.5 * std::fabs (v);
             if (a < 0.5)
                 std::snprintf (out, cap, "C");
             else
                 std::snprintf (out, cap, v < 0.0 ? "L %.0f" : "R %.0f", a);
             return;
         }
+    }
+    if (std::strncmp (pi.key, "env", 3) == 0 && pi.key[3] != 0 && std::strcmp (pi.key + 4, ".sustain") == 0)
+    {
+        if (pi.key[3] != '1') std::snprintf (out, cap, "%.0f%%", v * v * 0.01);
+        else if (v <= 0.0) std::snprintf (out, cap, "-inf dB");
+        else std::snprintf (out, cap, "%.1f dB", noNegativeZero (40.0 * std::log10 (v * 0.01), 1));
+        return;
     }
     switch (pi.unit)
     {
@@ -176,6 +185,10 @@ public:
         const ParamDesc& p = desc (index);
         if (p.max <= p.min)
             return 0.0f;
+        if (p.scale == Scale::log)
+            return plain <= p.min ? 0.0f : static_cast<float> (std::clamp (std::log (static_cast<double> (plain) / p.min) / std::log (static_cast<double> (p.max) / p.min), 0.0, 1.0));
+        if (p.scale == Scale::level)
+            return plain <= p.min ? 0.0f : static_cast<float> (std::clamp (std::pow (10.0, (static_cast<double> (plain) - p.max) * 0.025), 0.0, 1.0));
         const double prop = std::clamp ((static_cast<double> (plain) - p.min) / (static_cast<double> (p.max) - p.min), 0.0, 1.0);
         if (p.scale == Scale::exp_skew)
             return static_cast<float> (std::pow (prop, static_cast<double> (p.skew)));
@@ -185,6 +198,10 @@ public:
     {
         const ParamDesc& p = desc (index);
         const double n = std::isfinite (normalised) ? std::clamp (static_cast<double> (normalised), 0.0, 1.0) : 0.0;
+        if (p.scale == Scale::log)
+            return static_cast<float> (p.min * std::pow (static_cast<double> (p.max) / p.min, n));
+        if (p.scale == Scale::level)
+            return n > 0.0 ? static_cast<float> (std::max (static_cast<double> (p.min), p.max + 40.0 * std::log10 (n))) : p.min;
         double prop = n;
         if (p.scale == Scale::exp_skew && p.skew > 0.0f)
             prop = std::pow (n, 1.0 / static_cast<double> (p.skew));

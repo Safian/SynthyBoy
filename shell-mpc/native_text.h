@@ -26,17 +26,13 @@ namespace synthyboy_mpc::nativeui::nativetext
 enum Line
 {
     ModTitle, ModCount, ModDetail, ModEmpty1, ModEmpty2,
-    kLegacyLines,   // the lines above sit at nativeui::kNativeText; the ones below at nativeui::kDrawText (appended: the texts the pages of the overlay used to draw)
+    kLegacyLines,   // the lines above sit at nativeui::kNativeText; the ones below at nativeui::kDrawText
     TargetsTitle = kLegacyLines, TargetsCount, TargetsEmpty,                                  // the TARGETS / MODULATIONS pages (mod_rows_page.h): title, count (or the value of the control), the empty hint
-    EdSelected, EdHint, EdGrid, EdTrigger, EdInfo, EdStatus, EdMarkerHint, PointModSummary,   // the LFO shape editor and its point modulation page
-    OscDetailTitle, OscDetailBlock0, OscDetailBlock1, OscDetailBlock2, OscDetailBlock3, OscDetailBlock4, OscDetailBlock5, OscDetailBlock6, OscDetailBlock7,   // the title and the block titles of the oscillator detail pages
+    OscDetailTitle,   // the title of the oscillator detail pages
     OscMissingCompact, OscMissingPage, OscMessage,
-    OscDetailGraph,                                                                                                                                 // a detail page with a graph: "1" at the lower rows
-    // appended (ng/drawenvfx): the target tags of the Env page, the filter page title and block names, the NOTE / VELO used-by list, the FX gallery headline
+    // the target tags of the Env page, the filter page title and block names, the NOTE / VELO used-by list, the FX gallery headline
     EnvTag0, EnvTag1, EnvTag2, EnvTagMore,                                                // the first three targets and "+n"
     FilterTitle, FilterTitleOff,                                                          // the page title of Filter 1 / 2 (on / off: the colour differs)
-    FilterBlock0, FilterBlock1, FilterBlock2,                               // the block names, dim
-    FilterBlockActive0, FilterBlockActive1, FilterBlockActive2,       // the block names of the active Q group
     CurveUsed0, CurveUsed1, CurveUsed2, CurveUsed3,                                       // NOTE / VELO used-by: the destination of a row
     CurveUsedFaint0, CurveUsedFaint1, CurveUsedFaint2, CurveUsedFaint3,                   // the same for a bypassed row
     CurveUsedAmount0, CurveUsedAmount1, CurveUsedAmount2, CurveUsedAmount3,               // the depth of a row
@@ -44,7 +40,7 @@ enum Line
     TargetsRow0, TargetsRowLast = TargetsRow0 + 5,   // shared route captions (Targets / Modulations)
     kLines
 };
-constexpr int kDrawLines = TargetsRow0 - kLegacyLines; // original contiguous draw-text block
+constexpr int kDrawLines = TargetsRow0 - kLegacyLines; // the contiguous draw-text block
 /** The text lines of the Macros tab: the names and target counts of the sixteen cards (the targets page of a macro writes the shared TargetsTitle / TargetsCount / TargetsEmpty lines like every other targets page). */
 enum MacroLine { MacroName0, MacroNameLast = MacroName0 + synthyboy::kNumMacros - 1,
                  MacroTargetText0 = MacroNameLast + 1, MacroTargetTextLast = MacroTargetText0 + synthyboy::kNumMacros - 1, kMacroLines };

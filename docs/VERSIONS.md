@@ -1,14 +1,28 @@
 # SynthyBoy release stages
 
-## 0.5.0 alpha
+## Stages
 
-The current release stage is experimental alpha. To participate, see [Contributing](../CONTRIBUTING.md).
+| Version | Stage | Parameters, presets and projects |
+|---|---|---|
+| 0.5.x–0.8.x | alpha | Everything may change between versions. |
+| 0.9 | public beta | Small corrections are still possible. |
+| 1.0 | release | The parameters are fixed. Later versions keep them. |
 
-### Fixes in 0.5.0
+## 0.5.9 alpha
 
-- Convolve processes the full length of long minimum-phase impulse responses and crossfades between prepared responses.
-- Oscillator cycle copies respect the destination size. Pending wavetable loads retain their data while content changes.
-- The editor tracks touch releases separately for each contact. Device profile detection uses nonblocking reads.
+SynthyBoy is an experimental alpha. To participate, see [Contributing](../CONTRIBUTING.md).
+
+### New in 0.5.9
+
+- **ARP / SEQ**: a new page with an arpeggiator, a pattern editor and a step sequencer. Each step has pitch, velocity, length, offset, chance, random and strum. [Arpeggiator and sequencer](usermanual/en/arp-seq.md)
+- **Factory sounds**: 40 new sounds made for this engine, most of them drum and bass: growls, wobbles, horns, neuro basses. All of them react to pad pressure. [Factory sounds](usermanual/factory-sounds.md)
+- **Engine**: filters, warps, effects and the granular and spectral oscillators follow measured references much more closely. Sounds from 0.5.1 can sound different.
+- **Oscillators**: the granular type has its own WARP page with both warps. Samples have a file tempo.
+- **Effects**: Convolve loads impulse files from the plugin content, an SD card or a USB drive. The Chorus filter works as low pass or high pass.
+- **Modulation**: envelopes have start and end levels, a drawn LFO keeps the offset of a point modulation, a random LFO can run the same for all voices.
+- **Screens**: the Master, Tuning, Voice, FX, Noise and Filter pages are rebuilt with one kind of control for each kind of value. A control without effect stays in its place and is dimmed.
+- **Display**: the curves no longer flicker while a project loads or a page changes.
+- **Hardware**: the cursor goes through every page from top to bottom, and the Q-Links show their group with the frame of the MPC.
 
 ### Known limitation on MPC Key 61
 

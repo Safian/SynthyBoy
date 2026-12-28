@@ -11,6 +11,10 @@
     void publishOverlayContent()
     {
         contentPublishSeq.fetch_add (1, std::memory_order_acq_rel);
+        const auto shown = std::atomic_load (&overlayContent);
+        const auto sameImpulse = [] (const synthyboy::ContentFileRef& a, const synthyboy::ContentFileRef& b) { return a.sha256 == b.sha256 && a.file == b.file; };
+        if (shown == nullptr || shown->state == nullptr || ! std::equal (content.impulses.begin(), content.impulses.end(), shown->state->impulses.begin(), shown->state->impulses.end(), sameImpulse))
+            impulseNamesDue.store (true, std::memory_order_release);
         const synthyboy_mpc::overlay::OscContentSnapshot snapshot { std::make_shared<const synthyboy::StateContent> (content),
                                                                   engine ? engine->preparedOscContent() : nullptr };
         noiseFileLoaded.store (snapshot.prepared && synthyboy::contentSlotUsable (*snapshot.prepared,
@@ -31,12 +35,14 @@
     // Manual OSC loads prepare a new immutable asset set outside the display and audio threads.
     std::mutex contentMutex;
     mutable std::mutex contentReqMutex;
+    static constexpr int kImpulseLane = synthyboy::kNoiseSampleOsc + 1;   // the requests of the impulses, after those of the five sources
     struct ContentRequest
     {
-        int osc = 0, kind = 0;   // 0 wavetable, 1 sample, 2 instrument
+        int osc = 0, kind = 0;   // 0 wavetable, 1 sample, 2 instrument, 3 impulse (osc = kImpulseLane)
         uint64_t serial = 0, generation = 0;
         std::string path;
         synthyboy::ContentFileRef ref;
+        int param = -1;          // an impulse: the choice of the Convolve that asked for it
     };
     struct ContentResult
     {
@@ -45,13 +51,17 @@
         std::vector<std::string> roots;
         std::vector<std::pair<int, float>> writes;   // normalized parameter edits for the display thread
         std::string error;
+        int impulse = 0;   // the place an impulse was put in
     };
+    std::atomic<bool> impulseBrowseDue { false };   // the IMPULSE field was pressed: the page opens its list
+    std::atomic<bool> impulseNamesDue { false };    // the impulses of the preset changed: the field shows another name at the same value
     uint64_t contentSerial = 0;
-    std::array<ContentRequest, synthyboy::kNoiseSampleOsc> queuedContent {};
-    std::array<uint64_t, synthyboy::kNoiseSampleOsc> latestContent {};
+    std::array<ContentRequest, kImpulseLane> queuedContent {};
+    std::array<uint64_t, kImpulseLane> latestContent {};
     ContentRequest activeContent;
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> contentBaseline;
     std::future<ContentResult> contentJob;   // display thread only; drained before the instance can be reaped
+    std::atomic<bool> contentJobDone { false };   // set by the job before it wakes the display thread: only the return of its result is left then
 
     // ---- a program change whose content is not ready (docs/dsp-knowledge/testing.md "Compiled content publication") ----
     // effSetProgram would decode the content (a wavetable file, samples, an instrument, spectra, built-in tables that are not built yet) on the host's thread: 330 .. 1213 ms on the Key 61 (m-120, m-121).
@@ -96,7 +106,6 @@
     std::atomic<bool> noiseFileLoaded { false };
     const int noiseType = keyIndex ("noise.type");
     const int noiseSound = keyIndex ("noise.sample");
-    const int noiseFilter = keyIndex ("noise.filter");
     const int voiceControlPower = keyIndex ("voicectl.on");
     bool voiceControlEnabled() const noexcept { return voiceControlPower >= 0 && paramMirror[voiceControlPower].load (std::memory_order_relaxed) >= 0.5f; }
     bool voiceControlEditBlocked (int t) const noexcept
@@ -120,9 +129,16 @@
         if (voiceControlEditBlocked (t) || mpeControlEditBlocked (t)) return;
         if (! mixerHostParamEditable (t))
             return; // the current skin/Q group will be refreshed; a queued turn must not edit a powered-off source
+        // The styles of a filter effect end at the last one of its model.
+        if (const auto cell = fxCellOf (t); nativeui::fxStyleModel (cell.kind) >= 0)
+        {
+            const auto& style = *nativeui::fxSourceInfo (cell.source);
+            const int last = std::max (0, synthyboy::filters::filterModelStyleCount (nativeui::fxStyleModel (cell.kind)) - 1);
+            normalised = std::min (normalised, synthyboy::toNormalised (style, static_cast<float> (last)));
+        }
         // A queued generator turn can outlive its Q bank when the sample finishes loading.
         // Never acquire the overlay's shared content pointer on the audio thread.
-        if ((t == noiseSound || t == noiseFilter) && noiseType >= 0
+        if (t == noiseSound && noiseType >= 0
             && paramMirror[noiseType].load (std::memory_order_relaxed) >= 0.5f && noiseFileLoaded.load (std::memory_order_acquire))
             return;
         // A power change can reach the mirror before Play republishes its Q bank.
@@ -182,7 +198,7 @@
     void queueContent (ContentRequest request)
     {
         std::lock_guard<std::mutex> g (contentReqMutex);
-        if (request.osc < 1 || request.osc > synthyboy::kNoiseSampleOsc
+        if (request.osc < 1 || request.osc > kImpulseLane || (request.kind == 3) != (request.osc == kImpulseLane)
             || (request.osc == synthyboy::kNoiseSampleOsc && request.kind != 1))
             return;
         request.serial = ++contentSerial;
@@ -192,6 +208,7 @@
             wtLoading.store (true, std::memory_order_relaxed);
         queuedContent[request.osc - 1] = std::move (request);
         contentLoadStatus.store (1, std::memory_order_relaxed);
+        displayWake.wake();   // the job starts now, not at the end of the display thread's 100 ms idle wait
     }
     /** Where the wavetable catalogue looks: the installed packs (Content/packs) and the roots that may hold SynthyBoy/Wavetables (the SD card, the USB drives, the plugin's Content folder). */
     void wavetableSourcesOf (synthyboy::CatalogueSources& out) const
@@ -208,19 +225,93 @@
         contentPoll discards the result). A queued sample or instrument request is kept (it already superseded the decode). */
     void cancelWavetableLoad (int osc)
     {
+        if (osc >= 1 && osc <= 4)
+            cancelContentLoad (osc, 0);
+    }
+    /** Withdraws the request of `kind` in the lane `osc` that is queued or decoding. */
+    void cancelContentLoad (int osc, int kind)
+    {
         std::lock_guard<std::mutex> g (contentReqMutex);
-        if (osc < 1 || osc > 4)
-            return;
         const int slot = osc - 1;
-        if (queuedContent[slot].serial && queuedContent[slot].kind == 0)
+        if (queuedContent[slot].serial && queuedContent[slot].kind == kind)
             queuedContent[slot] = {};
-        if (! queuedContent[slot].serial && activeContent.serial && activeContent.osc == osc && activeContent.kind == 0)
+        if (! queuedContent[slot].serial && activeContent.serial && activeContent.osc == osc && activeContent.kind == kind)
             latestContent[slot] = ++contentSerial;
         const auto pending = [this] (const ContentRequest& q) { return q.serial != 0 && q.serial == latestContent[q.osc - 1]; };
         const auto waitingTable = [&] (const ContentRequest& q) { return pending (q) && q.kind == 0; };
         wtLoading.store (waitingTable (activeContent) || std::any_of (queuedContent.begin(), queuedContent.end(), waitingTable), std::memory_order_relaxed);
         if (! pending (activeContent) && std::none_of (queuedContent.begin(), queuedContent.end(), pending) && contentLoadStatus.load (std::memory_order_relaxed) == 1)
             contentLoadStatus.store (0, std::memory_order_relaxed);
+    }
+    void requestImpulseLoad (int param, const std::string& path)
+    {
+        queueContent ({ kImpulseLane, 3, 0, 0, path, {}, param });
+    }
+    /** The number of convolve.ir among the parameters of an effect slot. */
+    static int impulseNumber() noexcept
+    {
+        static const int number = []
+        {
+            return std::max (0, synthyboy::fxSchemaNumber (synthyboy::kFxTypeConvolve, "convolve.ir"));
+        }();
+        return number;
+    }
+    /** The impulse choice (0 None, n the n-th place) that `param` holds now; -1: it is not the choice of a Convolve. */
+    int impulseChoice (int param) const noexcept
+    {
+        int slot = 0, number = 0;
+        if (param < 0 || ! synthyboy::fxInstanceOfParam (static_cast<size_t> (param), slot, number))
+            return -1;
+        const int type = synthyboy::fxInstanceKeys (slot).type;
+        if (number != impulseNumber() || std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[type], qReadNorm (type))) != synthyboy::kFxTypeConvolve)
+            return -1;
+        return static_cast<int> (std::lround (synthyboy::fxInstancePlain (synthyboy::kFxTypeConvolve, number, qReadNorm (param))));
+    }
+    /** The place a new impulse goes to: where the same file is, else an empty one, else the one `param` plays when no other Convolve plays it, else one that no Convolve plays; -1: all are in use. */
+    int impulsePlaceFor (const synthyboy::StateContent& state, const synthyboy::ContentFileRef& ref, int param) const
+    {
+        const auto place = [&] (int i) { return static_cast<size_t> (i) < state.impulses.size() ? state.impulses[static_cast<size_t> (i)] : synthyboy::ContentFileRef {}; };
+        for (int i = 0; i < synthyboy::kMaxContentImpulses; ++i)
+            if (! ref.sha256.empty() && place (i).sha256 == ref.sha256)
+                return i;
+        for (int i = 0; i < synthyboy::kMaxContentImpulses; ++i)
+            if (place (i).file.empty())
+                return i;
+        bool played[synthyboy::kMaxContentImpulses + 1] = {};
+        const auto note = [&] (int p) { const int n = impulseChoice (p); if (p != param && n >= 0) played[std::min (n, synthyboy::kMaxContentImpulses)] = true; };
+
+        for (int s = 0; s < synthyboy::kNumFxInstances; ++s)
+            note (synthyboy::fxInstanceKeys (s).p[impulseNumber()]);
+        const int own = impulseChoice (param);
+        if (own > 0 && ! played[own])
+            return own - 1;
+        for (int i = 0; i < synthyboy::kMaxContentImpulses; ++i)
+            if (! played[i + 1])
+                return i;
+        return -1;
+    }
+    /** A WAV file becomes an impulse of the preset: copied into the user store, put into a place, chosen by the Convolve that asked. */
+    bool prepareImpulse (const ContentRequest& request, synthyboy::UserContentStore& store, ContentResult& result)
+    {
+        const std::string name = baseName (request.path);
+        std::vector<uint8_t> bytes;
+        synthyboy::SampleFacts facts;
+        synthyboy::ContentFileRef ref;
+        if (! readWholeFile (request.path, bytes, synthyboy::kMaxContentFileBytes))
+            result.error = "cannot read the file";
+        else if (! synthyboy::probeSampleWav (bytes, name, facts))
+            result.error = "not a WAV file the engine can read";
+        else if (! store.addFile (synthyboy::ContentKind::impulse, name, bytes, ref))
+            result.error = "could not store the impulse";
+        else if ((result.impulse = impulsePlaceFor (result.next, ref, request.param)) < 0)
+            result.error = "all impulse places are in use";
+        else
+        {
+            synthyboy::attachImpulse (result.next, ref, result.impulse);
+            result.writes.emplace_back (request.param, synthyboy::fxInstanceNormalise (synthyboy::kFxTypeConvolve, impulseNumber(), static_cast<float> (result.impulse + 1)));
+            return true;
+        }
+        return false;
     }
     void requestWavetableLoad (int osc, const synthyboy::ContentFileRef& ref)
     {
@@ -472,6 +563,37 @@
         acceptCurves (target, std::move (next), mode, have.commit, commitRev);
     }
     void scalarCurvePoll (AEffect* e) { pollCurves (e, &PluginInstance::applyScalarCurves); }
+    // ---- the step patterns of the ARP / SEQ page (overlay/arp_seq_ui.h): the same hand-over; [0] arpeggiator, [1] step sequencer
+    std::mutex sequencerStepsMutex;
+    std::vector<synthyboy::ContentStepNote> sequencerStepsReq[2];
+    CurveWrites sequencerStepsWrites;
+    void requestSequencerSteps (int which, const std::vector<synthyboy::ContentStepNote>& steps, bool final = true)
+    {
+        if (which < 0 || which > 1)
+            return;
+        std::lock_guard<std::mutex> g (sequencerStepsMutex);
+        sequencerStepsReq[which] = steps;
+        sequencerStepsWrites.post (which, final, stateGeneration.load (std::memory_order_acquire));
+    }
+    void applySequencerSteps (synthyboy::StateContent& target, EditRead mode, int& commitRev)
+    {
+        std::vector<synthyboy::ContentStepNote> take[2];
+        CurveWrites::Batch have { sequencerStepsWrites };
+        {
+            std::lock_guard<std::mutex> g (sequencerStepsMutex);
+            have.read (mode == EditRead::Consume);
+            for (int i = 0; i < 2; ++i)
+                if (have[i])
+                    take[i] = mode == EditRead::Consume ? std::move (sequencerStepsReq[i]) : sequencerStepsReq[i];
+        }
+        if (! have.mask || have.generation != stateGeneration.load (std::memory_order_acquire))
+            return;
+        synthyboy::StateContent next = target;
+        if (have[0]) next.arpSteps = std::move (take[0]);
+        if (have[1]) next.seqSteps = std::move (take[1]);
+        acceptCurves (target, std::move (next), mode, have.commit, commitRev);
+    }
+    void sequencerStepsPoll (AEffect* e) { pollCurves (e, &PluginInstance::applySequencerSteps); }
     synthyboy_mpc::FilterCurveEdits filterCurveEdits;
     void applyFilterCurves (synthyboy::StateContent& target, EditRead mode, int& commitRev)
     {
@@ -560,13 +682,13 @@
             value=synthyboy_mpc::externalShape(value,plain(sp.power));
             sourceBi=false;routeBi=plain(sp.bipolar)>=0.5f;
             const int aux=static_cast<int>(plain(sp.auxSource));
-            float factor=std::clamp(plain(sp.auxOutput)/100.0f,0.0f,2.0f);
+            float factor=1.0f;
             if(aux!=0)
             {
                 if(!synthyboy_mpc::externalSourceSupported(aux)||!std::isfinite(live.source[aux-1]))return false;
-                factor=synthyboy_mpc::externalAux(synthyboy_mpc::externalUnit(live.source[aux-1],synthyboy_mpc::externalReadoutBipolar(aux)),plain(sp.auxPower),plain(sp.auxInv)>=0.5f,factor);
+                factor=synthyboy_mpc::externalAux(synthyboy_mpc::externalUnit(live.source[aux-1],synthyboy_mpc::externalReadoutBipolar(aux)),plain(sp.auxPower),plain(sp.auxInv)>=0.5f);
             }
-            const bool gate=synthyboy_mpc::externalDelayOpen(live.newestVoiceAgeSeconds,plain(sp.delay),plain(sp.delayBeats),plain(sp.delaySync)>=0.5f,overlayBpm.load(std::memory_order_relaxed));
+            const bool gate=synthyboy_mpc::externalDelayOpen(live.newestVoiceAgeSeconds,plain(sp.delay));
             amount=gate?std::clamp(plain(sp.amount)/100.0f,-1.0f,1.0f)*factor:0.0f;return true;
         });
 
@@ -600,6 +722,7 @@
         applyMacroNames (target, EditRead::Preview);
         applyLfoShapes (target, EditRead::Preview, unused);
         applyScalarCurves (target, EditRead::Preview, unused);
+        applySequencerSteps (target, EditRead::Preview, unused);
         applyFilterCurves (target, EditRead::Preview, unused);
     }
     void macroNamePoll()
@@ -617,7 +740,7 @@
     }
     void contentPoll()
     {
-        if (contentJob.valid() && contentJob.wait_for (std::chrono::seconds (0)) != std::future_status::ready)
+        if (contentJob.valid() && ! contentJobDone.load (std::memory_order_acquire))
             return;
         std::lock_guard<std::mutex> requests (contentReqMutex);
         if (! contentJob.valid() && std::none_of (queuedContent.begin(), queuedContent.end(), [] (const auto& q) { return q.serial != 0; }))
@@ -636,7 +759,9 @@
             const int slot = activeContent.osc - 1;
             if (activeContent.generation == generation && activeContent.serial == latestContent[slot] && ! closing.load())
             {
-                if (contentBaseline != baseline)
+                if (activeContent.kind == 3 && impulseChoice (activeContent.param) < 0)
+                    status = 0;   // the Convolve that asked for the impulse was removed meanwhile
+                else if (contentBaseline != baseline)
                     queuedContent[slot] = activeContent;   // an independent content edit landed while the file was decoding
                 else if (result.decoded)
                 {
@@ -677,21 +802,27 @@
             {
                 if (! contentStore || ! engine)
                     throw std::runtime_error ("no content store");
-                contentJob = std::async (std::launch::async, [this, request = activeContent, store = *contentStore, next = content] () mutable
+                contentJobDone.store (false, std::memory_order_relaxed);
+                contentJob = std::async (std::launch::async, [this, request = activeContent, store = *contentStore, next = content, previous = engine->preparedOscContent()] () mutable
                 {
+                    struct Done   // first, so it runs last, on every way out: the result is taken over at once, not at the end of the idle wait
+                    {
+                        PluginInstance& p;
+                        ~Done() { p.contentJobDone.store (true, std::memory_order_release); p.displayWake.wake(); }
+                    } done { *this };
                     synthyboy_mpc::useNormalScheduling (0, "sb-content");
                     ContentResult result;
                     result.next = std::move (next);
-                    const bool ok = request.kind == 0 ? prepareWavetable (request, store, result) : prepareSample (request, store, result);
+                    const bool ok = request.kind == 0 ? prepareWavetable (request, store, result) : request.kind == 3 ? prepareImpulse (request, store, result) : prepareSample (request, store, result);
                     if (ok && ! synthyboy::validateContent (result.next))
                         result.error = request.kind == 0 ? synthyboy::wavetableRefusalText ("the name cannot be kept in the state")
                                                          : "the selected file cannot be saved in the project";
                     else if (ok && ! closing.load())
                     {
-                        auto decoded = synthyboy::decodeContent (result.next, &store);
+                        auto decoded = synthyboy::decodeContent (result.next, &store, previous.get());
                         const synthyboy::ContentSlotKind slotKind = request.kind == 0 ? synthyboy::ContentSlotKind::wavetable :
-                            request.kind == 1 ? synthyboy::ContentSlotKind::sample : synthyboy::ContentSlotKind::multisample;
-                        const bool valid = decoded && synthyboy::contentSlotUsable (*decoded, slotKind, request.osc - 1);
+                            request.kind == 1 ? synthyboy::ContentSlotKind::sample : request.kind == 3 ? synthyboy::ContentSlotKind::impulse : synthyboy::ContentSlotKind::multisample;
+                        const bool valid = decoded && synthyboy::contentSlotUsable (*decoded, slotKind, request.kind == 3 ? result.impulse : request.osc - 1);
                         if (valid)
                             result.decoded = std::move (decoded);
                         else

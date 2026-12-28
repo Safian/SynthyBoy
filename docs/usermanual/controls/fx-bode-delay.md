@@ -8,21 +8,21 @@
 
 Chooses free timing or a beat division synchronized to the project tempo.
 
-### 2. DIVISION
+### 2. DELAY
 
-Sets the beat division when tempo synchronization is active. *(Not shown.)*
+Sets the feedback delay: milliseconds in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.
 
-### 3. DELAY
+### 3. BLUR
 
-Sets the feedback delay in free timing mode.
+Smears the repeats in time.
 
-### 4. BLUR
+### 4. WIDTH
 
-Controls the blur of the frequency-shift effect.
+Spreads the two shifted bands to the left and right.
 
-### 5. WIDTH
+### 5. SWAP
 
-Sets the stereo width of the effect.
+Swaps the shifted bands between the left and right outputs.
 
 ### 6. MONO IN
 

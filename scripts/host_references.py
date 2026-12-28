@@ -27,15 +27,3 @@ def host_entries(path):
 # Preserve surrounding whitespace, action prefixes and unrelated numeric fields.
 REFERENCE = re.compile(r'(?:\bParameter |"Q-Link [0-9]+"\s*:\s*)([0-9]+)\b')
 
-
-def indices(text):
-    return (int(match[1]) for match in REFERENCE.finditer(text))
-
-
-def without(text, index):
-    def shift(match):
-        n = int(match[1])
-        if n == index:
-            raise ValueError(f"host index {n} is still bound")
-        return match[0] if n < index else match[0][:-len(match[1])] + str(n - 1)
-    return REFERENCE.sub(shift, text)

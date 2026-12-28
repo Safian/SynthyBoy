@@ -66,36 +66,24 @@ int main()
         const int fields[] { n::FilterPoint, n::FilterX, n::FilterY, n::FilterCurve, n::FilterGridX, n::FilterGridY };
         n::FxCell cells[n::FilterSlots] {};
         float values[n::kFilterCurveStateValues] {};
-        values[n::kFilterCurvePointCount] = 3.0f;
-        values[n::kFilterCurveXMin] = values[n::kFilterCurveXMax] = 0.0f;
         values[n::FilterGridX - n::FilterPoint] = (4.0f - 2.0f) / (32.0f - 2.0f);
         values[n::kFilterCurveFields + n::FilterGridX - n::FilterPoint] = 4.0f;
         for (const int field : fields)
             cells[field] = { 0, 0, n::kFxDial };
         view.setNativeFilterControls (3, cells, values, nullptr);
-        auto items = std::make_unique<n::choicelist::ChoiceList::Items>();
         const int filterBase = PluginInstance::nativeUiBase() + n::kFilterValueBase;
-        int selected = -1;
-        const int openerStart = n::choicelist::kSlots - n::choicelist::kFilterCurveBlockSlots;
-        for (int i = 0; i < 6; ++i)
-        {
-            check (n::choicelist::slotHandle (openerStart + i) == filterBase + fields[i]
-                       && n::choiceListSlotOfOffset (n::kChoiceListFilterCurve + i) == openerStart + i,
-                   "Scalar NumberBox opener belongs to its own host cell");
-        }
-        check (plugin.choiceItems (filterBase + n::FilterGridX, *items, selected)
-                   && items->count == 31 && selected == 2 && std::strcmp (items->names[selected], "4") == 0,
-               "Filter Grid X list opens on the published value 4");
-        plugin.applyChoiceSelection (&effect, filterBase + n::FilterGridX, items->values[4]);
+        const auto write = [&] (int field, float value) {
+            plugin.nativeFilter.report (plugin.nativeFilter.at (field));
+            pluginSetParameter (&effect, synthyboy_mpc::hostmap::internalToHost (filterBase + field), value);
+        };
+        for (const int field : fields)
+            check (n::choicelist::slotOfHandle (filterBase + field) < 0, "a number of the curve editor has no list");
         float chosen = 0.0f;
+        write (n::FilterGridX, 4.0f / 30.0f);
         check (view.takeNativeFilterSlot (n::FilterGridX, cells[n::FilterGridX], chosen)
                    && std::lround (2.0f + chosen * 30.0f) == 6,
-               "Filter numeric list applies 6 using the Grid X domain");
-        check (plugin.choiceItems (filterBase + n::FilterPoint, *items, selected) && items->count == 3,
-               "Filter point list stops at the actual point count");
-        check (plugin.choiceItems (filterBase + n::FilterX, *items, selected) && items->count == 1,
-               "Filter endpoint X offers only its existing value");
-        plugin.applyChoiceSelection (&effect, filterBase + n::FilterY, 0.85f);
+               "GRID X takes 6 in its own range");
+        write (n::FilterY, 0.85f);
         cells[n::FilterY].source = 1;
         view.setNativeFilterControls (3, cells, values, nullptr);
         check (! view.takeNativeFilterSlot (n::FilterY, cells[n::FilterY], chosen),
@@ -137,7 +125,7 @@ int main()
     // The passive dials read the raw value handles: the text carries the unit (the same text as the active native dials) and the host label is empty
     for (int filter : { 1, 2 })
         for (const auto& [name, plain, expected] : { std::tuple<const char*, float, const char*> { "cutoff", 12000.0f, "12.00 kHz" }, { "cutoff", 57.9f, "57.9 Hz" },
-                                                     { "drive", 3.3f, "+3.3 dB" }, { "mix", 100.0f, "100.0%" } })
+                                                     { "drive", 3.3f, "3.3%" }, { "mix", 100.0f, "100.0%" } })
         {
             const int param = index ("filter" + std::to_string (filter) + "." + name);
             plugin.paramMirror[param].store (plain);
@@ -153,7 +141,7 @@ int main()
         }
     // Mixer labels use the same host display with units included, independent of the current page or power state.
     for (const auto& [key, plain, expected] : { std::tuple<const char*, float, const char*> { "osc1.level", 75.0f, "75.0%" },
-        { "osc4.pan", -20.0f, "L 20" }, { "noise.pan", 0.0f, "C" }, { "noise.bus1_send", 12.5f, "12.5%" }, { "filter2.level", -6.0f, "-6.0 dB" },
+        { "osc4.pan", -20.0f, "L 10" }, { "noise.pan", 0.0f, "C" }, { "noise.bus1_send", 12.5f, "12.5%" }, { "filter2.level", -6.0f, "-6.0 dB" },
         { "bus1.level", 3.0f, "+3.0 dB" }, { "bus2.level", -12.0f, "-12.0 dB" }, { "master.volume", -18.0f, "-18.0 dB" } })
     {
         const int param = index (key);
@@ -241,7 +229,7 @@ int main()
             }
         }
     }
-    // The top dials, caption and frame follow one model. Off selectors retain the exact engine text.
+    // The top dials, caption and frame follow one model. Off selectors retain the engine text; the model text is empty when the shown style carries the same name.
     for (int filter : { 1, 2 })
     {
         const int base = PluginInstance::nativeUiBase();
@@ -250,7 +238,7 @@ int main()
         plugin.overlayView.setNativePzToolbar (filter, 0);
         char title[256] {};
         dispatch (&effect, effGetParamDisplay, base + n::kPzSource, 0, title, 0);
-        check (std::strcmp (title, filter == 1 ? "F1  PZ SVF CURVE" : "F2  PZ SVF CURVE") == 0, "One PZ caption follows its owner");
+        check (std::strcmp (title, filter == 1 ? "FILTER 1 DRAWING" : "FILTER 2 DRAWING") == 0, "One PZ caption follows its owner");
         for (int m = 0; m < n::filterstyles::kModels; ++m)
         {
             const bool formant = m == synthyboy_mpc::overlay::FilterUi::kModelFormant;
@@ -279,11 +267,16 @@ int main()
             }
             for (int raw : { model, style })
             {
-                const int menu = raw == style ? n::kFilterStyleMenu : n::kFxDomainBase + n::kFxModel;
+                const int menu = raw == style ? n::kFilterStyleMenu : n::kFilterModelMenu;
                 char actual[256] {}, expected[256] {};
                 dispatch (&effect, effGetParamDisplay, base + menu, 0, actual, 0);
                 dispatch (&effect, effGetParamDisplay, raw, 0, expected, 0);
-                check (*actual && std::strcmp (actual, expected) == 0 && plugin.nativeFilterMenu (menu).cell().target < 0,
+                char styleText[256] {};
+                dispatch (&effect, effGetParamDisplay, style, 0, styleText, 0);
+                const bool namedByStyle = raw == model && *styleText && std::strcmp (expected, styleText) == 0;
+                if (namedByStyle)
+                    expected[0] = '\0';
+                check ((namedByStyle || *actual) && std::strcmp (actual, expected) == 0 && plugin.nativeFilterMenu (menu).cell().target < 0,
                        "Shared passive model and style readouts retain the engine label without edit targets");
             }
         }

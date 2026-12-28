@@ -30,9 +30,9 @@ case "${1-}" in
               python3 "$root/.agents/skills/mpc-open-screen/mpc-screen.py" --device "$device" capture "$name" </dev/null || rc=$?
           echo "$rc" > "$dir/$name.exit.tmp"
           mv "$dir/$name.exit.tmp" "$dir/$name.exit" ) >/dev/null 2>&1 &
-        for _ in $(seq 1 60); do
+        for _ in $(seq 1 1200); do
             { [ -f "$dir/$name.exit" ] || grep -q 'to save' "$dir/$name.log" 2>/dev/null; } && break
-            sleep 2
+            sleep 0.1
         done
         if [ -f "$dir/$name.log" ]; then cat "$dir/$name.log"; fi
         [ ! -f "$dir/$name.exit" ] || exit "$(cat "$dir/$name.exit")"
@@ -43,7 +43,7 @@ case "${1-}" in
         name=$2; dir=$3
         check_name "$name"
         if [ "$1" = save ]; then touch "$dir/$name.gate"; else touch "$dir/$name.gate.reject"; fi
-        for _ in $(seq 1 90); do [ -f "$dir/$name.exit" ] && break; sleep 2; done
+        for _ in $(seq 1 1800); do [ -f "$dir/$name.exit" ] && break; sleep 0.1; done
         [ -f "$dir/$name.exit" ] || { echo "capture-gated: timed out waiting for $name" >&2; exit 1; }
         tail -1 "$dir/$name.log"
         [ "$1" = save ] && exit "$(cat "$dir/$name.exit")"

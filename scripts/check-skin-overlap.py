@@ -2,20 +2,24 @@
 # SynthyBoy - check-skin-overlap.py: overlapping and escaping rectangles of the skin tabs.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: scripts/check-skin-overlap.py SKIN_JSON [TAB...] [--size WxH] [--list | --tree | --stacks | --active]
+"""Usage: scripts/check-skin-overlap.py SKIN_JSON [TAB...] [--size WxH] [--list | --tree | --stacks | --active | --edges]
 Expands every instance of the named tabs (all tabs without TAB) through the definitions of SKIN_JSON (and its importFiles) down to the leaf
 parts and reports, per tab: a part that leaves its parent's box, a part outside the screen (default 1280x800) and two parts that overlap
 partly (a part that lies fully inside another is a ground, not an overlap; Focus rings are ignored). One line per finding, exit 1 when
 there is one, quiet otherwise. --list prints every leaf rectangle of the tabs instead (diff two runs to compare two skins); --tree prints the
-instances of the tabs with their definition and box. --stacks scans all source definitions and tabs once, grouping siblings
+instances of the tabs with their definition and box. --edges prints the containers of every tab (frames, cards, group blocks and keylines) and
+the pairs whose left, right, top or bottom edges miss each other by 1 to 15 px, exit 1 when there is one. --stacks scans all source definitions and tabs once, grouping siblings
 with identical absolute bounds and type. This is an inventory, including intentional states. It takes no tab filter.
 --active checks identical input boxes after expanding instances, remaps and gates. A conflict exits 1. Independent
 visibility handles are reported for review only. Use this mode on a complete TUI with its declared imports."""
 import json
+import re
 import sys
 from pathlib import Path
 
 SCREEN = (1280, 800)
+CONTAINER = re.compile(r"(?i)block|panel|keyline|card|frame")
+NEAR = 15   # px: edges closer than this were meant to be one line
 IGNORED = {"Focus"}
 
 
@@ -75,6 +79,37 @@ def expand(definitions, parts, origin, path, out, findings, box, depth=0):
             out.append((name, (x, y, w, h)))
 
 
+def containers(definitions, parts, origin, path, out, depth=0):
+    """The frames, cards, blocks and keylines below the parts: (path, type, rectangle). A container is not searched for smaller ones."""
+    for part in parts:
+        data, r = part["componentData"], rect(part)
+        if r is None or data["type"] in IGNORED or depth > 8:
+            continue
+        x, y, w, h = origin[0] + r[0], origin[1] + r[1], r[2], r[3]
+        name = f"{path}/{data['name']}"
+        picture = " ".join(str(v) for v in data.get("properties", {}).values()) if isinstance(data.get("properties"), dict) else ""
+        known = CONTAINER.search(data["type"]) or (data["type"] == "Image" and CONTAINER.search(data["name"] + picture))
+        if known and w >= 60:
+            out.append((name, data["type"], (x, y, w, h)))
+        elif data["type"] in definitions:
+            containers(definitions, definitions[data["type"]]["componentsData"], (x, y), name, out, depth + 1)
+
+
+def near_misses(found):
+    """Pairs of container edges that miss one line by 1 .. NEAR px, one line per pair of edge values."""
+    lines = []
+    for label, value in (("left", lambda r: r[0]), ("right", lambda r: r[0] + r[2]), ("top", lambda r: r[1]), ("bottom", lambda r: r[1] + r[3])):
+        groups = {}
+        for name, _, r in found:
+            if label in ("left", "right") or r[3] > 2:   # a keyline has no top or bottom of its own
+                groups.setdefault(value(r), []).append(name.split("/")[-1])
+        values = sorted(groups)
+        for a, b in zip(values, values[1:]):
+            if b - a <= NEAR:
+                lines.append(f"{label} {a:g} ({groups[a][0]}, {len(groups[a])}) / {b:g} ({groups[b][0]}, {len(groups[b])})")
+    return lines
+
+
 def inside(a, b):
     return a[0] >= b[0] - 0.5 and a[1] >= b[1] - 0.5 and a[0] + a[2] <= b[0] + b[2] + 0.5 and a[1] + a[3] <= b[1] + b[3] + 0.5
 
@@ -111,12 +146,13 @@ def main():
         sys.exit(1 if conflicts else 0)
     listing = "--list" in args
     tree = "--tree" in args
+    edges = "--edges" in args
     size = SCREEN
     if "--size" in args:
         at = args.index("--size")
         size = tuple(int(v) for v in args[at + 1].split("x"))
         del args[at:at + 2]
-    args = [a for a in args if a not in ("--list", "--tree")]
+    args = [a for a in args if a not in ("--list", "--tree", "--edges")]
     definitions, tabs = load(args[0])
     if "--stacks" in args:
         if args[1:] != ["--stacks"]:
@@ -144,6 +180,16 @@ def main():
         if tree:
             for part in tab["componentDefinition"]["componentsData"]:
                 print(tab["tabName"], part["componentData"]["name"], "|", part["componentData"]["type"], part["bounds"]["bounds"])
+            continue
+        if edges:
+            found = []
+            containers(definitions, tab["componentDefinition"]["componentsData"], (0, 0), tab["tabName"], found)
+            for name, kind, r in found:
+                print(name, "|", kind, " ".join(f"{v:g}" for v in r))
+            misses = near_misses(found)
+            for line in misses:
+                print(f"{tab['tabName']}: near miss  {line}")
+            bad += bool(misses)
             continue
         leaves, findings = [], []
         expand(definitions, tab["componentDefinition"]["componentsData"], (0, 0), tab["tabName"], leaves, findings, None)

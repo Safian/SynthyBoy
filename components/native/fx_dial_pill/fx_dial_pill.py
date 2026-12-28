@@ -55,19 +55,17 @@ def build_panel_controls_definition():
     """`fxPanelControls`: the ten control slots of the effect panel in two rows of five (`fx_dial_pill.grid_x`, `col_pitch`, `row_ys`, cell `fx_dial_pill.cell`).
     A slot holds one definition per kind it may take (`fx_dial_pill.slot_kinds`: the kinds of the skin's slots); the plugin publishes the kind of each slot
     (`kFxKindBase + slot`: 0 hidden, `kFxSlotUniDial`, `kFxSlotBiDial`, `kFxSlotToggle`, `kFxSlotNumber`) and the entry shows only while its kind is the published one
-    (`IndexedEnabling/<kind>/<kinds>/`). `Data` is the slot's value handle (`kFxValueBase + slot`). A first-row slot has a second entry in the middle of the
-    panel (`fx_dial_pill.one_row_y`), shown instead of the first while the page has one row of controls (`kFxCpu + fxcpu::kOneRow`)."""
+    (`IndexedEnabling/<kind>/<kinds>/`). `Data` is the slot's value handle (`kFxValueBase + slot`). A page with one row of controls has it in the first row."""
     from components.native.button.button import entry
     cols, grid_x, pitch, row_ys = _size("fx_dial_pill.cols"), _size("fx_dial_pill.grid_x"), _size("fx_dial_pill.col_pitch"), _size("fx_dial_pill.row_ys")
     cell_w, cell_h = cell_size()
     slot_kinds = _size("fx_dial_pill.slot_kinds")
     expressions = ["kFxSlotKindLast + 1"] + [f"kFxSlot{kind}" for kind in slot_kinds]
     expressions += [f"kFxValueBase + {slot - 1}" for slot in range(1, _size("fx_dial_pill.slots") + 1)]
-    expressions += [f"kFxKindBase + {slot - 1}" for slot in range(1, _size("fx_dial_pill.slots") + 1)] + ["kFxCpu + fxcpu::kOneRow"]
+    expressions += [f"kFxKindBase + {slot - 1}" for slot in range(1, _size("fx_dial_pill.slots") + 1)]
     values = host_params.offsets(*expressions[:1 + len(slot_kinds)])
     numbers = host_params.parameters(*expressions[1 + len(slot_kinds):])
     kinds = values[expressions[0]]
-    one_row, one_row_y = numbers["kFxCpu + fxcpu::kOneRow"], _size("fx_dial_pill.one_row_y")
     parts = []
     for kind, slots in slot_kinds.items():
         for slot in slots:
@@ -80,14 +78,11 @@ def build_panel_controls_definition():
             else:   # the dial's caption is the name of its own parameter
                 remaps += (("Caption", value),)
             shown = f"IndexedEnabling/{values[f'kFxSlot{kind}']}/{kinds}/{numbers[f'kFxKindBase + {slot - 1}']}"
-            # a first-row slot stands twice: in its row, and in the middle of the panel while the page has that one row only (the plugin's `fxcpu::kOneRow` flag)
-            places = (("", row_ys[row], (f"IndexedEnabling/0/2/{one_row}",)), (" one row", one_row_y, (f"IndexedEnabling/1/2/{one_row}",))) if row == 0 else (("", row_ys[row], ()),)
-            for suffix, y, extra in places:
-                rect = (grid_x + column * pitch, y, cell_w, cell_h)
-                if kind == "Toggle":   # the switch is centred in the cell
-                    tw, th = _size("fx_dial_pill.toggle")
-                    rect = (rect[0] + (cell_w - tw) // 2, rect[1] + (cell_h - th) // 2, tw, th)
-                parts.append(entry(f"Slot {slot} {label}{suffix}", FX_SLOT_TYPES[kind], {"version": 1, "handleName": "Data"}, rect, remaps=remaps, gates=(shown,) + extra))
+            rect = (grid_x + column * pitch, row_ys[row], cell_w, cell_h)
+            if kind == "Toggle":   # the switch is centred in the cell
+                tw, th = _size("fx_dial_pill.toggle")
+                rect = (rect[0] + (cell_w - tw) // 2, rect[1] + (cell_h - th) // 2, tw, th)
+            parts.append(entry(f"Slot {slot} {label}", FX_SLOT_TYPES[kind], {"version": 1, "handleName": "Data"}, rect, remaps=remaps, gates=(shown,)))
     background = {"version": 1, "colour": _native_color("transparent"), "image": ""}
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
             "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}

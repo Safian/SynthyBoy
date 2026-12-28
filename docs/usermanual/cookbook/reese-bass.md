@@ -12,7 +12,7 @@ Start with **PRESET → Init**. Route Osc A to **F1**. Turn Filter 1 on, choose 
 
 1. Choose **WAVE → Saw** for Osc A and B. Turn both on, route both to **F1** and set each to one voice. Keep their octaves equal and centre both pans.
 2. In **Mix**, set A and B to 40% each. Hold a low C (MIDI 36). Return to **Osc**, set **FIN** on A to −12 cents and B to +12 cents.
-3. Set **Filter 1** cutoff to 2.4 kHz and resonance to 15. Set **Env 1** to 5 ms attack, 300 ms decay, 100% sustain and 100 ms release.
+3. Set **Filter 1** cutoff to 2.4 kHz and resonance to 15. Set **Env 1** to 5 ms attack, 300 ms decay, 0 dB sustain and 100 ms release.
 4. Hold the low C for four seconds. Repeat one octave higher and compare the speed of the movement.
 
 ## What you should hear

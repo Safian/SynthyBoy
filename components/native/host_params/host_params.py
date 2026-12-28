@@ -30,6 +30,7 @@ BASE_EXPRESSION = "hostmap::kNativeUiBase"
 _PROBE = """#include "host_param_map.h"
 #include "native_fx_chain.h"
 #include "choice_list_slots.h"
+#include "native_seq_editor.h"
 #include "native_osc_detail.h"
 #include "native_mod_targets.h"
 #include "native_filter_controls.h"
@@ -49,7 +50,8 @@ _INCLUDE_DIRS = ("shell-mpc", "core/include", "core/filters-extra/include")
 def _header_digest():
     """A digest of every header the probe can include (the three -I directories) and of this probe's source text: the key of the on-disk cache."""
     digest = hashlib.sha256(_PROBE.encode())
-    digest.update((ROOT / "docs/params.json").read_bytes())
+    for name in _TABLE_SOURCES:
+        digest.update((ROOT / name).read_bytes())
     digest.update((ROOT / "shell-mpc/host_list.inc").read_bytes())
     for directory in _INCLUDE_DIRS:
         for path in sorted((ROOT / directory).rglob("*.h*")):
@@ -89,36 +91,21 @@ def _values(expressions):
     return values
 
 
-def _engine_table():
-    """C++ definitions of the engine parameter table the headers query (paramTable, paramCount, findParamByKey, findParamIndex): the keys of docs/params.json in table
-    order (the generator output of the engine table; a test keeps it equal), so the probe needs no engine library."""
-    keys = [p["key"] for p in json.loads((ROOT / "docs/params.json").read_text(encoding="utf-8"))["params"]]
-    items = ",\n".join('"%s"' % k for k in keys)
-    return """namespace synthyboy {
-static const char* const kProbeKeys[] = {
-%s };
-constexpr size_t kProbeCount = sizeof (kProbeKeys) / sizeof (kProbeKeys[0]);
-static ParamInfo gProbeTable[kProbeCount];
-static const ParamInfo* probeTable() noexcept
-{
-    static bool ready = false;
-    if (! ready) { ready = true; for (size_t i = 0; i < kProbeCount; ++i) { gProbeTable[i] = ParamInfo {}; gProbeTable[i].key = kProbeKeys[i]; gProbeTable[i].id = hashKey (kProbeKeys[i]); } }
-    return gProbeTable;
+_TABLE_SOURCES = ("core/src/param_table.cpp", "core/src/param_rows.h")
+# The lookups of core/src/params.cpp over the compiled table, so the probe needs no engine library.
+_LOOKUPS = """namespace synthyboy {
+int findParamIndex (uint32_t id) noexcept { for (size_t i = 0; i < paramCount(); ++i) if (paramTable()[i].id == id) return static_cast<int> (i); return -1; }
+const ParamInfo* findParamByKey (const char* key) noexcept { const int i = findParamIndex (hashKey (key)); return i >= 0 ? paramTable() + i : nullptr; }
 }
-const ParamInfo* paramTable() noexcept { return probeTable(); }
-size_t paramCount() noexcept { return kProbeCount; }
-int findParamIndex (uint32_t id) noexcept { const ParamInfo* t = probeTable(); for (size_t i = 0; i < kProbeCount; ++i) if (t[i].id == id) return static_cast<int> (i); return -1; }
-const ParamInfo* findParamByKey (const char* key) noexcept { const int i = findParamIndex (hashKey (key)); return i >= 0 ? probeTable() + i : nullptr; }
-}
-""" % items
+"""
 
 
 def _compile_values(expressions):
     body = "\n".join(f'std::printf("%d\\n", (int)({expression}));' for expression in expressions)
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp) / "probe.cpp", Path(tmp) / "probe"
-        source.write_text(_PROBE.format(body=body, table=_engine_table()), encoding="utf-8")
-        build = subprocess.run(["c++", "-std=c++20", "-w", "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), "-I", str(ROOT / "core/filters-extra/include"), str(source), "-o", str(exe)],
+        source.write_text(_PROBE.format(body=body, table=_LOOKUPS), encoding="utf-8")
+        build = subprocess.run(["c++", "-std=c++20", "-w", "-I", str(ROOT / "shell-mpc"), "-I", str(ROOT / "core/include"), "-I", str(ROOT / "core/filters-extra/include"), str(source), str(ROOT / _TABLE_SOURCES[0]), "-o", str(exe)],
                                capture_output=True, text=True)
         if build.returncode:
             raise RuntimeError("host_params: the header probe does not compile (an unknown constant?):\n" + build.stderr[-1500:])
@@ -178,7 +165,7 @@ def internal_parameters(*expressions):
 
 
 def engine_parameters(*keys):
-    """{engine key: "Parameter N"} for engine parameters (`osc1.level`, `noise.pan`: the keys of docs/params.json): the host index of the engine parameter, one compile for all of them."""
+    """{engine key: "Parameter N"} for engine parameters (`osc1.level`, `noise.pan`: the keys of the engine table): the host index of the engine parameter, one compile for all of them."""
     expressions = tuple(f'hostmap::engineToHost (synthyboy::findParamIndex (synthyboy::hashKey ("{key}")))' for key in keys)
     values = _values(expressions)
     missing = [key for key, e in zip(keys, expressions) if values[e] < 0]
@@ -198,16 +185,25 @@ def resolve(*texts):
 
 def list_open(*names):
     """{expression: "ResetOnGestureEnd/Parameter N"} for the native UI offsets whose Data handle opens a list (shell-mpc/native_choice_list.h:
-    `choicelist::slotParameter(slotOfHandle(Data host index))` (choice_list_slots.h)); a handle without an opener slot is an error."""
+    `choicelist::openerParameter(Data host index)` (choice_list_slots.h): the opener of its slot, or of a list a page owns); a handle that opens no list is an error."""
     base = native_ui_base()
-    expressions = tuple(f"hostmap::internalToHost (choicelist::slotParameter (choicelist::slotOfHandle ({base} + ({name}))))" for name in names)
+    expressions = tuple(f"hostmap::internalToHost (choicelist::openerParameter ({base} + ({name})))" for name in names)
     values = _values(expressions)
     result = {}
     for name, expression in zip(names, expressions):
         if values[expression] < 0:
-            raise ValueError(f"{name} is not the Data handle of a list opener (native_choice_list.h kSlotHandles) or its opener is not on the host list")
+            raise ValueError(f"{name} opens no list (native_choice_list.h kSlotHandles, native_ui_params.h stepperOf) or its opener is not on the host list")
         result[name] = f"ResetOnGestureEnd/Parameter {values[expression]}"
     return result
+
+
+def list_open_of(data):
+    """"ResetOnGestureEnd/Parameter M" of the opener whose Data is the host parameter `data` ("Parameter N")."""
+    expression = f"hostmap::internalToHost (choicelist::openerParameter (hostmap::hostToInternal ({int(data.split()[-1])})))"
+    value = _values((expression,))[expression]
+    if value < 0:
+        raise ValueError(f"{data} opens no list")
+    return f"ResetOnGestureEnd/Parameter {value}"
 
 
 def slot_handles():
@@ -216,6 +212,16 @@ def slot_handles():
     expressions = tuple(f"hostmap::internalToHost (choicelist::slotHandle ({slot}))" for slot in range(count))
     values = _values(expressions)
     return [values[e] for e in expressions]
+
+
+def page_openers():
+    """{host index of an opener of a list a page owns (nativeui::screenlist): the host index of the field it belongs to, -1 for a list of the Play page (its field changes with the page)}."""
+    count = _values(("nativeui::screenlist::kOpeners",))["nativeui::screenlist::kOpeners"]
+    base = native_ui_base()
+    openers = tuple(f"hostmap::internalToHost ({base} + kScreenOpener + {n})" for n in range(count))
+    fields = tuple(f"(stepperOffset ({n}) < 0 ? -1 : hostmap::internalToHost ({base} + stepperOffset ({n})))" for n in range(count))
+    values = _values(openers + fields)
+    return {values[opener]: values[field] for opener, field in zip(openers, fields)}
 
 
 def slot_of_parameter(number):

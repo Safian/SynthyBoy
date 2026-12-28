@@ -10,6 +10,8 @@ When you open either SVG directly in a browser, each block links to its chapter.
 
 ## Trace a note
 
+While it is switched on, the [arpeggiator or step sequencer](en/arp-seq.md) turns the keys you hold into the notes that start here. Keys outside **KEYS LOW** and **HIGH** go straight to the sound.
+
 1. **Generate sound.** Oscillators A–D can each play a wavetable, multisample, sample, granular sound, spectrum or Sub waveform. Noise has its own strip.
 2. **Choose a path.** On **Mix**, set A to **Filter 1**. On **Filter**, enable F1 and select **Parallel**. Lower the cutoff of a low-pass filter to soften a bright note.
 3. **Add a second path.** Set F1 to **Effects only** and send part of F1 to BUS 1 with **B1**. Set BUS 1 to **Main**. Try the [delay send](en/mixer.md#try-a-delay-send) to hear both paths.
@@ -35,7 +37,7 @@ When you open either SVG directly in a browser, each block links to its chapter.
 
 Start with a bright sustained sound on A through a low-pass Filter 1. Set cutoff near 600 Hz and A level near 40% so both controls have room to move.
 
-1. On **Play → Macros**, set Macro 1 to zero. Add **Filter 1 Cutoff** at **+35% UNI** and **Osc 1 Level** at **+15% UNI** as its targets.
+1. On **Play → Macros**, set Macro 1 to zero. Add **Filter 1 Cutoff** at **+35% UNI** and **Osc A Level** at **+15% UNI** as its targets.
 2. Turn Macro 1 up slowly. The sound should brighten and get a little louder. Return it to zero.
 3. Set **LFO 1** to a sine wave at 1 Hz. Open **TARGETS → ADD TARGET** and select **Macros → Macro 1** at **+50% UNI**.
 4. Hold a note. You should hear a pulse once per second. Turn the LFO route off in **MOD** to return to manual control.

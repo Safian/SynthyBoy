@@ -118,7 +118,7 @@ class TestSkinPackageValidation(unittest.TestCase):
             tui = package / "Plugin Skins" / "TUI.json"
             text = tui.read_text(encoding="utf-8")
             self.assertIn('"type": "playOscHeaderSelectorRoutedW288"', text)
-            tui.write_text(text.replace('"type": "playOscHeaderSelectorRoutedW288"', '"type": "playEnvHeaderSelectorW388"'), encoding="utf-8")
+            tui.write_text(text.replace('"type": "playOscHeaderSelectorRoutedW288"', '"type": "playEnvHeaderSelectorW408"'), encoding="utf-8")
             result = self.run_validator(package)
         self.assertNotEqual(result.returncode, 0)
         # the schema stage now stops first: the surface definition is no longer reachable from the Play tab (reachability error), before the surface check names the tab

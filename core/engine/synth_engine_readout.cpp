@@ -12,7 +12,6 @@
 #include "synthyboy/state.h"
 #include "synthyboy/mixer_routing.h"
 #include "osc/lib_osc.h"
-#include "synthyboy/spectral/start_cache.h"
 
 #include <chrono>
 #include "dsp/section_timing.h"
@@ -23,7 +22,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "engine_support.h"
 #include "synthyboy/fx_rack.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
@@ -130,6 +128,11 @@ bool SynthEngine::copyReadout (LiveValues& out) const noexcept
         for (int f = 0; f < 2; ++f)
             out.filterVoiceCutoff[f][v] = liveFilterVoiceCutoff[f][v].load (std::memory_order_relaxed);
     }
+    out.seqStep = liveSeqStep.load (std::memory_order_relaxed);
+    out.seqCount = liveSeqCount.load (std::memory_order_relaxed);
+    out.numSeqHeld = std::clamp (liveNumSeqHeld.load (std::memory_order_acquire), 0, static_cast<int> (LiveValues::kMaxSeqHeld));
+    for (int i = 0; i < out.numSeqHeld; ++i)
+        out.seqHeld[i] = liveSeqHeld[i].load (std::memory_order_relaxed);
     out.noisePos = liveNoisePos.load (std::memory_order_relaxed);
     out.numLfoVoices = std::clamp (liveNumLfoVoices.load (std::memory_order_acquire), 0, static_cast<int> (LiveValues::kReadVoices));
     for (int l = 0; l < LiveValues::kNumLfos; ++l)

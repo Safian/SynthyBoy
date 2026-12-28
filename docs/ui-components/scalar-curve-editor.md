@@ -40,7 +40,7 @@ The points are CONTENT (`StateContent::velocityCurve` / `noteCurve`, `kMaxCurveP
 Q1 EDIT [POINT, X, Y, CURVE], Q2 [LEGATO, GRID X, GRID Y, SNAP] (`groups[]`, `qMember (g, slot)`, `ScalarCurveUi::qTargets (g, t)`): POINT, X, Y, CURVE, GRID X, GRID Y, SNAP are virtual targets 0 to 6 (`virtualValue` / `applyVirtual` / `updateVirtuals`), LEGATO is the parameter.
 
 ## Geometry
-Full editor minimum 1100 × 500, canvas 640 × 300. Compact minimum 480 × 500, canvas 420 × 220. The graph starts at y 68 below the header. GLIDE and USED BY appear to its right, with both Q groups below.
+The window is 8 60 956 452 of the tab. GLIDE and USED BY stand in the side column, POINT and GRID under the window, one Q group each.
 
 `scurve::axisValue` labels VELO at 0, 32, 64, 96, 127 and NOTE at keys 0, 36, 60, 84, 127 (`scurve::keyName` gives C-2, C1, C3, C5, G8). The line uses `src[2]` for velocity and `src[3]` for note. Handles have a 10 px radius. Custom curves show a faint identity diagonal without glow.
 

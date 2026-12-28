@@ -26,22 +26,22 @@ Set the balance of a patch and choose which filters and effects each sound reach
 
   | Strip | Range | Default |
   | :--- | :--- | :--- |
-  | A, B, C, D | 0 .. 100% | 50% |
+  | A, B, C, D | 0 .. 100% | 75% |
   | NOISE | 0 .. 100% | 25% |
-  | F1, F2 | -60 .. +12 dB | 0 dB |
-  | BUS 1, BUS 2 | -60 .. +6 dB | 0 dB |
-  | MAIN | -60 .. +6 dB | -12 dB |
+  | F1, F2 | -120 .. +12 dB | 0 dB |
+  | BUS 1, BUS 2 | -60 .. +12 dB | 0 dB |
+  | MAIN | -60 .. +6 dB | -9 dB |
 
 - **Stereo meters** show the peak on each side. Amber means little headroom remains. A lit clip indicator means at least one sample reached full scale. Source and filter meters can move even while muted. Bus meters follow processing and mute. MAIN measures the engine output before the final gain compensation and limiter.
 - **PAN** moves a source left or right. **F-PAN** on the filter strips offsets cutoff between the two sides. With a bypassed filter it has no effect.
 - **B1** and **B2** send a copy to the two effect buses. Drag vertically on a send or pan field. BUS 1, BUS 2 and MAIN have no pan or send fields.
 
-**A dimmed strip** means the oscillator or Noise is off. Switch it on in its editor. Bypassed filters pass their input through and keep their routing controls. In linear Filter Blend mode a bypassed filter uses unity gain and remembers its previous level.
+**A dimmed strip** means the oscillator or Noise is off. Switch it on in its editor. A bypassed filter passes its input through. Its LEVEL, F-PAN and destination have no effect and are dimmed.
 
 ## Try a delay send
 
 1. Start with **Init**. Route A to Filter 1 and set F1 to **Effects only**. Leave the source sends at zero.
-2. On **FX**, add [Delay](../effects/delay.md) to BUS 1. Set MIX to 100%, FEEDBACK to 20% and a tempo division of 1/4. Use **Tempo** sync to reveal the division.
+2. On **FX**, add [Delay](../effects/delay.md) to BUS 1. Set MIX to 100%, FEEDBACK to 20% and TIME L to 1/4. Use **Tempo** sync so that TIME L shows note values.
 3. On **Mix**, set BUS 1 to **Main**. Play short notes and raise **B1** on F1 from zero to about 25%.
 
 **Listen** — The first note stays clear as quarter-note echoes grow behind it. Lower F1's B1 send to stop new repeats. Existing echoes should fade naturally.
@@ -60,7 +60,7 @@ Solo and Mute are saved with the preset and project. Loading a preset without th
 
 Q-Links control LEVEL. Use touch for PAN, sends and destinations.
 
-- **Key 61:** touch a channel to select its bank. The groups are A–D, NOISE/F1/F2/MAIN and BUS 1/BUS 2.
-- **XL:** Q1–Q10 are fixed in the same order as the ten strips. Q11–Q16 are unassigned on this screen. Turning a Q-Link for a disabled generator takes no effect.
+- **Key 61:** touch a channel to select its bank. The groups are A–D, NOISE/F1/F2/BUS 1 and BUS 2/MAIN.
+- **XL:** Q1–Q10 are fixed in the same order as the ten strips. Q11–Q16 are unassigned on this screen. Turning a Q-Link for a generator or filter that is off takes no effect.
 
 [Filters](filters.md) · [Effects and buses](fx.md) · [Controls](controls.md) · [User manual](../README.md)

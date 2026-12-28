@@ -27,6 +27,7 @@
 #include "synthyboy/params.h"
 #include "synthyboy/quality.h"
 #include "synthyboy/state.h"
+#include "fx_slot.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -61,6 +62,11 @@ Pair makePair (Tier tier)
 
 void setBoth (Pair& p, const char* key, float v)
 {
+    if (sbtest::setEffectKey (*p.inc, key, v))
+    {
+        sbtest::setEffectKey (*p.ref, key, v);
+        return;
+    }
     const ParamInfo* info = findParamByKey (key);
     if (info == nullptr)
         return;
@@ -279,7 +285,7 @@ TEST (param_snapshot_rebuilds_only_what_a_changed_parameter_reaches)
     CHECK_EQ (d.tuningComputes, 0u);
     CHECK_EQ (d.voiceEpochs, 1u);
     // an effect parameter: the voices keep what they derived
-    d = change ("reverb.mix", 55.0f);
+    d = change (sbtest::poolKey ("reverb.mix").c_str(), 0.55f);
     CHECK_EQ (d.snapshots, 1u);
     CHECK_EQ (d.matrixCompiles, 0u);
     CHECK_EQ (d.tuningComputes, 0u);
@@ -294,7 +300,7 @@ TEST (param_snapshot_rebuilds_only_what_a_changed_parameter_reaches)
     CHECK_EQ (d.tuningComputes, 1u);
     // the reference engine rebuilds everything every time
     const auto r0 = statsOf (p, true);
-    change ("reverb.mix", 20.0f);
+    change (sbtest::poolKey ("reverb.mix").c_str(), 0.2f);
     const auto r1 = statsOf (p, true);
     CHECK_EQ (r1.matrixCompiles - r0.matrixCompiles, 1u);
     CHECK_EQ (r1.tuningComputes - r0.tuningComputes, 1u);
@@ -320,7 +326,8 @@ TEST (param_snapshot_a_write_of_the_held_value_derives_nothing_again)
         return d;
     };
     // the value a parameter holds written again, for one key of every consumer of the snapshot: the engine derives nothing again, the reference (kSavingParamDiff) rebuilds as it did
-    for (const char* key : { "filter1.cutoff", "reverb.mix", "mod01.amount", "master.tuning.a4", "macro.1", "master.volume", "osc1.level" })
+    const std::string reverbMix = sbtest::poolKey ("reverb.mix");
+    for (const char* key : { "filter1.cutoff", reverbMix.c_str(), "mod01.amount", "master.tuning.a4", "macro.1", "master.volume", "osc1.level" })
     {
         const ParamInfo* info = findParamByKey (key);
         CHECK (info != nullptr);
@@ -411,6 +418,11 @@ void setFrac (Pair& p, const char* key, float f, std::vector<std::string>& missi
 
 void setChoice (Pair& p, const char* key, int v, std::vector<std::string>& missing)
 {
+    if (sbtest::effectTypeOf (key) != 0)
+    {
+        setBoth (p, key, static_cast<float> (v));
+        return;
+    }
     const ParamInfo* info = findParamByKey (key);
     if (info == nullptr)
     {

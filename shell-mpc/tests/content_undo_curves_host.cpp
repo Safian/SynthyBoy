@@ -31,7 +31,7 @@ static_assert (std::is_same<decltype (synthyboy_mpc::applyCurves (std::declval<S
 static_assert (std::is_same<decltype (ContentCurves::lfoShapes), std::vector<synthyboy::ContentLfoShape>>::value, "lfoShapes");
 static_assert (std::is_same<decltype (ContentCurves::velocityCurve), std::vector<ContentPoint>>::value, "velocityCurve");
 static_assert (std::is_same<decltype (ContentCurves::noteCurve), std::vector<ContentPoint>>::value, "noteCurve");
-static_assert (std::is_same<decltype (ContentCurves::filterCurves), std::vector<synthyboy::ContentFilterCurve>>::value, "filterCurves");
+static_assert (std::is_same<decltype (ContentCurves::filterDrawings), std::vector<synthyboy::ContentFilterDrawing>>::value, "filterDrawings");
 
 // The comparisons of the core (content_state.cpp) pull in the engine's tables: the test compares what it uses itself.
 bool samePoints (const std::vector<ContentPoint>& a, const std::vector<ContentPoint>& b)
@@ -45,20 +45,15 @@ bool samePoints (const std::vector<ContentPoint>& a, const std::vector<ContentPo
 }
 bool sameCurves (const StateContent& a, const StateContent& b)
 {
-    if (a.lfoShapes.size() != b.lfoShapes.size() || a.filterCurves.size() != b.filterCurves.size())
+    if (a.lfoShapes.size() != b.lfoShapes.size() || a.filterDrawings.size() != b.filterDrawings.size())
         return false;
     for (size_t i = 0; i < a.lfoShapes.size(); ++i)
         if (a.lfoShapes[i].lfo != b.lfoShapes[i].lfo || a.lfoShapes[i].name != b.lfoShapes[i].name || a.lfoShapes[i].gridX != b.lfoShapes[i].gridX
             || a.lfoShapes[i].gridY != b.lfoShapes[i].gridY || ! samePoints (a.lfoShapes[i].points, b.lfoShapes[i].points))
             return false;
-    for (size_t i = 0; i < a.filterCurves.size(); ++i)
-    {
-        if (a.filterCurves[i].filter != b.filterCurves[i].filter || a.filterCurves[i].points.size() != b.filterCurves[i].points.size())
+    for (size_t i = 0; i < a.filterDrawings.size(); ++i)
+        if (a.filterDrawings[i].filter != b.filterDrawings[i].filter || a.filterDrawings[i].graphs != b.filterDrawings[i].graphs)
             return false;
-        for (size_t k = 0; k < a.filterCurves[i].points.size(); ++k)
-            if (a.filterCurves[i].points[k].x != b.filterCurves[i].points[k].x || a.filterCurves[i].points[k].y != b.filterCurves[i].points[k].y)
-                return false;
-    }
     return samePoints (a.velocityCurve, b.velocityCurve) && samePoints (a.noteCurve, b.noteCurve);
 }
 bool sameRest (const StateContent& a, const StateContent& b)
@@ -82,6 +77,14 @@ synthyboy::ContentLfoShape shape (int lfo, float y)
     return s;
 }
 
+synthyboy::ContentFilterDrawing drawing (const char* filter, int kind)
+{
+    synthyboy::ContentFilterDrawing d;
+    d.filter = filter;
+    d.graphs[2].sections[3].kind = kind;
+    return d;
+}
+
 /** The state before the edits: curves A, other content A. */
 StateContent stateA()
 {
@@ -89,7 +92,7 @@ StateContent stateA()
     c.lfoShapes = { shape (1, 0.25f), shape (3, 0.75f) };
     c.velocityCurve = { { 0.0f, 0.0f }, { 0.3f, 0.6f }, { 1.0f, 1.0f } };
     c.noteCurve = { { 0.0f, 0.1f }, { 1.0f, 0.9f } };
-    c.filterCurves = { { "filter1", { { 0.0f, 0.0f }, { 0.5f, 6.0f }, { 1.0f, -3.0f } } } };
+    c.filterDrawings = { drawing ("filter1", 1) };
     c.shaperA = { { 0.0f, 0.0f }, { 1.0f, 0.5f } };
     c.macroNames[0] = "Cutoff";
     c.tuning.present = true;
@@ -104,7 +107,7 @@ StateContent stateB()
     c.lfoShapes = { shape (2, 0.5f) };
     c.velocityCurve = {};
     c.noteCurve = { { 0.0f, 0.0f }, { 0.5f, 0.2f }, { 1.0f, 1.0f } };
-    c.filterCurves = { { "filter1", { { 0.0f, 1.0f }, { 1.0f, 1.0f } } }, { "filter2", { { 0.0f, -6.0f }, { 1.0f, 6.0f } } } };
+    c.filterDrawings = { drawing ("filter1", 0), drawing ("filter2", 5) };
     c.shaperA = { { 0.0f, 0.0f }, { 1.0f, 1.0f } };
     c.shaperB = { { 0.0f, 0.2f }, { 1.0f, 0.8f } };
     c.macroNames[0] = "Bright";
@@ -121,7 +124,7 @@ void testCurvesOnly()
     const ContentCurves ca = synthyboy_mpc::curvesOf (a);
     CHECK (ca.lfoShapes.size() == 2 && ca.lfoShapes[1].lfo == 3 && ca.lfoShapes[1].gridX == 8);
     CHECK (ca.velocityCurve.size() == 3 && ca.noteCurve.size() == 2);
-    CHECK (ca.filterCurves.size() == 1 && ca.filterCurves[0].filter == "filter1" && ca.filterCurves[0].points.size() == 3);
+    CHECK (ca.filterDrawings.size() == 1 && ca.filterDrawings[0].filter == "filter1" && ca.filterDrawings[0].graphs[2].sections[3].kind == 1);
 
     // the host's UNDO in state B back to the curves of A: the four curve members are A's, everything else stays B's
     StateContent undone = b;
@@ -130,7 +133,7 @@ void testCurvesOnly()
     expected.lfoShapes = a.lfoShapes;
     expected.velocityCurve = a.velocityCurve;
     expected.noteCurve = a.noteCurve;
-    expected.filterCurves = a.filterCurves;
+    expected.filterDrawings = a.filterDrawings;
     CHECK (same (undone, expected));
     CHECK (sameCurves (undone, a) && sameRest (undone, b));
     CHECK (! same (undone, a));
@@ -148,7 +151,7 @@ void testCurvesOnly()
     CHECK (same (unchanged, a));
     StateContent cleared = a;
     synthyboy_mpc::applyCurves (cleared, ContentCurves {});
-    CHECK (cleared.lfoShapes.empty() && cleared.velocityCurve.empty() && cleared.noteCurve.empty() && cleared.filterCurves.empty());
+    CHECK (cleared.lfoShapes.empty() && cleared.velocityCurve.empty() && cleared.noteCurve.empty() && cleared.filterDrawings.empty());
     CHECK (cleared.macroNames[0] == "Cutoff" && cleared.shaperA.size() == 2 && cleared.tuning.scl == "scale A");
 }
 

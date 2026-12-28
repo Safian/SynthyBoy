@@ -442,7 +442,7 @@ std::string writeSfz (const SfzInstrument& instrument)
                 out += " ampeg_release=" + num (r.release);
             out += "\n";
         }
-        // an amp_veltrack the SFZ did not give stays absent: the imported mode treats an instrument without one differently (LayerVoice::noteOn)
+        // an amp_veltrack the SFZ did not give stays absent: only what the SFZ gave is written
         if (r.velTrackGiven || r.velTrack != 100.0f)
             out += "amp_veltrack=" + num (r.velTrack) + " ";
         out += "amp_keytrack=" + num (r.keyTrackDb) + "\n";
@@ -487,6 +487,7 @@ int Instrument::build (const SfzInstrument& sfz, const SampleReader& reader, int
     std::set<std::string> overBudget;  // the paths that were not decoded because the instrument is too large (their zones play the nearest decoded zone, below)
     int64_t total = 0;
     std::vector<uint8_t> bytes;
+    std::vector<double> frameScale; // frames of the file per frame kept: the offsets and loop points of the SFZ count the frames of the file
     // the samples are decoded from the middle of the keyboard outwards (a large instrument loses the extreme keys, not the keys that come last in the file)
     std::vector<size_t> order (sfz.regions.size());
     for (size_t i = 0; i < order.size(); ++i)
@@ -505,12 +506,17 @@ int Instrument::build (const SfzInstrument& sfz, const SampleReader& reader, int
             auto data = std::make_unique<sampleosc::SampleData>();
             if (data->loadFromMemory (bytes.data(), bytes.size(), r.sample.c_str()) && data->isValid())
             {
+                const auto fileFrames = static_cast<double> (data->numFrames());
+                // a file at 88.2 or 96 kHz is kept at half its rate: the reader takes that level anyway unless the zone plays far below its root, and twice the zones fit
+                if (data->sampleRate() > 50000.0)
+                    data->halveRate();
                 if (total + data->numFrames() > maxFrames)
                     overBudget.insert (r.sample); // decoded, but it does not fit: dropped, so the budget holds after the decode too
                 else
                 {
                     total += data->numFrames();
                     index = static_cast<int> (samples_.size());
+                    frameScale.push_back (fileFrames / static_cast<double> (data->numFrames()));
                     samples_.push_back (std::move (data));
                 }
             }
@@ -566,7 +572,8 @@ int Instrument::build (const SfzInstrument& sfz, const SampleReader& reader, int
             // Use z.region (not r) so over-budget fallback zones get the borrowed sample's offset/end/loop parameters.
             const Region& zr = z.region;
             const sampleosc::SampleData& d = *samples_[static_cast<size_t> (z.sample)];
-            const double frames = static_cast<double> (d.numFrames());
+            const double scale = frameScale[static_cast<size_t> (z.sample)];
+            const double frames = static_cast<double> (d.numFrames()) * scale;
             z.startFraction = static_cast<float> (std::min (1.0, static_cast<double> (zr.offset) / frames));
             z.endFraction = zr.end > 0 ? static_cast<float> (std::min (1.0, static_cast<double> (zr.end + 1) / frames)) : 1.0f;
             if (z.endFraction <= z.startFraction + 1.0e-6f)
@@ -577,12 +584,12 @@ int Instrument::build (const SfzInstrument& sfz, const SampleReader& reader, int
                 mode = d.hasSmplLoop() ? 2 : 0;
             if ((mode == 2 || mode == 3) && (ls < 0 || le < 0))
             {
-                ls = d.hasSmplLoop() ? d.loopStart() : 0;
-                le = d.hasSmplLoop() ? d.loopEnd() : d.numFrames();
+                ls = d.hasSmplLoop() ? static_cast<int64_t> (static_cast<double> (d.loopStart()) * scale) : 0;
+                le = d.hasSmplLoop() ? static_cast<int64_t> (static_cast<double> (d.loopEnd()) * scale) : static_cast<int64_t> (frames);
             }
             z.loopType = mode;
             z.loopStartFraction = static_cast<float> (std::max (0.0, std::min (1.0, static_cast<double> (ls < 0 ? 0 : ls) / frames)));
-            z.loopEndFraction = static_cast<float> (std::max (0.0, std::min (1.0, static_cast<double> (le < 0 ? d.numFrames() : le) / frames)));
+            z.loopEndFraction = static_cast<float> (std::max (0.0, std::min (1.0, (le < 0 ? frames : static_cast<double> (le)) / frames)));
             ++playable_;
         }
         if (r.swLast >= 0 || r.swLokey >= 0)
@@ -603,11 +610,9 @@ bool Instrument::isKeySwitchKey (int key) const noexcept
     return hasKeySwitches_ && key >= switchLo_ && key <= switchHi_;
 }
 
-int Instrument::timbreKey (int key, float timbre) noexcept
+int Instrument::timbreKey (int key, float semitones) noexcept
 {
-    timbre = std::max (-1.0f, std::min (1.0f, timbre == timbre ? timbre : 0.0f));
-    const float k = static_cast<float> (key) + timbre * (127.0f - 2.0f * static_cast<float> (key));
-    return std::max (0, std::min (127, static_cast<int> (std::lround (k))));
+    return std::clamp (key - static_cast<int> (std::lround (semitones == semitones ? semitones : 0.0f)), 0, 127);
 }
 
 namespace
@@ -686,6 +691,7 @@ void LayerVoice::reset() noexcept
     voice_.reset();
     active_ = false;
     stage_ = Stage::done;
+    wait_ = lead_ = 0;
 }
 
 void LayerVoice::enter (Stage stage, double seconds) noexcept
@@ -693,15 +699,16 @@ void LayerVoice::enter (Stage stage, double seconds) noexcept
     stage_ = stage;
     stageSamples_ = 0.0;
     stageLength_ = std::max (0.0, seconds * rate_);
-    if (classicEnvelope2x_)
-        stageLength_ = std::round (2.0 * stageLength_) * 0.5;
+    stageLength_ = std::round (2.0 * stageLength_) * 0.5;   // the envelope runs at the double rate of the read
     invStageLength_ = 1.0 / std::max (1.0, stageLength_);
-    if (stage == Stage::release && classicRelease_)
+    if (stage == Stage::decay)
+        decayHalfStep_ = static_cast<float> (std::exp (-9.2103404 * 0.5 * invStageLength_));
+    if (stage == Stage::release)
         releaseHalfStep_ = static_cast<float> (std::exp (-9.226 * 0.5 * invStageLength_));
 }
 
 void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                         sampleosc::QualityTier quality, float fallbackReleaseSec, bool classicVelocityCurve, float velocity01, bool classicRelease) noexcept
+                         float fallbackReleaseSec, float velocity01) noexcept
 {
     if (zoneIndex < 0 || zoneIndex >= instrument.numZones())
     {
@@ -726,16 +733,13 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     p.loopEnd = z.loopEndFraction;
     const double loopFrames = std::fabs (static_cast<double> (z.loopEndFraction) - z.loopStartFraction) * static_cast<double> (view->numFrames);
     p.loopCrossfade = loopFrames > 1.0 ? static_cast<float> (std::min (0.49, static_cast<double> (r.loopCrossfadeSec) * view->sampleRate / loopFrames)) : 0.0f;
-    p.quality = quality;
-    p.classicRead = classicVelocityCurve;
+    p.classicRead = true;
     p.level = 1.0f;
-    p.pan = 0.0f;
     voice_.noteOn (r.center, 1.0f, view, p);
     oneShot_ = z.loopType == 1;
     sustainLoop_ = z.loopType == 3;
+    wait_ = lead_ = 0;
     released_ = false;
-    classicRelease_ = classicRelease;
-    classicEnvelope2x_ = classicVelocityCurve && classicRelease;
     group_ = r.group;
     offBy_ = r.offBy;
     offMode_ = r.offMode;
@@ -745,13 +749,14 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
 
     // the gains: volume, key tracking, velocity (curve and tracking)
     const float vel01 = velocity01 >= 0.0f ? velocity01 : static_cast<float> (velocity) / 127.0f;
-    float curve = classicVelocityCurve ? std::sin (1.57079633f * vel01) : vel01;
+    const float track = (velTrackPercent >= 0.0f ? velTrackPercent : r.velTrack) * 0.01f;
+    float velocityGain;
     if (! r.velCurve.empty())
     {
         // piece wise linear through the given points (0 gain at velocity 0, the last point continues flat)
         int prevVel = 0;
         float prevGain = 0.0f;
-        curve = r.velCurve.back().second;
+        float curve = r.velCurve.back().second;
         for (const auto& pt : r.velCurve)
         {
             if (velocity <= pt.first)
@@ -763,31 +768,18 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
             prevVel = pt.first;
             prevGain = pt.second;
         }
+        velocityGain = 1.0f - track + track * curve;
     }
-    const float track = (velTrackPercent >= 0.0f ? velTrackPercent : r.velTrack) * 0.01f;
-    float velocityGain = 1.0f - track + track * curve;
-    // Imported mode: the gain is the power 2t of the velocity (t = amp_veltrack / 100 of the zone or the oscillator's Vel Track override, 1 without one: t 0 flat,
-    // 0.35 -> v^0.7, 0.8 -> v^1.6, 1 -> v^2), absolute over the whole range and not relative to the zone's velocity layer; `velocity` is the one after the preset's velocity curve
-    if (classicVelocityCurve && r.velCurve.empty())
+    else   // the power 2t of the velocity (t = amp_veltrack / 100 of the zone or the Vel Track of the oscillator, 1 without one), over the whole range and not relative to the layer
         velocityGain = std::pow (std::max (vel01, 1.0e-4f), 2.0f * std::max (track, 0.0f));
     const float gainDb = r.volumeDb + r.keyTrackDb * static_cast<float> (key - r.center);
     const float dbGain = (gainDb == 0.0f) ? 1.0f : std::pow (10.0f, gainDb * 0.05f);
     gain_ = dbGain * std::max (0.0f, velocityGain) * instrument.crossfadeGain (zoneIndex, key, velocity);
     setupFilter (r, key, velocity);
-    pan_ = r.pan;
-    if (pan_ == 0.0f)
-    {
-        static const float kCenterPanL = std::cos (0.78539816f) * 1.41421356f;
-        static const float kCenterPanR = std::sin (0.78539816f) * 1.41421356f;
-        panL_ = kCenterPanL;
-        panR_ = kCenterPanR;
-    }
-    else
-    {
-        const float angle = (std::max (-1.0f, std::min (1.0f, pan_)) + 1.0f) * 0.78539816f;
-        panL_ = std::cos (angle) * 1.41421356f;
-        panR_ = std::sin (angle) * 1.41421356f;
-    }
+    // the equal power pan of the zone: -3 dB on both sides in the middle
+    const float angle = (std::clamp (r.pan, -1.0f, 1.0f) + 1.0f) * 0.78539816f;
+    panL_ = std::cos (angle);
+    panR_ = std::sin (angle);
 
     // the envelope: the override, or the SFZ's (a zone without ampeg_* plays at once and releases in 3 ms)
     if (envelope != nullptr)
@@ -858,21 +850,39 @@ void LayerVoice::noteOff (bool fast) noexcept
     if (! active_ || released_)
         return;
     released_ = true;
+    if (wait_ > 0)
+    {
+        active_ = false;
+        return;
+    }
     if (sustainLoop_)
         voice_.releaseLoop();
     if (oneShot_ && ! fast)
         return; // a one shot plays to its end
-    releaseFrom_ = level_;
     enter (Stage::release, fast ? std::min (static_cast<double> (env_.release), 0.01) : static_cast<double> (env_.release));
 }
 
-void LayerVoice::processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, const double* extPdFrames) noexcept
+void LayerVoice::processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* stepMod, const double* extPdFrames) noexcept
 {
     if (! active_ || numFrames <= 0)
         return;
+    lead_ = std::min (wait_, numFrames);
+    if (lead_ > 0)
+    {
+        wait_ -= lead_;
+        std::fill_n (tmpLeft, lead_, 0.0f);
+        std::fill_n (tmpRight, lead_, 0.0f);
+        tmpLeft += lead_;
+        tmpRight += lead_;
+        numFrames -= lead_;
+        if (stepMod != nullptr) stepMod += lead_;
+        if (extPdFrames != nullptr) extPdFrames += lead_;
+        if (numFrames == 0)
+            return;
+    }
     voice_.setSemitoneOffset (semitones + tuneSemitones_);
     voice_.setSpeedMultiplier (1.0);
-    voice_.processModulated (tmpLeft, tmpRight, numFrames, rateMod, extPdFrames);
+    voice_.processModulated (tmpLeft, tmpRight, numFrames, stepMod, extPdFrames);
     if (filType_ == 1)
     {
         const float a = fb0_;
@@ -948,7 +958,7 @@ void LayerVoice::advanceEnvelope (double frames) noexcept
             break;
         case Stage::attack:
             stageSamples_ += frames;
-            if (classicEnvelope2x_ && frames == 0.5)
+            if (frames == 0.5)
             {
                 // The imported SFZ ramp adds a float increment on each reconstruction phase.
                 level_ = std::min (1.0f, level_ + static_cast<float> (0.5 * invStageLength_));
@@ -966,25 +976,20 @@ void LayerVoice::advanceEnvelope (double frames) noexcept
             }
             break;
         case Stage::decay:
-            level_ = 1.0f + (env_.sustain - 1.0f) * static_cast<float> (std::min (1.0, (stageSamples_ += frames) * invStageLength_));
-            if (stageSamples_ >= stageLength_) { level_ = env_.sustain; stage_ = Stage::sustain; }
+            stageSamples_ += frames;
+            level_ *= decayHalfStep_;   // 80 dB in the decay time, down to the sustain level
+            if (frames == 1.0) level_ *= decayHalfStep_;
+            if (stageSamples_ >= stageLength_ || level_ <= env_.sustain) { level_ = env_.sustain; stage_ = Stage::sustain; }
             break;
         case Stage::sustain:
             level_ = env_.sustain;
             break;
         case Stage::release:
-        {
-            const double t = (stageSamples_ += frames) * invStageLength_;
-            if (classicRelease_)
-            {
-                level_ *= releaseHalfStep_;
-                if (frames == 1.0) level_ *= releaseHalfStep_;
-            }
-            else
-                level_ = releaseFrom_ * static_cast<float> (std::max (0.0, 1.0 - t));
+            stageSamples_ += frames;
+            level_ *= releaseHalfStep_;
+            if (frames == 1.0) level_ *= releaseHalfStep_;
             if (stageSamples_ >= stageLength_) { level_ = 0.0f; stage_ = Stage::done; }
             break;
-        }
         case Stage::done:
             level_ = 0.0f;
             break;
@@ -993,8 +998,13 @@ void LayerVoice::advanceEnvelope (double frames) noexcept
 
 void LayerVoice::finishAdd (float* left, float* right, const float* tmpLeft, const float* tmpRight, int numFrames, float gainLeft, float gainRight) noexcept
 {
-    if (! active_ || numFrames <= 0)
+    if (! active_ || numFrames <= lead_)
         return;
+    left += lead_;
+    right += lead_;
+    tmpLeft += lead_;
+    tmpRight += lead_;
+    numFrames -= lead_;
     const float scaleL = gain_ * panL_ * gainLeft;
     const float scaleR = gain_ * panR_ * gainRight;
     if (stage_ == Stage::sustain)
@@ -1026,13 +1036,25 @@ void LayerVoice::finishAdd (float* left, float* right, const float* tmpLeft, con
         active_ = false;
 }
 
-void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight, const double* extPdFrames) noexcept
+void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* stepMod, float gainLeft, float gainRight, const double* extPdFrames) noexcept
 {
     if (! active_ || numFrames <= 0)
         return;
+    if (wait_ > 0)
+    {
+        const int lead = std::min (wait_, numFrames);
+        wait_ -= lead;
+        left += lead;
+        right += lead;
+        numFrames -= lead;
+        if (stepMod != nullptr) stepMod += lead;
+        if (extPdFrames != nullptr) extPdFrames += lead;
+        if (numFrames == 0)
+            return;
+    }
     // On the unfiltered dry path the zone envelope multiplies each reconstruction phase before decimation.
     // The split processDry/finishAdd path leaves zone filters and pointwise warps before region gain and ampeg.
-    if (classicEnvelope2x_ && filType_ == 0)
+    if (filType_ == 0)
     {
         constexpr int block = 32;
         float phaseGain[2 * block];
@@ -1052,7 +1074,7 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
                 }
                 gain2x = phaseGain;
             }
-            voice_.processModulated (tmpLeft + i, tmpRight + i, n, rateMod ? rateMod + i : nullptr, extPdFrames ? extPdFrames + i : nullptr, gain2x);
+            voice_.processModulated (tmpLeft + i, tmpRight + i, n, stepMod ? stepMod + i : nullptr, extPdFrames ? extPdFrames + i : nullptr, gain2x);
             for (int j = i; j < i + n; ++j)
             {
                 left[j] += tmpLeft[j] * scaleL;
@@ -1066,7 +1088,7 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
         }
         return;
     }
-    processDry (tmpLeft, tmpRight, numFrames, semitones, rateMod, extPdFrames);
+    processDry (tmpLeft, tmpRight, numFrames, semitones, stepMod, extPdFrames);
     finishAdd (left, right, tmpLeft, tmpRight, numFrames, gainLeft, gainRight);
 }
 } // namespace multisample

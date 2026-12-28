@@ -11,7 +11,6 @@ The engine implements [`IEngine`](../include/synthyboy/engine.h). See [architect
 | `voice/` | Voice lifecycle, tuning, parameter setup, oscillators, filters and routing |
 | `fx/` | Effect modules, shared instance pool, racks, splitters and latency compensation |
 | `synth_engine.*` and `synth_engine_*.cpp` | Instance events, voice allocation, control grid and master output |
-| `engine_support.*` | Parameters implemented by the engine |
 
 ## Timing
 

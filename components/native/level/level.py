@@ -7,7 +7,7 @@ from pathlib import Path
 
 from components.style import (
     focus_ring_data,
-    NUMBER_POPUP,
+    NUMBER_POPUPS,
     number_actions,
     argb as _style_argb,
     native_color as _style_native_color,
@@ -774,7 +774,7 @@ def labelled_dial_cells(skins_dir, file):
                 ring, polarity=row["polarity"], skins_dir=skins_dir, focus=True, ring_focus="No",
                 justification=dial_label_justification(rects), **style))
             if row.get("number_menu"):
-                cells[key]["actions"] = number_actions(double_tap=True, popup=row["number_menu"] if isinstance(row["number_menu"], str) else NUMBER_POPUP)
+                cells[key]["actions"] = number_actions(double_tap=True, popup=row["number_menu"] if isinstance(row["number_menu"], str) else NUMBER_POPUPS[row["polarity"]])
             if "inactive" in row:   # the disabled twin of the cell, named by the row
                 cells[row["inactive"]] = inactive_dial_definition(cells[key])
     return cells
@@ -832,116 +832,6 @@ def state_pairs(skins_dir, file):
     return {key: state_pair_definition(row) for key, row in _style_size("level.skin_state_pairs").items() if row["file"] == file}
 
 
-def osc_pair_panels(skins_dir, file):
-    """Osc panels with one to three cells of the standard vertical dial stack (caption, knob, value). An `untitled` row has no panel title: its larger stack
-    is centred in the panel. `cell_width` narrows the cells of a row (default `level.skin_dial_below_width`), `content_y` moves the stacks down, `handle` names the
-    value handles of the cells (default `Data`, `Data2`, ...), `title` is a static panel title in place of the bound one, `polarities` the knob polarity of each cell (default all unipolar);
-    a row with no cells is a bare panel whose controls are separate cells."""
-    from components.native.panel.panel import framed_definition
-    width = _style_size("level.skin_dial_below_width")
-    d = _style_size("osc.dial")
-    panels = {}
-    for key, row in _style_size("level.skin_pair_panels").items():
-        if row["file"] != file:
-            continue
-        untitled = row.get("untitled", False)
-        cell = _style_size("dial.vertical") if row.get("vertical") else None   # the standard vertical cell of the Env pages: its sizes come from the one token
-        diameter = _style_size("dial.diameter") if untitled else d["diameter"]
-        panel = _style_size("osc.panel")
-        top = 0 if untitled else panel["title_y"] + panel["title_height"]   # the stack is centred in the panel, under the title when there is one
-        stack = (cell["name_height"] + 2 * cell["gap"] + cell["diameter"] + cell["value_height"]) if cell else diameter + d["name_height"] + d["value_height"]
-        y = row.get("content_y", top + (row["size"][1] - top - stack) // 2)
-        children = []
-        for i, x in enumerate(row["cells"]):
-            suffix = str(i + 1) if i else ""
-            dial, _ = dial_below_children(x, y, row.get("cell_width", width), handle=row.get("handle", "Data") + suffix, caption_handle="Caption" + suffix,
-                                          polarity=row.get("polarities", ["UniPolar"] * len(row["cells"]))[i], suffix=suffix, diameter=diameter, cell=cell)
-            children.extend(dial)
-        title = {"title": row["title"], "title_case": "Original"} if "title" in row else {"title_handle": None if untitled else "Title"}
-        panels[key] = framed_definition(tuple(row["size"]), children, **title)
-        if not row["cells"]:
-            panels[key]["ignoreMousePresses"] = True   # a bare panel is only a ground: the controls on it are separate cells
-        if "title_rect" in row:   # a title on the line of a field of the panel: its own box and the field's caption size
-            from components.style import host_font_height
-            label = next(c for c in panels[key]["componentsData"] if c["componentData"]["name"] == "title")
-            label["bounds"]["bounds"] = "%d %d %d %d" % tuple(row["title_rect"])
-            label["componentData"]["data"]["textStyle"]["font"]["height"] = host_font_height(row["title_font"])
-        if "value_font" in row:   # the values of the dials at one glyph size
-            from components.style import host_font_height
-            for label in panels[key]["componentsData"]:
-                if label["componentData"]["name"].startswith("value"):
-                    label["componentData"]["data"]["textStyle"]["font"]["height"] = host_font_height(row["value_font"])
-        if "name_font" in row:   # the caption stands `name_gap` px above its dial, `name_height` px high, at one glyph size
-            from components.style import host_font_height
-            parts = {c["componentData"]["name"]: c for c in panels[key]["componentsData"]}
-            for name, label in parts.items():
-                if name.startswith("name"):
-                    x, _, w, _ = (int(v) for v in label["bounds"]["bounds"].split())
-                    ky, height = int(parts["knob" + name[4:]]["bounds"]["bounds"].split()[1]), row["name_height"]
-                    label["bounds"]["bounds"] = "%d %d %d %d" % (x, ky - row["name_gap"] - height, w, height)
-                    label["componentData"]["data"]["textStyle"]["font"]["height"] = host_font_height(row["name_font"])
-        if "value_gap" in row:   # the value stands `value_gap` px under its dial
-            parts = {c["componentData"]["name"]: c for c in panels[key]["componentsData"]}
-            for name, label in parts.items():
-                if name.startswith("value"):
-                    x, _, w, h = (int(v) for v in label["bounds"]["bounds"].split())
-                    kx, ky, kw, kh = (int(v) for v in parts["knob" + name[5:]]["bounds"]["bounds"].split())
-                    label["bounds"]["bounds"] = "%d %d %d %d" % (x, ky + kh + row["value_gap"], w, h)
-        if len(row["cells"]) > 1:
-            panels.update(split_dial_cells(key, panels[key], len(row["cells"])))
-    return panels
-
-
-def split_dial_cells(key, panel, count):
-    """Make every dial stack (caption, knob, value) of `panel` its own cell: a definition `key` + " dialN" holding the stack, placed in the panel as an instance that is the
-    hardware focus stop, so a tap or the data wheel lights and turns ONE dial: a focus ring follows the focus of the cell that holds it, and a cell with two dials would light
-    both rings. The panel keeps its fill and title and no longer takes the focus itself (the instance of the panel is `Children`). Returns {cell key: definition}."""
-    from components.native.button.button import entry
-    parts = {c["componentData"]["name"]: c for c in panel["componentsData"]}
-    cells, placed = {}, []
-    clear = {"version": 1, "colour": _style_native_color("transparent"), "image": ""}
-    for i in range(count):
-        suffix = str(i + 1) if i else ""
-        knob, name, value = (parts[n + suffix] for n in ("knob", "name", "value"))
-        stack = [knob, name, value]
-        # the handles the stack follows in the panel: the knob's own (or remapped) one, the value text's and the caption's; inside the cell they are Data / Caption
-        data_handle = next((m["value"] for m in knob["handle remapping"]["map"] if m["key"] == "Data"), knob["componentData"]["data"]["handleName"])
-        caption_handle = name["componentData"]["data"]["handleName"]
-        rects = [[int(v) for v in c["bounds"]["bounds"].split()] for c in stack]
-        left, top = min(r[0] for r in rects), min(r[1] for r in rects)
-        right, bottom = max(r[0] + r[2] for r in rects), max(r[1] + r[3] for r in rects)
-        for c, r in zip(stack, rects):
-            c["bounds"]["bounds"] = "%d %d %d %d" % (r[0] - left, r[1] - top, r[2], r[3])
-            c["componentData"]["name"] = c["componentData"]["name"][:len(c["componentData"]["name"]) - len(suffix)]
-            c["handle remapping"]["map"] = []
-        knob["componentData"]["data"]["handleName"] = "Data"
-        value["componentData"]["data"]["handleName"] = "Data"
-        name["componentData"]["data"]["handleName"] = "Caption"
-        cell_key = "%s dial%d" % (key, i + 1)
-        cells[cell_key] = {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-                           "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": stack}
-        instance = entry("dial" + suffix, cell_key, {"version": 1, "handleName": "Data"}, [left, top, right - left, bottom - top],
-                         remaps=[pair for pair in (("Data", data_handle), ("Caption", caption_handle)) if pair[0] != pair[1]], focus="Yes")   # a handle that keeps its name needs no entry
-        instance["bounds"]["showWhenDataModelInvalid"] = "Show"
-        placed.append(instance)
-    gone = {id(c) for cell in cells.values() for c in cell["componentsData"]}
-    panel["componentsData"] = [c for c in panel["componentsData"] if id(c) not in gone] + placed
-    return cells
-
-
-def osc_position_panels(skins_dir, file):
-    """Position stack above the source controls in the right column."""
-    from components.native.panel.panel import framed_definition
-    panels = {}
-    for key, row in _style_size("level.skin_position_panels").items():
-        if row["file"] == file:
-            width, height = row["size"]
-            x, y = row["inset"]
-            parts, _ = dial_below_children(x, y, width - 2 * x, polarity=row["polarity"], cell=_style_size("dial.vertical"))
-            panels[key] = framed_definition((width, height), parts)
-    return panels
-
-
 def _play_cell(width):
     rects, style, (w, h) = vertical_cell(width)
     return {"focus": (0, 0, w, h), **rects}, style
@@ -972,8 +862,6 @@ def _skin_dials(skins_dir, family):
         out.update(labelled_dial_cells(skins_dir, "defs_osc.json"))
     elif family in ("filter", "lfo", "env"):
         out.update(labelled_dial_cells(skins_dir, f"defs_{family}.json"))
-    elif family == "voice":
-        out["voiceNativeStepLevel"] = bare_dial_definition(skins_dir, _style_size("level.skin_step_level_diameter"), polarity="BiPolar")
     if family == "common":
         from components.native.rotary.rotary import build_skin_definitions as dial_types
         out.update(dial_types(skins_dir))
@@ -1017,11 +905,6 @@ def build_skin_definitions_mixer(skins_dir):
     (width, height), = {tuple(slot[2:]) for slot in slots}
     return {"mixerValue": drag_number_cell(width, height),
             "mixerValueInactive": drag_number_cell(width, height, disabled=True)}
-
-
-def build_skin_definitions_voice(skins_dir):
-    """The level-owned definition of `skin/defs_voice.json`: the Voice step-level knob."""
-    return _skin_dials(skins_dir, "voice")
 
 
 def expected_smooth_instance(entry, index):
@@ -1428,7 +1311,6 @@ __all__ = [
     # CompactDial API
     "DEFAULT_RECTS",
     "compact_dial_definition",
-    "bare_dial_definition",
     "stacked_dial_definition",
     "dial_text_colour",
     "dial_below_children",
@@ -1452,66 +1334,29 @@ __all__ = [
     "build_skin_definitions_common",
     "build_skin_definitions_play",
     "build_skin_definitions_osc",
-    "build_skin_definitions_voice",
     "expected_smooth_instance",
 ]
 
 
-def bare_dial_definition(skins_dir, diameter, *, polarity):
-    """A focused, draggable native knob without a caption or value."""
-    from components.native.button.button import entry
-    from components.native.selector.selector import passive_layer
-
-    rect = (0, 0, diameter, diameter)
-    focus = entry("focus", "Focus", focus_ring_data(), rect, focus="No")
-    focus["bounds"]["whenVisible"] = "WhenFocussed"
-    knob = dial_entry("knob", rect, polarity)
-    return passive_layer([focus, knob])
-
-
-def stacked_dial_definition(skins_dir, width, *, polarity="UniPolar", alternate_caption=None):
-    """A dial cell of the standard vertical layout (`vertical_cell`): caption above the knob, host-formatted value below it; the ring covers the whole cell. A double tap opens the number menu.
-    `alternate_caption` is (normal gate, alternate gate, alternate text): a second caption that replaces the first while its gate handle is on."""
+def stacked_dial_definition(skins_dir, width, *, polarity="UniPolar"):
+    """A dial cell of the standard vertical layout (`vertical_cell`): caption above the knob, host-formatted value below it; the ring covers the whole cell. A double tap opens the number menu."""
     rects, style, (_, height) = vertical_cell(width)
     definition = labelled_dial_definition({"focus": (0, 0, width, height), **rects}, polarity=polarity, skins_dir=skins_dir, focus=True, ring_focus="No",
                                           justification="horizontallyCentred verticallyCentred", **style)
-    if alternate_caption:
-        normal_gate, alternate_gate, alternate_text = alternate_caption
-        caption = next(part for part in definition["componentsData"] if part["componentData"]["name"] == "name")
-        caption["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=[normal_gate])
-        alternate = copy.deepcopy(caption)
-        alternate["bounds"]["additionalInvalidatingHandles"] = [alternate_gate]
-        alternate["componentData"]["name"] = "alternate caption"
-        alternate["componentData"]["data"].update(type="Text", text=alternate_text)
-        definition["componentsData"].append(alternate)
-    definition["actions"] = number_actions(double_tap=True)
+    definition["actions"] = number_actions(double_tap=True, popup=NUMBER_POPUPS[polarity])
     return definition
 
 
-def card_dial_definition(skins_dir, row):
-    """The dial card of the Mod page (`level.skin_card_dials`): a card (`size`) that lights up in `mod_row.focus` while focussed, holding the standard vertical stack (`vertical_cell`:
-    caption, knob, value) centred in it; every part is hidden while the data model is invalid (the Mod instance owns the gate)."""
-    width, height = row["size"]
-    rects, style, _ = vertical_cell(width, height)
-    parts = [part for part in stacked_dial_parts(rects, polarity=row["polarity"], font_height=style["text_height"], caption_font_height=style["text_height"],
-                                                 value_style=style["value_style"]) if part is not None]
-    for part in parts:
-        part["bounds"]["showWhenDataModelInvalid"] = "Hide"
-    clear = _style_native_color("transparent")
-    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": _style_argb("mod_row.focus"), "image": ""},
-                                                           "unfocussed": {"version": 1, "colour": clear, "image": ""}},
-            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
-
-
-def card_dials(skins_dir, file):
-    """The dial cards of `level.skin_card_dials` that live in skin/`file`: {definition key: definition}."""
-    return {key: card_dial_definition(skins_dir, row) for key, row in _style_size("level.skin_card_dials").items() if row["file"] == file}
-
-
 def stacked_dials(skins_dir, file):
-    """The stacked dials of `level.skin_stacked_dials` that live in skin/`file`: {definition key: definition}; one row = width, polarity; the stack is the standard vertical cell."""
-    return {key: stacked_dial_definition(skins_dir, row["width"], polarity=row["polarity"], alternate_caption=row.get("alternate_caption"))
-            for key, row in _style_size("level.skin_stacked_dials").items() if row["file"] == file}
+    """The stacked dials of `level.skin_stacked_dials` that live in skin/`file`: {definition key: definition}; one row = width, polarity; the stack is the standard vertical cell.
+    `inactive` names the disabled twin of the cell."""
+    cells = {}
+    for key, row in _style_size("level.skin_stacked_dials").items():
+        if row["file"] == file:
+            cells[key] = stacked_dial_definition(skins_dir, row["width"], polarity=row["polarity"])
+            if row.get("inactive"):
+                cells[row["inactive"]] = inactive_dial_definition(cells[key])
+    return cells
 
 
 def _osc_dial_label(name, kind, handle, rect, justification, upper=False, disabled=False):
@@ -1548,7 +1393,7 @@ def dial_below_children(x, y, width, *, handle="Data", caption_handle="Caption",
 
 def with_dial_focus_rings(definition):
     """Every enabled dial of a cell shows the focus ring while it holds the hardware focus (the data wheel turns the focused dial): a definition with dials and no
-    Focus part gets one ring per dial, over the dial's own rect and under it, `acceptsHWFocus` No (the dial stays the focus stop, as in `bare_dial_definition`).
+    Focus part gets one ring per dial, over the dial's own rect and under it, `acceptsHWFocus` No (the dial stays the focus stop).
     A disabled dial, a definition with a ring of its own and one without dials are returned as they are. The one place every cell family gets its rings."""
     parts = definition.get("componentsData") if isinstance(definition, dict) else None
     if not parts or any(p["componentData"]["type"] == "Focus" for p in parts):

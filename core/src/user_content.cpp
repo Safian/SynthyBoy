@@ -317,9 +317,13 @@ void attachSample (StateContent& content, int osc, const ContentFileRef& ref, in
     std::sort (content.samples.begin(), content.samples.end(), [] (const ContentSample& a, const ContentSample& b) { return a.osc < b.osc; });
 }
 
-void attachImpulse (StateContent& content, const ContentFileRef& ref)
+void attachImpulse (StateContent& content, const ContentFileRef& ref, int slot)
 {
-    content.impulses.assign (1, ref);
+    if (slot < 0 || slot >= kMaxContentImpulses)
+        return;
+    if (content.impulses.size() <= static_cast<size_t> (slot))
+        content.impulses.resize (static_cast<size_t> (slot) + 1);
+    content.impulses[static_cast<size_t> (slot)] = ref;
 }
 
 void detachWavetable (StateContent& content, int osc)
@@ -350,9 +354,13 @@ void detachSample (StateContent& content, int osc)
                            content.samples.end());
 }
 
-void detachImpulse (StateContent& content)
+void detachImpulse (StateContent& content, int slot)
 {
-    content.impulses.clear();
+    if (slot < 0 || static_cast<size_t> (slot) >= content.impulses.size())
+        return;
+    content.impulses[static_cast<size_t> (slot)] = {};
+    while (! content.impulses.empty() && content.impulses.back().file.empty() && content.impulses.back().sha256.empty())
+        content.impulses.pop_back();
 }
 
 bool attachStoredSample (StateContent& content, ParamValues* values, int osc, const ContentFileRef& ref, const IContentStore& store)
@@ -403,8 +411,9 @@ std::vector<MissingContent> findMissingContent (const StateContent& content, con
         check (ContentKind::wavetable, w.osc, w.ref);
     for (const auto& s : content.samples)
         check (ContentKind::sample, s.osc, s.ref);
-    for (const auto& i : content.impulses)
-        check (ContentKind::impulse, 0, i);
+    for (size_t i = 0; i < content.impulses.size(); ++i)
+        if (! content.impulses[i].file.empty() || ! content.impulses[i].sha256.empty()) // an empty place in front of a used one
+            check (ContentKind::impulse, static_cast<int> (i), content.impulses[i]);
     return missing;
 }
 
@@ -433,8 +442,8 @@ bool relinkMissing (StateContent& content, const MissingContent& item, const std
                     s.ref = ref;
             break;
         case ContentKind::impulse:
-            if (! content.impulses.empty())
-                content.impulses[0] = ref;
+            if (item.osc >= 0 && static_cast<size_t> (item.osc) < content.impulses.size())
+                content.impulses[static_cast<size_t> (item.osc)] = ref;
             break;
     }
     return true;
@@ -446,7 +455,7 @@ void dropMissing (StateContent& content, const MissingContent& item)
     {
         case ContentKind::wavetable: detachWavetable (content, item.osc); break;
         case ContentKind::sample:    detachSample (content, item.osc); break;
-        case ContentKind::impulse:   detachImpulse (content); break;
+        case ContentKind::impulse:   detachImpulse (content, item.osc); break;
     }
 }
 
@@ -574,7 +583,7 @@ bool wavetableFromWav (const std::vector<uint8_t>& wav, const std::string& name,
     else
     {
         wtedit::Frame frame;
-        wtedit::resampleBuffer (left.data(), n, frame.sampleData(), wtedit::kWaveformSize);
+        wtedit::resampleCycle (left.data(), n, frame.sampleData());
         table.setFrame (0, frame);
     }
     table.setSampleRate (sampleRate > 0 ? sampleRate : 44100.0);

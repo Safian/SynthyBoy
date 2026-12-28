@@ -37,7 +37,8 @@ public:
     {
         bool dual = false;
         int activeFilter = 1; // 1 or 2
-        bool isFormant = false;
+        bool isFormant = false;   // an XY pad stands beside the response
+        bool corners = false;     // the pad is that of the PZ SVF: its four graphs in the corners
 
         // Curve data (dB values)
         const float* curve1 = nullptr;
@@ -402,6 +403,15 @@ protected:
         p.line (static_cast<float> (in.x), midY, static_cast<float> (in.right()), midY, 1.0f, p.c (T.grid, 255));
         p.line (midX, static_cast<float> (in.y), midX, static_cast<float> (in.bottom()), 1.0f, p.c (T.grid, 255));
 
+        if (state.corners)
+        {
+            static constexpr const char* names[4] = { "A", "B", "C", "D" };
+            for (int i = 0; i < 4; ++i)
+                p.textCentered ({ (i & 1) != 0 ? in.right() - 28 : in.x + 4, (i & 2) != 0 ? in.y + 4 : in.bottom() - 28, 24, 24 }, names[i], T.fLabel, p.c (T.text, 200), 8.0f, T.faceLabel);
+            p.textCentered ({ in.x + in.w / 2 - 70, in.y + 2, 140, 16 }, "POLES / ZEROS  X / Y", T.fLabel - 2.0f, p.c (T.textDim, 255), T.fMin, T.faceLabel);
+            return;
+        }
+
         // 5 Vowel markers: I, E, A, O, U
         struct Vowel { const char* name; float x, y; };
         static const Vowel vowels[5] = {
@@ -425,10 +435,12 @@ protected:
 
     void drawFormantData (Pen& p, const Rect& in) const
     {
-        (void) in;
-        // Interactive puck handle
+        // Interactive puck handle: at the end of a range its whole ring stays inside the pad
+        constexpr float kReach = 13.0f;
         float hx = 0.0f, hy = 0.0f;
         handlePoint (hx, hy);
+        hx = std::max (static_cast<float> (in.x) + kReach, std::min (static_cast<float> (in.right()) - kReach, hx));
+        hy = std::max (static_cast<float> (in.y) + kReach, std::min (static_cast<float> (in.bottom()) - kReach, hy));
         const uint32_t col = filterColour (state.activeFilter);
         p.disc (hx, hy, 5.0f, p.c (col, 255));
         p.arc (hx, hy, 12.0f, 0.0f, 2.0f * kPi, 1.8f, p.c (col, 220));

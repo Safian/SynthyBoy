@@ -57,8 +57,8 @@ ParamValues marker()
     return v;
 }
 
-static_assert (kStateVersion == 6, "the literal documents of this file carry the current version");
-const char* kValid = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-20,\"osc1.wavetable\":0,\"filter1.cutoff\":500}}";
+static_assert (kStateVersion == 1, "the literal documents of this file carry the current version");
+const char* kValid = "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-20,\"osc1.wavetable\":0,\"filter1.cutoff\":500}}";
 } // namespace
 
 TEST (state_save_format_is_exact_and_deterministic)
@@ -103,7 +103,7 @@ TEST (state_save_format_is_exact_and_deterministic)
     bad.plain[kCutoff] = 1.0e30f;
     const auto sanitised = saveState (bad);
     CHECK (sanitised.find ("master.volume") == std::string::npos);
-    CHECK (sanitised.find ("\"filter1.cutoff\":20000}") != std::string::npos);
+    CHECK (sanitised.find ("\"filter1.cutoff\":22094.5996}") != std::string::npos);
 }
 
 TEST (state_defaults_round_trip_to_an_empty_difference_and_non_defaults_survive)
@@ -189,7 +189,7 @@ TEST (state_mixer_masks)
     wide.mixerSolo = 0x400u;   // only an out-of-range bit: nothing is soloed
     CHECK (saveState (wide).find ("\"mixer\":{\"mute\":1,\"solo\":0}") != std::string::npos);
     ParamValues w2 = ParamValues::defaults();
-    const std::string hand = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{},\"mixer\":{\"mute\":4294967295,\"solo\":1025,\"other\":[1,2]}}";
+    const std::string hand = "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{},\"mixer\":{\"mute\":4294967295,\"solo\":1025,\"other\":[1,2]}}";
     CHECK (load (hand, w2).status == LoadStatus::ok);
     CHECK_EQ (w2.mixerMute, 0x3ffu);
     CHECK_EQ (w2.mixerSolo, 1u);
@@ -198,7 +198,7 @@ TEST (state_mixer_masks)
     {
         ParamValues w3 = ParamValues::defaults();
         w3.mixerMute = 7;
-        const std::string doc = std::string ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{},\"mixer\":{\"mute\":") + bad + ",\"solo\":2}}";
+        const std::string doc = std::string ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{},\"mixer\":{\"mute\":") + bad + ",\"solo\":2}}";
         CHECK (load (doc, w3).status == LoadStatus::ok);
         CHECK_EQ (w3.mixerMute, 0u);
         CHECK_EQ (w3.mixerSolo, 2u);
@@ -206,7 +206,7 @@ TEST (state_mixer_masks)
     // a broken block makes the document invalid and leaves the values alone
     ParamValues w4 = marker();
     w4.mixerMute = 9;
-    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{},\"mixer\":{\"mute\":1,}}", w4).status == LoadStatus::invalid);
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{},\"mixer\":{\"mute\":1,}}", w4).status == LoadStatus::invalid);
     CHECK_EQ (w4.mixerMute, 9u);
 }
 
@@ -241,7 +241,7 @@ TEST (state_truncated_documents)
     const std::string docs[] = {
         kValid,
         saveState (ParamValues::defaults()),
-        "  {\"extra\":{\"a\":[1,2,{\"b\":null}],\"c\":\"x\\u0041\\n\"},\"format\":\"synthyboy-state\",\"version\":6,"
+        "  {\"extra\":{\"a\":[1,2,{\"b\":null}],\"c\":\"x\\u0041\\n\"},\"format\":\"synthyboy-state\",\"version\":1,"
         "\"params\":{\"master.volume\":-20.5,\"osc1.wavetable\":0,\"filter1.cutoff\":5e2,\"unknown\":true}}\n"
     };
     for (const auto& doc : docs)
@@ -285,10 +285,10 @@ TEST (state_trailing_content)
 TEST (state_future_version)
 {
     ParamValues v = marker();
-    const auto r = load ("{\"format\":\"synthyboy-state\",\"version\":7,\"newThing\":{\"x\":[1,2,3]},"
+    const auto r = load ("{\"format\":\"synthyboy-state\",\"version\":2,\"newThing\":{\"x\":[1,2,3]},"
                          "\"params\":{\"master.volume\":-6,\"brandNew\":3,\"filter1.cutoff\":1000,\"gain\":4}}", v);
     CHECK (r.status == LoadStatus::newer_version);
-    CHECK_EQ (r.version, 7);
+    CHECK_EQ (r.version, 2);
     CHECK_EQ (r.applied, 2);
     CHECK (v.plain[kVolume] == constrainValue (paramTable()[kVolume], -6.0f)); // applied (the key "gain" is unknown)
     CHECK (v.plain[kWavetable] == paramTable()[kWavetable].def);               // missing key is the default
@@ -312,11 +312,11 @@ TEST (state_format_and_version_are_required)
     const auto before = v;
     const char* docs[] = {
         "{}",
-        "{\"version\":6,\"params\":{\"master.volume\":-6}}",
+        "{\"version\":1,\"params\":{\"master.volume\":-6}}",
         "{\"format\":\"synthyboy-state\",\"params\":{\"master.volume\":-6}}",
-        "{\"format\":\"other\",\"version\":6,\"params\":{\"master.volume\":-6}}",
-        "{\"format\":1,\"version\":6,\"params\":{\"master.volume\":-6}}",
-        "{\"format\":\"synthyboy-statex\",\"version\":6}",
+        "{\"format\":\"other\",\"version\":1,\"params\":{\"master.volume\":-6}}",
+        "{\"format\":1,\"version\":1,\"params\":{\"master.volume\":-6}}",
+        "{\"format\":\"synthyboy-statex\",\"version\":1}",
         "[]", "null", "\"synthyboy-state\"", "42",
     };
     for (const char* d : docs)
@@ -324,16 +324,16 @@ TEST (state_format_and_version_are_required)
             std::printf ("    %s\n", d);
 
     // no params object at all is fine
-    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6}", v).status == LoadStatus::ok);
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":1}", v).status == LoadStatus::ok);
     CHECK (sameValues (v, ParamValues::defaults()));
     // key order does not matter
-    CHECK (load ("{\"params\":{\"master.volume\":-6},\"version\":6,\"format\":\"synthyboy-state\"}", v).status == LoadStatus::ok);
+    CHECK (load ("{\"params\":{\"master.volume\":-6},\"version\":1,\"format\":\"synthyboy-state\"}", v).status == LoadStatus::ok);
     CHECK (v.plain[kVolume] == constrainValue (paramTable()[kVolume], -6.0f));
 }
 
 TEST (state_nan_inf_and_huge_numbers)
 {
-    auto doc = [] (const std::string& value) { return "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":" + value + "}}"; };
+    auto doc = [] (const std::string& value) { return "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":" + value + "}}"; };
     const auto& gain = paramTable()[kVolume];
 
     // not JSON numbers -> the document is invalid and nothing changes
@@ -365,56 +365,56 @@ TEST (state_nan_inf_and_huge_numbers)
 
     // stepped values snap
     ParamValues v = marker();
-    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"osc1.wavetable\":0.4}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 0.0f);
-    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"osc1.wavetable\":0.6}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 1.0f);
-    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"osc1.wavetable\":5}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 5.0f);
-    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"osc1.wavetable\":99}}", v).status == LoadStatus::ok && v.plain[kWavetable] == static_cast<float> (kNumWavetableChoices - 1));
-    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"osc1.wavetable\":-5}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 0.0f);
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"osc1.wavetable\":0.4}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 0.0f);
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"osc1.wavetable\":0.6}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 1.0f);
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"osc1.wavetable\":5}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 5.0f);
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"osc1.wavetable\":99}}", v).status == LoadStatus::ok && v.plain[kWavetable] == static_cast<float> (kNumWavetableChoices - 1));
+    CHECK (load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"osc1.wavetable\":-5}}", v).status == LoadStatus::ok && v.plain[kWavetable] == 0.0f);
 }
 
 TEST (state_duplicate_unknown_and_wrongly_typed_keys)
 {
     ParamValues v = marker();
-    auto r = load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-10,\"master.volume\":-20,\"filter1.cutoff\":300}}", v);
+    auto r = load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-10,\"master.volume\":-20,\"filter1.cutoff\":300}}", v);
     CHECK (r.status == LoadStatus::ok && r.applied == 2);
     CHECK (v.plain[kVolume] == constrainValue (paramTable()[kVolume], -20.0f) && v.plain[kCutoff] == 300.0f);
 
     // duplicate top-level keys: the last wins; unknown keys of any shape are skipped
     v = marker();
-    r = load ("{\"format\":\"x\",\"format\":\"synthyboy-state\",\"version\":6,\"version\":6,\"junk\":[{},[],\"s\",null,true,false,-1.5e3],"
+    r = load ("{\"format\":\"x\",\"format\":\"synthyboy-state\",\"version\":1,\"version\":1,\"junk\":[{},[],\"s\",null,true,false,-1.5e3],"
               "\"params\":{\"master.volume\":-6},\"params\":{\"filter1.cutoff\":400,\"other\":{\"a\":{}}}}", v);
     CHECK (r.status == LoadStatus::ok && r.applied == 2);
     CHECK (v.plain[kVolume] == constrainValue (paramTable()[kVolume], -6.0f) && v.plain[kCutoff] == 400.0f);
 
     // known key with a non-number value: skipped (not applied, not counted: the parameter is at its default)
     v = marker();
-    r = load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":\"loud\",\"osc1.wavetable\":null,\"filter1.cutoff\":[1]}}", v);
+    r = load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":\"loud\",\"osc1.wavetable\":null,\"filter1.cutoff\":[1]}}", v);
     CHECK (r.status == LoadStatus::ok && r.applied == 0 && sameValues (v, ParamValues::defaults()));
 
     // escaped key names still match
     v = marker();
-    r = load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"\\u006daster.volume\":-6,\"filter1.cut\\u006ff\\u0066\":300}}", v);
+    r = load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"\\u006daster.volume\":-6,\"filter1.cut\\u006ff\\u0066\":300}}", v);
     CHECK (r.status == LoadStatus::ok && r.applied == 2 && v.plain[kCutoff] == 300.0f);
 
     // over-long keys do not alias a known key
     v = marker();
-    r = load ("{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"" + std::string (500, 'a') + "master.volume\":-6}}", v);
+    r = load ("{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"" + std::string (500, 'a') + "master.volume\":-6}}", v);
     CHECK (r.status == LoadStatus::ok && r.applied == 0);
 }
 
 TEST (state_syntax_errors_leave_values_untouched)
 {
     const char* docs[] = {
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,}}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6 \"filter1.cutoff\":3}}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{gain:-6}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6,}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6 \"filter1.cutoff\":3}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{gain:-6}}",
         "{'format':'synthyboy-state','version':2}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6},}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.vol\x01ume\":-6}}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"x\":\"\\q\"}}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"x\":\"\\u12\"}}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"x\":tru}}",
-        "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"x\":[1 2]}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6},}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.vol\x01ume\":-6}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6,\"x\":\"\\q\"}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6,\"x\":\"\\u12\"}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6,\"x\":tru}}",
+        "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6,\"x\":[1 2]}}",
     };
     for (const char* d : docs)
     {
@@ -427,7 +427,7 @@ TEST (state_syntax_errors_leave_values_untouched)
 
 TEST (state_nesting_and_size_limits)
 {
-    auto withExtra = [] (const std::string& extra) { return "{\"format\":\"synthyboy-state\",\"version\":6,\"x\":" + extra + "}"; };
+    auto withExtra = [] (const std::string& extra) { return "{\"format\":\"synthyboy-state\",\"version\":1,\"x\":" + extra + "}"; };
     ParamValues v = marker();
     CHECK (load (withExtra (std::string (6, '[') + std::string (6, ']')), v).status == LoadStatus::ok);
     CHECK (load (withExtra (std::string (100, '[') + std::string (100, ']')), v).status == LoadStatus::invalid);
@@ -443,7 +443,7 @@ TEST (state_nesting_and_size_limits)
     CHECK (load (doc, v).status == LoadStatus::invalid && sameValues (v, marker()));
 
     // long strings / many members are fine and bounded
-    std::string many = "{\"format\":\"synthyboy-state\",\"version\":6,\"x\":[";
+    std::string many = "{\"format\":\"synthyboy-state\",\"version\":1,\"x\":[";
     for (int i = 0; i < 50000; ++i)
         many += i ? ",\"abc\"" : "\"abc\"";
     many += "]}";
@@ -486,26 +486,6 @@ TEST (state_mutated_documents_never_crash)
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// only the current version is read
-// ---------------------------------------------------------------------------------------------------------------------
-
-TEST (state_older_versions_are_refused)
-{
-    for (int ver = 1; ver < kStateVersion; ++ver)
-    {
-        ParamValues v = marker();
-        const auto before = v;
-        const std::string doc = "{\"format\":\"synthyboy-state\",\"version\":" + std::to_string (ver) + ",\"params\":{\"master.volume\":-6,\"gain\":-3,\"cutoff\":500}}";
-        const auto r = load (doc, v);
-        CHECK (r.status == LoadStatus::invalid && r.applied == 0 && sameValues (v, before));
-    }
-    // the three keys of the first format are plain unknown keys now
-    ParamValues v = marker();
-    const auto r = load ("{\"format\":\"synthyboy-state\",\"version\":" + std::to_string (kStateVersion) + ",\"params\":{\"gain\":-3,\"waveform\":1,\"cutoff\":500}}", v);
-    CHECK (r.status == LoadStatus::ok && r.applied == 0 && sameValues (v, ParamValues::defaults()));
-}
-
 TEST (state_large_documents_are_bounded)
 {
     // the whole table is about 20 KiB; many times that (all keys duplicated in unknown objects) is still parsed in bounded time
@@ -517,7 +497,7 @@ TEST (state_large_documents_are_bounded)
     ParamValues v = marker();
     CHECK (big.size() <= kMaxStateBytes);
     CHECK (load (big, v).status == LoadStatus::ok);
-    CHECK_EQ (v.plain[kVolume], -12.0f);
+    CHECK_EQ (v.plain[kVolume], paramTable()[kVolume].def);
     big.resize (kMaxStateBytes + 1, ' ');
     v = marker();
     CHECK (load (big, v).status == LoadStatus::invalid && sameValues (v, marker()));

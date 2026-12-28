@@ -28,16 +28,28 @@ Uses a free rate measured in hertz.
 
 ### 6. BPM
 
-Sets the rate from the project tempo.
+Sets the rate from the project tempo. Dotted and Triplet are the same divisions with dotted and triplet lengths.
 
 ### 7. Key
 
-Makes the rate follow the note you play.
+Makes the rate follow the note you play. Transpose and Tune take the place of Rate.
 
-### 8. Stereo
+### 8. Per voice
 
-Switches independent stereo random modulation on or off.
+Gives every voice a random movement of its own, the same on the left and the right.
 
-### 9. Mode
+### 9. Stereo
+
+Gives every voice a random movement of its own, and the right channel another one.
+
+### 10. Mono
+
+Runs one random movement for all voices.
+
+### 11. Mode
 
 Chooses whether the random LFO retriggers or runs freely.
+
+### 12. Smooth
+
+Rounds the steps of the random movement.

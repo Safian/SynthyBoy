@@ -1,4 +1,4 @@
-// SynthyBoy - append-only native control contract for the standalone LFO tab.
+// SynthyBoy - native control contract for the standalone LFO tab.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -6,7 +6,9 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace synthyboy_mpc::nativeui::lfo
@@ -15,29 +17,37 @@ enum Field
 {
     kShape, kStyle, kSmooth, kSmoothTime, kLayout,
     kRate, kDivision, kRise, kSync, kMode, kRandomMode, kPhase, kDelay, kHost,
-    kDirection, kSwing, kStereo, kMono, kRandomStereo, kTranspose, kTune, kTiming, kView, kCount
+    kDirection, kSwing, kStereo, kMono, kRandomVoices, kTranspose, kTune, kTiming, kView, kRandomSmooth, kCount
 };
 constexpr int kInstances = 14, kStandard = 10, kLayoutLast = 6;
 constexpr int kShapeLast = 12;
 /** kView is a two-way radio (PLAY 0, EDIT 1). Replayed gestures keep the requested view. */
-/** kTiming is the five-row radio of the LFO tab: HZ, BPM, BPM dotted, BPM triplet, KEY (the sync values 0 .. 4; the normalised value is the sync over four). */
+/** kTiming is the five-row radio of the LFO and RND tabs: HZ, BPM, BPM dotted, BPM triplet, KEY (the sync values 0 .. 4; the normalised value is the sync over four). */
 /** The native BPM LED has a single face; expose the actual timing in the division readout. */
 inline const char* divisionVariantSuffix (float syncNorm, int division) noexcept
 {
     const int sync = static_cast<int> (std::lround (syncNorm * 4.0f));
     return division == 0 ? "" : sync == 2 ? " D" : sync == 3 ? " T" : "";
 }
+/** The value of the RATE dial in BPM timing, short enough for the narrowest dial: "1/16 D" for the choice "1/16 note" with dotted timing. */
+inline void divisionText (char* buf, size_t size, const char* choice, float syncNorm, int division) noexcept
+{
+    const char* note = std::strstr (choice, " note");
+    std::snprintf (buf, size, "%.*s%s", static_cast<int> (note != nullptr ? note - choice : static_cast<std::ptrdiff_t> (std::strlen (choice))), choice, divisionVariantSuffix (syncNorm, division));
+}
+/** kRandomVoices is the three-row radio VOICES of the RND tabs: every voice moves on its own, the same with a right channel of its own, one movement for all voices. */
+constexpr int kVoicesLast = 2;   // the last choice of rlfoN.voices
 constexpr const char* kNames[kCount] = {
     "LFO Waveform", "RND Style", "LFO Smooth", "LFO Smooth Time", "LFO Layout",
-    "LFO Rate", "LFO Division", "LFO Rise", "LFO Sync", "LFO Mode", "RND Mode", "LFO Phase", "LFO Delay",
-    "LFO Host", "LFO Direction", "LFO Swing", "LFO Stereo", "LFO Mono", "RND Stereo", "LFO Transpose", "LFO Tune", "LFO Timing", "LFO View"
+    "LFO Rate", "LFO Rate", "LFO Rise", "LFO Sync", "LFO Mode", "RND Mode", "LFO Phase", "LFO Delay",
+    "LFO Host", "LFO Direction", "LFO Swing", "LFO Stereo", "LFO Mono", "RND Voices", "LFO Transpose", "LFO Tune", "LFO Timing", "LFO View", "RND Smooth"
 };
 // The host reads metadata from instance 1. The overlay binds the same suffix to its selected instance.
 constexpr const char* kKeys[] = {
     "lfo1.shape", "rlfo1.style", "lfo1.smooth", "lfo1.smooth_time", nullptr,
     "lfo1.rate", "lfo1.division", "lfo1.fade_in", "lfo1.sync", "lfo1.sync_type", "rlfo1.sync_type",
     "lfo1.phase", "lfo1.delay", "lfo1.host", "lfo1.direction", "lfo1.swing", "lfo1.stereo",
-    "lfo1.mono", "rlfo1.stereo", "lfo1.keytrack_transpose", "lfo1.keytrack_tune", nullptr, nullptr
+    "lfo1.mono", "rlfo1.voices", "lfo1.keytrack_transpose", "lfo1.keytrack_tune", nullptr, nullptr, "rlfo1.smooth"
 };
 static_assert (sizeof kKeys / sizeof *kKeys == kCount);
 
@@ -90,34 +100,6 @@ public:
     float value (int field) const noexcept { return values_[field].load (std::memory_order_relaxed); }
     uint64_t publication() const noexcept { return publication_.load (std::memory_order_acquire); }
     void report (uint64_t active) noexcept { announced_.store (active, std::memory_order_release); }
-
-    // The RND radio presents all tempo variants as BPM. Re-selecting BPM retains
-    // the actual dotted/triplet sync, while entering BPM from Hz or Key picks straight.
-    static float rndTiming (int layout) noexcept
-    {
-        return layout >= 4 && layout <= kLayoutLast ? (layout - 4) * 0.5f : 0.0f;
-    }
-
-    void postRndTiming (float value) noexcept
-    {
-        const uint64_t active = publication();
-        if (! active || ! std::isfinite (value) || value < 0 || value > 1)
-            return;
-        const int layout = static_cast<int> (std::lround (this->value (kLayout) * kLayoutLast));
-        const int next = static_cast<int> (std::lround (value * 2));
-        if (layout < 4 || layout > kLayoutLast)
-            return;
-        // A quick return to the displayed family cancels an unconsumed edit of
-        // this publication only. Replayed display values never arm a new write.
-        if (next == layout - 4)
-        {
-            uint64_t pending = pending_[kSync].load (std::memory_order_acquire);
-            if ((pending & kRevisionMask) == (active & kRevisionMask))
-                pending_[kSync].compare_exchange_strong (pending, 0, std::memory_order_acq_rel);
-            return;
-        }
-        post (kSync, next == 1 ? 0.25f : static_cast<float> (next) * 0.5f, active);
-    }
 
     void post (int field, float value, uint64_t expected = 0) noexcept
     {

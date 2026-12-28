@@ -4,7 +4,7 @@
 
 ![Numbered Filter · PZ curve editor controls](images/filter-pz-editor.jpg)
 
-The PZ curve editor of Filter 1, opened with the graph button of the PZ SVF model. The curve starts flat with three points.
+The editor of the poles and zeros of Filter 1, opened with the graph button of the PZ SVF model. The four graphs start empty.
 
 ### 1. Back
 
@@ -12,7 +12,7 @@ Discards the draft and returns to the filter page.
 
 ### 2. Reset
 
-Replaces the draft with a flat curve.
+Clears all four graphs of the draft.
 
 ### 3. Delete point
 
@@ -24,4 +24,4 @@ Saves the draft to the selected filter.
 
 ### 5. Curve point
 
-Tap the graph to add or select a point, then drag it to move it.
+Tap the graph to add or select a point and drag to move it. Tap the chosen point again for its next kind.

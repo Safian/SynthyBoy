@@ -19,6 +19,12 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import components.native.macro_card.macro_card as nmc
+from components.native.focus_stops import focus_order
+
+
+def _skin():
+    """skin/TUI.json with the cards on their own places (focus_order spans the containers over the page for the hardware cursor)."""
+    return focus_order.strip_plain(json.loads((REPO_ROOT / "skin/TUI.json").read_text()))
 
 
 class TestNativeMacroCard(unittest.TestCase):
@@ -113,7 +119,7 @@ class TestNativeMacroCard(unittest.TestCase):
         name_hit = re.search(r"kNameHitRect \{ ([0-9, ]+) \}", contract)
         hit_x, hit_y, hit_w, hit_h = map(int, name_hit[1].split(", "))
 
-        skin = json.loads((REPO_ROOT / "skin/TUI.json").read_text())
+        skin = _skin()
         macros = next(tab for tab in skin["pageData"]["tabs"] if tab["tabName"] == "Macros")
         bounds = {entry["componentData"]["name"]: tuple(map(int, entry["bounds"]["bounds"].split()))
                   for entry in macros["componentDefinition"]["componentsData"]}
@@ -130,7 +136,7 @@ class TestNativeMacroCard(unittest.TestCase):
                 self.assertLess(hit_y + hit_h, nmc.SKIN_TARGET_RECT[1])
 
     def test_root_uses_two_non_overlapping_rows_of_eight(self):
-        skin = json.loads((REPO_ROOT / "skin/TUI.json").read_text())
+        skin = _skin()
         macros = next(tab for tab in skin["pageData"]["tabs"] if tab["tabName"] == "Macros")
         bounds = {entry["componentData"]["name"]: tuple(map(int, entry["bounds"]["bounds"].split()))
                   for entry in macros["componentDefinition"]["componentsData"]}

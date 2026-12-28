@@ -436,6 +436,21 @@ static void testInstrumentImport (const std::string& root)
         }
         return loading.inst->contentLoadState (nullptr);
     };
+    {
+        // The display thread must not sleep out its idle period between the request, the job and the result.
+        const auto woken = [&] (int ms) { return loading.inst->displayWake.wait (std::chrono::steady_clock::now() + std::chrono::milliseconds (ms)); };
+        while (woken (0)) {}
+        loading.inst->requestContentLoad (1, 2, pianoA + "/A.sfz");
+        check (woken (0), "a content request wakes the display thread");
+        loading.inst->contentPoll();
+        while (woken (0)) {}
+        check (loading.inst->contentJobDone.load() || woken (4000), "the finished content job wakes the display thread");
+        for (int i = 0; i < 4000 && loading.inst->contentLoadState (nullptr) == 1; ++i)
+        {
+            loading.inst->contentPoll();
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        }
+    }
     check (import (pianoA + "/A.sfz") == 2, "MULTI imports the first SFZ bank");
     const auto chunkA = getChunk (loading);
     check (import (pianoB + "/A.sfz") == 2, "MULTI imports an identically named SFZ from a second bank");

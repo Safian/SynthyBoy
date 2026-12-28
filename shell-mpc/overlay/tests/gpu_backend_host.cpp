@@ -575,8 +575,11 @@ int main()
         r.helper.die();
         r.advance (10.0);
         check (std::string (r.backend.status().state) == "exhausted" && clean (r.plane), "the fourth death: exhausted, the CPU keeps the plane for the life of the process");
-        r.backend.request (r.now + 1e7);
-        check (r.helper.starts == 4, "and no fifth start");
+        const double gaveUp = r.now, apart = gpu::GpuConfig().healthyResetMs;
+        r.backend.request (gaveUp + apart - 100.0);
+        check (r.helper.starts == 4, "and no fifth start before the healthy-reset time");
+        r.backend.request (gaveUp + apart);
+        check (r.helper.starts == 5 && clean (r.plane), "one new start after the healthy-reset time");
     }
     // ---- it reports an error ---------------------------------------------------------------------------------------------------------------------------------
     {
@@ -725,14 +728,14 @@ int main()
             check (! r.plane.planeOn && synthyboy_mpc::ui::theme::detailLevel() == 1,
                    "a quality poll during native navigation keeps the GPU curves at full detail");
         }
-        // ---- the CPU draws first, the helper takes over when it is ready ----
+        // ---- the first picture is the helper's: nothing is drawn while it starts ----
         {
             CRig r;
             const double t = r.until ([&] { return r.plane.planeOn; }, 500);
-            check (t >= 0 && t <= 100 && ! r.ctl->usingGpu(), "the first picture is the CPU's (the helper is still starting): plane on within 100 ms");
+            check (t >= 0 && r.ctl->usingGpu() && r.backend.active(), "no CPU picture while the helper starts: the first one is the helper's (" + std::to_string (t) + " ms)");
             check (r.helper.running && r.helper.starts == 1, "the helper was started by the first visible view");
             const double g = r.until ([&] { return r.ctl->usingGpu(); }, 1000);
-            check (g >= 0, "the helper is ready and takes over (" + std::to_string (g) + " ms)");
+            check (g >= 0, "the helper is ready and draws (" + std::to_string (g) + " ms)");
             r.run (300);
             check (! r.plane.buffersAlive && r.plane.planeOn && r.helper.frames >= 1, "the CPU buffers are gone, the helper's picture is on the plane");
             r.run (1200);

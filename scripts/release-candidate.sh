@@ -53,7 +53,10 @@ out=$(cd "$out" && mktemp -d "$PWD/run.XXXXXXXX") || exit 1
 echo "candidate: $out"
 
 # The merged-tree check treats stale photos as advisory. Release candidates require them.
-python3 "$here/host-list-lock.py" check --require-frozen || exit 1
+case "$version" in   # the parameter list is frozen from 1.0 on (docs/RELEASE.md)
+    0.*) python3 "$here/host-list-lock.py" check || exit 1 ;;
+    *) python3 "$here/host-list-lock.py" check --require-frozen || exit 1 ;;
+esac
 photo_args=()
 if [ -n "$screen_base" ]; then photo_args+=(--base "$screen_base"); fi
 python3 "$here/screen_freshness.py" ${photo_args[@]+"${photo_args[@]}"} || exit 1

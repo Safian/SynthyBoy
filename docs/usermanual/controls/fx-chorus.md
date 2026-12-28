@@ -4,50 +4,42 @@
 
 ![Numbered FX · Chorus controls](images/fx-chorus.jpg)
 
-### 1. VOICES
-
-Chooses how many delayed chorus voices are used.
-
-### 2. SYNC
+### 1. SYNC
 
 Chooses free timing or a beat division synchronized to the project tempo.
 
-### 3. DIVISION
+### 2. FILTER
 
-Sets the beat division when tempo synchronization is active. *(Not shown.)*
+Chooses whether the filter takes the highs or the lows from the copies.
 
-### 4. RATE
+### 3. DELAY
 
-Sets the speed of the effect modulation.
+Sets the starting delay of the first copy in each channel, up to 20 ms.
 
-### 5. DEPTH
+### 4. DELAY 2
 
-Sets how far the effect modulation moves.
+Sets the starting delay of the second copy in each channel, up to 20 ms.
 
-### 6. DELAY
+### 5. CUTOFF
 
-Sets the delay of the first chorus group.
+Sets where the filter of the copies begins to cut.
 
-### 7. FEEDBACK
-
-Changes how much signal is fed back into the effect.
-
-### 8. MIX
+### 6. MIX
 
 Balances the original signal with the processed signal.
 
-### 9. DELAY 2
-
-Sets the delay of the second chorus group.
-
-### 10. CUTOFF
-
-Sets the cutoff of the effect’s internal filter.
-
-### 11. SPREAD
-
-Offsets the filter cutoff between the stereo channels.
-
-### 12. LEVEL
+### 7. LEVEL
 
 Sets the output gain of the effect.
+
+### 8. DEPTH
+
+Sets how far the delay times move, up to 26 ms.
+
+### 9. FEEDBACK
+
+Sends the copies around again for a more resonant sound.
+
+### 10. RATE
+
+Sets the speed of the effect modulation: hertz in free timing, a note value from Freeze and 32 bars to 1/16 in the Tempo modes of SYNC.

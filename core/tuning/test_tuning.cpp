@@ -1,4 +1,4 @@
-// SynthyBoy - core/tuning: unit tests for microtonal tuning, parsers, and MTS-ESP seam.
+// SynthyBoy - core/tuning: unit tests for microtonal tuning and parsers.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -113,40 +113,6 @@ note 127 = 12700.0
 note 60 = 6000.000000
 note 69 = 6900.000000
 )";
-
-// Mock dynamic tuning source (MTS-ESP seam)
-class MockDynamicTuningSource : public ITuningSource
-{
-public:
-    explicit MockDynamicTuningSource (bool connected) : connected_ (connected)
-    {
-        for (int k = 0; k < kNumKeys; ++k)
-            freqs_[k] = standard12TET (k, 432.0);
-    }
-
-    bool isConnected() const noexcept override { return connected_; }
-
-    double frequencyForKey (int midiKey) const noexcept override
-    {
-        if (! connected_ || midiKey < 0 || midiKey >= kNumKeys)
-            return 0.0;
-        return freqs_[midiKey];
-    }
-
-    bool query128Keys (std::array<double, kNumKeys>& outFrequencies) const noexcept override
-    {
-        if (! connected_)
-            return false;
-        outFrequencies = freqs_;
-        return true;
-    }
-
-    const char* name() const noexcept override { return "MockMTS"; }
-
-private:
-    bool connected_ = false;
-    std::array<double, kNumKeys> freqs_ {};
-};
 
 } // namespace
 
@@ -600,25 +566,4 @@ TEST (Tuning_RoundTrips)
         for (int k = 0; k < kNumKeys; ++k)
             CHECK_NEAR (t2.frequencyForKey (k, 440.0), standard12TET (k, 440.0), 1e-9);
     }
-}
-
-TEST (Tuning_DynamicSource_Seam)
-{
-    // Test seam with disconnected source
-    MockDynamicTuningSource disconnected (false);
-    CHECK (! disconnected.isConnected());
-    CHECK_EQ (disconnected.frequencyForKey (69), 0.0);
-    std::array<double, kNumKeys> arr {};
-    CHECK (! disconnected.query128Keys (arr));
-
-    // Test seam with connected source
-    MockDynamicTuningSource connected (true);
-    CHECK (connected.isConnected());
-    CHECK_EQ (std::string (connected.name()), "MockMTS");
-    CHECK_NEAR (connected.frequencyForKey (69), 432.0, 1e-9);
-
-    std::array<double, kNumKeys> queriedTable {};
-    CHECK (connected.query128Keys (queriedTable));
-    CHECK_NEAR (queriedTable[69], 432.0, 1e-9);
-    CHECK_NEAR (queriedTable[57], 216.0, 1e-9);
 }

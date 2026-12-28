@@ -188,10 +188,10 @@ TEST (multisample_instrument_decodes_the_samples_and_chooses_zones)
 
     // timbre
     CHECK_EQ (Instrument::timbreKey (30, 0.0f), 30);
-    CHECK_EQ (Instrument::timbreKey (30, 1.0f), 97);   // inverted: 127 - key
-    CHECK_EQ (Instrument::timbreKey (64, 1.0f), 63);
-    CHECK_EQ (Instrument::timbreKey (100, -1.0f), 127);
-    CHECK_EQ (Instrument::timbreKey (10, -1.0f), 0);
+    CHECK_EQ (Instrument::timbreKey (60, 12.0f), 48);
+    CHECK_EQ (Instrument::timbreKey (60, -7.25f), 67);
+    CHECK_EQ (Instrument::timbreKey (100, -64.0f), 127);
+    CHECK_EQ (Instrument::timbreKey (10, 64.0f), 0);
 }
 
 TEST (multisample_layer_voice_plays_a_zone_at_pitch_with_the_sfz_envelope_and_velocity)
@@ -202,29 +202,29 @@ TEST (multisample_layer_voice_plays_a_zone_at_pitch_with_the_sfz_envelope_and_ve
     inst.build (parseSfz ("<region> sample=a.wav pitch_keycenter=69 ampeg_attack=0.1 ampeg_release=0.2 amp_veltrack=100 loop_mode=loop_continuous loop_start=0 loop_end=96000"), files.reader());
     LayerVoice v;
     v.prepare (kSr);
-    v.noteOn (inst, 0, 69, 127, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::medium);
+    v.noteOn (inst, 0, 69, 127, nullptr, -1.0f, 1);
     const auto out = play (v, 24000, 0.0f);
     CHECK_NEAR (crossingHz (out, 9600, 24000), 440.0, 8.0);
     CHECK (peakOf (out, 0, 480) < 0.1);                // the attack of 100 ms
-    CHECK (peakOf (out, 6000, 9000) > 0.3);            // full level after it (0.5 x the 0.707 of the centre pan law of the sample voice)
+    CHECK (peakOf (out, 6000, 9000) > 0.3);            // full level after it (0.5 x the 0.707 of the pan law)
     // an octave up
     LayerVoice w;
     w.prepare (kSr);
-    w.noteOn (inst, 0, 81, 127, nullptr, -1.0f, 2, synthyboy::sampleosc::QualityTier::medium);
+    w.noteOn (inst, 0, 81, 127, nullptr, -1.0f, 2);
     CHECK_NEAR (crossingHz (play (w, 24000, 12.0f), 9600, 24000), 880.0, 15.0);
-    // velocity tracking: the SFZ's 100 % makes velocity 32 about a quarter as loud; the override 0 % makes it equal
+    // velocity tracking: the SFZ's 100 % makes velocity 32 a sixteenth as loud; the override 0 % makes it equal
     LayerVoice soft, tracked, flat;
     for (LayerVoice* x : { &soft, &tracked, &flat }) x->prepare (kSr);
-    soft.noteOn (inst, 0, 69, 127, nullptr, -1.0f, 3, synthyboy::sampleosc::QualityTier::medium);
-    tracked.noteOn (inst, 0, 69, 32, nullptr, -1.0f, 4, synthyboy::sampleosc::QualityTier::medium);
-    flat.noteOn (inst, 0, 69, 32, nullptr, 0.0f, 5, synthyboy::sampleosc::QualityTier::medium);
+    soft.noteOn (inst, 0, 69, 127, nullptr, -1.0f, 3);
+    tracked.noteOn (inst, 0, 69, 32, nullptr, -1.0f, 4);
+    flat.noteOn (inst, 0, 69, 32, nullptr, 0.0f, 5);
     const double loud = peakOf (play (soft, 12000, 0.0f), 6000, 12000), quiet = peakOf (play (tracked, 12000, 0.0f), 6000, 12000), same = peakOf (play (flat, 12000, 0.0f), 6000, 12000);
-    CHECK_NEAR (quiet / loud, 32.0 / 127.0, 0.03);
+    CHECK_NEAR (quiet / loud, 32.0 / 127.0 * 32.0 / 127.0, 0.01);
     CHECK_NEAR (same / loud, 1.0, 0.03);
     // release: after the note off the tail dies within the release time
     LayerVoice r;
     r.prepare (kSr);
-    r.noteOn (inst, 0, 69, 127, nullptr, -1.0f, 6, synthyboy::sampleosc::QualityTier::medium);
+    r.noteOn (inst, 0, 69, 127, nullptr, -1.0f, 6);
     const auto released = play (r, 48000, 0.0f, 12032);
     CHECK (peakOf (released, 12032, 12500) > 0.2);
     CHECK (peakOf (released, 12032 + 9600 + 512, 48000) < 1.0e-4);
@@ -235,7 +235,7 @@ TEST (multisample_layer_voice_plays_a_zone_at_pitch_with_the_sfz_envelope_and_ve
     override.release = 0.01f;
     LayerVoice o;
     o.prepare (kSr);
-    o.noteOn (inst, 0, 69, 127, &override, -1.0f, 7, synthyboy::sampleosc::QualityTier::medium);
+    o.noteOn (inst, 0, 69, 127, &override, -1.0f, 7);
     const auto fast = play (o, 24000, 0.0f);
     CHECK (peakOf (fast, 480, 1500) > 0.3);            // no attack: full level at once
     // delay, hold, decay, sustain of the override
@@ -243,10 +243,10 @@ TEST (multisample_layer_voice_plays_a_zone_at_pitch_with_the_sfz_envelope_and_ve
     shape.delay = 0.05f; shape.attack = 0.0f; shape.hold = 0.05f; shape.decay = 0.1f; shape.sustain = 0.5f; shape.release = 0.05f;
     LayerVoice s;
     s.prepare (kSr);
-    s.noteOn (inst, 0, 69, 127, &shape, 0.0f, 8, synthyboy::sampleosc::QualityTier::medium);
+    s.noteOn (inst, 0, 69, 127, &shape, 0.0f, 8);
     const auto stepped = play (s, 24000, 0.0f);
     CHECK (peakOf (stepped, 0, 2000) < 1.0e-4);       // 50 ms of delay
-    CHECK (peakOf (stepped, 2600, 4700) > 0.3);       // the hold (the sample voice has its own centre pan law: 0.5 x 0.707)
+    CHECK (peakOf (stepped, 2600, 4700) > 0.3);       // the hold (0.5 x the 0.707 of the pan law)
     CHECK_NEAR (peakOf (stepped, 14000, 24000) / peakOf (stepped, 2600, 4700), 0.5, 0.06); // sustain 50 %
 }
 
@@ -260,20 +260,20 @@ TEST (multisample_one_shot_loop_sustain_and_choke_semantics)
     // one shot: the note off does not stop it
     LayerVoice a;
     a.prepare (kSr);
-    a.noteOn (inst, 0, 69, 100, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::medium);
+    a.noteOn (inst, 0, 69, 100, nullptr, -1.0f, 1);
     const auto shot = play (a, 24000, 0.0f, 1024);
     CHECK (peakOf (shot, 12000, 14000) > 0.1);
     // loop_sustain: it loops while held (longer than the 0.5 s sample) and stops after the release
     LayerVoice b;
     b.prepare (kSr);
-    b.noteOn (inst, 1, 70, 100, nullptr, -1.0f, 2, synthyboy::sampleosc::QualityTier::medium);
+    b.noteOn (inst, 1, 70, 100, nullptr, -1.0f, 2);
     const auto looped = play (b, 72192, 0.0f, 47872);
     CHECK (peakOf (looped, 30000, 40000) > 0.1);
     CHECK (peakOf (looped, 60000, 72000) < 1.0e-3);
     // choke: a fast release is 10 ms even when the SFZ release is a second
     LayerVoice c;
     c.prepare (kSr);
-    c.noteOn (inst, 2, 71, 100, nullptr, -1.0f, 3, synthyboy::sampleosc::QualityTier::medium);
+    c.noteOn (inst, 2, 71, 100, nullptr, -1.0f, 3);
     CHECK_EQ (c.group(), 3);
     CHECK_EQ (c.offBy(), 4);
     const auto choked = play (c, 24000, 0.0f, 4096, true);
@@ -292,7 +292,7 @@ TEST (multisample_instrument_limits_and_garbage)
     CHECK_EQ (inst.selectZones (5, 100, 0.5f, 0, -1, out, 4), 1);
     LayerVoice v;
     v.prepare (kSr);
-    v.noteOn (inst, out[0], 5, 100, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::low);
+    v.noteOn (inst, out[0], 5, 100, nullptr, -1.0f, 1);
     const auto audio = play (v, 4800, 0.0f);
     for (float x : audio)
         CHECK (std::isfinite (x));
@@ -305,7 +305,7 @@ TEST (multisample_instrument_limits_and_garbage)
     w.prepare (kSr);
     Instrument loud;
     loud.build (parseSfz ("<region> sample=a.wav volume=40 amp_veltrack=300 amp_velcurve_127=1"), files.reader());
-    w.noteOn (loud, 0, 127, 127, nullptr, -1.0f, 2, synthyboy::sampleosc::QualityTier::high);
+    w.noteOn (loud, 0, 127, 127, nullptr, -1.0f, 2);
     for (float x : play (w, 4800, 60.0f))
         CHECK (std::isfinite (x));
 }
@@ -443,8 +443,8 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
     LayerVoice v4k, v8k;
     v4k.prepare (kSr);
     v8k.prepare (kSr);
-    v4k.noteOn (inst4k, 0, 60, 127, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::medium);
-    v8k.noteOn (inst8k, 0, 60, 127, nullptr, -1.0f, 2, synthyboy::sampleosc::QualityTier::medium);
+    v4k.noteOn (inst4k, 0, 60, 127, nullptr, -1.0f, 1);
+    v8k.noteOn (inst8k, 0, 60, 127, nullptr, -1.0f, 2);
     const auto out4k = play (v4k, 24000, 0.0f);
     const auto out8k = play (v8k, 24000, 0.0f);
 
@@ -456,8 +456,8 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
     LayerVoice v2k, v1k;
     v2k.prepare (kSr);
     v1k.prepare (kSr);
-    v2k.noteOn (inst2k, 0, 60, 127, nullptr, -1.0f, 3, synthyboy::sampleosc::QualityTier::medium);
-    v1k.noteOn (inst1k, 0, 60, 127, nullptr, -1.0f, 4, synthyboy::sampleosc::QualityTier::medium);
+    v2k.noteOn (inst2k, 0, 60, 127, nullptr, -1.0f, 3);
+    v1k.noteOn (inst1k, 0, 60, 127, nullptr, -1.0f, 4);
     const auto out2k = play (v2k, 24000, 0.0f);
     const auto out1k = play (v1k, 24000, 0.0f);
 
@@ -486,24 +486,24 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
 }
 
 
-// Imported mode (classic velocity flag): the gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
-// the native mode keeps the linear mix of the track. Reference values (dB against velocity 127, source 2.1.5): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
+// The gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
+// Reference values (dB against velocity 127, source 2.1.5): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
 // t 0.25 at 64 -2.98; no amp_veltrack at 20 / 64 -32.11 / -11.90; t 0 flat.
 TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
 {
     Files files;
     files.bytes["a.wav"] = wav16 (sine (440.0, 0.5));
-    const auto level = [&] (const char* sfz, int velocity, bool classic)
+    const auto level = [&] (const char* sfz, int velocity)
     {
         Instrument inst;
         inst.build (parseSfz (sfz), files.reader());
         LayerVoice v;
         v.prepare (kSr);
-        v.noteOn (inst, 0, 60, velocity, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, -1.0f, classic);
+        v.noteOn (inst, 0, 60, velocity, nullptr, -1.0f, 1);
         const auto audio = play (v, 9600, 0.0f);
         return peakOf (audio, 4800, 9600);
     };
-    const auto db = [&] (const char* sfz, int velocity) { return 20.0f * std::log10 (level (sfz, velocity, true) / level (sfz, 127, true)); };
+    const auto db = [&] (const char* sfz, int velocity) { return 20.0f * std::log10 (level (sfz, velocity) / level (sfz, 127)); };
     const auto instrument = [] (const char* veltrack) { return std::string ("<region> sample=a.wav ") + veltrack + " ampeg_attack=0 ampeg_release=0.1 loop_mode=loop_continuous"; };
     CHECK_NEAR (db (instrument ("amp_veltrack=35").c_str(), 64), -4.16f, 0.1f);
     CHECK_NEAR (db (instrument ("amp_veltrack=80").c_str(), 20), -25.69f, 0.15f);
@@ -512,8 +512,6 @@ TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
     CHECK_NEAR (db (instrument ("").c_str(), 20), -32.11f, 0.2f);
     CHECK_NEAR (db (instrument ("").c_str(), 64), -11.90f, 0.1f);
     CHECK_NEAR (db (instrument ("amp_veltrack=0").c_str(), 20), 0.0f, 0.05f);
-    const std::string tracked = instrument ("amp_veltrack=50");
-    CHECK_NEAR (level (tracked.c_str(), 64, false) / level (tracked.c_str(), 127, false), 0.5f + 0.5f * 64.0f / 127.0f, 0.02f);
 }
 
 TEST (multisample_attack_only_sfz_keeps_has_release_false_and_uses_fallback_release)
@@ -534,7 +532,7 @@ TEST (multisample_attack_only_sfz_keeps_has_release_false_and_uses_fallback_rele
     {
         LayerVoice v;
         v.prepare (kSr);
-        v.noteOn (inst, 0, 60, 127, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, fallbackSec);
+        v.noteOn (inst, 0, 60, 127, nullptr, -1.0f, 1, fallbackSec);
         play (v, 2400, 0.0f);
         v.noteOff (false);
         const auto tail = play (v, 14400, 0.0f);
@@ -552,11 +550,11 @@ TEST (multisample_classic_release_decays_exponentially_and_cuts_off_at_duration)
     Instrument inst;
     inst.build (parsed, files.reader());
 
-    auto measureDb = [&] (bool classicRel, int i0, int i1)
+    auto measureDb = [&] (int i0, int i1)
     {
         LayerVoice v;
         v.prepare (kSr);
-        v.noteOn (inst, 0, 60, 127, nullptr, -1.0f, 1, synthyboy::sampleosc::QualityTier::high, 0.5f, true, 1.0f, classicRel);
+        v.noteOn (inst, 0, 60, 127, nullptr, -1.0f, 1, 0.5f, 1.0f);
         const auto sustain = play (v, 4800, 0.0f);
         v.noteOff (false);
         const auto rel = play (v, 28800, 0.0f);
@@ -570,14 +568,12 @@ TEST (multisample_classic_release_decays_exponentially_and_cuts_off_at_duration)
         return 20.0 * std::log10 (std::max (rmsRange (rel, i0, i1), 1.0e-12) / std::max (rmsRange (sustain, 1200, 3600), 1.0e-12));
     };
 
-    const double db50 = measureDb (true, 2400, 3600);
-    const double db150 = measureDb (true, 7200, 8400);
-    const double db250 = measureDb (true, 12000, 13200);
+    const double db50 = measureDb (2400, 3600);
+    const double db150 = measureDb (7200, 8400);
+    const double db250 = measureDb (12000, 13200);
     CHECK_NEAR (db150 - db50, -16.025, 0.05); // Original zone attenuation measured over one fifth of the release.
     CHECK_NEAR (db250 - db150, -16.025, 0.05);
-    CHECK (measureDb (true, 24100, 28000) < -100.0); // hard cutoff at rel = 0.50 s (24000 samples)
-    // A linear release decays by about 1.9 dB over the same interval.
-    CHECK (measureDb (false, 7200, 8400) - measureDb (false, 2400, 3600) > -3.0);
+    CHECK (measureDb (24100, 28000) < -100.0); // hard cutoff at rel = 0.50 s (24000 samples)
 }
 
 TEST (multisample_classic_zone_release_rings_through_the_output_filter)
@@ -588,7 +584,7 @@ TEST (multisample_classic_zone_release_rings_through_the_output_filter)
     inst.build (parseSfz ("<region> sample=flat.wav pitch_keycenter=60 ampeg_release=0.1\n"), files.reader());
     LayerVoice v;
     v.prepare (kSr);
-    v.noteOn (inst, 0, 60, 127, nullptr, 0.0f, 1, synthyboy::sampleosc::QualityTier::high, -1.0f, true, 1.0f, true);
+    v.noteOn (inst, 0, 60, 127, nullptr, 0.0f, 1, -1.0f, 1.0f);
     const float steady = play (v, 2048, 0.0f).back();
     CHECK (steady > 0.0f);
     v.noteOff (false);
@@ -610,7 +606,7 @@ TEST (multisample_classic_zone_attack_accumulates_at_the_reconstruction_rate)
     inst.build (parseSfz ("<region> sample=flat.wav pitch_keycenter=60 ampeg_attack=0.07"), files.reader());
     LayerVoice v;
     v.prepare (kSr);
-    v.noteOn (inst, 0, 60, 127, nullptr, 0.0f, 1, synthyboy::sampleosc::QualityTier::high, -1.0f, true, 1.0f, true);
+    v.noteOn (inst, 0, 60, 127, nullptr, 0.0f, 1, -1.0f, 1.0f);
     const auto out = play (v, 4800, 0.0f);
     CHECK (out.back() > 0.0f);
     // Both endpoints lie in the same float binade. The 800 half-sample additions

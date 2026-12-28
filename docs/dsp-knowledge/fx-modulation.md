@@ -4,12 +4,18 @@ The Compressor BAND choice selects an editor band. Its [choice bank](../../shell
 
 ## Facts (source and host tests)
 
-- Twelve fixed compressor parameters accept modulation: LOW / MID / HIGH, each with lower and upper threshold and ratio. They alter dynamics without switching the band topology or algorithm. Source: `core/src/param_table.cpp`, `SB_COMP`; `core/engine/fx/fx_modules.cpp`, `CompressorModule::configure`.
-- The compressor reads those values through the existing control-domain `fxValue` / `pct` path once per control period. Thresholds clamp to -120..+12 dB, lower ratios to -100..+100%, upper ratios to 0..100%. The parameters feed the same detector without a per-sample parameter interpolator or audio-thread allocation. This is control-rate envelope/LFO modulation, not an audio-rate smoothing guarantee. Source: `fx_modules.cpp`, `fx_compressor.h`.
+- Every value of the compressor accepts modulation except the On, Multiband and Align Dry switches: the knobs of all bands and, per band, gain, threshold, deadband, ratio and upward. Source: `core/src/fx_schema.cpp`; `core/engine/fx/fx_modules.cpp`, `CompressorModule::configure`.
+- The compressor reads those values through the existing control-domain `fxValue` / `pct` path once per control period. Their laws are in `core/include/synthyboy/compressor_law.h`. The parameters feed the same detector without a per-sample parameter interpolator or audio-thread allocation. This is control-rate envelope/LFO modulation, not an audio-rate smoothing guarantee. Source: `fx_modules.cpp`, `fx_compressor.h`.
 - Three-band peak mode smooths the summed stereo power, holds its peak with a constant dB release and uses that power for the downward and upward knees. Detection precedes DC removal. See `three_band_peak_compressor_detects_before_dc_removal`.
 - `FxChain::configureSlot` applies the selected slot's normalized delta before converting to the compressor's plain source values. Source: `core/engine/fx/fx_chain.cpp`.
-- [DestinationLists](../../core/src/modulation.cpp) assigns one-based choices in parameter-table order to entries marked `kParamModulatable`. Zero means NONE. `fx_compressor_band_thresholds_and_ratios_are_modulation_destinations` checks all twelve mappings in both directions.
-- Tests compare all twelve modulated DSP values with their equivalent static settings, verify finite clamped extremes and zero deltas, render an actual Env 2 route, check zero-depth/OFF sample identity, isolate two pool slots and round-trip old/new destination values through state serialization. Test: `core/tests/test_fxopt_compressor_modulation.cpp`.
+- [DestinationLists](../../core/src/modulation.cpp) assigns one-based choices in parameter-table order to entries marked `kParamModulatable`. Zero means NONE. `fx_compressor_band_values_are_modulation_destinations` checks the mappings of all band values in both directions.
+- There are fifteen band values: gain, threshold, deadband, ratio and upward of three bands. The test compares modulated values with their equivalent static settings, verifies finite clamped extremes and zero deltas, renders an actual Env 2 route, checks zero-depth/OFF sample identity, isolates two pool slots. Test: `core/tests/test_fxopt_compressor_modulation.cpp`.
+
+## Envelopes as a source
+
+`Voice::tick` squares the SUSTAIN knob once, in the settings of the envelope. The matrix and the amplitude both take the envelope value as it is: the middle of the knob is a quarter of the depth on a route and a quarter of the amplitude. Test: `modulation_envelope_output_is_linear_with_squared_sustain`.
+
+START and END are plain levels (not squared): a new note rises from START, the release runs to END, and envelopes 2 to 6 stay there until the voice ends. Envelope 1 ends the voice when its release is over, whatever END is. A note that takes over the running level (legato) does not use START ([m-1280](../measurements/README.md#m-1280)).
 
 ## Pool slot lifecycle
 
@@ -17,23 +23,24 @@ Pool destinations identify the slot and parameter index, rather than an effect t
 
 ## Editor targets
 
-The FX graph converts physical values with the effect parameter descriptor for both fixed modules and pool slots. The selected rack item supplies the write address. Graph edits follow the live conditions in `fx_layout.h`. Sync leaves free delay times intact, Formant leaves cutoff and resonance intact, and cut nodes follow the response curve and edit only frequency. Native cell edits can focus a Q-Link row on the current panel. A row assigned to another panel never redirects the gesture.
+The FX graph converts physical values with the schema of the effect type. The selected rack item supplies the write address. Graph edits follow the live conditions in `fx_layout.h`. Sync leaves free delay times intact, Formant leaves cutoff and resonance intact, and cut nodes follow the response curve and edit only frequency. Native cell edits can focus a Q-Link row on the current panel. A row assigned to another panel never redirects the gesture.
+
+The graphs take their curves from `core/include/synthyboy/fx_picture.h`, which calls the static laws of the effect classes. A new law of an effect goes there as a shared function, never as a formula in the display.
 
 ## Decisions
 
-- Keep structural choices excluded as fixed FX destinations: power, effect model/type, room/IR selection, rack/order, sync/division, band count, quality and latency switches. Chorus voices and Hyper unison remain excluded because they change discrete voice/lane counts.
-- Reverb ER SIZE remains excluded. Its current early-reflection tap scaling reads a changed delay directly; no dedicated moving-tap interpolation has been established here. A separate audible-transition study would be needed before making that a supported continuous modulation destination. Source: `core/engine/fx/fx_reverb.h`, `prepareCore` / `coreSample`.
-- Offline host correctness checks provide no device timing evidence. See [fx-budget.md](fx-budget.md).
+- Keep structural choices excluded as fixed FX destinations: power, effect model/type, IR selection, rack/order, sync/division, the Multiband switch, quality and latency switches. Hyper unison and the distortion stages remain excluded because they change discrete counts.
+- Device cost: [fx-budget.md](fx-budget.md).
 
-## Bode Hilbert FIR and Equalizer Nyquist precision
+## Equalizer Nyquist precision
 
-- **Bode Hilbert transformer** (`core/fx-extra-b/bode.h`): a 129-tap odd anti-symmetric FIR (`kHilbertTaps = 129`, fixed `kHilbertLatency = 64` samples, checked by `test_fx_*.cpp` and `synthyboy_test_alias_dist_latency`). The Kaiser window (`beta = 4.5`, [m-060](../measurements/README.md#m-060)) instead of Blackman ([m-059](../measurements/README.md#m-059)) narrows the transition band below 800 Hz at no runtime cost and no latency change: opposite-sideband rejection of -45 dBc is reached from 600 Hz instead of 800 Hz, with more than 50 dBc image suppression above 600 Hz (`bode_hilbert_low_frequency_response`). Below about 500 Hz the finite impulse length still rolls off and leaks sideband.
-- **Equalizer** (`core/engine/fx/fx_eq.h`): `designSvf` caches `R = 1 / Q` and `invDen` per control period. `law = 0` (SVF) is linear and clean up to `0.499 * sr` ([m-061](../measurements/README.md#m-061)). `law = 1` (RBJ DF2T biquad with float32 state) is clean up to `0.46 * sr` and has no harmonic aliasing up to `0.499 * sr`, but near `0.499 * sr` the float32 state rounding noise concentrates around `fc` ([m-062](../measurements/README.md#m-062)). Both laws stay finite under alternating block jumps and sweeps across Nyquist (`fx_t012_eq_nyquist_behavior`).
-- Rules: the native Bode keeps 129 taps and the 64-sample latency (a longer FIR or IIR all-pass networks would break the latency or cost CPU per sample on the Key 61). The RBJ section evaluates the output and both feedback expressions in double precision before rounding the states and output to float32. Steady and interpolated coefficients use the same recurrence. This limits cancellation near Nyquist on targets without fused multiply-add instructions.
+- The biquad section (`core/engine/fx/fx_eq.h`) is designed, interpolated and run in double precision; only its input and output are float32.
+- An edit keeps the state of the section and interpolates its coefficients linearly over the control period. The stability region of `(a1, a2)` is a triangle, so every blend of two stable sections is stable at a standstill. MID 2 Off is a 0 dB peak at the same frequency and resonance: the poles stay and the tail rings out, where skipping the band at once stepped the signal.
+- The kept state is only valid for a similar section. When the mode changes or the frequency moves by more than a third of an octave in one control period, a fresh section fades in over that period while the old one fades out. The standalone EQ uses the same rule.
 
-## Imported Hall startup
+## Hall startup
 
-The imported Hall keeps its fitted starting size and glides toward the preset size while the stage is active. The smaller trial setting moved the dominant early peak of the fresh impulse response ahead of the settled peak in both channels. The retained setting produces a later peak, consistent with the direction of the recorded reference response. The dominant peak returns to its settled position on a later impulse after the glide has settled. See [m-676](../measurements/README.md#m-676) and `fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_active`.
+The Hall starts at its default size and glides toward the preset size while the stage is active. The dominant peak returns to its settled position on a later impulse after the glide has settled. See [m-676](../measurements/README.md#m-676) and `fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_active`.
 
 ## Matrix route activity and filter readouts
 
@@ -48,3 +55,9 @@ The shared routing closure evaluates each voice's positive bus-send values after
 Idle slices retain the last evaluated closure for release tails while the base epoch and masks match, otherwise they use the base routing. The audio thread publishes the effective closure with its mask pair in a single lock-free 32-bit snapshot, and mixer presentation uses it only when the masks match current controls. No-solo rendering is unchanged. See `mixer_solo_uses_modulated_send_closure`.
 
 Stereo taps are the sole source-meter path and sum voices before peak detection. Meter requests do not change voice state; the classic carrier's optional ungated tap is used exclusively for measurement. Engine mask writes always replace the mute and solo pair together; the host and DSP do not maintain a second per-bit mutation API. Source and filter taps precede their own Mute, bus taps follow the rack, level and Mute, and MAIN follows the engine safety stage, Mute and preset fade. The host shell applies its gain and limiter after this measurement. See `mixer_stereo_taps_follow_strip_mute_boundaries` and `renderAudioBlock` in `shell-mpc/synthyboy_mpc_entry.inc`. The allocation hook exercises mixer edits and taps at each tier in `process_does_not_allocate`.
+
+## Chorus and Phaser
+
+- The input filter of the Chorus is a low pass or, with `chorus.filter_mode`, a high pass with the same poles.
+- The sweep of the Phaser starts with the first sound and rests on silence, as the one of the Chorus. Synced to the song it always runs.
+- The gain of a Phaser stage at the centre F is `1.2155 (F / 600)^-0.01727 / (1 + 0.03852 (F / 8000)^2)` times `pi F / rate`, at most pi / 4. The sweep multiplies it after that limit ([m-1287](../measurements/README.md#m-1287)).

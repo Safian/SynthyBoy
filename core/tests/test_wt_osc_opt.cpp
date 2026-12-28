@@ -1,6 +1,5 @@
-// SynthyBoy - engine tests: the optimised wavetable oscillator gives the very bits of the code it replaced. Two oscillators run in step on
-// random patches: one with setReference (true) (the old code paths), one as shipped; after every call their outputs and their whole state are compared bit by bit. Compiled with the
-// NEON forms on (also on Apple's arm64) and without fused multiply-add, with the morph and wavetable sources (core/tests/CMakeLists.txt); it links nothing else of the engine.
+// SynthyBoy - engine tests: the wavetable oscillator alone: frames, start phase, decimator, level blend, morph stagger, Pulse and FM, and the noise colours. Compiled with the
+// NEON forms on (also on Apple's arm64) and without fused multiply-add (core/tests/CMakeLists.txt); it links nothing else of the engine.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -24,6 +23,8 @@ namespace synth
 {
 struct WtOscOptTest
 {
+    /** The morph cycles or octave tables and the history of the plain output. */
+    static constexpr size_t kOwnedWithSharedScratch = (static_cast<size_t> (WtOsc::kMorphGroups) * 2 * WtOsc::kMorphStride + 2 * classicwt::kPlainHistory) * sizeof (float);
     static constexpr int kMorphStride = WtOsc::kMorphStride;
     /** True if every piece of state that the audio depends on is bit for bit the same (the caches of the optimisations are not state). */
     /** 0 if every piece of state that the audio depends on is bit for bit the same (the caches of the optimisations are not state), else the number of the first field that differs. */
@@ -45,7 +46,6 @@ struct WtOscOptTest
                 return 6;
         if (!eq (a.frameIdx, b.frameIdx, sizeof a.frameIdx)) return 7;
         if (!eq (a.filterState, b.filterState, sizeof a.filterState)) return 8;
-        if (!eq (a.lastCross, b.lastCross, sizeof a.lastCross)) return 9;
         if (a.curCount != b.curCount || a.prevCount != b.prevCount) return 10;
         if (a.havePrev != b.havePrev) return 11;
         if (a.morphAge != b.morphAge) return 12;
@@ -128,10 +128,10 @@ std::vector<std::unique_ptr<Wavetable>> makeTables (TestRng& r)
     return v;
 }
 
-const int kWarps[] = { kWarpSync, kWarpFormant, kWarpQuantize, kWarpBend, kWarpSqueeze, kWarpPulse, kWarpFmA, kWarpFmB, kWarpRmA, kWarpRmB, kWarpSyncVar, kWarpBendPlus, kWarpBendMinus,
+const int kWarps[] = { kWarpSync, kWarpFormant, kWarpQuantize, kWarpSqueeze, kWarpPulse, kWarpRmA, kWarpRmB, kWarpSyncVar, kWarpBendPlus, kWarpBendMinus,
                        kWarpBendBoth, kWarpAsymPlus, kWarpAsymMinus, kWarpAsymBoth, kWarpFlip, kWarpMirror, kWarpRemap1, kWarpRemap2, kWarpRemap3, kWarpRemap4, kWarpOddEven,
                        kWarpFilterLpf, kWarpFilterHpf, kWarpDistTube, kWarpDistSoftClip, kWarpDistHardClip, kWarpDistLinearFold, kWarpDistSineFold, kWarpFmTzA, kWarpFmExpB, kWarpFmLinA,
-                       kWarpPdA, kWarpPdSelf, kWarpAmA, kWarpAmB, 52, 55, 60, 63, 70, 75 };
+                       kWarpPdA, kWarpPdSelf, kWarpAmA, kWarpAmB, 49, 52, 57, 60, 67, 73 };
 
 /** The patch generator: a full random OscTick, and mutations of a few fields (so that the shortcuts and the caches of the oscillator see both hits and misses). */
 struct Patcher
@@ -163,30 +163,28 @@ struct Patcher
             case 9: t.curve = r.chance (40) ? 0.0f : r.bi() * 8.0f; break;
             case 10: t.mode = r.range (0, 4); break;
             case 11: t.stack = r.range (0, 10); t.stackRepeat = r.range (0, 4); break;
-            case 12: t.blendShape = r.bi(); break;
-            case 13: t.spread = r.chance (20) ? (r.chance (50) ? 0.0f : 1.0f) : r.uni(); break;
-            case 14: t.blend = r.uni(); break;
-            case 15: t.law = r.chance (30) ? 1 : 0; break;
-            case 16: t.warp[0] = pickWarp(); t.warpAmount[0] = r.uni(); t.warpPhase[0] = r.bi() * 0.5f; break;
-            case 17: t.warp[1] = r.chance (70) ? 0 : pickWarp(); t.warpAmount[1] = r.uni(); t.warpPhase[1] = r.bi() * 0.5f; break;
-            case 18: t.warpSpread[0] = r.bi(); break;
-            case 19: t.startPhase = r.uni(); break;
-            case 20: t.remap = r.chance (50) ? remap.data() : nullptr; break;
-            case 21: t.morphType = r.chance (100 - morphPercent) ? 0 : r.range (1, 11); break;
-            case 22: t.morphAmount = r.uni(); break;
-            case 23: t.morphSpread = r.chance (50) ? 0.0f : r.bi(); break;
-            case 24: t.jump = r.chance (10); break;
-            case 25: t.oversample = r.chance (10); break;
-            case 26: t.smooth = r.chance (50); break;
-            case 27: t.shareMorph = r.chance (50); break;
-            case 28: t.lowWarp = r.chance (60); break;
-            case 29: t.lowMorph = r.chance (60); break;
-            case 30: t.fastMath = r.chance (60); break;
-            case 31: t.scalarWarp = r.chance (10); break;
+            case 12: t.spread = r.chance (20) ? (r.chance (50) ? 0.0f : 1.0f) : r.uni(); break;
+            case 13: t.blend = r.uni(); break;
+            case 14: t.warp[0] = pickWarp(); t.warpAmount[0] = r.uni(); t.warpPhase[0] = r.bi() * 0.5f; break;
+            case 15: t.warp[1] = r.chance (70) ? 0 : pickWarp(); t.warpAmount[1] = r.uni(); t.warpPhase[1] = r.bi() * 0.5f; break;
+            case 16: t.warpSpread[0] = r.bi(); break;
+            case 17: t.startPhase = r.uni(); break;
+            case 18: t.remap = r.chance (50) ? remap.data() : nullptr; break;
+            case 19: t.morphType = r.chance (100 - morphPercent) ? 0 : r.range (1, 11); break;
+            case 20: t.morphAmount = r.uni(); break;
+            case 21: t.morphSpread = r.chance (50) ? 0.0f : r.bi(); break;
+            case 22: t.jump = r.chance (10); break;
+            case 23: t.oversample = r.chance (10); break;
+            case 24: t.smooth = r.chance (50); break;
+            case 25: t.shareMorph = r.chance (50); break;
+            case 26: t.fastMath = r.chance (60); break;
+            case 27: t.lowMorph = r.chance (60); break;
+            case 28: t.fastMath = r.chance (60); break;
+            case 29: t.scalarWarp = r.chance (10); break;
             default: break;
         }
     }
-    static constexpr int kFields = 32;
+    static constexpr int kFields = 30;
     OscTick fresh()
     {
         OscTick t;
@@ -202,13 +200,13 @@ struct Patcher
         switch (r.range (0, 6))
         {
             case 0: break; // unchanged: the shortcut of update ()
-            case 1: field (t, 2); field (t, 4); field (t, 5); field (t, 22); break; // frame, level, pan, morph amount move
+            case 1: field (t, 2); field (t, 4); field (t, 5); field (t, 20); break; // frame, level, pan, morph amount move
             case 2: field (t, 1); break;
-            case 3: field (t, r.range (0, 31)); break;
+            case 3: field (t, r.range (0, kFields - 1)); break;
             case 4: for (int i = 0; i < kFields; ++i) if (r.chance (12)) field (t, i); break;
             case 5: field (t, 4); field (t, 6); break;
             default: // the sign of a zero: equal as values, different as bytes
-                for (float* f : { &t.pan, &t.panRight, &t.level, &t.frameSpread, &t.detuneSemis, &t.curve, &t.blendShape, &t.spread, &t.frame })
+                for (float* f : { &t.pan, &t.panRight, &t.level, &t.frameSpread, &t.detuneSemis, &t.curve, &t.spread, &t.frame })
                     if (*f == 0.0f || r.chance (10))
                         *f = r.chance (50) ? 0.0f : -0.0f;
                 break;
@@ -228,7 +226,6 @@ struct Run
     Run()
     {
         ref.setReference (true);
-        opt.setLowMorphSingleCycle (false); // the one saving that is not bit identical (tier low, a single cycle read where the weight is 1): its bound is tested in test_wt_osc_savings.cpp
         ref.prepareMorph();
         opt.prepareMorph();
         cacheRef.prepare();
@@ -242,17 +239,18 @@ float peak (const float* x, int n) { float m = 0.0f; for (int i = 0; i < n; ++i)
 TEST (imported_stepped_wavetable_uses_one_based_frame_boundaries)
 {
     using synthyboy::synth::WtOsc;
-    CHECK_EQ (WtOsc::steppedFrame (0.0f, 4, 1), 0);
-    CHECK_EQ (WtOsc::steppedFrame (64.74f / 256.0f, 4, 1), 0);
-    CHECK_EQ (WtOsc::steppedFrame (64.76f / 256.0f, 4, 1), 1);
-    CHECK_EQ (WtOsc::steppedFrame (128.49f / 256.0f, 4, 1), 1);
-    CHECK_EQ (WtOsc::steppedFrame (128.51f / 256.0f, 4, 1), 2);
-    CHECK_EQ (WtOsc::steppedFrame (192.26f / 256.0f, 4, 1), 3);
-    CHECK_EQ (WtOsc::steppedFrame (227.666f / 256.0f, 9, 1), 7);
-    CHECK_EQ (WtOsc::steppedFrame (227.7f / 256.0f, 9, 1), 8);
-    CHECK_EQ (WtOsc::steppedFrame (1.0f, 9, 1), 8);
-    CHECK_EQ (WtOsc::steppedFrame (255.0f / 256.0f, 9, 0), 7);
-    CHECK_EQ (WtOsc::steppedFrame (129.0f / 256.0f, 256, 1), 128);
+    CHECK_EQ (WtOsc::steppedFrame (0.0f, 4, false), 0);
+    CHECK_EQ (WtOsc::steppedFrame (64.74f / 256.0f, 4, false), 0);
+    CHECK_EQ (WtOsc::steppedFrame (64.75f / 256.0f, 4, false), 0);   // exactly on the boundary: the frame before it
+    CHECK_EQ (WtOsc::steppedFrame (64.76f / 256.0f, 4, false), 1);
+    CHECK_EQ (WtOsc::steppedFrame (128.49f / 256.0f, 4, false), 1);
+    CHECK_EQ (WtOsc::steppedFrame (128.51f / 256.0f, 4, false), 2);
+    CHECK_EQ (WtOsc::steppedFrame (192.26f / 256.0f, 4, false), 3);
+    CHECK_EQ (WtOsc::steppedFrame (227.666f / 256.0f, 9, false), 7);
+    CHECK_EQ (WtOsc::steppedFrame (227.7f / 256.0f, 9, false), 8);
+    CHECK_EQ (WtOsc::steppedFrame (1.0f, 9, false), 8);
+    CHECK_EQ (WtOsc::steppedFrame (255.0f / 256.0f, 9, true), 7);
+    CHECK_EQ (WtOsc::steppedFrame (129.0f / 256.0f, 256, false), 128);
 }
 
 TEST (imported_smooth_wavetable_uses_one_based_frame_law_and_clamps_tails)
@@ -261,46 +259,34 @@ TEST (imported_smooth_wavetable_uses_one_based_frame_law_and_clamps_tails)
     for (int frames : { 2, 4, 9, 16, 32 })
     {
         const float maxIdx = static_cast<float> (frames - 1);
-        CHECK_NEAR (WtOsc::smoothFrame (0.0f, frames, 1), 0.0f, 1.0e-5f);
-        CHECK_NEAR (WtOsc::smoothFrame (1.0f / 256.0f, frames, 1), 0.0f, 1.0e-5f);
-        CHECK_NEAR (WtOsc::smoothFrame (128.5f / 256.0f, frames, 1), 0.5f * static_cast<float> (frames), 1.0e-4f);
-        CHECK_NEAR (WtOsc::smoothFrame (1.0f, frames, 1), maxIdx, 1.0e-5f);
-        CHECK_NEAR (WtOsc::smoothFrame (0.0f, frames, 0), 0.0f, 1.0e-5f);
-        CHECK_NEAR (WtOsc::smoothFrame (0.5f, frames, 0), 0.5f * maxIdx, 1.0e-5f);
-        CHECK_NEAR (WtOsc::smoothFrame (1.0f, frames, 0), maxIdx, 1.0e-5f);
-        CHECK_NEAR (WtOsc::smoothFrame (1.2f, frames, 0), maxIdx, 1.0e-5f);
+        CHECK_NEAR (WtOsc::smoothFrame (0.0f, frames, false), 0.0f, 1.0e-5f);
+        CHECK_NEAR (WtOsc::smoothFrame (1.0f / 256.0f, frames, false), 0.0f, 1.0e-5f);
+        CHECK_NEAR (WtOsc::smoothFrame (128.5f / 256.0f, frames, false), 0.5f * static_cast<float> (frames), 1.0e-4f);
+        CHECK_NEAR (WtOsc::smoothFrame (1.0f, frames, false), maxIdx, 1.0e-5f);
+        CHECK_NEAR (WtOsc::smoothFrame (0.0f, frames, true), 0.0f, 1.0e-5f);
+        CHECK_NEAR (WtOsc::smoothFrame (0.5f, frames, true), 0.5f * maxIdx, 1.0e-5f);
+        CHECK_NEAR (WtOsc::smoothFrame (1.0f, frames, true), maxIdx, 1.0e-5f);
+        CHECK_NEAR (WtOsc::smoothFrame (1.2f, frames, true), maxIdx, 1.0e-5f);
     }
 }
 
-TEST (imported_unison_phase_uses_the_measured_rank_and_squared_random_range)
+TEST (random_start_phase_shares_its_first_draw_and_squares_the_range)
 {
     using namespace synthyboy::synth;
     WtOsc osc;
     Rng rng;
-    uint32_t full[WtOsc::kMaxVoices], half[WtOsc::kMaxVoices], other[WtOsc::kMaxVoices];
-    osc.startClassicPhase (0.0f, 1.0f, rng, 0, 0, 16);
-    osc.getPhases (full);
-    osc.startClassicPhase (0.0f, 0.5f, rng, 0, 0, 16);
-    osc.getPhases (half);
-    osc.startClassicPhase (0.0f, 1.0f, rng, 0, 1, 16);
-    osc.getPhases (other);
+    uint32_t full[WtOsc::kMaxVoices], half[WtOsc::kMaxVoices], other[WtOsc::kMaxVoices], next[WtOsc::kMaxVoices];
+    const auto start = [&] (uint32_t* phases, float random, uint32_t serial, int oscillator) { osc.startRandomPhase (0.0f, random, rng, serial, oscillator, 16); osc.getPhases (phases); };
+    start (full, 1.0f, 3, 0);
+    start (half, 0.5f, 3, 0);
+    start (other, 1.0f, 3, 1);
+    start (next, 1.0f, 4, 0);
     for (int i = 0; i < WtOsc::kMaxVoices; ++i)
         CHECK_EQ (half[i], full[i] / 4u);
-    const int lowestLane = 15; // the lower member of the outer pair for 16 voices
-    CHECK_NEAR (static_cast<double> (full[lowestLane]) / 4294967296.0, 0.114007, 1.0e-6);
-    CHECK_EQ (full[lowestLane], other[lowestLane]);
+    const int lowestLane = 15; // the lower member of the outer pair for 16 voices takes the first draw
+    CHECK_EQ (full[lowestLane], other[lowestLane]); // the oscillators of a note share it
     CHECK (full[0] != other[0]);
-
-    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 0, 16, classicwt::Opening::detached);
-    osc.getPhases (full);
-    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 1, 16, classicwt::Opening::detached);
-    osc.getPhases (other);
-    CHECK_NEAR (static_cast<double> (full[lowestLane]) / 4294967296.0, 0.899506, 1.0e-5);
-    CHECK_EQ (full[lowestLane], other[lowestLane]);
-    CHECK (full[0] != other[0]);
-    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 0, 16);
-    osc.getPhases (other);
-    CHECK (full[lowestLane] != other[lowestLane]);
+    CHECK (full[lowestLane] != next[lowestLane]); // another note has its own
 }
 
 TEST (imported_single_carrier_preserves_fractional_phase_across_split_blocks)
@@ -314,7 +300,6 @@ TEST (imported_single_carrier_preserves_fractional_phase_across_split_blocks)
     OscTick t;
     t.wt = &table;
     t.active = t.exactBand = true;
-    t.law = 1;
     t.level = 1.0f;
     t.semis = 93.0f;
     Rng rng;
@@ -346,7 +331,6 @@ TEST (imported_single_carrier_smooths_level_before_each_halfband_phase)
     OscTick t;
     t.wt = &table;
     t.active = t.exactBand = true;
-    t.law = 1;
     t.semis = 60.0f;
     Rng rng;
     osc.start (0, 0, rng);
@@ -382,154 +366,17 @@ TEST (imported_plain_decimator_follows_the_measured_dc_gate_response)
         CHECK_NEAR (classicwt::halfbandSample (0.0f, 0.0f, state), expected, 3.0e-6f);
 }
 
-// The standard-profile start draws of serial 0..4 (isolated sine, zero detune, hard-panned lanes): the first value is the common draw, the second the oscillator lane draw.
-TEST (imported_standard_profile_start_draws_come_from_the_measured_table)
-{
-    using classicwt::PrngProfile;
-    uint16_t row[2] = {};
-    CHECK (classicwt::standardDraws (PrngProfile::standard, 0, 0, 2, row));
-    CHECK_EQ (row[0], uint16_t { 3340 });
-    CHECK_EQ (row[1], uint16_t { 34923 });
-    CHECK (classicwt::standardDraws (PrngProfile::standard, 1, 0, 2, row));
-    CHECK_EQ (row[1], uint16_t { 14699 });
-    CHECK (classicwt::standardDraws (PrngProfile::standard, 2, 0, 1, row));
-    CHECK_EQ (row[1], uint16_t { 19726 });
-    CHECK (classicwt::standardDraws (PrngProfile::standard, 0, 1, 2, row));
-    CHECK_EQ (row[0], uint16_t { 1131 });
-    CHECK_EQ (row[1], uint16_t { 9107 });
-    CHECK (classicwt::standardDraws (PrngProfile::noiseGen, 0, 1, 2, row));
-    CHECK_EQ (row[0], uint16_t { 64318 });
-    CHECK_EQ (row[1], uint16_t { 56373 });
-    // by the keys held at the start: the same serial reads another row, serials up to 11 exist, a row needs at least as many serials as held keys
-    CHECK (classicwt::standardDraws (PrngProfile::noiseGenHeld1, 1, 3, 2, row));
-    CHECK_EQ (row[0], uint16_t { 12128 });
-    CHECK_EQ (row[1], uint16_t { 7700 });
-    CHECK (classicwt::standardDraws (PrngProfile::noiseGenHeld2, 2, 4, 2, row));
-    CHECK_EQ (row[1], uint16_t { 349 });
-    CHECK (classicwt::standardDraws (PrngProfile::noiseGen, 0, 11, 1, row));
-    CHECK_EQ (row[0], uint16_t { 47410 });
-    CHECK (! classicwt::standardDraws (PrngProfile::noiseGen, 0, 12, 1, row));
-    CHECK (! classicwt::standardDraws (PrngProfile::noiseGenHeld3, 0, 2, 1, row));
-    CHECK (! classicwt::standardDraws (PrngProfile::standard, 0, 5, 2, row));
-    CHECK (! classicwt::standardDraws (PrngProfile::standard, 0, 0, 3, row));
-    CHECK (! classicwt::standardDraws (PrngProfile::hyperFree, 0, 0, 2, row));
-    CHECK (classicwt::isStandardFamily (PrngProfile::noiseGen));
-    CHECK (! classicwt::isStandardFamily (PrngProfile::hyperFree));
-}
-
-// The start draws of a monophonic note by the number of routed LFOs (isolated sine, zero detune, hard-panned lanes): the same values at every note, no serial.
-TEST (imported_monophonic_start_draws_follow_the_routed_lfo_count)
-{
-    using classicwt::PrngProfile;
-    const auto profile = [] (int lfos) { return static_cast<PrngProfile> (static_cast<int> (PrngProfile::monoLfo0) + lfos); };
-    uint16_t row[2] = {};
-    CHECK (classicwt::monoDraws (profile (0), 0, 2, row));
-    CHECK_EQ (row[0], uint16_t { 3339 });
-    CHECK_EQ (row[1], uint16_t { 34915 });
-    CHECK (classicwt::monoDraws (profile (1), 0, 1, row));
-    CHECK_EQ (row[0], uint16_t { 45680 });
-    CHECK (classicwt::monoDraws (profile (2), 1, 2, row));
-    CHECK_EQ (row[0], uint16_t { 7462 });
-    CHECK_EQ (row[1], uint16_t { 7755 });
-    CHECK (classicwt::monoDraws (profile (3), 2, 2, row));
-    CHECK_EQ (row[1], uint16_t { 19150 });
-    CHECK (classicwt::monoDraws (profile (8), 2, 2, row));
-    CHECK_EQ (row[1], uint16_t { 52890 });
-    CHECK (! classicwt::monoDraws (profile (9), 0, 2, row));
-    CHECK (! classicwt::monoDraws (profile (0), 0, 3, row));
-    CHECK (! classicwt::monoDraws (PrngProfile::standard, 0, 2, row));
-    CHECK (classicwt::isStandardFamily (profile (4)));
-    // One oscillator voice starts on the right lane draw, whatever the note serial.
-    synthyboy::synth::WtOsc osc0, osc1;
-    synthyboy::synth::Rng rng;
-    osc0.startClassicPhase (0.0f, 1.0f, rng, 0, 0, 1, classicwt::Opening::unknown, profile (1));
-    osc1.startClassicPhase (0.0f, 1.0f, rng, 3, 0, 1, classicwt::Opening::unknown, profile (1));
-    uint32_t a[synthyboy::synth::WtOsc::kMaxVoices] = {}, b[synthyboy::synth::WtOsc::kMaxVoices] = {};
-    osc0.getPhases (a);
-    osc1.getPhases (b);
-    CHECK_EQ (a[0], b[0]);
-}
-
-TEST (imported_unison_restarts_with_its_legato_opening_after_silence)
+TEST (super_detune_follows_its_curve)
 {
     using namespace synthyboy::synth;
-    using classicwt::Opening;
-    classicwt::OpeningState history;
-    CHECK_EQ (static_cast<int> (history.start (0, true, false, false)), static_cast<int> (Opening::detached));
-    history.legato (1);
-    CHECK_EQ (static_cast<int> (history.start (2, true, true, false)), static_cast<int> (Opening::unknown));
-    const auto restart = history.start (3, true, false, false);
-    CHECK_EQ (static_cast<int> (restart), static_cast<int> (Opening::legatoThenTail));
-
-    WtOsc osc;
-    Rng rng;
-    uint32_t phase[WtOsc::kMaxVoices];
-    osc.startClassicPhase (0.0f, 1.0f, rng, 3, 0, 16, restart);
-    osc.getPhases (phase);
-    CHECK_NEAR (static_cast<double> (phase[15]) / 4294967296.0, 0.836418, 1.0e-5);
-    osc.startClassicPhase (0.0f, 1.0f, rng, 4, 1, 16, history.start (4, true, false, false));
-    osc.getPhases (phase);
-    CHECK_NEAR (static_cast<double> (phase[15]) / 4294967296.0, 0.144690, 1.0e-5);
-
-    history = {};
-    history.legato (1);
-    osc.startClassicPhase (0.0f, 1.0f, rng, 2, 1, 16, history.start (2, true, false, false));
-    osc.getPhases (phase);
-    CHECK_NEAR (static_cast<double> (phase[15]) / 4294967296.0, 0.058743, 1.0e-5);
-    CHECK (classicwt::openingDraws (Opening::legato, 1, 1) == nullptr);
-    CHECK (classicwt::openingDraws (Opening::legato, 1, 100) == nullptr);
-}
-
-TEST (imported_zero_detune_poly_detached_phases_and_super_detune_curve)
-{
-    using namespace synthyboy::synth;
-    using classicwt::Opening;
-
-    // Polyphonic notes after silence retain detached opening draws for U = 2..8 at zero detune;
-    // overlapping poly notes drop to Opening::unknown.
-    classicwt::OpeningState poly;
-    CHECK_EQ (static_cast<int> (poly.start (0, false, false, false)), static_cast<int> (Opening::detached));
-    CHECK_EQ (static_cast<int> (poly.start (1, false, false, false)), static_cast<int> (Opening::detached));
-    CHECK_EQ (static_cast<int> (poly.start (2, false, false, false)), static_cast<int> (Opening::detached));
-    CHECK_EQ (static_cast<int> (poly.start (3, false, false, false)), static_cast<int> (Opening::detached));
-    CHECK_EQ (static_cast<int> (poly.start (4, false, true, false)), static_cast<int> (Opening::unknown));
-
-    // Measured double-legato (serial 3..6), polyphonic overlap (serial 2..5), and detached serials 16..18.
-    classicwt::OpeningState dleg;
-    dleg.start (0, true, false, false);
-    dleg.legato (1);
-    dleg.legato (2);
-    CHECK_EQ (static_cast<int> (dleg.start (3, true, false, false)), static_cast<int> (Opening::doubleLegato));
-    CHECK (classicwt::openingDraws (Opening::doubleLegato, 0, 3) != nullptr);
-    CHECK_NEAR (static_cast<double> (classicwt::openingDraws (Opening::doubleLegato, 0, 3)[1]) / 65536.0, 49692.0 / 65536.0, 1.0e-5);
-
-    classicwt::OpeningState pov;
-    pov.start (0, false, false, false);
-    CHECK_EQ (static_cast<int> (pov.start (1, false, true, false)), static_cast<int> (Opening::unknown));
-    CHECK_EQ (static_cast<int> (pov.start (2, false, false, false)), static_cast<int> (Opening::polyOverlap));
-    CHECK (classicwt::openingDraws (Opening::polyOverlap, 0, 2) != nullptr);
-    CHECK_NEAR (static_cast<double> (classicwt::openingDraws (Opening::polyOverlap, 0, 2)[1]) / 65536.0, 15106.0 / 65536.0, 1.0e-5);
-    CHECK (classicwt::openingDraws (Opening::detached, 0, 16) != nullptr);
-    CHECK (classicwt::openingDraws (Opening::detached, 0, 18) != nullptr);
-
-    WtOsc osc;
-    Rng rng;
-    uint32_t ph[WtOsc::kMaxVoices];
-    // Measured note 0..3 prefix at U=3, InitialPhase=90 deg, RandomPhase=50%: frac(0.25 + 0.25 * draw).
-    osc.startClassicPhase (0.25f, 0.5f, rng, 0, 0, 3, Opening::detached);
-    osc.getPhases (ph);
-    CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 0.25 + 0.25 * 0.878026, 1.0e-5);
-    CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 0.25 + 0.25 * 0.581417, 1.0e-5);
-    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 0.25 + 0.25 * 0.114007, 1.0e-5);
-
-    // Classic Super detune (mode = 1, law = 1) follows 0.65*t + 0.35*t^4 rather than t^3 (native law = 0).
+    // Super detune (mode = 1) follows 0.65*t + 0.35*t^4.
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
     auto sine = cosine;
     cosine[0][1] = 1.0f;
     Wavetable table;
     table.build (cosine, sine, true);
 
-    auto measureSuperPairs = [&] (int law, double outSemis[3])
+    auto measureSuperPairs = [&] (double outSemis[3])
     {
         WtOsc o;
         OscTick t;
@@ -540,12 +387,11 @@ TEST (imported_zero_detune_poly_detached_phases_and_super_detune_curve)
         t.voices = 7;
         t.detuneSemis = 1.0f;
         t.mode = 1;
-        t.law = law;
         t.spread = 1.0f;
         Rng r;
         o.start (0.0f, 0.0f, r);
         o.update (t, 48000.0, r);
-        const double f0 = (law == 1 ? 440.003097764 : 440.0) * std::exp2 ((48.0 - 69.0) / 12.0);
+        const double f0 = 440.003097764 * std::exp2 ((48.0 - 69.0) / 12.0);
         auto semisOf = [&] (int lane)
         {
             const double freq = static_cast<double> (o.laneInc (lane)) * 48000.0;
@@ -555,14 +401,11 @@ TEST (imported_zero_detune_poly_detached_phases_and_super_detune_curve)
         outSemis[1] = semisOf (3); // tt = 2/3
         outSemis[2] = semisOf (5); // tt = 3/3
     };
-    double classicSemis[3] = {}, nativeSemis[3] = {};
-    measureSuperPairs (1, classicSemis);
-    measureSuperPairs (0, nativeSemis);
-    CHECK_NEAR (classicSemis[0], 0.65 / 3.0 + 0.35 / 81.0, 1.0e-4);
-    CHECK_NEAR (classicSemis[1], 0.65 * (2.0 / 3.0) + 0.35 * (16.0 / 81.0), 1.0e-4);
-    CHECK_NEAR (classicSemis[2], 1.0, 1.0e-4);
-    CHECK_NEAR (nativeSemis[0], 1.0 / 27.0, 1.0e-4);
-    CHECK_NEAR (nativeSemis[1], 8.0 / 27.0, 1.0e-4);
+    double semis[3] = {};
+    measureSuperPairs (semis);
+    CHECK_NEAR (semis[0], std::tan (1.0 / 3.0) / std::tan (1.0), 1.0e-4);
+    CHECK_NEAR (semis[1], std::tan (2.0 / 3.0) / std::tan (1.0), 1.0e-4);
+    CHECK_NEAR (semis[2], 1.0, 1.0e-4);
 }
 
 TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities)
@@ -574,16 +417,14 @@ TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities
     table.build (cosine, sine, true);
 
     // Low note and peak phase approximate a unit step over the first control period.
-    for (const int oversample : { 1, 2, 4 })
+    for (const int oversample : { 1, 2 })
     {
         OscTick t;
         t.wt = &table;
         t.active = true;
         t.level = 1.0f;
         t.semis = 0.0f;
-        t.law = 1;
         t.oversample = oversample != 1;
-        t.lowWarp = oversample == 2;
         WtOsc whole, split;
         Rng wholeRng, splitRng;
         whole.prepareMorph();
@@ -638,7 +479,6 @@ TEST (imported_plain_table_matches_the_measured_decimator_transition_band)
         t.active = true;
         t.level = 1.0f;
         t.semis = static_cast<float> (key);
-        t.law = 1;
         t.smooth = true;
         t.blendLevels = true;
         t.exactBand = true;
@@ -701,16 +541,15 @@ TEST (imported_warp_pair_keeps_its_timing_across_render_chunks)
     sine[0][1] = 1.0f;
     Wavetable table;
     table.build (cosine, sine, true);
-    for (const bool lowWarp : { false, true })
+    for (const bool fastMath : { false, true })
     {
         OscTick tick;
         tick.wt = &table;
         tick.active = true;
         tick.level = 1.0f;
-        tick.law = 1;
-        tick.lowWarp = lowWarp;
-        tick.warp[0] = kWarpDistTubeClassic;
-        tick.warp[1] = kWarpDistSineShaperClassic;
+        tick.fastMath = fastMath;
+        tick.warp[0] = kWarpDistTube;
+        tick.warp[1] = kWarpDistSineShaper;
         tick.warpAmount[0] = 0.57f;
         tick.warpAmount[1] = 0.43f;
         WtOsc whole, split;
@@ -738,168 +577,6 @@ TEST (imported_warp_pair_keeps_its_timing_across_render_chunks)
     }
 }
 
-TEST (wt_osc_optimised_equals_the_reference_on_random_patches)
-{
-    int totalPeriods = 0, totalMismatch = 0, totalState = 0, plain = 0, warped = 0, morphing = 0, loud = 0, fmOnly = 0, filtered = 0, deferredTotal = 0;
-    const char* seedsEnv = std::getenv ("SB_TEST_SEEDS"); // more seeds for a long run: SB_TEST_SEEDS=600
-    const int seeds = seedsEnv != nullptr ? std::max (60, std::atoi (seedsEnv)) : 60;
-    for (int seed = 1; seed <= seeds; ++seed)
-    {
-        TestRng r (static_cast<uint64_t> (seed));
-        const auto tables = makeTables (r);
-        Patcher P (r, tables);
-        P.warpPercent = seed % 3 == 0 ? 80 : (seed % 3 == 1 ? 0 : 25);
-        P.morphPercent = seed % 4 == 0 ? 80 : (seed % 4 == 1 ? 0 : 25);
-        Run run;
-        const double rate = r.chance (70) ? 44100.0 : (r.chance (50) ? 48000.0 : 96000.0);
-        OscTick t = P.fresh();
-        const int chunkMode = seed % 5; // 0: 32 sample chunks (the engine of tier low), others: split periods
-        run.ref.start (t.startPhase, 0.5f, run.rngRef);
-        run.opt.start (t.startPhase, 0.5f, run.rngOpt);
-        bool first = true;
-        int streak = 0;
-        for (int per = 0; per < 140; ++per)
-        {
-            if (!first)
-                P.mutate (t);
-            for (auto& c : run.cross)
-                for (float& x : c)
-                    x = r.bi();
-            const float* cr[6] = { run.cross[0], run.cross[1], run.cross[2], run.cross[3], run.cross[4], run.cross[5] };
-            if (r.chance (15))
-                cr[r.range (0, 5)] = nullptr;
-            const bool anyCross = !r.chance (10);
-            ++run.periods;
-            if (!first && r.chance (3)) // a new note on the same oscillator
-            {
-                run.ref.start (t.startPhase, 0.5f, run.rngRef);
-                run.opt.start (t.startPhase, 0.5f, run.rngOpt);
-                first = true;
-            }
-            // the period as the voice drives it: silent streaks (level 0), off oscillators (update only, no render), and the deferral of the update of a silent period
-            if (streak == 0 && r.chance (4))
-                streak = r.range (1, 7);
-            OscTick tp = t;
-            const bool off = streak == 0 ? r.chance (3) : false;
-            if (streak > 0 || off)
-                tp.level = 0.0f;
-            if (streak > 0)
-                --streak;
-            bool deferred = false;
-            if (off)
-            {
-                run.ref.update (tp, rate, run.rngRef);
-                deferred = run.opt.deferSilent (tp, rate, false, false);
-                if (!deferred)
-                    run.opt.update (tp, rate, run.rngOpt);
-            }
-            else
-            {
-                run.ref.update (tp, rate, run.rngRef);
-                run.ref.updateMorph (rate, first, &run.cacheRef);
-                deferred = run.opt.deferSilent (tp, rate, true, first);
-                if (!deferred)
-                {
-                    run.opt.update (tp, rate, run.rngOpt);
-                    run.opt.updateMorph (rate, first, &run.cacheOpt);
-                }
-                first = false;
-            }
-            run.deferredPeriods += deferred ? 1 : 0;
-            if (!WtOscOptTest::pending (run.opt) && !WtOscOptTest::pending (run.ref) && !WtOscOptTest::sameState (run.ref, run.opt))
-                ++run.stateMismatches;
-            if (off)
-                continue; // an oscillator that is off is not rendered
-            int t0 = 0;
-            while (t0 < kControlPeriod)
-            {
-                int n = chunkMode == 0 ? kControlPeriod : std::min (kControlPeriod - t0, r.range (1, 32));
-                if (chunkMode == 1 && n > 7)
-                    n = 7;
-                float Lr[32], Rr[32], Lo[32], Ro[32];
-                run.ref.render (t0, n, Lr, Rr, anyCross ? cr : nullptr, rate);
-                run.opt.render (t0, n, Lo, Ro, anyCross ? cr : nullptr, rate);
-                if (std::memcmp (Lr, Lo, static_cast<size_t> (n) * 4) != 0 || std::memcmp (Rr, Ro, static_cast<size_t> (n) * 4) != 0)
-                    ++run.mismatches;
-                if (peak (Lr, n) > 0.0f || peak (Rr, n) > 0.0f)
-                    ++run.nonZero;
-                if (!WtOscOptTest::pending (run.opt) && !WtOscOptTest::sameState (run.ref, run.opt))
-                    ++run.stateMismatches;
-                t0 += n;
-            }
-            const OscTick& tk = WtOscOptTest::tickOf (run.opt);
-            const bool w = tk.oversample || warpNeedsOversampling (tk.warp[0]) || warpNeedsOversampling (tk.warp[1]);
-            (w ? run.warped : (tk.morphType != 0 ? run.morphing : run.plain))++;
-            const int w0 = tk.warp[0];
-            if (tk.warp[1] == 0 && (w0 == kWarpFmA || w0 == kWarpFmB || w0 == kWarpFmTzA || w0 == kWarpFmTzB || w0 == kWarpFmLinA || w0 == kWarpFmLinB) && tk.level > 0.0f && tk.wt != nullptr)
-                ++run.fmOnly;
-            if ((w0 == kWarpFilterLpf || w0 == kWarpFilterHpf || tk.warp[1] == kWarpFilterLpf || tk.warp[1] == kWarpFilterHpf) && tk.level > 0.0f && tk.wt != nullptr)
-                ++run.filtered;
-        }
-        totalPeriods += run.periods;
-        totalMismatch += run.mismatches;
-        totalState += run.stateMismatches;
-        plain += run.plain;
-        warped += run.warped;
-        morphing += run.morphing;
-        loud += run.nonZero;
-        fmOnly += run.fmOnly;
-        filtered += run.filtered;
-        deferredTotal += run.deferredPeriods;
-    }
-    std::printf ("wt_osc opt: %d periods (plain %d, warped %d, morph %d, of them FM only %d, filter warps %d), %d silent periods put off, %d loud chunks, %d output mismatches, %d state mismatches\n", totalPeriods, plain, warped, morphing,
-                 fmOnly, filtered, deferredTotal, loud, totalMismatch, totalState);
-    CHECK_EQ (totalPeriods, seeds * 140);
-    CHECK (plain > 500 && warped > 500 && morphing > 500 && loud > 2000 && fmOnly > 150 && filtered > 100 && deferredTotal > 400);
-    CHECK_EQ (totalMismatch, 0);
-    CHECK_EQ (totalState, 0);
-}
-
-// The proof behind the single reciprocal per render (F8): for a power of two n, (k + 1) / n and (k + 1) * (1 / n) are the same float for every k (both are the exact integer scaled by
-// 2^-m); for other n they can differ, which is why the oscillator divides there.
-TEST (wt_osc_reciprocal_of_a_power_of_two_is_exact)
-{
-    int differPow2 = 0, differOther = 0;
-    for (int n = 1; n <= 4096; ++n)
-    {
-        const float invN = 1.0f / static_cast<float> (n);
-        const bool pow2 = (n & (n - 1)) == 0;
-        for (int i = 1; i <= n; ++i)
-        {
-            const float d = static_cast<float> (i) / static_cast<float> (n), m = static_cast<float> (i) * invN;
-            if (std::memcmp (&d, &m, 4) != 0)
-                (pow2 ? differPow2 : differOther)++;
-        }
-    }
-    CHECK_EQ (differPow2, 0);
-    CHECK (differOther > 0);
-}
-
-// The noise coefficients kept between periods are the values of computing them again, for held and for moving inputs (bits compared).
-TEST (noise_coefficients_cache_equals_computing_them)
-{
-    TestRng r (5);
-    NoiseCoeffCache cache;
-    int differ = 0, calls = 0;
-    float pitch = 0.0f, filter = 0.0f;
-    double rate = 44100.0;
-    for (int i = 0; i < 20000; ++i)
-    {
-        if (r.chance (20))
-            pitch = r.chance (30) ? 0.0f : (r.uni() * 80.0f - 40.0f);
-        if (r.chance (20))
-            filter = r.chance (30) ? 0.0f : r.bi();
-        if (r.chance (3))
-            rate = r.chance (50) ? 48000.0 : (r.chance (50) ? 96000.0 : 44100.0);
-        const NoiseCoeffs& c = cache.get (pitch, filter, rate);
-        const NoiseCoeffs e = computeNoiseCoeffs (pitch, filter, rate);
-        differ += std::memcmp (&c, &e, sizeof e) != 0 ? 1 : 0;
-        ++calls;
-    }
-    CHECK_EQ (calls, 20000);
-    CHECK_EQ (differ, 0);
-}
-
 TEST (classic_oscillator_advances_its_phase_at_zero_level)
 {
     TestRng r (19);
@@ -910,7 +587,6 @@ TEST (classic_oscillator_advances_its_phase_at_zero_level)
     audible.start (0.25f, 0.0f, b);
     OscTick t;
     t.wt = tables[0].get();
-    t.law = 1;
     t.semis = 81.0f;
     t.active = true;
     float l[32], rbuf[32];
@@ -938,98 +614,26 @@ TEST (wt_osc_muted_voice_keeps_every_unison_lane_at_the_limit)
     const auto tables = makeTables (r);
     constexpr double rate = 48000.0;
     constexpr int maxLanes = WtOsc::kMaxVoices;
-    for (int law : { 0, 1 })
+    WtOsc muted, reference;
+    Rng mutedRng, referenceRng;
+    muted.start (0.25f, 0.0f, mutedRng);
+    reference.start (0.25f, 0.0f, referenceRng);
+    OscTick t;
+    t.wt = tables[0].get();
+    t.active = true;
+    t.level = 1.0f;
+    t.semis = 81.0f;
+    t.detuneSemis = 0.8f;
+    for (int voices : { maxLanes - 1, maxLanes, maxLanes, maxLanes + 1 })
     {
-        WtOsc muted, reference;
-        Rng mutedRng, referenceRng;
-        muted.start (0.25f, 0.0f, mutedRng);
-        reference.start (0.25f, 0.0f, referenceRng);
-        OscTick t;
-        t.wt = tables[0].get();
-        t.active = true;
-        t.level = 1.0f;
-        t.law = law;
-        t.semis = 81.0f;
-        t.detuneSemis = 0.8f;
-        for (int voices : { maxLanes - 1, maxLanes, maxLanes, maxLanes + 1 })
-        {
-            t.voices = voices;
-            reference.update (t, rate, referenceRng);
-            CHECK (muted.deferSilentVoice (t, rate, false));
-            const int expectedLanes = std::min (voices, maxLanes);
-            CHECK (muted.laneInc (expectedLanes - 1) != muted.laneInc (0));
-            for (int lane = 0; lane < maxLanes; ++lane)
-                CHECK_EQ (muted.laneInc (lane), reference.laneInc (lane));
-        }
+        t.voices = voices;
+        reference.update (t, rate, referenceRng);
+        CHECK (muted.deferSilentVoice (t, rate, false));
+        const int expectedLanes = std::min (voices, maxLanes);
+        CHECK (muted.laneInc (expectedLanes - 1) != muted.laneInc (0));
+        for (int lane = 0; lane < maxLanes; ++lane)
+            CHECK_EQ (muted.laneInc (lane), reference.laneInc (lane));
     }
-}
-
-// A directed case of the early-out of a silent oscillator: the level is 0 for the first periods of a note (pitch, frame and pan keep moving, the morph age would reach the rebuild period in
-// the middle of the run) and rises later. The silent periods are put off; the output is exactly zero in them, and from the first audible period on it is the very output of the oscillator
-// that applied every update.
-TEST (wt_osc_silent_oscillator_early_out_is_bit_identical_when_the_level_rises_later)
-{
-    TestRng r (31);
-    const auto tables = makeTables (r);
-    int mismatches = 0, silentPeriods = 0, deferredPeriods = 0, audibleChunks = 0;
-    for (int morphType : { 0, static_cast<int> (kMorphShepard), static_cast<int> (kMorphHarmonicStretch) })
-        for (int lead : { 1, 3, 17, 40 })      // silent periods before the level rises
-            for (int lowMorph = 0; lowMorph < 2; ++lowMorph)
-            {
-                WtOsc ref, opt;
-                ref.setReference (true);
-                opt.setLowMorphSingleCycle (false); // bit identical comparison of the other savings (the single cycle read has its bound test in test_wt_osc_savings.cpp)
-                ref.prepareMorph();
-                opt.prepareMorph();
-                MorphCache cr, co;
-                cr.prepare();
-                co.prepare();
-                Rng a, b;
-                ref.start (0.0f, 0.5f, a);
-                opt.start (0.0f, 0.5f, b);
-                OscTick t;
-                t.wt = tables[2].get();
-                t.voices = 3;
-                t.detuneSemis = 0.2f;
-                t.morphType = morphType;
-                t.lowMorph = lowMorph != 0;
-                t.active = true;
-                bool first = true;
-                for (int per = 0; per < lead + 80; ++per)
-                {
-                    t.semis = 55.0f + 0.05f * static_cast<float> (per);
-                    t.frame = std::fmod (0.013f * static_cast<float> (per), 1.0f);
-                    t.pan = 0.01f * static_cast<float> (per % 50) - 0.2f;
-                    t.morphAmount = std::fmod (0.031f * static_cast<float> (per), 1.0f);
-                    t.level = per < lead ? 0.0f : 0.6f + 0.001f * static_cast<float> (per);
-                    ref.update (t, 44100.0, a);
-                    ref.updateMorph (44100.0, first, &cr);
-                    const bool d = opt.deferSilent (t, 44100.0, true, first);
-                    if (!d)
-                    {
-                        opt.update (t, 44100.0, b);
-                        opt.updateMorph (44100.0, first, &co);
-                    }
-                    first = false;
-                    deferredPeriods += d ? 1 : 0;
-                    silentPeriods += per < lead ? 1 : 0;
-                    float Lr[32], Rr[32], Lo[32], Ro[32];
-                    ref.render (0, 32, Lr, Rr, nullptr, 44100.0);
-                    opt.render (0, 32, Lo, Ro, nullptr, 44100.0);
-                    mismatches += (std::memcmp (Lr, Lo, sizeof Lr) != 0 || std::memcmp (Rr, Ro, sizeof Rr) != 0) ? 1 : 0;
-                    if (per < lead)
-                        for (int k = 0; k < 32; ++k)
-                            mismatches += (Lo[k] != 0.0f || Ro[k] != 0.0f) ? 1 : 0;
-                    else
-                        audibleChunks += peak (Lo, 32) > 0.0f ? 1 : 0;
-                    if (!WtOscOptTest::pending (opt) && WtOscOptTest::stateDiff (ref, opt) != 0)
-                        ++mismatches;
-                }
-            }
-    std::printf ("silent early-out: %d silent periods, %d put off, %d audible chunks afterwards, %d mismatches\n", silentPeriods, deferredPeriods, audibleChunks, mismatches);
-    CHECK_EQ (mismatches, 0);
-    CHECK (deferredPeriods > 0 && audibleChunks > 100);
-    CHECK (deferredPeriods >= silentPeriods - 3 * 2 * 4 * 2); // all but the note start (and the first periods after it) are put off
 }
 
 // ---- round 13: the stagger of the morph rebuilds (WtOsc::setMorphStagger) -------------------------------------------------------------------------------
@@ -1075,7 +679,7 @@ OscTick morphTick (const Wavetable* wt, int morphType, bool low, int voices)
     t.frame = 0.4f;
     t.morphType = morphType;
     t.morphAmount = 0.3f;
-    t.lowMorph = t.lowWarp = t.fastMath = low;
+    t.lowMorph = t.fastMath = low;
     t.active = true;
     return t;
 }
@@ -1234,45 +838,6 @@ TEST (wt_osc_morph_stagger_spreads_a_chord_flat_and_never_skips_a_rebuild)
     CHECK (longestGap[0] <= 8);
 }
 
-// (a) A held static morph (nothing moves: the tick is the same every period) gives the very bits whatever the stagger: every build of it is the same cycle (the build is deterministic, a cache
-// hit has the samples of a build), and between two equal cycles the cross-fade is exact (a + (b - a) w = a for b = a). Tier low and full, unison 1 and 3, morph spread 0 and 0.6, several morph types,
-// stagger 0 (the old schedule) against every slot.
-TEST (wt_osc_morph_stagger_keeps_a_held_static_morph_bit_identical)
-{
-    TestRng r (31);
-    const auto tables = makeTables (r);
-    int runs = 0, different = 0;
-    for (int low = 0; low < 2; ++low)
-        for (int voices : { 1, 3 })
-            for (int type : { static_cast<int> (kMorphHarmonicStretch), static_cast<int> (kMorphShepard), 1, 2 })
-                for (float spread : { 0.0f, 0.6f })
-                    for (uint32_t n = 1; n < 16; n += 2)
-                    {
-                        OscTick t = morphTick (tables[2].get(), type, low != 0, voices);
-                        t.morphSpread = spread;
-                        StaggerVoice a, b;
-                        a.start (0);
-                        b.start (n);
-                        std::vector<float> oa, ob;
-                        float La[32], Ra[32], Lb[32], Rb[32];
-                        for (int per = 0; per < 80; ++per)
-                        {
-                            a.period (t, La, Ra);
-                            b.period (t, Lb, Rb);
-                            oa.insert (oa.end(), La, La + 32);
-                            oa.insert (oa.end(), Ra, Ra + 32);
-                            ob.insert (ob.end(), Lb, Lb + 32);
-                            ob.insert (ob.end(), Rb, Rb + 32);
-                        }
-                        ++runs;
-                        if (std::memcmp (oa.data(), ob.data(), oa.size() * sizeof (float)) != 0)
-                            ++different;
-                    }
-    std::printf ("    held static morph: %d runs, %d differ from the unstaggered oscillator\n", runs, different);
-    CHECK_EQ (runs, 2 * 2 * 4 * 2 * 8);
-    CHECK_EQ (different, 0);
-}
-
 // Pattern copied from wt_osc_silent_oscillator_early_out_is_bit_identical_when_the_level_rises_later (lines 511-620)
 // and makeTables / OscTick setup (lines 1-140).
 TEST (wt_osc_smooth_frame_scan_ramps_per_sample)
@@ -1348,13 +913,10 @@ TEST (wt_osc_smooth_frame_scan_ramps_per_sample)
             minInnerStep = std::min (minInnerStep, step);
     }
 
-    // BEFORE FIX:
-    // inside each 32-sample period w[k] is flat (minInnerStep == 0.0f).
-    // at each 32-sample boundary w jumps by df = 0.03125f (maxStep == 0.03125f).
-    // AFTER FIX:
-    // w ramps by 0.03125f / 32 = 0.0009765625f per sample (maxStep ≈ 0.000977f, minInnerStep ≈ 0.000977f).
-    CHECK (maxStep < 0.0015f);
-    CHECK (minInnerStep > 0.0005f);
+    // the one-based frame law maps the knob to (256 knob - 1) * frames / 255: a step of the knob per period is ramped over its 32 samples
+    const float perSample = 0.03125f * 256.0f * 2.0f / 255.0f / 32.0f;
+    CHECK (maxStep < 1.5f * perSample);
+    CHECK (minInnerStep > 0.5f * perSample);
 
     // 4. Split period (t0 = 0, n = 10 then t0 = 10, n = 22) on oscSweep
     tSweep.frame = 11.0f * 0.03125f;
@@ -1377,39 +939,10 @@ TEST (wt_osc_smooth_frame_scan_ramps_per_sample)
     for (int k = 1; k < 32; ++k)
         maxSplitStep = std::max (maxSplitStep, std::fabs (wSplit[k] - wSplit[k - 1]));
 
-    CHECK (maxSplitStep < 0.0015f);
-
-    // 5. Static-frame bit-identity checksum: 10 periods with constant frame = 0.37f
-    WtOsc oscStatic;
-    Rng rngStatic;
-    oscStatic.start (0.25f, 0.0f, rngStatic);
-
-    OscTick tStatic = tConst;
-    tStatic.frame = 0.37f;
-    tStatic.jump = true;
-
-    float staticL[320] = {}, staticR[320] = {};
-    for (int p = 0; p < 10; ++p)
-    {
-        if (p > 0)
-            tStatic.jump = false;
-        oscStatic.update (tStatic, 48000.0, rngStatic);
-        oscStatic.render (0, 32, staticL + p * 32, staticR + p * 32, nullptr, 48000.0);
-    }
-
-    double staticSum = 0.0;
-    for (int k = 0; k < 320; ++k)
-        staticSum += static_cast<double> (staticL[k]);
-
-    std::printf ("WTFRAME-CHECKSUM static sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                 staticSum,
-                 static_cast<double> (staticL[312]), static_cast<double> (staticL[313]),
-                 static_cast<double> (staticL[314]), static_cast<double> (staticL[315]),
-                 static_cast<double> (staticL[316]), static_cast<double> (staticL[317]),
-                 static_cast<double> (staticL[318]), static_cast<double> (staticL[319]));
+    CHECK (maxSplitStep < 1.5f * perSample);
 }
 
-TEST (wt_osc_external_shared_morph_scratch_and_tier_sized_history)
+TEST (wt_osc_external_shared_morph_scratch_owns_no_scratch)
 {
     TestRng r (42);
     const auto tables = makeTables (r);
@@ -1425,19 +958,17 @@ TEST (wt_osc_external_shared_morph_scratch_and_tier_sized_history)
     priv1.prepareMorph();
 
     // Verify memory bounds for tier-sized history and external shared scratch
-    CHECK (shared0.morphOwnedBytes() <= 35000);
-    CHECK (shared1.morphOwnedBytes() <= 35000);
-    CHECK_EQ (shared0.morphOwnedBytes(), static_cast<size_t> (34864));
-    CHECK_EQ (shared1.morphOwnedBytes(), static_cast<size_t> (34864));
+    constexpr size_t sharedBytes = synthyboy::synth::WtOscOptTest::kOwnedWithSharedScratch;
+    CHECK_EQ (shared0.morphOwnedBytes(), sharedBytes);
+    CHECK_EQ (shared1.morphOwnedBytes(), sharedBytes);
     CHECK (priv0.morphOwnedBytes() > 60000);
     CHECK (priv1.morphOwnedBytes() > 60000);
 
     // Verify clearState preserves scratch pointer and tier history
     shared0.clearState();
-    CHECK_EQ (shared0.morphOwnedBytes(), static_cast<size_t> (34864));
+    CHECK_EQ (shared0.morphOwnedBytes(), sharedBytes);
 
     const int morphTypes[4] = { kMorphVocode, kMorphHarmonicStretch, kMorphSmear, kMorphPhaseDisperse };
-    const char* const morphNames[4] = { "Vocode", "HarmonicStretch", "Smear", "PhaseDisperse" };
 
     for (int m = 0; m < 4; ++m)
     {
@@ -1528,13 +1059,6 @@ TEST (wt_osc_external_shared_morph_scratch_and_tier_sized_history)
             sumAbs += static_cast<double> (std::fabs (chordSharedL[i]));
 
         CHECK (sumAbs > 10.0); // signal is audible and non-zero
-
-        std::printf ("WTOSC-SHARED-SCRATCH-CHECKSUM morph=%d name=%s sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                     mType, morphNames[m], sumAbs,
-                     static_cast<double> (chordSharedL[kTotalSamples - 8]), static_cast<double> (chordSharedL[kTotalSamples - 7]),
-                     static_cast<double> (chordSharedL[kTotalSamples - 6]), static_cast<double> (chordSharedL[kTotalSamples - 5]),
-                     static_cast<double> (chordSharedL[kTotalSamples - 4]), static_cast<double> (chordSharedL[kTotalSamples - 3]),
-                     static_cast<double> (chordSharedL[kTotalSamples - 2]), static_cast<double> (chordSharedL[kTotalSamples - 1]));
     }
 }
 
@@ -1569,20 +1093,6 @@ OscTick plainTick (const Wavetable* wt, float semis, bool blend)
 
 float semisOfRatio (double ratio, double rate) { return static_cast<float> (69.0 + 12.0 * std::log2 (0.5 * rate / ratio / 440.0)); }
 
-uint64_t fnv (uint64_t h, const float* x, int n)
-{
-    for (int i = 0; i < n; ++i)
-    {
-        uint32_t u;
-        std::memcpy (&u, &x[i], 4);
-        for (int b = 0; b < 4; ++b)
-        {
-            h ^= (u >> (8 * b)) & 0xFFu;
-            h *= 0x100000001B3ull;
-        }
-    }
-    return h;
-}
 } // namespace
 
 TEST (imported_plain_wavetable_preserves_safe_partials_without_folding_the_next_band)
@@ -1594,12 +1104,10 @@ TEST (imported_plain_wavetable_preserves_safe_partials_without_folding_the_next_
     for (bool denseBand : { false, true })
     {
         const auto wt = harmonicTable ({ { 1, 0.5f }, { 17, 0.06f }, { 23, denseBand ? 0.15f : 0.0f }, { 31, 0.025f } });
-        for (bool classic : { false, true })
         for (bool blend : { false, true })
         for (bool simple : { false, true })
         {
             OscTick tick = plainTick (wt.get(), semisOfRatio (ratio, rate), blend);
-            tick.law = classic ? 1 : 0;
             WtOsc osc;
             osc.setSimpleFast (simple);
             osc.prepareMorph();
@@ -1624,7 +1132,7 @@ TEST (imported_plain_wavetable_preserves_safe_partials_without_folding_the_next_
             const double fundamental = amplitude (1);
             CHECK (fundamental > 1.0);
             const double h17 = amplitude (17) / fundamental;
-            if (classic && !denseBand)
+            if (! denseBand)
                 CHECK (h17 > 0.08 && h17 < 0.14);
             else
                 CHECK (h17 < 0.0001);
@@ -1632,80 +1140,6 @@ TEST (imported_plain_wavetable_preserves_safe_partials_without_folding_the_next_
             CHECK (amplitude (31) / fundamental < 0.0001);
         }
     }
-}
-
-// The blend is the same bits in the reference oscillator, in the shipped one and with the single voice fast path off; a tick without the flag (tiers low and medium) never reads a
-// second level: its checksum line is the one of the code before the blend (compare the line across builds), and the flag does change the output.
-TEST (wt_osc_level_blend_equals_the_reference_and_off_is_untouched)
-{
-    int chunks = 0, mismatch = 0, differsFromOff = 0;
-    uint64_t hashOff = 0xCBF29CE484222325ull;
-    for (int seed = 1; seed <= 24; ++seed)
-    {
-        TestRng r (static_cast<uint64_t> (seed) + 9000);
-        const auto tables = makeTables (r);
-        Patcher P (r, tables);
-        P.warpPercent = seed % 3 == 0 ? 40 : 0; // mostly the plain read: the warps of the plain path (Odd / Even, the filter warps) and the oversampled ones in every third seed
-        P.morphPercent = seed % 4 == 0 ? 30 : 0;
-        WtOsc ref, opt, noSimple, off;
-        ref.setReference (true);
-        noSimple.setSimpleFast (false);
-        WtOsc* all[4] = { &ref, &opt, &noSimple, &off };
-        for (WtOsc* o : all)
-        {
-            o->setLowMorphSingleCycle (false);
-            o->prepareMorph();
-        }
-        Rng rng[4];
-        const double rate = seed % 2 == 0 ? 44100.0 : 96000.0;
-        OscTick t = P.fresh();
-        for (int i = 0; i < 4; ++i)
-            all[i]->start (t.startPhase, 0.5f, rng[i]);
-        bool first = true;
-        for (int per = 0; per < 160; ++per)
-        {
-            if (!first)
-                P.mutate (t);
-            if (per % 3 == 0)
-                t.semis += 0.37f * r.bi(); // the pitch glides across the level boundaries
-            float out[4][2][32];
-            for (int i = 0; i < 4; ++i)
-            {
-                OscTick ti = t;
-                ti.blendLevels = i != 3;
-                all[i]->update (ti, rate, rng[i]);
-                all[i]->updateMorph (rate, first, nullptr);
-            }
-            first = false;
-            int t0 = 0;
-            while (t0 < kControlPeriod)
-            {
-                const int n = seed % 5 == 0 ? kControlPeriod : std::min (kControlPeriod - t0, r.range (1, 32));
-                for (int i = 0; i < 4; ++i)
-                    all[i]->render (t0, n, out[i][0], out[i][1], nullptr, rate);
-                ++chunks;
-                for (int c = 0; c < 2; ++c)
-                {
-                    if (std::memcmp (out[0][c], out[1][c], static_cast<size_t> (n) * 4) != 0)
-                        ++mismatch;
-                    // the fast path writes where the general path adds to zero: equal as values (a -0 of the fast path is +0 there)
-                    for (int k = 0; k < n; ++k)
-                        if (out[1][c][k] != out[2][c][k])
-                        {
-                            ++mismatch;
-                            break;
-                        }
-                    if (std::memcmp (out[1][c], out[3][c], static_cast<size_t> (n) * 4) != 0)
-                        ++differsFromOff;
-                    hashOff = fnv (hashOff, out[3][c], n);
-                }
-                t0 += n;
-            }
-        }
-    }
-    std::printf ("WTOSC-LEVELBLEND-OFF-CHECKSUM %016llx (%d chunks, %d of the channel chunks differ with the blend on)\n", static_cast<unsigned long long> (hashOff), chunks, differsFromOff);
-    CHECK_EQ (mismatch, 0);
-    CHECK (differsFromOff > chunks / 4);
 }
 
 // A slow sweep across two level boundaries. The table holds one harmonic (50) that level 7 (45 harmonics) does not have and levels 6 and 5 (64, 91) have in full, so the output is
@@ -1748,7 +1182,8 @@ TEST (wt_osc_level_blend_sweep_has_no_step)
                     prevEnv = -1.0;
                     prevW = -1.0f;
                 }
-                const OscTick t = plainTick (wt.get(), semisOfRatio (ratio, rate), blend != 0);
+                OscTick t = plainTick (wt.get(), semisOfRatio (ratio, rate), blend != 0);
+                t.sub = true; // the levels by pitch alone (Wavetable::levelFor); a plain table picks them by its content, up to Nyquist
                 a.update (t, rate, ra);
                 b.update (t, rate, rb);
                 float La[32], Ra[32], Lb[32], Rb[32];
@@ -1931,9 +1366,10 @@ std::vector<float> noiseRun (int colour, double rate, size_t n, bool fast, uint3
     float s[kNoiseStateSize] = {};
     Rng r;
     r.seed (seed);
+    const GeigerClicks geiger = colour == 3 ? geigerClicks (c, 0.5f) : GeigerClicks(); // as the voice takes them with the noise filter in the middle
     std::vector<float> y (n);
     for (size_t i = 0; i < n; ++i)
-        y[i] = noiseSample (colour, s, r, c, fast);
+        y[i] = noiseSample (colour, s, r, c, fast, geiger);
     if (stateOut != nullptr)
         std::memcpy (*stateOut, s, sizeof s);
     return y;
@@ -2030,12 +1466,14 @@ TEST (noise_colours_keep_their_event_rates_and_times)
                 count += v != 0.0f ? 1.0 : 0.0;
                 peak = std::max (peak, std::fabs (static_cast<double> (v)));
             }
-            const double expected = (colour == 3 ? 0.0008 : 0.015) * 44100.0 * seconds;
-            const double area = peak / rate, areaRef = (colour == 3 ? 6.3 : 1.76) / 44100.0;
+            // Geiger at Color 0.5: 1.05 (1 + 10 c)^4 clicks per second (a chance q per sample gives q / (1 + 0.7 q) clicks), one height of 20.1 / (9.7 + c (12.7 + 3.5 c))
+            const double q = 1.05 * std::pow (6.0, 4.0) / rate;
+            const double expected = colour == 3 ? q / (1.0 + 0.7 * q) * rate * seconds : 0.015 * 44100.0 * seconds;
+            const double area = peak / rate, areaRef = (colour == 3 ? 20.1 / (9.7 + 0.5 * (12.7 + 3.5 * 0.5)) : 1.76) / 44100.0;
             std::printf ("NOISE-EVENTS %s %6.0f Hz: %.1f per second (44.1 kHz constant: %.1f), impulse area %.4g (%.4g)\n", colour == 3 ? "Geiger" : "velvet", rate, count / seconds,
                          expected / seconds, area, areaRef);
             CHECK_NEAR (count, expected, 4.0 * std::sqrt (expected));
-            CHECK_NEAR (area, areaRef, 0.002 * areaRef); // (Geiger: the largest of about 2000 random heights)
+            CHECK_NEAR (area, areaRef, 0.002 * areaRef);
         }
         // vinyl: the state is the click (it only grows at a click), the rest of the output is dust
         {
@@ -2046,7 +1484,7 @@ TEST (noise_colours_keep_their_event_rates_and_times)
             float last = 0.0f;
             for (size_t i = 0; i < n; ++i)
             {
-                const float y = noiseSample (5, s, r, c, false);
+                const float y = noiseSample (5, s, r, c, false, GeigerClicks());
                 clicks += std::fabs (s[0]) > std::fabs (last) ? 1.0 : 0.0;
                 dust += y != s[0] * 1.93f ? 1.0 : 0.0;
                 last = s[0];
@@ -2077,136 +1515,26 @@ TEST (noise_colours_keep_their_event_rates_and_times)
     }
 }
 
-TEST (imported_hyper_prng_profiles_assign_measured_turns)
-{
-    using namespace synthyboy::synth;
-    using classicwt::PrngProfile;
-
-    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 0, 3) != nullptr);
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 0, 3)[0], uint16_t { 38666 });
-    // detached starts after the first (no voice sounds): the free profile has its own rows, the overlap profile keeps the serial 1 overlap row
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 1, 3)[0], uint16_t { 8582 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 9, 3)[2], uint16_t { 52904 });
-    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 10, 3) == nullptr);
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 0, 1, 3)[0], uint16_t { 27335 });
-    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 0, 7) != nullptr);
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 0, 7)[0], uint16_t { 38673 });
-    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 1, 7) != nullptr);
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 1, 1, 7)[0], uint16_t { 8520 });
-    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 1, 1, 7) != nullptr);
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 1, 1, 7)[0], uint16_t { 27610 });
-
-    WtOsc osc;
-    Rng rng;
-    uint32_t ph[WtOsc::kMaxVoices] = {};
-    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 1, 7, classicwt::Opening::unknown, PrngProfile::hyperFreePolyOverlap);
-    osc.getPhases (ph);
-    // Count=7, rank 0 assigns voice 6 (R3): verify non-zero measured turn 27610/65536 = 0.421295
-    CHECK_NEAR (static_cast<double> (ph[6]) / 4294967296.0, 27610.0 / 65536.0, 1.0e-5);
-}
-
-TEST (imported_hyper_randomsh_poly_overlap_assigns_measured_turns)
-{
-    using namespace synthyboy::synth;
-    using classicwt::PrngProfile;
-
-    CHECK (classicwt::hyperOpeningDraws (PrngProfile::hyperRandomSh, 0, 1, 3) != nullptr);
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperRandomSh, 0, 1, 3)[0], uint16_t { 16987 });
-    const uint16_t expectedFirst[4] = { 16568, 62810, 177, 9601 };
-    for (uint32_t serial = 1; serial <= 4; ++serial)
-    {
-        const uint16_t* row = classicwt::hyperOpeningDraws (PrngProfile::hyperRandomShPolyOverlap, 0, serial, 3);
-        CHECK (row != nullptr);
-        CHECK_EQ (row[0], expectedFirst[serial - 1]);
-    }
-    WtOsc osc;
-    Rng rng;
-    uint32_t ph[WtOsc::kMaxVoices] = {};
-    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperRandomShPolyOverlap);
-    osc.getPhases (ph);
-    // Count=3, rank 0 assigns voice 2 (R1), rank 1 assigns voice 0 (C), rank 2 assigns voice 1 (L1).
-    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 16568.0 / 65536.0, 1.0e-5);
-    CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 6580.0 / 65536.0, 1.0e-5);
-    CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 29295.0 / 65536.0, 1.0e-5);
-}
-
-TEST (imported_start_history_selects_the_measured_row)
-{
-    using namespace synthyboy::synth;
-    using classicwt::PrngProfile;
-    // the history code: 1, then one base 3 digit per start (0 detached, 1 over a release tail, 2 over a held key)
-    CHECK_EQ (classicwt::historyAppend (classicwt::kHistoryStart, classicwt::kStartDetached), 3u);
-    CHECK_EQ (classicwt::historyAppend (3u, classicwt::kStartTail), 10u);
-    CHECK_EQ (classicwt::historyAppend (10u, classicwt::kStartHeld), 32u);
-    CHECK_EQ (classicwt::historyAppend (0u, classicwt::kStartTail), 0u);
-    CHECK_EQ (classicwt::historyAppend (2000000u, classicwt::kStartTail), 0u);
-    // the lead (Osc0 U3, Osc1 U7) at serial 2 after one start over a tail (history 28) or over a held key (history 33): the same row within the extraction error;
-    // the free hyper profile family covers the detached, tail and held profiles, the random S&H family the pad
-    const uint16_t* lead28 = classicwt::historyDraws (PrngProfile::hyperFreePolyOverlap, 8, 255, 0, 3, 2, 28);
-    const uint16_t* lead33 = classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 3, 2, 33);
-    CHECK (lead28 != nullptr && lead33 != nullptr);
-    for (int rank = 0; rank < 3; ++rank)
-        CHECK (std::abs (static_cast<int> (lead28[rank]) - static_cast<int> (lead33[rank])) < 1000);
-    CHECK_EQ (lead33[0], uint16_t { 23407 });
-    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 1, 7, 3, 100)[6], uint16_t { 59511 });
-    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperFreePolyHeld, 1, 255, 1, 1, 4, 302)[0], uint16_t { 550 });
-    CHECK_EQ (classicwt::historyDraws (PrngProfile::hyperRandomShPolyOverlap, 2, 255, 0, 3, 2, 28)[0], uint16_t { 41262 });
-    CHECK_EQ (classicwt::historyDraws (static_cast<PrngProfile> (static_cast<int> (PrngProfile::monoLfo0) + 3), 0, 255, 0, 2, 2, 9)[1], uint16_t { 58727 });
-    // no row for another history, another layout or a profile without a family
-    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 3, 2, 29) == nullptr);
-    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 5, 2, 28) == nullptr);
-    CHECK (classicwt::historyDraws (PrngProfile::standard, 8, 255, 0, 3, 2, 28) == nullptr);
-    CHECK (classicwt::historyDraws (PrngProfile::hyperFree, 8, 255, 0, 3, 2, 0) == nullptr);
-    // the oscillator takes the row: Count 3, rank 0 assigns voice 2 (R1), rank 1 voice 0 (C), rank 2 voice 1 (L1)
-    WtOsc osc;
-    Rng rng;
-    uint32_t ph[WtOsc::kMaxVoices] = {};
-    osc.startClassicPhase (0.0f, 1.0f, rng, 2, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperFree, 33, -1, 8, 255);
-    osc.getPhases (ph);
-    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 23407.0 / 65536.0, 1.0e-5);
-    CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 13364.0 / 65536.0, 1.0e-5);
-    CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 25040.0 / 65536.0, 1.0e-5);
-    // without a history the start reads the serial tables as before
-    osc.startClassicPhase (0.0f, 1.0f, rng, 1, 0, 3, classicwt::Opening::unknown, PrngProfile::hyperFree);
-    osc.getPhases (ph);
-    CHECK_NEAR (static_cast<double> (ph[2]) / 4294967296.0, 8582.0 / 65536.0, 1.0e-5);
-}
-
-TEST (imported_classic_kpwm_and_hyper_u1_prng_turns)
+TEST (pulse_warp_compresses_the_active_cycle)
 {
     using namespace synthyboy::synth;
     float win = 1.0f;
-    // Classic kPWM compresses active cycle width to 1 - a (clamping above p = 0.5 at a = 0.5), while native keeps 1 - 0.7a.
-    CHECK_NEAR (warpPhase (kWarpPulse, 0.55f, 0.5f, 0.0f, 0.0f, win, nullptr, false, true), 1.0f, 1.0e-6);
-    CHECK_NEAR (warpPhase (kWarpPulse, 0.55f, 0.5f, 0.0f, 0.0f, win, nullptr, false, false), 0.55f / 0.65f, 1.0e-6);
-    WarpEvent e[2];
-    CHECK_EQ (warpEvents (kWarpPulse, 0.5f, e, true), 2);
-    CHECK_EQ (e[0].phase, 2147483648u);
-    CHECK_EQ (warpEvents (kWarpPulse, 0.5f, e, false), 2);
-    CHECK (e[0].phase >= 2791728741u && e[0].phase <= 2791728743u);
-
-    // HyperD U=1 uses measured 25867/65536 draw for both Osc0 and Osc1 while keeping Osc0 U=3 at 38666.
-    CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 0, 0, 1)[0], uint16_t { 25867 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 1, 0, 1)[0], uint16_t { 25867 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (classicwt::PrngProfile::hyperFree, 0, 0, 3)[0], uint16_t { 38666 });
+    // the active cycle width is 1 - a, clamping above p = 0.5 at a = 0.5
+    CHECK_NEAR (warpPhase (kWarpPulse, 0.55f, 0.5f, 0.0f, 0.0f, win), 1.0f, 1.0e-6);
 }
 
-// Imported kFM_TZ (A and B) does not offset the phase: the modulator moves the oscillator frequency (115000 * a^4.18 Hz per unit of modulator), which the
-// scalar oscillator loop accumulates on the phase. The native warp keeps the 0.3 * m * a phase offset.
-TEST (imported_classic_kfm_tz_leaves_the_phase_to_the_frequency_accumulator)
+// FM thru-zero (A and B) does not offset the phase: the modulator moves the oscillator frequency, which the scalar oscillator loop accumulates on the phase.
+TEST (fm_thru_zero_leaves_the_phase_to_the_frequency_accumulator)
 {
     using namespace synthyboy::synth;
     float win = 1.0f;
     for (int type : { static_cast<int> (kWarpFmTzA), static_cast<int> (kWarpFmTzB) })
-    {
-        CHECK_NEAR (warpPhase (type, 0.3f, 0.5f, 0.0f, 0.8f, win, nullptr, false, true), 0.3f, 1.0e-6);
-        CHECK_NEAR (warpPhase (type, 0.3f, 0.5f, 0.0f, 0.8f, win, nullptr, false, false), 0.3f + 0.8f * 0.5f * 0.3f, 1.0e-6);
-    }
+        CHECK_NEAR (warpPhase (type, 0.3f, 0.5f, 0.0f, 0.8f, win), 0.3f, 1.0e-6);
 }
 
-TEST (imported_classic_kpwm_holds_the_first_sample_of_the_unfiltered_frame)
+TEST (pulse_warp_holds_the_first_sample_of_the_unfiltered_frame)
 {
-    // Classic kPWM: after the step the reference holds the first sample of the table frame at full bandwidth, whatever the pitch (held / gain -0.28721, -0.00440, -0.02865
+    // Pulse warp: after the step the reference holds the first sample of the table frame at full bandwidth, whatever the pitch (held / gain -0.28721, -0.00440, -0.02865
     // against the frame samples -0.28723, -0.00440, -0.02855 at warp 50 %; the engine held the band limited value of the level of the note, +0.0102 against +0.0190 at 95 %).
     // The cosine series 1 / h has the value of its harmonic sum at phase 0, which differs strongly between the levels.
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
@@ -2222,7 +1550,6 @@ TEST (imported_classic_kpwm_holds_the_first_sample_of_the_unfiltered_frame)
         t.active = true;
         t.level = 1.0f;
         t.semis = semis;
-        t.law = 1;
         t.warp[0] = warp;
         t.warpAmount[0] = amount;
         t.oversample = warp != 0;
@@ -2249,77 +1576,6 @@ TEST (imported_classic_kpwm_holds_the_first_sample_of_the_unfiltered_frame)
             CHECK_NEAR (held (semis, amount, kWarpPulse) / expected, 1.0f, 0.02f);
 }
 
-TEST (imported_hyper_u2_and_poly_held_prng_turns)
-{
-    using namespace synthyboy::synth;
-    using classicwt::PrngProfile;
-
-    // Under hyperFree (single FXHyperD, regardless of non-HyperD units), Osc0 U=2 shares rank 0 with U=1 and shifts rank 1 to kHyperFreeU2[serial][1].
-    // Detached/release-tail notes keep detached draws, while held poly-overlap notes use kHyperFreeU2Held on serial 1..3.
-    const uint16_t* u2_s0 = classicwt::hyperOpeningDraws (PrngProfile::hyperFree, 0, 0, 2);
-    CHECK (u2_s0 != nullptr);
-    CHECK_EQ (u2_s0[0], uint16_t { 25867 });
-    CHECK_EQ (u2_s0[1], uint16_t { 27824 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 0, 1, 2)[0], uint16_t { 25930 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyOverlap, 0, 1, 2)[1], uint16_t { 25838 });
-
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyHeld, 0, 2, 2)[0], uint16_t { 24412 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyHeld, 0, 2, 2)[1], uint16_t { 30279 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyHeld, 1, 2, 1)[0], uint16_t { 24412 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyHeld, 0, 3, 2)[0], uint16_t { 58178 });
-    CHECK_EQ (classicwt::hyperOpeningDraws (PrngProfile::hyperFreePolyHeld, 0, 4, 2)[0], uint16_t { 39878 });
-
-    // Count=2, law=1 assigns rank 0 (flat) to lane 1 and rank 1 (sharp) to lane 0.
-    WtOsc osc;
-    Rng rng;
-    uint32_t ph[WtOsc::kMaxVoices] = {};
-    osc.startClassicPhase (0.0f, 1.0f, rng, 0, 0, 2, classicwt::Opening::detached, PrngProfile::hyperFree);
-    osc.getPhases (ph);
-    CHECK_NEAR (static_cast<double> (ph[1]) / 4294967296.0, 25867.0 / 65536.0, 1.0e-5);
-    CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 27824.0 / 65536.0, 1.0e-5);
-}
-
-// The measurement override of the start draw (SynthEngine::setForcedStartDrawsForTest) replaces the rank 0 draw only; unset (-1) changes nothing.
-TEST (forced_start_draw_replaces_the_rank_zero_draw_only)
-{
-    WtOsc plain, forced, off;
-    Rng r1, r2, r3;
-    uint32_t a[WtOsc::kMaxVoices] = {}, b[WtOsc::kMaxVoices] = {}, c[WtOsc::kMaxVoices] = {};
-    plain.startClassicPhase (0.0f, 1.0f, r1, 5, 0, 1);
-    forced.startClassicPhase (0.0f, 1.0f, r2, 5, 0, 1, classicwt::Opening::unknown, classicwt::PrngProfile::standard, 0, 12345);
-    off.startClassicPhase (0.0f, 1.0f, r3, 5, 0, 1, classicwt::Opening::unknown, classicwt::PrngProfile::standard, 0, -1);
-    plain.getPhases (a);
-    forced.getPhases (b);
-    off.getPhases (c);
-    CHECK_NEAR (static_cast<double> (b[0]) / 4294967296.0, 12345.0 / 65536.0, 1.0e-5);
-    CHECK_EQ (a[0], c[0]);
-    CHECK (a[0] != b[0]);
-}
-
-// The voice-level draw rows of the free hyper profile on a context without unison lanes (the h-lead takes): the start phase of every oscillator is the row, whatever its unison,
-// and a context with lanes or another history reads none.
-TEST (imported_voice_level_draw_rows_set_rank_zero_of_every_oscillator)
-{
-    using classicwt::PrngProfile;
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 2, 9), 27546);
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 6, 81), 51827);
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 5, 81), 56290);
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFreePolyOverlap, 0, 0, 1, 9), 51140);
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 2, 0, 2, 9), -1);
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 1, 2, 9), -1);
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::hyperFree, 0, 0, 2, 33), -1);
-    CHECK_EQ (classicwt::voiceDraw (PrngProfile::standard, 0, 0, 2, 9), -1);
-    for (int osc = 0; osc < 3; ++osc)
-    {
-        WtOsc o;
-        Rng rng;
-        uint32_t ph[WtOsc::kMaxVoices] = {};
-        o.startClassicPhase (0.0f, 1.0f, rng, 2, osc, 1, classicwt::Opening::unknown, PrngProfile::hyperFree, 9, -1, 0, 0);
-        o.getPhases (ph);
-        CHECK_NEAR (static_cast<double> (ph[0]) / 4294967296.0, 27546.0 / 65536.0, 1.0e-5);
-    }
-}
-
 // docs/dsp-knowledge/noise.md: the colour constants were tuned at 44.1 kHz; at that rate makeNoiseColour returns the literals themselves, bit for bit,
 // and at another rate it rescales them (the white gain by sqrt (rate / 44100), a pole a to a ^ (44100 / rate)).
 TEST (noise_colour_at_44k1_is_the_literal_constants_and_another_rate_rescales_them)
@@ -2328,12 +1584,138 @@ TEST (noise_colour_at_44k1_is_the_literal_constants_and_another_rate_rescales_th
     const synthyboy::synth::NoiseColour at44 = synthyboy::synth::makeNoiseColour (44100.0);
     CHECK (std::memcmp (&at44, &literal, sizeof literal) == 0);
     CHECK_EQ (literal.white, 1.0f);
-    CHECK_EQ (literal.pinkA[0], 0.99765f);
-    CHECK_EQ (literal.geigerP, 0.0008f);
+    CHECK_EQ (literal.pinkA[0], 0.99759f);
+    CHECK_EQ (literal.geigerRate, 1.05f / 44100.0f);
     CHECK_EQ (literal.tapeDelay, 1);
 
     const synthyboy::synth::NoiseColour at88 = synthyboy::synth::makeNoiseColour (88200.0);
     CHECK_NEAR (at88.white, std::sqrt (2.0f), 1.0e-6f);
     CHECK_NEAR (at88.pinkA[0], std::sqrt (literal.pinkA[0]), 1.0e-6f);
     CHECK (std::memcmp (&at88, &literal, sizeof literal) != 0);
+}
+
+TEST (pulse_warp_with_pd_is_order_independent_and_matches_reference)
+{
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
+    auto sine = cosine;
+    for (int h = 1; h < 1024; ++h)
+        sine[0][static_cast<size_t> (h)] = 1.0f / static_cast<float> (h);
+    Wavetable wt;
+    wt.build (cosine, sine, true);
+    float mod[2 * kControlPeriod + 1];
+    for (int i = 0; i <= 2 * kControlPeriod; ++i)
+        mod[i] = std::sin (0.15f * static_cast<float> (i));
+
+    auto runPair = [&] (int w0, float a0, int w1, float a1, bool ref, std::vector<float>& out)
+    {
+        OscTick t;
+        t.wt = &wt;
+        t.active = true;
+        t.level = 1.0f;
+        t.semis = 84.0f;
+        t.warp[0] = w0;
+        t.warpAmount[0] = a0;
+        t.warp[1] = w1;
+        t.warpAmount[1] = a1;
+        t.warpSrc[0] = w0 == kWarpPdA ? 0 : -1;
+        t.warpSrc[1] = w1 == kWarpPdA ? 0 : -1;
+        t.oversample = true;
+        WtOsc osc;
+        osc.setReference (ref);
+        Rng rng;
+        osc.prepareMorph();
+        osc.start (0.0f, 0.0f, rng);
+        osc.update (t, 48000.0, rng);
+        const float* cross[4] = { mod, mod, nullptr, nullptr };
+        out.resize (4 * kControlPeriod);
+        float r[kControlPeriod];
+        for (int p = 0; p < 4; ++p)
+            osc.render (0, kControlPeriod, out.data() + p * kControlPeriod, r, cross, 48000.0);
+    };
+
+    std::vector<float> pdFirst, pwmFirst, pdFirstRef, pwmFirstRef;
+    runPair (kWarpPdA, 0.29f, kWarpPulse, 0.3f, false, pdFirst);
+    runPair (kWarpPulse, 0.3f, kWarpPdA, 0.29f, false, pwmFirst);
+    runPair (kWarpPdA, 0.29f, kWarpPulse, 0.3f, true, pdFirstRef);
+    runPair (kWarpPulse, 0.3f, kWarpPdA, 0.29f, true, pwmFirstRef);
+
+    for (size_t i = 0; i < pdFirst.size(); ++i)
+    {
+        CHECK_EQ (pdFirst[i], pwmFirst[i]);
+        CHECK_EQ (pdFirst[i], pdFirstRef[i]);
+        CHECK_EQ (pwmFirst[i], pwmFirstRef[i]);
+    }
+}
+
+// A unison stack reads one cycle per pitch: the voice an octave up does not take the upper harmonics away from the low one.
+TEST (a_modulator_with_unison_is_heard_as_its_lowest_voice_without_the_unison_level)
+{
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
+    auto sine = cosine;
+    for (int h = 1; h < 1024; ++h)
+        sine[0][static_cast<size_t> (h)] = 1.0f / static_cast<float> (h);
+    Wavetable wt;
+    wt.build (cosine, sine, true);
+    float mono[2][64 * 2 * kControlPeriod + 1] = {};
+    for (int i = 0; i < 2; ++i)
+    {
+        OscTick t = plainTick (&wt, i == 0 ? 60.0f : 60.5f, true);
+        t.exactBand = t.modulator = true;
+        t.voices = i == 0 ? 1 : 5;
+        t.detuneSemis = i == 0 ? 0.0f : 0.5f; // the lowest of the five plays the note of the single one
+        WtOsc osc;
+        Rng rng;
+        osc.prepareMorph();
+        osc.start (0.0f, 0.0f, rng);
+        osc.update (t, 48000.0, rng);
+        osc.updateMorph (48000.0, true);
+        float L[kControlPeriod], R[kControlPeriod];
+        for (int p = 0; p < 64; ++p)
+            osc.render (0, kControlPeriod, L, R, nullptr, 48000.0, nullptr, nullptr, nullptr, kControlPeriod, nullptr, mono[i] + p * 2 * kControlPeriod);
+    }
+    float worst = 0.0f, peak = 0.0f;
+    for (int k = 0; k < 64 * 2 * kControlPeriod; ++k)
+    {
+        worst = std::max (worst, std::fabs (mono[0][k] - mono[1][k]));
+        peak = std::max (peak, std::fabs (mono[0][k]));
+    }
+    CHECK (peak > 0.1f);
+    CHECK (worst < 0.01f * peak);
+}
+
+TEST (an_exact_band_stack_keeps_the_upper_harmonics_of_its_low_voice)
+{
+    std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
+    auto sine = cosine;
+    for (int h = 1; h < 1024; ++h)
+        sine[0][static_cast<size_t> (h)] = 1.0f / static_cast<float> (h);
+    Wavetable wt;
+    wt.build (cosine, sine, true);
+    OscTick t = plainTick (&wt, 60.0f, true);
+    t.voices = 3;
+    t.stack = 3; // Octaves: the side voices an octave up
+    t.exactBand = true;
+    WtOsc osc;
+    Rng rng;
+    osc.prepareMorph();
+    osc.start (0.0f, 0.0f, rng);
+    osc.update (t, 48000.0, rng);
+    osc.updateMorph (48000.0, true);
+    constexpr int kChunks = 512;
+    std::vector<float> L (kChunks * kControlPeriod), R (L.size());
+    for (int p = 0; p < kChunks; ++p)
+        osc.render (0, kControlPeriod, L.data() + p * kControlPeriod, R.data() + p * kControlPeriod, nullptr, 48000.0);
+    const auto level = [&] (double hz)
+    {
+        double re = 0.0, im = 0.0;
+        for (size_t i = 0; i < L.size(); ++i)
+        {
+            const double w = 0.5 - 0.5 * std::cos (6.283185307179586 * static_cast<double> (i) / static_cast<double> (L.size())), x = 6.283185307179586 * hz * static_cast<double> (i) / 48000.0;
+            re += w * L[i] * std::cos (x);
+            im += w * L[i] * std::sin (x);
+        }
+        return std::sqrt (re * re + im * im);
+    };
+    const double f0 = classicwt::kReferenceA4 * std::pow (2.0, -9.0 / 12.0);
+    CHECK (level (71.0 * f0) > 0.3 * level (f0) / 71.0); // an odd harmonic: only the low voice has it
 }

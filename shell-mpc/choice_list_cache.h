@@ -28,13 +28,10 @@ enum class CanonicalKind : uint16_t
     ModSourceGroup,    // 6 mod matrix source filter groups
     ModDestGroup,      // 12 mod matrix destination filter groups
     ModSource,         // id = (hasNone ? 1 : 0), context = macroNamesHash
-    ModDest,           // full grouped mod destination hierarchy, context = macroNamesHash
+    ModDest,           // full grouped mod destination hierarchy, context = macroNamesHash and FxSlots::key
     LfoField,          // id = lfo field, context = division sync mode
     LfoPointTarget,    // TIME / LEVEL / CURVE
-    VoiceRow,          // Voice sequence rows
-    VoiceStep,         // STEP 1..N
     OscType,           // 6 oscillator types
-    OscUnisonCount,    // 1..N unison voices
     OscSnapRoot,       // 12 pitch classes
     OscSnapScale,      // scale names
     FxRack,            // id = rackCount

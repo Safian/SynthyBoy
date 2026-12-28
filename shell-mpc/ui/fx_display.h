@@ -9,20 +9,12 @@
 #include <cstdio>
 
 #include "core.h"
-#include "fx_displays/bode.h"
-#include "fx_displays/chorus.h"
 #include "fx_displays/common.h"
 #include "fx_displays/compressor.h"
-#include "fx_displays/convolve.h"
 #include "fx_displays/delay.h"
 #include "fx_displays/distortion.h"
 #include "fx_displays/eq.h"
 #include "fx_displays/filter.h"
-#include "fx_displays/flanger.h"
-#include "fx_displays/hyperdim.h"
-#include "fx_displays/phaser.h"
-#include "fx_displays/reverb.h"
-#include "fx_displays/utility.h"
 #include "synthyboy/fx_types.h"
 
 namespace synthyboy_mpc { namespace ui {
@@ -32,25 +24,15 @@ class FxDisplay : public Component
 public:
     enum class Kind : uint8_t
     {
-        None, Eq, Compressor, Delay, Filter, Distortion,
-        Reverb, Chorus, Flanger, Phaser, HyperDim, Utility, Bode, Convolve
+        None, Eq, Compressor, Delay, Filter, Distortion
     };
 
     using EqBand = fxdisp::EqBand;
     using EqState = fxdisp::EqState;
-    using CompBand = fxdisp::CompBand;
     using CompState = fxdisp::CompState;
     using DelayState = fxdisp::DelayState;
     using FilterState = fxdisp::FilterState;
     using DistState = fxdisp::DistState;
-    using ReverbState = fxdisp::ReverbState;
-    using ChorusState = fxdisp::ChorusState;
-    using FlangerState = fxdisp::FlangerState;
-    using PhaserState = fxdisp::PhaserState;
-    using HyperDimState = fxdisp::HyperDimState;
-    using UtilityState = fxdisp::UtilityState;
-    using BodeState = fxdisp::BodeState;
-    using ConvolveState = fxdisp::ConvolveState;
     using Echo = fxdisp::DelayEcho;
 
     static constexpr int kPoints = 192;
@@ -61,14 +43,7 @@ public:
     DelayState delay;
     FilterState filter;
     DistState dist;
-    ReverbState reverb;
-    ChorusState chorus;
-    FlangerState flanger;
-    PhaserState phaser;
-    HyperDimState hyperDim;
-    UtilityState utility;
-    BodeState bode;
-    ConvolveState convolve;
+    Rect ground = {};   // the panel around the window the graph covers as well (empty: the window alone)
     char title[24] = {};
 
     FxDisplay() = default;
@@ -81,7 +56,7 @@ public:
         setText (title, sizeof title, name != nullptr ? name : "");
     }
 
-    /** The kind of display an effect type has (None: no display). */
+    /** The display of an effect type: only the effects whose graph is a control (it can be dragged) have one. */
     static Kind kindOfType (int fxType) noexcept
     {
         switch (fxType)
@@ -91,14 +66,6 @@ public:
             case synthyboy::kFxTypeDelay: return Kind::Delay;
             case synthyboy::kFxTypeFilter: return Kind::Filter;
             case synthyboy::kFxTypeDistortion: return Kind::Distortion;
-            case synthyboy::kFxTypeReverb: return Kind::Reverb;
-            case synthyboy::kFxTypeChorus: return Kind::Chorus;
-            case synthyboy::kFxTypeFlanger: return Kind::Flanger;
-            case synthyboy::kFxTypePhaser: return Kind::Phaser;
-            case synthyboy::kFxTypeHyperDimension: return Kind::HyperDim;
-            case synthyboy::kFxTypeUtility: return Kind::Utility;
-            case synthyboy::kFxTypeBode: return Kind::Bode;
-            case synthyboy::kFxTypeConvolve: return Kind::Convolve;
             default: return Kind::None;
         }
     }
@@ -112,31 +79,13 @@ public:
             case Kind::Delay: setKind (Kind::Delay, "ECHOES"); break;
             case Kind::Filter: setKind (Kind::Filter, "FILTER RESPONSE"); break;
             case Kind::Distortion: setKind (Kind::Distortion, "WAVESHAPER"); break;
-            case Kind::Reverb: setKind (Kind::Reverb, "REVERB TAIL"); break;
-            case Kind::Chorus: setKind (Kind::Chorus, "CHORUS"); break;
-            case Kind::Flanger: setKind (Kind::Flanger, "FLANGER"); break;
-            case Kind::Phaser: setKind (Kind::Phaser, "PHASER"); break;
-            case Kind::HyperDim: setKind (Kind::HyperDim, "HYPER / DIM"); break;
-            case Kind::Utility: setKind (Kind::Utility, "UTILITY"); break;
-            case Kind::Bode: setKind (Kind::Bode, "BODE SHIFTER"); break;
-            case Kind::Convolve: setKind (Kind::Convolve, "CONVOLVE IR"); break;
             default: setKind (Kind::None, ""); break;
         }
     }
 
-    static float bandDb (int bandIndex, const EqBand& b, float f, int law = 0, float fs = 48000.0f) noexcept
+    static float bandDb (int bandIndex, const EqBand& b, float f, float fs = 48000.0f) noexcept
     {
-        return fxdisp::eqBandDb (bandIndex, b, f, law, fs);
-    }
-
-    static float compOut (const CompBand& b, float x, int mode = 0, float mix = 1.0f) noexcept
-    {
-        return fxdisp::compOut (b, x, mode, mix);
-    }
-
-    static float shape (int type, float driveDb, float x) noexcept
-    {
-        return fxdisp::distShape (type, driveDb, x);
+        return fxdisp::eqBandDb (bandIndex, b, f, fs);
     }
 
     static void delayLines (const DelayState& d, float& left, float& right) noexcept
@@ -154,7 +103,9 @@ public:
         if (kind == Kind::None)
             return;
         Pen p (sb, enabled_ || inactive_, inactive_);
-        Cell cell (sb, rect_);
+        Cell cell (sb, ground.w > 0 ? ground : rect_);
+        if (ground.w > 0)
+            Pen (sb, true).rect (ground, theme::rgba (inactive_ ? theme::kNativePanelOff : theme::kNativePanel));
         fxdisp::drawInsetFrame (p, rect_);
         const Rect plot = fxdisp::innerRect (rect_, 12, 12);
         if (plot.w < 40 || plot.h < 30)
@@ -166,14 +117,6 @@ public:
             case Kind::Delay: fxdisp::drawDelay (p, sb, plot, delay); break;
             case Kind::Filter: fxdisp::drawFilter (p, sb, rect_, plot, filter); break;
             case Kind::Distortion: fxdisp::drawDistortion (p, sb, rect_, plot, dist, kPoints); break;
-            case Kind::Reverb: fxdisp::drawReverb (p, sb, rect_, plot, reverb); break;
-            case Kind::Chorus: fxdisp::drawChorus (p, sb, rect_, plot, chorus, kPoints); break;
-            case Kind::Flanger: fxdisp::drawFlanger (p, sb, rect_, plot, flanger, kPoints); break;
-            case Kind::Phaser: fxdisp::drawPhaser (p, sb, rect_, plot, phaser, kPoints); break;
-            case Kind::HyperDim: fxdisp::drawHyperDim (p, sb, plot, hyperDim); break;
-            case Kind::Utility: fxdisp::drawUtility (p, sb, rect_, plot, utility, kPoints); break;
-            case Kind::Bode: fxdisp::drawBode (p, sb, plot, bode); break;
-            case Kind::Convolve: fxdisp::drawConvolve (p, sb, rect_, plot, convolve, kPoints); break;
             default: break;
         }
     }

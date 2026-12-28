@@ -10,7 +10,7 @@
 
 ## 02 · Getting Started
 
-[Install and update](INSTALL.md) · [Quick Start — five minutes with Fat Reese](quick-start.md)
+[Install and update](INSTALL.md) · [Quick Start — five minutes with Elephant Walk](quick-start.md)
 
 ## 03 · Interface
 
@@ -30,7 +30,7 @@
 
 ## 07 · Modulation
 
-[Make a route](en/modulation.md) · [Envelopes](en/envelopes.md) · [LFOs](en/lfos.md) · [Play and macros](en/play-and-macros.md) · [Mod matrix](en/mod-matrix.md)
+[Make a route](en/modulation.md) · [Envelopes](en/envelopes.md) · [LFOs](en/lfos.md) · [Play and macros](en/play-and-macros.md) · [Arpeggiator and step sequencer](en/arp-seq.md) · [Mod matrix](en/mod-matrix.md)
 
 ## 08 · Effects
 

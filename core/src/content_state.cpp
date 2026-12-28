@@ -17,7 +17,7 @@ namespace synthyboy
 {
 bool operator== (const ContentModRef& a, const ContentModRef& b) noexcept
 {
-    return a.present == b.present && a.source == b.source && a.amount == b.amount;
+    return a.present == b.present && a.source == b.source && a.amount == b.amount && a.offset == b.offset;
 }
 
 bool operator== (const ContentPoint& a, const ContentPoint& b) noexcept
@@ -75,7 +75,8 @@ bool knownSource (const std::string& key) noexcept
 
 bool modOk (const ContentModRef& m) noexcept
 {
-    return ! m.present || (knownSource (m.source) && inRange (m.amount, -kMaxPointModAmount, kMaxPointModAmount));
+    return ! m.present || (knownSource (m.source) && inRange (m.amount, -kMaxPointModAmount, kMaxPointModAmount)
+                           && inRange (m.offset, -kMaxPointModOffset, kMaxPointModOffset));
 }
 
 /** points with ascending x in 0..1, y in [yLo, yHi], |power| <= kMaxPointPower; 0 points (identity) or 2 .. maxPoints. */
@@ -118,10 +119,7 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
         && sameVector (a.shaperB, b.shaperB, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; })
         && a.tuning.present == b.tuning.present && a.tuning.scl == b.tuning.scl && a.tuning.hasKbm == b.tuning.hasKbm && a.tuning.kbm == b.tuning.kbm
         && sameVector (a.impulses, b.impulses, [] (const ContentFileRef& x, const ContentFileRef& y) { return same (x, y); })
-        && sameVector (a.filterCurves, b.filterCurves, [] (const ContentFilterCurve& x, const ContentFilterCurve& y)
-                       { return x.filter == y.filter
-                             && sameVector (x.points, y.points, [] (const ContentFilterCurvePoint& p, const ContentFilterCurvePoint& q)
-                                            { return p.x == q.x && p.y == q.y; }); })
+        && sameVector (a.filterDrawings, b.filterDrawings, [] (const ContentFilterDrawing& x, const ContentFilterDrawing& y) { return x.filter == y.filter && x.graphs == y.graphs; })
         && sameVector (a.remaps, b.remaps, [] (const ContentRemap& x, const ContentRemap& y)
                        { return x.osc == y.osc && x.slot == y.slot && x.name == y.name
                              && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
@@ -139,12 +137,17 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
         && a.arp.transposeShift == b.arp.transposeShift && a.arp.transpose == b.arp.transpose && a.arp.keyZoneMin == b.arp.keyZoneMin
         && a.arp.keyZoneMax == b.arp.keyZoneMax && a.arp.chancePercent == b.arp.chancePercent && a.arp.wrapRange == b.arp.wrapRange
         && a.arp.wrapTranspose == b.arp.wrapTranspose && a.arp.wrapPhantom == b.arp.wrapPhantom && a.arp.wrapPhantomNote == b.arp.wrapPhantomNote
-        && a.arp.stepChord == b.arp.stepChord && a.arp.regionEndBeats == b.arp.regionEndBeats
+        && a.arp.stepChord == b.arp.stepChord && a.arp.regionEndBeats == b.arp.regionEndBeats && a.arp.noteRetrig == b.arp.noteRetrig
+        && a.arp.firstNoteRetrig == b.arp.firstNoteRetrig && a.arp.beatRetrigBeats == b.arp.beatRetrigBeats && a.arp.velocityDecay == b.arp.velocityDecay
+        && a.arp.velocityDecaySeconds == b.arp.velocityDecaySeconds && a.arp.velocityTarget == b.arp.velocityTarget && a.arp.velocityRetrig == b.arp.velocityRetrig
         && sameVector (a.arp.pattern, b.arp.pattern, [] (const ContentClipNote& x, const ContentClipNote& y)
-                       { return x.beat == y.beat && x.length == y.length && x.velocity == y.velocity && x.note == y.note; })
+                       { return x.beat == y.beat && x.length == y.length && x.velocity == y.velocity && x.note == y.note
+                              && x.chance == y.chance && x.random == y.random && x.strum == y.strum; })
+        && a.arpSteps == b.arpSteps && a.seqSteps == b.seqSteps
         && a.clip.enabled == b.clip.enabled && a.clip.playbackMode == b.clip.playbackMode && a.clip.spanMode == b.clip.spanMode
         && a.clip.root == b.clip.root && a.clip.transpose == b.clip.transpose && a.clip.beatSync == b.clip.beatSync
         && a.clip.rate == b.clip.rate && a.clip.noteGate == b.clip.noteGate && a.clip.regionEndBeats == b.clip.regionEndBeats
+        && a.clip.quantize == b.clip.quantize && a.clip.quantizePhase == b.clip.quantizePhase
         && sameVector (a.clip.notes, b.clip.notes, [] (const ContentClipNote& x, const ContentClipNote& y)
                        { return x.beat == y.beat && x.length == y.length && x.velocity == y.velocity && x.note == y.note; });
 }
@@ -233,21 +236,22 @@ bool validateContent (const StateContent& c) noexcept
         if (! refOk (r))
             return false;
 
-    if (c.filterCurves.size() > static_cast<size_t> (kMaxContentFilterCurves))
+    if (c.filterDrawings.size() > static_cast<size_t> (kMaxContentFilterDrawings))
         return false;
     uint64_t filterMask = 0;
-    for (const auto& f : c.filterCurves)
+    for (const auto& f : c.filterDrawings)
     {
-        const int fBit = (f.filter == "filter1") ? 0 : (f.filter == "filter2") ? 1 : (f.filter == "fxfilter") ? 2 : -1;
-        if (fBit < 0 || ! markBit (filterMask, fBit) || f.points.size() < 2
-            || f.points.size() > static_cast<size_t> (kMaxFilterCurvePoints))
+        const int fBit = filterDrawingIndex (f.filter);
+        if (fBit < 0 || ! markBit (filterMask, fBit))
             return false;
-        float previous = 0.0f;
-        for (const auto& p : f.points)
+        for (const auto& g : f.graphs)
         {
-            if (! inRange (p.x, 0.0, 1.0) || ! inRange (p.y, -60.0, 60.0) || p.x < previous)
+            if (! inRange (g.gain, 0.0, 1.0))
                 return false;
-            previous = p.x;
+            for (const auto& s : g.sections)
+                if (s.kind < 0 || s.kind > 7 || ! inRange (s.poleFreq, 0.0, 1.0) || ! inRange (s.poleReso, 0.0, 1.0) || ! inRange (s.zeroFreq, 0.0, 1.0)
+                    || ! inRange (s.zeroReso, 0.0, 1.0))
+                    return false;
         }
     }
 
@@ -289,19 +293,20 @@ bool validateContent (const StateContent& c) noexcept
             return false;
         for (const auto& n : notes)
             if (! inRange (n.beat, 0.0, 1024.0) || ! inRange (n.length, 1e-4, 1024.0)
-                || ! inRange (n.velocity, 0.0, 1.0) || n.note < minNote || n.note > maxNote)
+                || ! inRange (n.velocity, 0.0, 1.0) || ! inRange (n.chance, 0.0, 1.0) || ! inRange (n.random, 0.0, 1.0) || n.strum < -1 || n.strum > 1 || n.note < minNote || n.note > maxNote)
                 return false;
         return true;
     };
     const auto& a = c.arp;
     if (a.mode < 0 || a.mode > static_cast<int> (ContentArpMode::pattern)
-        || ! inRange (a.rate, 0.0, 1.0) || ! inRange (a.gatePercent, 0.0, 400.0)
+        || ! inRange (a.rate, 0.0, 1.0) || ! inRange (a.gatePercent, 0.0, 200.0)
         || a.transposeRange < 0 || a.transposeRange > 8 || a.transposeShift < -48 || a.transposeShift > 48
         || a.transpose < -48 || a.transpose > 48 || a.keyZoneMin < 0 || a.keyZoneMin > 127
         || a.keyZoneMax < 0 || a.keyZoneMax > 127 || a.keyZoneMin > a.keyZoneMax
         || ! inRange (a.chancePercent, 0.0, 100.0) || a.wrapRange < 0 || a.wrapRange > 48
         || a.wrapTranspose < -48 || a.wrapTranspose > 48 || a.wrapPhantomNote < 0 || a.wrapPhantomNote > 127
-        || ! inRange (a.regionEndBeats, 0.0, 1024.0)
+        || ! inRange (a.regionEndBeats, 0.0, 1024.0) || ! inRange (a.beatRetrigBeats, 0.0, 1024.0)
+        || ! inRange (a.velocityDecaySeconds, 0.0, 1024.0) || ! inRange (a.velocityTarget, 0.0, 127.0)
         || ! clipNotesOk (a.pattern, kMaxArpPatternNotes, -128, 127))
         return false;
 
@@ -310,7 +315,26 @@ bool validateContent (const StateContent& c) noexcept
         || cl.spanMode < 0 || cl.spanMode > static_cast<int> (ContentClipSpan::offset)
         || cl.root < 0 || cl.root > 127 || cl.transpose < -48 || cl.transpose > 48
         || ! inRange (cl.rate, 0.0, 1.0) || ! inRange (cl.regionEndBeats, 0.0, 1024.0)
+        || ! inRange (cl.quantize, 0.0, 4.0) || ! inRange (cl.quantizePhase, 0.0, 1000.0)
         || ! clipNotesOk (cl.notes, kMaxClipContentNotes, 0, 127))
+        return false;
+
+    const auto stepsOk = [] (const std::vector<ContentStepNote>& notes, bool arp) noexcept
+    {
+        if (notes.size() > static_cast<size_t> (kMaxStepNotes))
+            return false;
+        int previous = 0;
+        for (const auto& n : notes)
+        {
+            const bool noteOk = arp ? (n.note >= -128 && n.note <= 127) || (n.note >= kStepFixedKey && n.note <= kStepFixedKey + 127) : n.note >= -127 && n.note <= 127;
+            if (n.step < previous || n.step >= kMaxSequencerSteps || ! noteOk || ! inRange (n.velocity, 0.0, 1.0) || ! inRange (n.length, 0.001, kMaxStepLength)
+                || ! inRange (n.offset, 0.0, 1.0) || ! inRange (n.chance, 0.0, 1.0) || ! inRange (n.random, 0.0, 1.0) || ! inRange (n.strum, -kMaxStepLength, kMaxStepLength) || ! inRange (n.strumRandom, 0.0, 1.0))
+                return false;
+            previous = n.step;
+        }
+        return true;
+    };
+    if (! stepsOk (c.arpSteps, true) || ! stepsOk (c.seqSteps, false))
         return false;
 
     return true;

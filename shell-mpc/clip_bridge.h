@@ -55,8 +55,9 @@ inline ClipShapeResult clipVelocityShape(int64_t length,const std::vector<std::s
     for(const auto& n:notes)
     {
         const auto tick=clipInteger(n,"tick"),len=clipInteger(n,"len"),vel=clipInteger(n,"vel"),pitch=clipInteger(n,"note"),prob=clipInteger(n,"prob");
-        if(tick<0||tick>=length||len<1||vel<1||vel>127||pitch<0||pitch>127||prob<0||prob>100)return r;
+        if(tick<0||tick>=length||len<1||vel<1||vel>127||pitch<0||pitch>127||prob<0||prob>100){r.notes.clear();return r;}
         if(prob==0)continue;
+        r.notes.push_back({static_cast<float>(tick/960.0),static_cast<float>(std::min(len,length-tick)/960.0),static_cast<float>(vel/127.0),static_cast<int>(pitch)});
         events[tick].on.push_back(static_cast<int>(vel));
         events[tick+std::min(len,length-tick)].off.push_back(static_cast<int>(vel));
     }
@@ -78,6 +79,7 @@ inline ClipShapeResult clipVelocityShape(int64_t length,const std::vector<std::s
         if(tick==length){add(tick,before);break;}
     }
     if(r.shape.points.back().x<1)add(length,level());
+    r.beats=length/960.0;
     if(r.shape.points.size()>synthyboy::kMaxLfoShapePoints){r.status="CLIP HAS TOO MANY SHAPE POINTS";r.shape.points.clear();return r;}
     r.ok=true;r.beats=length/960.0;r.status="CLIP VELOCITY SHAPE";return r;
 }

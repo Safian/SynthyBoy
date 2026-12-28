@@ -10,8 +10,8 @@ Set width, centre low frequencies and correct channel polarity.
 
 ## How it works
 
-- **WIDTH** runs from 0% to 200%. **PAN** places the processed sound between the speakers. **HPF** removes lows and **LPF** removes highs.
-- Enable **MONO BASS** to reveal **MONO FREQ**. Frequencies below this point, adjustable from 20 to 500 Hz, combine into mono.
+- **WIDTH** runs from 0% to 800%. **PAN** places the processed sound between the speakers. **HPF** removes lows and **LPF** removes highs.
+- Enable **MONO BASS** to reveal **MONO FREQ**. Frequencies below this point, adjustable from 20 to 400 Hz, combine into mono.
 - **POL L** and **POL R** independently invert channel polarity. **MIX** blends dry and processed sound. **LEVEL** sets output gain.
 
 ## Try it · Centre a wide Reese bass

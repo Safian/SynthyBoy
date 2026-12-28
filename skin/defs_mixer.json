@@ -102,6 +102,13 @@
      "actions": [
       {
        "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "ListOpen",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
        "onAction": "Mouse Down",
        "handler": "Show Overlay",
        "handleName": "Data",
@@ -113,6 +120,13 @@
        "handler": "Show Overlay",
        "handleName": "Data",
        "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
       }
      ],
      "backgroundData": {
@@ -217,7 +231,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Proportional",
@@ -231,7 +245,15 @@
     "key": "mixerSliderLEVEL254LabelStyle",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -248,6 +270,33 @@
      "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
       {
        "version": 2,
        "componentData": {
@@ -270,7 +319,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -321,7 +370,15 @@
     "key": "mixerSliderLEVEL470LabelStyle",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -338,6 +395,33 @@
      "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
       {
        "version": 2,
        "componentData": {
@@ -360,7 +444,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
@@ -533,7 +617,15 @@
     "key": "mixerValue",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {

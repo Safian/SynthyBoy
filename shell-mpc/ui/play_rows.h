@@ -12,9 +12,13 @@
 
 namespace synthyboy_mpc { namespace ui { namespace playrows {
 
+constexpr int kThirdPitch = 428, kThirdW = 420;   // the thirds: the containers of each are 408 px wide, 20 px apart, from x 8 to 1272 (the page grid, components/AGENTS.md)
+constexpr int kThirdTop = -6, kThirdH = 632;      // on the tab: the header row at y 0, the displays at 60, the last control ends at 620
+/** The rectangle of third `i` (0 oscillator, 1 envelope, 2 LFO) of a tab that starts at `tabY`; its content stands kMargin inside. */
+constexpr Rect third (int i, int tabY) noexcept { return { 2 + i * kThirdPitch, tabY + kThirdTop, kThirdW, kThirdH }; }
 constexpr int kMargin = 6;                 // the margin of a third at its sides, top and bottom
 constexpr int kSelectorH = 56;             // the selector row: the shared selector (a dropdown with its list) in every third; in the oscillator third it is the header row (power, selector, route)
-constexpr int kSelectorGap = 8;            // between the selector row and the display
+constexpr int kSelectorGap = 4;            // between the selector row and the display
 constexpr int kControlGap = 8;             // the gap between two rows and two columns of the controls of a third (Play phase 2: one 8 px grid)
 constexpr int kCompactRowH = 60, kDialW = 96, kDialH = 168;   // title row and dial.vertical cell
 constexpr int kControlsH = kCompactRowH + kControlGap + kDialH;

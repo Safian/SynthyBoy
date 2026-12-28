@@ -9,6 +9,9 @@ The file keeps its formatting (the skin's JSON layout must survive a load and du
 import argparse, copy, json, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from components.native.focus_stops.focus_order import strip_plain  # noqa: E402
+
 
 def dump(data):
     return json.dumps(data, indent=1, ensure_ascii=False) + "\n"
@@ -38,6 +41,7 @@ def main():
     data = json.loads(text)
     if dump(data) != text:
         sys.exit(f"skin-place: {path} does not survive a load and dump; not written")
+    strip_plain(data)   # the containers on their own places; scripts/sync-skin-from-components.py spreads them over the page again
     parts = definition(data, args.definition)
     if args.drop_definition:
         entries = data["componentDefinitions"]["localComponentDefinitions"]

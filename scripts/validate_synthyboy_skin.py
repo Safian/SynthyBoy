@@ -22,8 +22,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))   # components/native/host_params (the header probe) when the validator runs as a script
 TUI_SCHEMA = ROOT / "schemas/skin-tui.schema.json"
 QLINKS_SCHEMA = ROOT / "schemas/skin-qlinks.schema.json"
-SDK_MAX_TABS = 32  # SDK docs/ui-reference.md 3.5 "Limits: at most 32 tabs in total and at most 8 sub-tabs per function key"; the proven skin (git 1fd0d592) runs 37 tabs on both devices
-PROVEN_MAX_TABS = 37  # the 37 tabs of skin/TUI.json run on the Key 61 and the XL (docs/MPC.md "Package layout", docs/dsp-knowledge/skin-host-behaviour.md); more is a warning until proven
+SDK_MAX_TABS = 32  # SDK docs/ui-reference.md 3.5 "Limits: at most 32 tabs in total and at most 8 sub-tabs per function key"
+PROVEN_MAX_TABS = 38  # tabs of skin/TUI.json that ran on the Key 61 (m-1174) and the XL (m-1176); build-mpc.sh refuses more
 # Largest values the proven skin uses; the SDK gives no upper limit, so anything above is a warning.
 PROVEN_BUTTON_MAX = {"buttonId": 98, "numButtonsInGroup": 99}
 IMAGE_KEYS = {"image", "onImage", "offImage", "filmStrip", "foregroundImage", "backgroundImage", "thumbImage", "revealedImage", "inactiveImage", "peakImage", "rmsImage"}
@@ -37,12 +37,12 @@ PICTURE_MAX_PX = 16384
 KNOB_STRIP_PROVEN_PX = 16128
 OTHER_STRIP_MAX_PX = 12288
 SURFACES = {
-    "Play": "playOscHeaderSelectorRoutedW288", "Macros": "macroCard", "Osc A": "oscNativeSurface",
+    "Play": "playOscHeaderSelectorRoutedW288", "Macros": "macroCard", "Arp": "arpEngineButtons", "Osc A": "oscNativeSurface",
     "Osc B": "oscNativeSurface", "Osc C": "oscNativeSurface", "Osc D": "oscNativeSurface",
     "Noise": "oscNoiseSurface", **dict.fromkeys(("Env 1", "Env 2", "Env 3", "Env 4", "Env 5", "Env 6"), "envNativeFullFields"), **{f"LFO {i}": "lfoNativeFullEditor" for i in range(1, 11)},
     **{f"RND {i}": "rndNativeControls" for i in range(1, 5)},
     "FX": "fxNativeEditorSurface", "Mix": "mixerStripSourceFrame", "Filter 1": "filterNativeEditorSurface", "Filter 2": "filterNativeEditorSurface", "Note": "filterNativeCurveSurface", "Velo": "filterNativeCurveSurface",
-    "Mod": "modNativeRowNormal", "Master": "masterNativeOutputMeters", "Tuning": "masterNativeBlock_scale", "Voice": "voiceNativeStepLevel",
+    "Mod": "modNativeRowNormal", "Master": "masterKeepButtons", "Tuning": "tuningRootPiano", "Voice": "voiceRowButtons",
 }
 _TYPES = json.loads(TUI_SCHEMA.read_text(encoding="utf-8"))
 BUILTINS = set(_TYPES["x-proven-component-types"]) | set(_TYPES["x-unproven-component-types"])   # every component type of the SDK (the one list is the schema)
@@ -56,9 +56,9 @@ SCREEN_FAMILIES = {
     ("oscScreen", "oscScreenTop"): ["Osc A", "Osc B", "Osc C", "Osc D"],
     ("oscNoiseScreen",): ["Noise"],
     ("envScreen", "envScreenTop"): [f"Env {i}" for i in range(1, 7)],
-    ("lfoScreen", "lfoScreenTop", "lfoScreenTop2", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)],
+    ("lfoScreen", "lfoScreenTop", "lfoScreenTop3"): [f"LFO {i}" for i in range(1, 11)],
     ("lfoScreen", "rndNativeControls"): [f"RND {i}" for i in range(1, 5)],
-    ("filterScreen", "filterScreenTop"): ["Filter 1", "Filter 2"],
+    ("filterScreen",): ["Filter 1", "Filter 2"],
 }
 # Headers use the stricter rule even for one focusable child.
 HEADER_FORMS = (
@@ -69,11 +69,10 @@ HEADER_FORMS = (
 )
 # Established composite touch surfaces. See docs/dsp-knowledge/skin-host-behaviour.md.
 COMPOSITE_TOUCH_SURFACES = {
-    "voiceStepButtons", "voiceStepValueButtons", "native keyboard overlay",
+    "native keyboard overlay",
     "playSmoothDial", "playSmoothReadout", "macroCard",
-    "oscPanelUnison", "oscPhasePair_286", "oscPanelPair_286", "oscPanelPair_324", "oscNoisePair_324",
-    "oscPanelTriple_302", "oscPanelWarp_302", "oscPanelWarp_302_one", "oscWarpDials_two",
     "oscWaveViewButtons", "oscWaveViewHit",
+    "ignoredVeil", "ignoredVeil1",   # it lies over a control without effect and takes its touch (components/native/ignored/ignored.py)
 }
 
 
@@ -225,6 +224,8 @@ def json_path(parts):
 def dedupe(node, path, findings):
     """Plain dicts and lists from _Pairs. Only the proven duplicate 'version' key of an overlay widget's data is tolerated (first wins)."""
     if isinstance(node, _Pairs):
+        if any(key == "overlayType" for key, _ in node) and [value for key, value in node if key == "version"] != [2, 1]:
+            findings.error(json_path([*path, "version"]), "a KnobOverlay needs its two 'version' keys, 2 then 1: without the first the host ignores polarityType")
         out = {}
         for key, value in node:
             child = json_path([*path, key])
@@ -268,9 +269,12 @@ def schema_errors(schema_path, document, findings):
 
 
 COVER_OVERLAP_PX = 4.0
+HEADER_RIM_PX = 8   # a 40 px face in its 56 px touch cell
 # Confirmed false-positive passive covers (and deferred REAL covers needing bounds/Button->actions changes):
 # (cover_source, cover_name) -> reason.
 COVER_ALLOWLIST = {
+    ("defs_common.json:ignoredVeil", "veil"): "dims a control without effect and takes its touch (components/native/ignored/ignored.py)",
+    ("defs_common.json:ignoredVeil1", "veil"): "the same veil on the ground of the effect panel",
 }
 
 
@@ -424,6 +428,8 @@ def find_label_covers(page, sources=None):
                     continue
                 if min(ty + th, cy + ch) - max(ty, cy) <= COVER_OVERLAP_PX:
                     continue
+                if c_name.startswith(("Overlay Marker ", "Overlay Instance ")) and cy + ch <= ty + HEADER_RIM_PX:
+                    continue   # a page mark in the rim over the face of a header cell: the face keeps its whole touch area
                 if any(gate not in t_gate_set for gate in c_gates):
                     continue
                 covers.append({
@@ -504,7 +510,56 @@ def find_marker_covers(page, sources=None):
     return covers
 
 
+def find_marker_frames(page):
+    """The host draws the frame of the active Q-Link bank (a line on the inner edge of its area in `qlinkBoundsData`, the Q tab in its top left corner) over the page. Over a marker, the instance
+    picture or the sentinel it makes the page unreadable for the plugin. One entry per (tab, area, picture)."""
+    hits = []
+    for tab in page.get("tabs", []):
+        for area in tab.get("qlinkBoundsData", []):
+            x, y, w, h = _parse_rect(area)
+            lines = [(x, y, w, 1), (x, y + h - 1, w, 1), (x, y, 1, h), (x + w - 1, y, 1, h), (x, y, 40, 40)]
+            for entry in tab.get("componentDefinition", {}).get("componentsData", []):
+                name = entry.get("componentData", {}).get("name", "")
+                if name.startswith(("Overlay Marker ", "Overlay Instance ", "Overlay Background Sentinel ")):
+                    mx, my, mw, mh = _parse_rect(entry["bounds"]["bounds"])
+                    if any(mx < lx + lw and lx < mx + mw and my < ly + lh and ly < my + mh for lx, ly, lw, lh in lines):
+                        hits.append((tab.get("tabName", ""), area, name))
+    return hits
+
+
+def find_marker_rings(page):
+    """The focus ring of a control (a `Focus` part that shows while the cell has the hardware focus) fills its rectangle. Over a marker or the instance picture that stands earlier in the paint
+    order it makes the page unreadable for the plugin: its picture goes away while the cursor stands on that control. One entry per (tab, control, picture)."""
+    definitions = {d["key"]: d["value"] for d in page.get("componentDefinitions", {}).get("localComponentDefinitions", [])}
+    hits = []
+    for tab in page.get("tabs", []):
+        marks = []
+
+        def walk(entries, parent, path, seen):
+            for entry in entries:
+                data, bounds = entry.get("componentData", {}), entry.get("bounds", {})
+                name, kind = data.get("name", ""), data.get("type", "")
+                if "bounds" not in bounds:
+                    continue
+                rect = _resolve_rect(parent, bounds)
+                if name.startswith(("Overlay Marker ", "Overlay Instance ", "Overlay Background Sentinel ")):
+                    marks.append((name, rect))
+                elif kind == "Focus":
+                    hits.extend((tab.get("tabName", ""), " > ".join(path), mark) for mark, (x, y, w, h) in marks
+                                if x < rect[0] + rect[2] and rect[0] < x + w and y < rect[1] + rect[3] and rect[1] < y + h)
+                elif kind in definitions and kind not in seen:
+                    walk(definitions[kind].get("componentsData", []), rect, [*path, name], seen | {kind})
+
+        initial = tab.get("initialSize")
+        walk(tab.get("componentDefinition", {}).get("componentsData", []), _parse_rect(initial) if isinstance(initial, str) else (0.0, 0.0, 1280.0, 628.0), [], set())
+    return hits
+
+
 def check_marker_covers(page, findings, sources=None):
+    for name, control, marker in find_marker_rings(page):
+        findings.error(f"$.pageData.tabs[{name!r}]", f"the focus ring of '{control}' covers '{marker}': the plugin cannot read the page while the cursor stands there (put the marker after the control)")
+    for name, area, marker in find_marker_frames(page):
+        findings.error(f"$.pageData.tabs[{name!r}]", f"the frame of the Q-Link area [{area}] crosses '{marker}': the plugin cannot read the page while that bank is active")
     for item in find_marker_covers(page, sources=sources):
         findings.error(f"$.pageData.tabs[{item['tab']!r}]",
                        f"'{item['cover_name']}' ({item['cover_type']}, opaque background, [{item['cover_rect']}]) is later in paint order than '{item['marker']}' and covers it: "
@@ -545,7 +600,7 @@ def active_overlaps(page, sources=None):
     for tab, layers in _paint_layers(page, sources, inputs=True):
         boxes = {}
         for node, role, name, kind, rect, gates, source, ancestors in layers:
-            if role != "touchable" or rect[2] <= 0 or rect[3] <= 0:
+            if role != "touchable" or rect[2] <= 0 or rect[3] <= 0 or name.startswith("focus hit "):   # the second half of a pictured Button (components/native/focus_stops)
                 continue
             steps = _gate_steps(gates)
             if any(lo > hi for lo, hi in steps.values()):
@@ -706,9 +761,9 @@ def find_missing_data_remaps(page, sources=None):
             ctype = cd.get("type", "")
             ename = cd.get("name", "")
             rmap = entry.get("handle remapping", {}).get("map", [])
+            keys = [m.get("key", "") for m in rmap]
             if ctype not in local_keys or not rmap:
                 continue
-            keys = [m.get("key", "") for m in rmap]
             if "Data" in keys:
                 continue
             has_hide = any(isinstance(node, dict) and node.get("showWhenDataModelInvalid") == "Hide" for node in walk(entry))
@@ -755,7 +810,7 @@ def check_alias_rules(page, findings, sources=None, *, as_error=False):
 
 def find_unreachable(page, skins):
     """(unreachable definition keys, unreferenced skin pictures). A definition is reached when a string equal to its key (a `type`, a Show Overlay
-    `additionalData`, ...) occurs outside the definitions (the tabs) or inside a reached definition, with no exemption. A picture is referenced when a `*.png` string occurs outside the definitions or inside a reached definition."""
+    `additionalData`, ...) occurs outside the definitions (the tabs) or inside a reached definition, except the source of a `pageSpan` copy. A picture is referenced when a `*.png` string occurs outside the definitions or inside a reached definition."""
     definitions = {d["key"]: d["value"] for d in page["componentDefinitions"]["localComponentDefinitions"]}
     roots = [value for key, value in page.items() if key != "componentDefinitions"]
     reached, pictures, queue = set(), set(), []
@@ -773,6 +828,8 @@ def find_unreachable(page, skins):
         scan(root)
     while queue:
         scan(definitions[queue.pop()])
+    for key in [key for key in reached if key.startswith("pageSpan ")]:   # a container spread over the page (components/native/focus_stops/focus_order.py) is made from its definition again at every sync
+        reached.add(key.split(" ", 2)[2])
     files = {path.name for path in Path(skins).glob("*.png")}
     return sorted(set(definitions) - reached), sorted(files - pictures)
 
@@ -808,7 +865,7 @@ def check_touch_containers(definitions, findings, defs_path):
         if value.get("repeats", 1) != 1 or value.get("actions"):
             return False
         children = [entry.get("componentData", {}) for entry in value.get("componentsData", [])]
-        inputs = [child for child in children if not is_passive_decoration(child, seen)]
+        inputs = [child for child in children if not is_passive_decoration(child, seen) and not child.get("name", "").startswith("focus hit ")]
         if len(inputs) != 1:
             return False
         child = inputs[0]
@@ -1017,7 +1074,7 @@ def tui_semantics(page, schema, skins, findings, sources=None):
     for k, item in enumerate(page["replacementStrings"]):
         check_handle(item.get("key"), json_path(["pageData", "replacementStrings", k, "key"]), "replacementStrings")
     if len(page["tabs"]) > PROVEN_MAX_TABS:
-        findings.warn("$.pageData.tabs", f"{len(page['tabs'])} tabs: the SDK note allows {SDK_MAX_TABS}, the proven skin runs {PROVEN_MAX_TABS} on both devices")
+        findings.warn("$.pageData.tabs", f"{len(page['tabs'])} tabs: the SDK note allows {SDK_MAX_TABS}, {PROVEN_MAX_TABS} ran on both devices")
     check_label_covers(page, findings, sources=sources, as_error=True)
     check_active_overlaps(page, findings, sources=sources)
     check_alias_rules(page, findings, sources=sources, as_error=True)
@@ -1108,7 +1165,11 @@ def check_choice_lists(page, definitions, findings):
     """The choice and screen lists: every opener is a `ListOpen` Button (or a Toggle Switch cell) that writes its handle and opens `nativeListOverlay` (`check_list_popup`).
     Checks that:
     (1) `nativeListOverlay` and its popup bindings are valid,
-    (2) each active slot has a skin opener with the matching Data handle, and retired slots are unbound."""
+    (2) each active slot has a skin opener with the matching Data handle, and the other slots are unbound,
+    (3) each opener of a list a page owns (nativeui::screenlist) is used, on the field it belongs to.
+    A menu without a value binds Data as `FromGesture/Parameter N` (the data wheel does nothing there)."""
+    from components.native.host_params import host_params
+    page_openers, page_used = host_params.page_openers(), set()
     slot_params, table = choice_list_table()
     param_to_slot = {parameter: s for s, parameter in enumerate(slot_params)}
     if len({t for t in table if t >= 0}) != len([t for t in table if t >= 0]):
@@ -1133,8 +1194,13 @@ def check_choice_lists(page, definitions, findings):
                         findings.error(where, f"{owner} / {name}: {key} opens reserved choice list slot {s}")
                         continue
                     used.add(s)
-                    if mapping.get(data) != f"Parameter {table[s]}":
+                    if str(mapping.get(data)).replace("FromGesture/", "") != f"Parameter {table[s]}":
                         findings.error(where, f"{owner} / {name}: {key} opens slot {s} (Parameter {table[s]}) but {data} is {mapping.get(data)!r}")
+                elif slot and int(slot[1]) in page_openers:
+                    field = page_openers[int(slot[1])]
+                    page_used.add(int(slot[1]))
+                    if field >= 0 and mapping.get(data) != f"Parameter {field}":
+                        findings.error(where, f"{owner} / {name}: {key} opens the list of Parameter {field} but {data} is {mapping.get(data)!r}")
                 elif re.fullmatch(r"\w+", value) and isinstance(mapping.get(data), str) and re.fullmatch(r"\w+", mapping[data]):
                     expect = "ListOpen" if mapping[data] == "Data" else mapping[data] + "List"
                     if value != expect:
@@ -1149,6 +1215,8 @@ def check_choice_lists(page, definitions, findings):
     for s, handle in enumerate(table):
         if handle >= 0 and s not in used:
             findings.error("$", f"choice list slot {s} (Parameter {handle}) has no opener in the skin")
+    for opener in sorted(set(page_openers) - page_used):
+        findings.error("$", f"Parameter {opener} (the opener of a page's own list) is not used in the skin")
 
 
 def check_skin_schema(skins, label="skin"):
@@ -1325,7 +1393,7 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
     for tab in tabs:
         name = tab["tabName"]
         components = [c["componentData"] for c in tab["componentDefinition"]["componentsData"]]
-        types = {c["type"] for c in components}
+        types = {c["type"].split(" ", 2)[2] if c["type"].startswith("pageSpan ") else c["type"] for c in components}   # a spread container counts as its definition (focus_order.py)
         # a screen definition (lfoScreen, oscScreen ...) holds the shared items of the page: its types count for the tab
         stack = list(types)
         by_key = {d["key"]: d["value"] for d in definitions["localComponentDefinitions"]}
@@ -1344,8 +1412,8 @@ def validate_package(package, *, check_live=False, require_theme_json=True):
         view = next(iter(found))
         detected.add(view)
         markers = {f"Overlay Marker {view} left", f"Overlay Marker {view} right", f"Overlay Instance {view}"}
-        if not any(t == SURFACES[name] for t in types) or not markers <= images or tab["qlinkBoundsData"] != []:
-            raise ValueError(f"{name}: missing custom surface, detector images or unexpected stock highlight")
+        if not any(t == SURFACES[name] for t in types) or not markers <= images or not 1 <= len(tab["qlinkBoundsData"]) <= 4:
+            raise ValueError(f"{name}: missing custom surface, detector images or the Q-Link bank areas")
 
     if detected != view_names:
         raise ValueError(f"detector views without a tab: {sorted(view_names - detected)}")

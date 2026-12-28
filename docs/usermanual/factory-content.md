@@ -10,7 +10,7 @@ About 25 MB of sound material, installed with the plugin (folder layout: [Instal
 
 | Content | What you get |
 |---|---|
-| **Wavetables** | 86 tables in six categories: Analog (26), Digital, Spectral, Vocal, Metallic and Noise (12 each). |
+| **Wavetables** | 88 tables in six categories: Analog (27), Digital (13), Spectral, Vocal, Metallic and Noise (12 each). |
 | **Samples** | 12 mono or stereo WAV recordings and textures (44.1 kHz, 16-bit). |
 | **Multisample instruments** | 3 key-mapped SFZ instruments with several key zones and velocity layers. |
 | **Impulse responses** | 3 stereo 24-bit impulse responses for the Convolve effect: a guitar cabinet, a studio plate and a small room. |
@@ -29,7 +29,7 @@ Every table is a *scan*. Move the frame position (**FRAME**) with an LFO, an env
 - High notes are band-limited automatically.
 
 
-### Analog (26 tables)
+### Analog (27 tables)
 
 | Table | Frames | What the scan does |
 |---|---:|---|
@@ -48,6 +48,7 @@ Every table is a *scan*. Move the frame position (**FRAME**) with an LFO, an env
 | Saw Soft Clip | 256 | A saw driven into a tanh soft clipper, the drive rising 0.5 to 14: saw to a rounded square-like overdrive. |
 | Saw Stack Spread | 256 | Seven saws whose phases fan out from together to +-0.45 cycle: a single saw thins into a staircase and a comb, the supersaw look frozen in one cycle. |
 | Saw To Square | 256 | A saw morphs into a square: the saw weight falls as the square weight rises. |
+| Shark Fin | 256 | A saw leaning into a pulse that narrows along the scan: a full, hollow growl at the front, a thin bite at the end. |
 | Sine Hard Sync | 256 | A hard synced sine whose slave runs from 1 to 8 times the master, with a fade window against clicks. |
 | Sine Shape Walk | 256 | Sine, triangle, saw and square in turn, cross faded smoothly. |
 | Sine Wavefolder | 256 | A sine through a wave folder whose drive rises from 1 to 8: more and more folds. |
@@ -60,7 +61,7 @@ Every table is a *scan*. Move the frame position (**FRAME**) with an LFO, an env
 | Triangle To Saw | 256 | A cross fade, level matched, from a pure triangle (frame 0) to a saw (frame 255): the odd-only soft tone grows the even partials. |
 | Triangle Wavefolder | 256 | A triangle through a wave folder with drive 1 to 7: from smooth to many sharp folds. |
 
-### Digital (12 tables)
+### Digital (13 tables)
 
 | Table | Frames | What the scan does |
 |---|---:|---|
@@ -71,6 +72,7 @@ Every table is a *scan*. Move the frame position (**FRAME**) with an LFO, an env
 | FM Ratio Ladder | 64 | Modulator ratios 1 to 8, eight frames each, the index rising 1 to 5 inside each step: the character jumps at every step and sweeps inside it. |
 | FM 3 To 1 Index | 256 | FM with the modulator at 3 times the carrier, the index rising 0 to 8 (slow start): sine, hollow odd-ish tone, bright glassy FM. |
 | Gauss Formant Sweep | 256 | A gaussian windowed cosine burst once per cycle (a digital formant), its centre frequency swept 1.5 to 26 harmonics: a hard, nasal, vowel-less formant sweep. |
+| Kick Chirp | 256 | A kick drum inside one cycle: a sine that gains more and more fast turns at its front, each chirping down into the slow body. |
 | Phase Distortion Knee | 256 | A cosine whose phase has a knee moved from the middle (0.5) to 0.04 of the cycle: sine to a pulse-like pinched wave. |
 | Phase Distortion Resonance | 256 | A sine with a falling window whose frequency is swept 1 to 16 cycles per period: the resonant filter sweep of phase distortion synthesis. |
 | Sine Fold Sweep | 64 | A sine through a wave folder, the gain 0.4 to 14: sine, triangle, dense folded metal. |
@@ -176,7 +178,7 @@ For the Multisample oscillator. Each instrument is an `.sfz` file with its WAV r
 
 ### Impulse responses
 
-For the Convolve effect (zero latency). All are stereo, 24-bit, 44.1 kHz and level-matched, so the wet signal is as loud as the dry signal at an IR gain of 0 dB.
+For the Convolve effect (zero latency); load them with IMPULSE, under PLUGIN CONTENT. All are stereo, 24-bit and 44.1 kHz. Convolve sets the peak of the impulse with IR GAIN, so every file starts from the same level.
 
 | Impulse response | Length | Sound |
 |---|---|---|
@@ -190,54 +192,18 @@ Presets marked † in [Factory sounds](factory-sounds.md) use these files. Wavet
 
 | Preset | Files |
 |---|---|
-| Acoustic Bore Reed | Bore Odd To Even (wavetable) |
-| Air Chiff Flute | Breath Air Bumps (wavetable) |
-| Analog Sweep Bass | Saw Filter Sweep (wavetable) |
-| Bowed MPE Strings | `bowed_tone.wav` |
-| Breakbeat Slice Keys | `small_room.wav`, `drum_loop_120bpm.wav` |
-| Breath Flute Lead | `breath_noise_burst.wav` |
-| Cathedral Bell Ring | Bell Strike (wavetable) |
-| Choir Swell Ensemble | Choir Blend (wavetable) |
-| Chord Cloud Pad | `chord_pad_sections.wav` |
-| Cymbal Cloud Riser | Cymbal Cloud (wavetable) |
-| Diphthong Morph Vox | Diphthong Series (wavetable) |
-| Dispersion Phase Pad | Dispersion Sweep (wavetable) |
-| Drawbar Organ Keys | Organ Drawbars (wavetable) |
-| Dusty Rhodes Keys | FM Index Sweep (wavetable), `cabinet_colour.wav`, `vinyl_noise_bed.wav` |
-| FM Chain Tine Keys | FM Chain 1-2-3 (wavetable) |
-| Free Bar Vibraphone | Free Bar Modes (wavetable) |
-| Frozen Pluck Drone | `plate.wav`, `pluck_string.wav` |
-| Glass Ping Pluck | `plate.wav`, `glass_ping.wav` |
-| Glass Zone Bells | `plate.wav`, `glass_bells` (instrument) |
-| Gong Bloom Pad | Gong Modes Swell (wavetable) |
-| Gong Grain Swarm | `gong_metal.wav` |
-| Harmonic Wah Bass | Harmonic Band Sweep (wavetable) |
-| Ladder FM Bass | FM Ratio Ladder (wavetable) |
-| Marimba Layer Keys | `small_room.wav`, `mallet_marimba` (instrument) |
-| Nylon Zone Pluck | `pluck_nylon` (instrument) |
-| PD Reso Acid Bass | Phase Distortion Resonance (wavetable) |
-| Pink Noise Sub | Pink Lowpass Sweep (wavetable) |
-| Reese Dual Phase Bass | PWM Dual Phase (wavetable), `cabinet_colour.wav` |
-| Reverse Gong Swell | `plate.wav`, `gong_metal.wav` |
-| Rising Grain Riser | `rising_texture.wav` |
-| Shimmer Bell Walk | Bell Pitch Walk (wavetable) |
-| Soprano Vowel Pad | Vowel Cycle Women (wavetable) |
-| Spectral Bowed Glass | Glass Harmonica (wavetable), `bowed_tone.wav` |
-| Spectral Chord Morph | `chord_pad_sections.wav` |
-| Spectral Gong Pad | `gong_metal.wav` |
-| Spectral Vowel Freeze | `vowel_pad.wav` |
-| Step Morph Pluck | Step Sequence Morph (wavetable) |
-| Stutter Grain Kit | `drum_loop_120bpm.wav` |
-| Sync Saw Raw Bass | Sync Saw Sweep (wavetable) |
-| Sync Sine Screamer | Sync Sine Sweep (wavetable) |
-| Talk Box Baritone | Vowel Cycle Men (wavetable) |
-| Throat Singer Drone | Overtone Throat Sweep (wavetable) |
-| Trance Stack Lead | Saw Stack Spread (wavetable) |
-| Vinyl Crackle Bed | Crackle Pulses (wavetable) |
-| Vowel Scrub Choir | Vowel Sweep AEIOU (wavetable), `plate.wav`, `voice_sweep_aeiou.wav` |
-| Vowel Table Lead | Vowel Sweep AEIOU (wavetable) |
-| West Coast Wavefold | Sine Fold Sweep (wavetable) |
-| Wind Sweep Riser | Noise Band Sweep (wavetable) |
+| Break Dealer | `drum_loop_120bpm.wav`, `small_room.wav` (sample, impulse) |
+| Cliff Diver | Kick Chirp, Shark Fin (wavetables) |
+| CyberShark | Shark Fin (wavetable) |
+| CyberShark Frenzy | Shark Fin (wavetable) |
+| Dentist Says Ahh | Saw Lowpass Sweep (wavetable) |
+| Glass Monastery | Choir Blend, Glass Harmonica (wavetables) |
+| Haunted Carousel | Organ Drawbars 16 (wavetable) |
+| Paper Shredder | Shark Fin (wavetable) |
+| Robot Gossip | Kick Chirp (wavetable) |
+| Skipping Record | `drum_loop_120bpm.wav` (sample) |
+| Sunday Slippers | `cabinet_colour.wav`, `plate.wav`, `small_room.wav` (impulses for a Convolve you add) |
+| Swamp Boss | Vowel Cycle Men (wavetable) |
 
 ## Load content on the oscillator screens
 
@@ -292,8 +258,6 @@ Reconnect the drive and restore the original folder, file name and file contents
 | Wavetable (factory or your own, or it no longer matches the preset's checksum) | A clean **saw** plays, and the display says `content missing: <name>`. |
 | Sample, grain, spectral or multisample file | That oscillator stays **silent**. |
 | Impulse response | The Convolve effect passes the **dry signal** through unchanged. |
-
-Factory presets that use sample oscillators also carry a quiet synth layer (10 to 30 % of the oscillator level), so they still play without the pack, at a lower level (about -18 to -32 dBFS) instead of staying silent.
 
 ---
 

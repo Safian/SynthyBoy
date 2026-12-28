@@ -56,18 +56,17 @@ inline bool externalReadoutBipolar(int choice) noexcept
 {
     return choice >= 1 && choice <= synthyboy::kNumModSources && synthyboy::modSourceTable()[choice - 1].signedReadout;
 }
-inline bool externalDelayOpen(float age,float ms,float beats,bool sync,double bpm) noexcept
+inline bool externalDelayOpen(float age,float ms) noexcept
 {
-    if(sync&&beats>0&&(!std::isfinite(bpm)||bpm<=0))return false;
-    const double delay=sync?(beats>0?beats*60.0/bpm:0.0):ms*0.001;
+    const double delay=ms*0.001;
     return delay<=0||(std::isfinite(age)&&age>=0&&age>=delay);
 }
 inline float externalShape(float unit,float power) noexcept
 { return synthyboy::shapes::powerScale(unit,-power); }
-inline float externalAux(float unit,float power,bool invert,float scale) noexcept
+inline float externalAux(float unit,float power,bool invert) noexcept
 {
     const auto value=externalShape(unit,power);
-    return (invert?1-value:value)*std::clamp(scale,0.0f,2.0f);
+    return invert?1-value:value;
 }
 inline float externalSlew(float held,float value,float riseMs,float fallMs,float seconds) noexcept
 {
@@ -79,7 +78,7 @@ inline float externalOffset(float source,bool sourceBipolar,bool routeBipolar,fl
 {
     if(!std::isfinite(source)||!std::isfinite(amount))return NAN;
     const float u=externalUnit(source,sourceBipolar);
-    return (routeBipolar?(u*2-1):u)*std::clamp(amount,-2.0f,2.0f);
+    return (routeBipolar?(u*2-1):u)*std::clamp(amount,-1.0f,1.0f);
 }
 inline float externalDepth(float source,bool sourceBipolar,bool routeBipolar,float amount,float base) noexcept
 { return std::clamp(base + externalOffset(source,sourceBipolar,routeBipolar,amount),0.0f,1.0f); }

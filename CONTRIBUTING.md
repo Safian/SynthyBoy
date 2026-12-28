@@ -36,12 +36,7 @@ For testing on your own MPC, see the [hardware UI test guide](scripts/xl-ui-test
 
 For pixel comparisons, use the [CI container](.github/workflows/ci.yml) to match reference fonts. Native buttons use basic FreeType layout even with RAQM installed.
 
-## MD cleaning tools
-
-For a full cleanup, use the global `md-cleaning-tools` workflow. Keep one source per fact and verify every original section against its destination.
-
-- `md-cut-sections --with NEWFILE FILE REGEX` replaces the first matching section and removes any further matches. Without `--with`, it removes all matches.
-- [check-doc-links.py](scripts/check-doc-links.py) finds broken links and anchors. [check-doc-refs.py](scripts/check-doc-refs.py) finds stale paths and code references.
+[check-doc-links.py](scripts/check-doc-links.py) finds broken links and anchors. [check-doc-refs.py](scripts/check-doc-refs.py) finds stale paths and code references.
 
 ## Pull requests
 

@@ -121,10 +121,11 @@ int main (int argc, char** argv)
             noStar = noStar && ! nm2.empty() && nm2.back() != '*';
         }
         check (noStar, "no preset name ends with \"*\"");
-        // the host-saved fixture (scripts/tests/data/synthyboy-host-saved-Space-Wobble-Bass.xpl: {"mpcProgram":20,"mpcProgramName":"Space Wobble Bass",...})
+        // a saved project keeps the number of an older list and the name: a preset of the bank is found by its name, one that is gone is no program
         {
-            const int r = resolveProgram (list, 20, true, "Space Wobble Bass");
-            check (r > 0 && list[static_cast<size_t> (r - 1)].name == "Space Wobble Bass", "the host-saved fixture (index 20, \"Space Wobble Bass\") resolves to that preset");
+            const int r = resolveProgram (list, 20, true, "Rubber Hammer");
+            check (r > 0 && list[static_cast<size_t> (r - 1)].name == "Rubber Hammer", "a stale number with the name of a preset resolves to that preset");
+            check (resolveProgram (list, 20, true, "Space Wobble Bass") == -1, "a preset that is no longer in the bank resolves to no program");
         }
 
         // the status counters

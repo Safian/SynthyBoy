@@ -133,6 +133,21 @@ public:
         return d;
     }
 
+    static constexpr int kNoBuffer = -2;
+    /** The page in a framebuffer of the host, on screen or not (IFrameSource::peek): a view by its left marker (the host's Q-Link panel covers the right one), -1 (none of ours), kNoBuffer. */
+    int viewInBuffer (int slot, int rotation)
+    {
+        int w = 0, h = 0;
+        if (! source_.peek (slot, w, h))
+            return kNoBuffer;
+        int view = -1;
+        for (int i = 0; i < count_ && view < 0; ++i)
+            if (markerOnSource (source_, markers_[i * 2], rotation, w, h))
+                view = i;
+        source_.end();
+        return view;
+    }
+
     /** The rotation of the UI on the panel, without a table: the marker pair of the view on screen is looked for under 90, 270, 0 and 180 degrees. The solid squares of OUR skin (colours no
         other view uses) are at the places one rotation says and nowhere else: exactly one rotation may match, else nothing is decided (a second look follows at the next check). */
     RotationSearch searchRotation()

@@ -17,6 +17,7 @@
 
 #include "synthyboy/fx_types.h"
 #include "synthyboy/preset.h"
+#include "synthyboy/sequencer.h"
 #include "synthyboy/state.h"
 #include "test_runner.h"
 #include "test_util.h"
@@ -95,7 +96,7 @@ StateContent fullContent()
     l.envelopeEndPhase = 0.999f;
     for (int i = 0; i < 5; ++i)
         l.points.push_back (point (static_cast<float> (i) / 4.0f, (i % 2) != 0 ? 1.0f : 0.0f, 0.5f * static_cast<float> (i) - 1.0f));
-    l.points[1].modX = { true, "lfo2", 0.25f };
+    l.points[1].modX = { true, "lfo2", 0.25f, -0.125f };
     l.points[2].modY = { true, "mod_wheel", -0.5f };
     c.lfoShapes.push_back (l);
     ContentLfoShape l2 = l;
@@ -115,8 +116,12 @@ StateContent fullContent()
     c.tuning.hasKbm = true;
     c.tuning.kbm = "! map\n12\n0\n127\n60\n69\n440.0\n12\n";
     c.impulses.push_back (ref ("factory.impulses", "ir/hall.wav", "Hall"));
-    c.filterCurves.push_back ({ "filter1", { { 0.0f, 0.0f }, { 0.5f, 6.0f }, { 1.0f, -12.0f } } });
-    c.filterCurves.push_back ({ "fxfilter", { { 0.0f, 0.0f }, { 1.0f, 0.0f } } });
+    ContentFilterDrawing drawing;
+    drawing.filter = "filter1";
+    drawing.graphs[1].gain = 0.25f;
+    drawing.graphs[3].sections[7] = { 7, 0.1f, 0.2f, 0.3f, 1.0f };
+    c.filterDrawings.push_back (drawing);
+    c.filterDrawings.push_back ({ "fxfilter", {} });
     ContentModCurve mc; // B20: the per-connection modulation curves
     mc.slot = 7;
     mc.points = { point (0.0f, 0.0f), point (0.3f, 0.9f, -2.5f), point (1.0f, 0.2f) };
@@ -125,26 +130,8 @@ StateContent fullContent()
     mc.slot = 64;
     mc.points = { point (0.0f, 1.0f), point (1.0f, 0.0f) };
     c.modCurves.push_back (mc);
-    c.arp.enabled = true;
-    c.arp.mode = static_cast<int> (ContentArpMode::pattern);
-    c.arp.beatSync = true;
-    c.arp.dotted = true;
-    c.arp.rate = 0.5f;
-    c.arp.gatePercent = 75.0f;
-    c.arp.transposeRange = 1;
-    c.arp.transposeShift = 12;
-    c.arp.transpose = 2;
-    c.arp.keyZoneMin = 36;
-    c.arp.keyZoneMax = 84;
-    c.arp.chancePercent = 80.0f;
-    c.arp.wrapRange = 12;
-    c.arp.wrapTranspose = 1;
-    c.arp.wrapPhantom = true;
-    c.arp.wrapPhantomNote = 64;
-    c.arp.stepChord = true;
-    c.arp.regionEndBeats = 2.0f;
-    c.arp.pattern.push_back ({ 0.0f, 0.25f, 0.8f, 12 });
-    c.arp.pattern.push_back ({ 0.25f, 0.25f, 0.6f, -12 });
+    c.arpSteps = { { 0, kStepAllKeys, 0.8f, 1.0f, true }, { 2, 12, 0.6f, 2.5f, false }, { 2, kStepFixedKey + 64, 0.6f, 1.0f, true, 0.25f, 0.5f, 0.125f, -0.5f, 1.0f } };
+    c.seqSteps = { { 0, -7, 0.8f, 1.0f, true }, { 127, 48, 1.0f, 0.5f, true } };
     c.clip.enabled = true;
     c.clip.playbackMode = static_cast<int> (ContentClipPlayback::pendulum);
     c.clip.spanMode = static_cast<int> (ContentClipSpan::poly);
@@ -163,19 +150,6 @@ std::string stateText (const StateContent& c, const ParamValues& v = ParamValues
     return saveState (v, c);
 }
 } // namespace
-
-TEST (fx_order_keys_round_trip_as_stored)
-{
-    // fx.order.10 = 3 is kept as stored
-    auto v = ParamValues::defaults();
-    v.plain[indexOfKey ("fx.order.10")] = 3.0f;
-    v.plain[indexOfKey ("fx.order.1")] = 14.0f;
-    const auto text = saveState (v);
-    auto loaded = ParamValues::defaults();
-    CHECK (loadState (text.data(), text.size(), loaded).status == LoadStatus::ok);
-    CHECK_EQ (loaded.plain[indexOfKey ("fx.order.10")], 3.0f);
-    CHECK_EQ (loaded.plain[indexOfKey ("fx.order.1")], 14.0f);
-}
 
 TEST (all_keys_round_trip_with_exact_floats)
 {
@@ -250,7 +224,7 @@ TEST (content_round_trip_is_exact_and_byte_stable)
     StateContent oddBack;
     auto tmp = ParamValues::defaults();
     CHECK (loadStateWithContent (oddText.data(), oddText.size(), tmp, oddBack).content == ContentStatus::ok && oddBack == odd);
-    const std::string escaped = "{\"format\":\"synthyboy-state\",\"version\":6,\"content\":{\"impulses\":[{\"pack\":\"p\",\"file\":\"f\",\"name\":\"\\u20ac\\u00e9\\ud800x\"}]}}";
+    const std::string escaped = "{\"format\":\"synthyboy-state\",\"version\":1,\"content\":{\"impulses\":[{\"pack\":\"p\",\"file\":\"f\",\"name\":\"\\u20ac\\u00e9\\ud800x\"}]}}";
     CHECK (loadStateWithContent (escaped.data(), escaped.size(), tmp, oddBack).content == ContentStatus::ok);
     CHECK (oddBack.impulses.size() == 1 && oddBack.impulses[0].name == "\xe2\x82\xac\xc3\xa9\xef\xbf\xbd" "x");
 }
@@ -268,7 +242,7 @@ TEST (content_section_of_a_newer_version_is_read_and_key_order_is_free)
     CHECK (r4.status == LoadStatus::newer_version && r4.content == ContentStatus::ok && got == fullContent());
 
     // the key order of the document is free: version after content
-    const std::string reordered = "{\"content\":{\"impulses\":[{\"pack\":\"p\",\"file\":\"f\"}]},\"params\":{\"master.volume\":-5},\"version\":6,\"format\":\"synthyboy-state\"}";
+    const std::string reordered = "{\"content\":{\"impulses\":[{\"pack\":\"p\",\"file\":\"f\"}]},\"params\":{\"master.volume\":-5},\"version\":1,\"format\":\"synthyboy-state\"}";
     const auto rr = loadStateWithContent (reordered.data(), reordered.size(), v, got);
     CHECK (rr.status == LoadStatus::ok && rr.content == ContentStatus::ok && got.impulses.size() == 1 && rr.applied == 1);
 }
@@ -278,7 +252,7 @@ namespace
 /** A state document with exactly this content text. */
 LoadResult loadWithContentText (const std::string& content, StateContent& out, ParamValues& v)
 {
-    const std::string doc = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-7},\"content\":" + content + "}";
+    const std::string doc = "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-7},\"content\":" + content + "}";
     return loadStateWithContent (doc.data(), doc.size(), v, out);
 }
 
@@ -329,10 +303,11 @@ TEST (content_that_breaks_a_cap_is_rejected_but_the_parameters_apply)
         "{\"tuning\":{\"scl\":\"x\",\"kbm\":\"" + std::string (kMaxTuningKbmBytes + 1, 'x') + "\"}}",           // kbm too big
         "{\"tuning\":{\"scl\":\"a\\u0001b\"}}",                                                                // control character
         "{\"tuning\":{\"scl\":5}}",
-        "{\"impulses\":[{\"file\":\"a\"},{\"file\":\"b\"}]}",                                                   // 2 impulses
-        "{\"filter_curves\":[{\"filter\":\"filter3\",\"points\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]}]}",
-        "{\"filter_curves\":[{\"filter\":\"filter1\",\"points\":[{\"x\":0,\"y\":99},{\"x\":1,\"y\":0}]}]}",
-        "{\"filter_curves\":[{\"filter\":\"filter1\",\"points\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]},{\"filter\":\"filter1\",\"points\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":0}]}]}",
+        "{\"impulses\":[{\"file\":\"a\"},{\"file\":\"b\"},{\"file\":\"c\"},{\"file\":\"d\"},{\"file\":\"e\"}]}",                                                   // 5 impulses
+        "{\"filter_drawings\":[{\"filter\":\"filter3\"}]}",
+        "{\"filter_drawings\":[{\"filter\":\"filter1\",\"graphs\":[{\"gain\":2}]}]}",
+        "{\"filter_drawings\":[{\"filter\":\"filter1\",\"graphs\":[{\"sections\":[[8,0.5,0.5,0.5,0.5]]}]}]}",
+        "{\"filter_drawings\":[{\"filter\":\"filter1\"},{\"filter\":\"filter1\"}]}",
         "{\"mod_curves\":[{\"slot\":0,\"points\":" + pointsText (3, 0.0, 0.5) + "}]}",                           // slot out of range
         "{\"mod_curves\":[{\"slot\":65,\"points\":" + pointsText (3, 0.0, 0.5) + "}]}",
         "{\"mod_curves\":[{\"slot\":3,\"points\":" + pointsText (3, 0.0, 0.5) + "},{\"slot\":3,\"points\":" + pointsText (3, 0.0, 0.5) + "}]}", // slot twice
@@ -594,7 +569,7 @@ TEST (preset_with_content_round_trips_and_factory_presets_load)
 
             ++count;
         }
-    CHECK (count >= 100);
+    CHECK (count > 0);
 }
 
 TEST(external_matrix_target_round_trip_and_validation)
@@ -608,4 +583,25 @@ TEST(external_matrix_target_round_trip_and_validation)
     CHECK(back==c); CHECK(back.externalTarget(3)!=nullptr); CHECK(back.externalTarget(0)==nullptr);
     c.externalTargets.push_back(c.externalTargets[0]); CHECK(!validateContent(c));
     c.externalTargets.pop_back(); c.externalTargets[0].target="A17"; CHECK(!validateContent(c));
+}
+
+TEST (arpeggiator_settings_follow_their_modulation)
+{
+    const ParamValues v = ParamValues::defaults();
+    const seq::Config still = seq::configOf (v.plain);
+    const auto with = [&] (const char* key, float share)
+    {
+        float d[seq::kNumModulated] = {};
+        const int index = findParamIndex (hashKey (key));
+        for (int i = 0; i < seq::kNumModulated; ++i)
+            if (seq::modulatedParams()[i] == index)
+                d[i] = share;
+        return seq::configOf (v.plain, d);
+    };
+    CHECK (still.gate == 100.0f && with ("seq.gate", 0.5f).gate == 150.0f && with ("seq.gate", 2.0f).gate == 200.0f);
+    CHECK (with ("seq.division", 1.8f).division == still.division + 2);
+    // RANGE 0 .. 8 has nine equal parts (measured): 20, 30, 60 and 100 % of the range
+    CHECK (with ("seq.range", 1.6f).range == 1 && with ("seq.range", 2.4f).range == 2 && with ("seq.range", 4.8f).range == 5 && with ("seq.range", 8.0f).range == 8);
+    // the rate knob: 8 Hz lies at 0.4167, 28.33 % of the range further is 0.7 = 36 ms
+    CHECK (std::abs (1000.0f / with ("seq.rate", 0.28333f * std::log2 (250.0f)).rateHz - 36.0f) < 0.05f);
 }

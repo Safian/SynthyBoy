@@ -38,7 +38,7 @@ Removes the selected effect from the rack.
 
 Selects this effect and shows its settings.
 
-### 9. Chorus card
+### 9. EQ card
 
 Selects this effect and shows its settings.
 
@@ -60,7 +60,7 @@ Moves the selected effect to another rack.
 
 ### 14. Drive
 
-Sets the gain applied before distortion.
+Sets how strongly the signal is driven into the curve, from 0 to 100%.
 
 ### 15. Mix
 
@@ -69,3 +69,7 @@ Balances the dry and distorted signal.
 ### 16. Level
 
 Sets the distortion output gain.
+
+### 17. Stages
+
+Overdrive only: sets how many equal stages follow each other, from 1 to 16. *(Not shown.)*

@@ -71,6 +71,12 @@ target_include_directories(synthyboy_fx_makeup_calibrate PRIVATE "${PROJECT_SOUR
 set_target_properties(synthyboy_fx_makeup_calibrate PROPERTIES CXX_EXTENSIONS OFF)
 synthyboy_apply_cxx_flags(synthyboy_fx_makeup_calibrate)
 
+# The time a wavetable file takes to be read, by the length of its cycles (bench/import_bench.cpp).
+add_executable(synthyboy_import_bench import_bench.cpp)
+target_link_libraries(synthyboy_import_bench PRIVATE synthyboy_core Threads::Threads)
+set_target_properties(synthyboy_import_bench PROPERTIES CXX_EXTENSIONS OFF)
+synthyboy_apply_cxx_flags(synthyboy_import_bench)
+
 # The cost of one effect object on its own: Reverb (six algorithms), Convolve (five impulse lengths), Hyper / Dimension (bench/fx_cost_bench.cpp).
 add_executable(synthyboy_fx_cost_bench fx_cost_bench.cpp)
 target_link_libraries(synthyboy_fx_cost_bench PRIVATE synthyboy_core Threads::Threads)

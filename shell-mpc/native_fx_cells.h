@@ -5,6 +5,7 @@
 
 #include "native_ui_params.h"
 #include "synthyboy/params.h"
+#include "synthyboy/fx_types.h"
 #include "synthyboy/filters/filter_types.h"
 
 #include <cstdint>
@@ -15,7 +16,7 @@ namespace synthyboy_mpc::nativeui
 struct ChoiceSlot
 {
     int target = -1;        // engine parameter of the active effect, kBandTarget for Compressor BAND, or -1 if hidden
-    int source = -1;        // canonical paramTable index (or -1)
+    int source = -1;        // canonical format, see fxSourceInfo (or -1)
     int kind = kFxHidden;   // fxDomainKind(...) or kFxDial for view-local BAND
     char label[24] = {};    // left-aligned dropdown caption ("ALGORITHM", "ROOM", "BAND", ...)
     static constexpr int kBandTarget = -2;
@@ -34,24 +35,47 @@ inline int fxSlotKind (int cellKind) noexcept
     }
 }
 
-// Each slot refers to a canonical choice list. The right delay has a dedicated
-// handle because the two divisions can be visible and editable simultaneously.
+/** The format of a cell is a parameter of the table (its index) or a row of the effect schema (kFxSchemaSource + type * kFxInstanceParams + row). */
+constexpr int kFxSchemaSource = static_cast<int> (synthyboy::kMaxParams);
+
+/** The source code of the format with this key (a parameter, else a schema row), -1 if there is none. */
+inline int fxSourceOf (const char* key) noexcept
+{
+    if (const auto* pi = synthyboy::findParamByKey (key))
+        return synthyboy::findParamIndex (pi->id);
+    for (int type = 1; type < synthyboy::kNumFxInstanceTypes; ++type)
+        if (const int row = synthyboy::fxSchemaNumber (type, key); row >= 0)
+            return kFxSchemaSource + type * synthyboy::kFxInstanceParams + row;
+    return -1;
+}
+
+/** The format behind a source code, nullptr for none. */
+inline const synthyboy::ParamInfo* fxSourceInfo (int source) noexcept
+{
+    if (source >= kFxSchemaSource)
+    {
+        const int code = source - kFxSchemaSource;
+        return synthyboy::fxInstanceSource (code / synthyboy::kFxInstanceParams, code % synthyboy::kFxInstanceParams);
+    }
+    return source >= 0 && source < static_cast<int> (synthyboy::paramCount()) ? synthyboy::paramTable() + source : nullptr;
+}
+
+// Each slot refers to a canonical choice list.
 struct FxChoiceDomain { int id; const char* key; };
 constexpr FxChoiceDomain kFxChoiceDomains[] = {
     { kFxModel, "fxfilter.model" },
     { kFxSync, "chorus.sync" }, { kFxSync, "delay.sync" }, { kFxSync, "flanger.sync" },
     { kFxSync, "phaser.sync" }, { kFxSync, "bode.sync" }, { kFxSync, "convolve.sync" },
-    { kFxLongDivision, "chorus.division" }, { kFxLongDivision, "flanger.division" }, { kFxLongDivision, "phaser.division" },
-    { kFxBands, "compressor.bands" },
-    { kFxShortDivision, "delay.division" }, { kFxShortDivision, "bode.division" }, { kFxShortDivision, "convolve.division" },
-    { kFxDelayRightDivision, "delay.division2" }, { kFxDelayStyle, "delay.style" },
+    { kFxDelayStyle, "delay.style" },
     { kFxDistortion, "distortion.type" }, { kFxFilterOrder, "distortion.filter_order" },
     { kFxLowMode, "eq.low.mode" }, { kFxMidMode, "eq.mid.mode" }, { kFxHighMode, "eq.high.mode" },
-    { kFxConvolveIr, "convolve.ir" }, { kFxCompressorMode, "compressor.limit" },
-    { kFxReverbType, "reverb.type" }, { kFxReverbRoom, "reverb.room" },
-    { kFxMid2Mode, "eq.mid2.mode" }, { kFxLaw, "eq.law" }, { kFxConvolveLaw, "convolve.law" },
-    { kFxVoices, "chorus.voices" }, { kFxUnison, "hyperdim.unison" },
+    { kFxConvolveIr, "convolve.ir" },
+    { kFxReverbType, "reverb.type" }, { kFxPassMode, "chorus.filter_mode" },
+    { kFxMid2Mode, "eq.mid2.mode" },
 };
+
+/** A division of the tempo: a choice shown as a dial that moves in whole steps, in the place of the free rate or time. */
+inline bool fxIsDivision (const char* key) noexcept { return std::strstr (key, ".division") != nullptr; }
 
 inline int fxDomainKind (const synthyboy::ParamInfo& source, int styleModel) noexcept
 {
@@ -66,10 +90,11 @@ inline int fxDomainKind (const synthyboy::ParamInfo& source, int styleModel) noe
 struct FxCell
 {
     int target = -1;     // engine parameter of the actual selected instance
-    int source = -1;     // canonical parameter format of the selected effect type
+    int source = -1;     // canonical parameter format of the selected effect type (fxSourceInfo)
     int kind = kFxHidden;
 };
 
+static_assert (kFxStyleModels == synthyboy::filters::kLastExtraModel + 1);
 inline int fxStyleModel (int kind) noexcept
 {
     const int model = kind - kFxFirstDomain - kFxStyleBase;
@@ -79,10 +104,10 @@ inline int fxStyleModel (int kind) noexcept
 inline const synthyboy::ParamInfo* fxDomainSource (int domain) noexcept
 {
     if (domain >= kFxStyleBase && domain < kFxDomains)
-        return synthyboy::findParamByKey ("fxfilter.style");
+        return fxSourceInfo (fxSourceOf ("fxfilter.style"));
     for (const auto& item : kFxChoiceDomains)
         if (item.id == domain)
-            return synthyboy::findParamByKey (item.key);
+            return fxSourceInfo (fxSourceOf (item.key));
     return nullptr;
 }
 
@@ -92,14 +117,14 @@ inline float fxUiValue (const FxCell& cell, float engineNormalised) noexcept
     if (model < 0)
         return engineNormalised;
     const int last = synthyboy::filters::filterModelStyleCount (model) - 1;
-    const auto& pi = synthyboy::paramTable()[cell.source];
+    const auto& pi = *fxSourceInfo (cell.source);
     const float plain = synthyboy::fromNormalised (pi, engineNormalised);
     return last > 0 ? std::clamp (static_cast<float> (std::lround (plain)) / last, 0.0f, 1.0f) : 0.0f;
 }
 
 inline float fxEngineValue (const FxCell& cell, float hostNormalised) noexcept
 {
-    const auto& pi = synthyboy::paramTable()[cell.source];
+    const auto& pi = *fxSourceInfo (cell.source);
     const int model = fxStyleModel (cell.kind);
     const float plain = model >= 0 ? std::round (hostNormalised * (synthyboy::filters::filterModelStyleCount (model) - 1))
                                   : synthyboy::fromNormalised (pi, hostNormalised);
@@ -125,7 +150,7 @@ public:
     void suspend() noexcept { suspended_.store (true, std::memory_order_release); }
     bool suspended() const noexcept { return suspended_.load (std::memory_order_relaxed); }
 
-    void publish (int layout, const FxCell* cells, bool interactive = true, const int* readout = nullptr) noexcept
+    void publish (int layout, const FxCell* cells, bool interactive = true, const int* readout = nullptr, const char* const* names = nullptr) noexcept
     {
         if (! interactive)
             suspend();
@@ -141,7 +166,9 @@ public:
             if (layout > 0 && code == 0 && readout && readout[i] > 0 && readout[i] <= static_cast<int> (synthyboy::kMaxParams))
                 code = static_cast<uint32_t> (readout[i]) << kIndexBits;
             const uint64_t old = links_[i].load (std::memory_order_relaxed);
-            if (code != static_cast<uint32_t> (old))
+            // The same value can stand under another name (the algorithms of the reverb): a new revision makes the host read the name again.
+            const char* name = code != 0 && names != nullptr ? names[i] : nullptr;
+            if ((names_[i].exchange (name, std::memory_order_relaxed) != name && code != 0) || code != static_cast<uint32_t> (old))
                 links_[i].store (next (old, code), std::memory_order_release);
         }
         suspended_.store (! interactive, std::memory_order_release);
@@ -170,6 +197,8 @@ public:
     }
 
     int layout() const noexcept { return layout_.load (std::memory_order_relaxed); }
+    /** The name `publish` gave the cell (static storage), or null: the parameter names itself. */
+    const char* name (int slot) const noexcept { return validSlot (slot) ? names_[slot].load (std::memory_order_relaxed) : nullptr; }
     Snapshot at (int slot) const noexcept
     {
         return validSlot (slot) ? Snapshot { links_[slot].load (std::memory_order_acquire), slot } : Snapshot {};
@@ -290,6 +319,7 @@ private:
 
     std::atomic<int> layout_ { 0 };
     std::atomic<bool> suspended_ { false };
+    std::atomic<const char*> names_[CellCount] {};
     std::atomic<uint64_t> links_[CellCount] {}, reported_[CellCount] {}, pending_[CellCount] {}, listPending_[CellCount] {};
 };
 using FxCellBank = NativeCellBank<kFxSlotCount>;
@@ -337,7 +367,7 @@ class FxChoiceBank
 {
 public:
     static constexpr int kBandSentinel = 8190;   // disjoint from 0 .. kMaxParams - 1, fits 13-bit kIndexMask (8191)
-    static_assert (kBandSentinel >= static_cast<int> (synthyboy::kMaxParams) && kBandSentinel < 8191);
+    static_assert (kBandSentinel >= kFxSchemaSource + synthyboy::kNumFxInstanceTypes * synthyboy::kFxInstanceParams && kBandSentinel < 8191);
     using Snapshot = NativeCellBank<kFxChoices>::Snapshot;
 
     void suspend() noexcept { bank_.suspend(); }

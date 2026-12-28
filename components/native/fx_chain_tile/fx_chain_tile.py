@@ -15,7 +15,9 @@ from components.native.button.button import TRANSPARENT_HIT, entry as _entry, bu
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import _image_component, save_png_filter0
 from components.style import (
+    focus_ring_part,
     list_open_actions,
+    list_opener_button,
     argb as _argb,
     color as _color,
     host_font_height as _host_font_height,
@@ -68,8 +70,8 @@ def tile_box(size, fill, line, *, radius, frame, scale=None, decorate=None):
     return face.resize(tuple(size), Image.Resampling.LANCZOS)
 
 
-def render_tile_face(state="idle"):
-    """Render one 132x84 chain tile face ('idle', 'selected', 'bypassed', 'bypassed_sel')."""
+def render_tile_face(state="idle", size=None):
+    """Render one chain tile face ('idle', 'selected', 'bypassed', 'bypassed_sel'); `size`: another width and height than the tile of the chain row (the band lanes of a splitter)."""
     if state not in TILE_STATES:
         raise ValueError(f"tile state must be one of {TILE_STATES}: {state!r}")
     if state == "idle":
@@ -88,7 +90,7 @@ def render_tile_face(state="idle"):
         fill = (_rgb("fx_tile.bypassed.selected.top"), _rgb("fx_tile.bypassed.selected.bottom"))
         line = (_rgb("fx_tile.bypassed.selected.border"),) * 2
         frame = _size("fx_chain.tile_selected_border")
-    return tile_box(_size("fx_chain.tile"), fill, line, radius=_size("fx_chain.tile_radius"), frame=frame)
+    return tile_box(size or _size("fx_chain.tile"), fill, line, radius=_size("fx_chain.tile_radius"), frame=frame)
 
 
 def render_add_tile():
@@ -162,7 +164,7 @@ def render_cpu_marker():
 
 
 def render_cpu_pill():
-    """The pill under the display of the effect panel while its effect is bypassed by the FX CPU budget (`fx_chain.cpu_pill`, 240x28): ground `fx_tile.cpu.ground`, outline and text `fx_tile.cpu.accent`."""
+    """The pill in the header of the FX page while the effect of the panel is bypassed by the FX CPU budget (`fx_chain.cpu_pill`, 240x28): ground `fx_tile.cpu.ground`, outline and text `fx_tile.cpu.accent`."""
     w, h = _size("fx_chain.cpu_pill")
     scale = _size("sampling.standard")
     accent = _rgb("fx_tile.cpu.accent") + (255,)
@@ -373,10 +375,8 @@ def build_add_tile_definition():
     """`fxChainAddTile`: the `+` tile; a tap anywhere (Mouse Down, Enter Pressed, and the transparent `ListOpen` Button) opens the effect list (the list container: panel or popup)."""
     aw, ah = _size("fx_chain.add")
     rect = (0, 0, aw, ah)
-    list_open = _button("list open", rect, TRANSPARENT_HIT, count=2)
-    list_open["componentData"]["data"]["handleName"] = "ListOpen"
-    return {"version": 2, "actions": list_open_actions(button="ListOpen"), "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
-            "componentsData": [_image_component("Face add", f"fx_tile_add_{aw}x{ah}.png", rect), list_open]}
+    return {"version": 2, "actions": list_open_actions(), "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
+            "componentsData": [focus_ring_part(), _image_component("Face add", f"fx_tile_add_{aw}x{ah}.png", rect), list_opener_button()]}
 
 
 def write_skin_pictures(skins_dir):
@@ -405,7 +405,7 @@ def build_chain_row_definition():
     states = max_visible + 1
     parts = []
     for i in range(max_visible):
-        remaps = [("Data", numbers[f"{base}Select + {i}"]), ("Icon", numbers[f"{base}Icon + {i}"])]
+        remaps = [("Data", "FromGesture/" + numbers[f"{base}Select + {i}"]), ("Icon", numbers[f"{base}Icon + {i}"])]
         face = numbers[f"{base}Face + {i}"]
         remaps += [("Face", face), ("Idle", f"IndexedEnabling/0/{len(TILE_STATES)}/{face}"),
                    ("Selected", f"IndexedEnabling/1/{len(TILE_STATES)}/{face}"),
@@ -422,7 +422,7 @@ def build_chain_row_definition():
     list_open = host_params.list_open(base + "Menu")[base + "Menu"]
     for i in range(max_visible + 1):
         parts.append(_entry(f"Add tile at {i}", "fxChainAddTile", {"version": 1, "handleName": "Data"}, (margin + i * pitch, tile_y, add_w, add_h),
-                            remaps=(("Data", numbers[base + "Menu"]), ("ListOpen", list_open)),
+                            remaps=(("Data", "FromGesture/" + numbers[base + "Menu"]), ("ListOpen", list_open)),
                             gates=(f"IndexedEnabling/{modes['fxchain::CanAdd']}/{modes['fxchain::kModes']}/{view}", f"IndexedEnabling/{i}/{states}/{count}")))
     return {"version": 2, "actions": [], "backgroundData": _background(), "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
 

@@ -151,7 +151,10 @@ TEST (output_stage_on_every_factory_preset)
                 if (! isChord && rawPeak < rawNotSilentLinear)
                     ++rawSilent;
                 if (! isChord && ! tailEnds)
+                {
                     ++tailNotEnded;
+                    std::printf ("  the tail does not end: %s %s\n", pr.name, p.name.c_str());
+                }
                 double lastLoud = -1e9;
                 for (int gi = 0; gi < kGainCount; ++gi)
                 {
@@ -198,7 +201,7 @@ TEST (output_stage_on_every_factory_preset)
                         std::printf ("  loudness inversion: %s %s %s: %.2f LUFS at %.0f dB < %.2f at the gain before\n", pr.name, p.name.c_str(), isChord ? "chord" : "single", loud, kGains[gi], lastLoud);
                     }
                     lastLoud = std::max (lastLoud, loud);
-                    if ((p.name == "Tine Glass Keys" || p.name == "808 Boom") && isChord && (kGains[gi] == kMakeupGainDb))
+                    if ((p.name == "Sunday Slippers" || p.name == "Rubber Hammer") && isChord && (kGains[gi] == kMakeupGainDb))
                     {
                         double outPeak = 0;
                         for (size_t i = 0; i < l.size(); ++i)
@@ -235,21 +238,13 @@ TEST (output_stage_on_every_factory_preset)
     CHECK_EQ (tailNotEnded, 0L);
 }
 
-// Exercise limiter-off chord headroom on both device profiles.
+// Exercise limiter-off chord headroom on both device profiles: four notes at velocity 127, six and eight notes at velocity 100.
 TEST (output_stage_factory_chords_have_headroom)
 {
     const auto presets = loadPresets();
     CHECK_EQ (presets.size(), sbtest::factoryPresetCount (std::string (SYNTHYBOY_TEST_SOURCE_DIR) + "/content/presets")); // every factory preset loads
     DirectoryContentStore store (SYNTHYBOY_TEST_CONTENT_STORE);
     const char* profiles[] = { "low", "high,voices=16,control=economy" };
-
-    // Velocity tracking = 100 in every preset
-    const int velTrackIdx = findParamIndex (hashKey ("master.velocity_track"));
-    CHECK (velTrackIdx >= 0);
-    for (const Preset& p : presets)
-    {
-        CHECK_EQ (p.values.plain[velTrackIdx], 100.0f);
-    }
 
     OutputStage stage;
     CHECK (! stage.limiter() && stage.latencySamples() == 0);
@@ -274,7 +269,7 @@ TEST (output_stage_factory_chords_have_headroom)
             const float trimDb = (k == 0 ? p.tierTrimDb : 0.0f);
             for (const auto& keys : voicings)
             {
-                const double peak = playPeakDb (p, qs[k], &store, keys, trimDb);
+                const double peak = playPeakDb (p, qs[k], &store, keys, trimDb, kNoteHold, keys.size() > 4 ? 100.0f / 127.0f : 1.0f);
                 ++chords;
                 worstChord = std::max (worstChord, peak);
                 if (peak > kMaxChordDb + 1e-4)

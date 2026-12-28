@@ -72,6 +72,11 @@ public:
                                                             bool* loadedFromCache = nullptr,
                                                             bool retainSourceSpectrum = false);
 
+    /** Keeps the tables used last alive after their last holder let go, up to `maxBytes` in all (`0` = none, the default): going back to a table that was
+        just replaced takes it from RAM instead of reading and checking its cache file again. Lowering the cap frees at once. Non-real-time. */
+    void setRetainedBytes (size_t maxBytes);
+    size_t retainedBytes() const;
+
     /** Returns the live shared table if currently resident in RAM, else nullptr (does not read disk or build). */
     std::shared_ptr<const Wavetable> find (const std::string& keyHex) const;
 

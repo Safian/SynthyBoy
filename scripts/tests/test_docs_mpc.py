@@ -58,7 +58,7 @@ class MpcDocTests(unittest.TestCase):
     def test_host_behaviour_separates_observed_from_unverified(self):
         body = section("Known host behaviour") or ""
         subs = re.findall(r"^### (.+?)\s*$", body, re.M)
-        self.assertEqual(subs, ["Observed on the device", "Per the SDK documentation / not yet verified on the device"])
+        self.assertEqual(subs, ["Observed on the device"])
         observed = body.split("### Per the SDK documentation")[0]
         for claim in ("selects program 0", "saves the program number"):
             self.assertNotIn(claim, observed, "a host-side program statement is not a device observation yet")
@@ -66,7 +66,7 @@ class MpcDocTests(unittest.TestCase):
     def test_tier_low_section_lists_the_changes(self):
         body = section("Sound differences at tier low") or ""
         self.assertGreaterEqual(len(re.findall(r"^\s*[-*] ", body, re.M)), 5, "at least five list items")
-        for word in ("oversampl", "tanh", "LFO", "silence", "reverb"):
+        for word in ("decimat", "tanh", "modulators", "silence", "FX CPU budget"):
             self.assertIn(word.lower(), body.lower(), "the tier low section does not mention '%s'" % word)
 
     def test_measured_numbers_only_in_the_device_observations(self):
@@ -79,8 +79,8 @@ class MpcDocTests(unittest.TestCase):
 
     def test_tier_low_list_covers_expected_items(self):
         body = section("Sound differences at tier low") or ""
-        for word in ("Unison cap", "Warps", "Spectral morph", "tanh", "sin and cos", "Moving filters", "wavetable-synth filters", "Economy modulators", "Chorus and phaser", "Noise",
-                     "Stolen voices", "Events", "Bypassed effects"):  # (effect racks on silence: every tier; the section says so below its list)
+        for word in ("Unison cap", "Unison decimation", "Spectral morph", "tanh", "sin and cos", "Moving filters", "wavetable-synth filters", "Economy modulators", "Granular", "Noise",
+                     "Stolen voices", "Events", "Effects"):  # (effect racks on silence: every tier; the section says so below its list)
             self.assertIn("**%s" % word, body, "the tier low list lacks %s" % word)
         self.assertIn("at most 3 unison voices", body)
         self.assertNotIn("unison at 4 voices", body)

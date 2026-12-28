@@ -12,7 +12,7 @@
 #include "synthyboy/state.h"
 #include "synthyboy/mixer_routing.h"
 #include "osc/lib_osc.h"
-#include "synthyboy/spectral/start_cache.h"
+#include "env_lfo/lfo_eval.h"
 
 #include <chrono>
 #include "dsp/section_timing.h"
@@ -23,7 +23,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "engine_support.h"
 #include "synthyboy/fx_rack.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
@@ -81,7 +80,7 @@ namespace
 enum ParamClassBit : uint8_t
 {
     kParamSlot = 1,   // ModMatrix::compile () reads it (every field of ModSlotParams of every slot)
-    kParamTuning = 2, // NoteTuning::compute () reads it (the scale, A4 and the MTS-ESP switch)
+    kParamTuning = 2, // NoteTuning::compute () reads it (the scale and A4)
     kParamVoice = 4,  // a voice (or the voice side of the engine) may read it: everything except the effect parameters
 };
 
@@ -90,12 +89,11 @@ bool hasPrefix (const char* key, const char* prefix) noexcept
     return std::strncmp (key, prefix, std::strlen (prefix)) == 0;
 }
 
-/** The prefixes of the keys that the effect racks own (fx/fx_chain.cpp, fx_modules.cpp, fx_budget.cpp, the same groups as the effect chain of engine_support.cpp): the effect instances, the modules and
-    the order of the racks. A key with such a prefix is effect only unless a voice reads it (voiceReadSet). */
+/** The prefixes of the keys that the effect racks own (fx/fx_chain.cpp, fx_modules.cpp, fx_budget.cpp): the effect slots, the splitters and the
+    reverb switch. A key with such a prefix is effect only unless a voice reads it (voiceReadSet). */
 bool hasEffectPrefix (const char* key) noexcept
 {
-    static const char* const prefixes[] = { "fxi", "fx.", "fxfilter.", "compressor.", "reverb.", "eq.", "delay.", "bode.", "convolve.", "chorus.", "phaser.", "utility.", "distortion.",
-                                            "hyperdim.", "flanger.", "splitter_lmh.", "splitter_lh.", "splitter_ms." };
+    static const char* const prefixes[] = { "fxi", "reverb.", "splitter_lmh.", "splitter_lh.", "splitter_ms." };
     for (const char* p : prefixes)
         if (hasPrefix (key, p))
             return true;
@@ -153,16 +151,10 @@ void classifyParams (std::vector<uint8_t>& out)
             out[static_cast<size_t> (idx)] |= bit;
     };
     for (const ModSlotParams& sp : pi.slot)
-        for (const int idx : { sp.source, sp.destination, sp.amount, sp.power, sp.bipolar, sp.stereo, sp.bypass, sp.auxSource, sp.auxInv, sp.auxPower, sp.auxOutput, sp.rise, sp.fall, sp.delay,
-                               sp.delayBeats, sp.delaySync })
+        for (const int idx : { sp.source, sp.destination, sp.amount, sp.power, sp.bipolar, sp.stereo, sp.bypass, sp.auxSource, sp.auxInv, sp.auxPower, sp.rise, sp.fall, sp.delay })
             mark (idx, kParamSlot);
-    mark (pi.classicCutoffDepth, kParamSlot);
-    mark (pi.classicMatrixTransfer, kParamSlot);
-    for (const auto& filter : pi.filter)
-        mark (filter.sourceDrive, kParamSlot);
     mark (pi.master.tuningScale, kParamTuning);
     mark (pi.master.tuningA4, kParamTuning);
-    mark (pi.master.tuningMts, kParamTuning);
 }
 } // namespace
 
@@ -176,7 +168,7 @@ bool paramHasEffectPrefix (size_t index) noexcept
     return index < paramCount() && hasEffectPrefix (paramTable()[index].key);
 }
 
-SynthEngine::SynthEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.force_enable"))), fxOversampleIndex (findParamIndex (hashKey ("quality.oversample_4x"))), noSmoothingIndex (findParamIndex (hashKey ("quality.no_smoothing"))), convolveOnIndex (findParamIndex (hashKey ("convolve.on")))
+SynthEngine::SynthEngine() : fxReverbForceIndex (findParamIndex (hashKey ("reverb.force_enable"))), fxOversampleIndex (findParamIndex (hashKey ("quality.oversample"))), noSmoothingIndex (findParamIndex (hashKey ("quality.no_smoothing")))
 {
     (void) MixerRouteParams::get(); // resolve the routing keys before the audio thread starts
     for (int k = 0; k < 128; ++k)
@@ -218,14 +210,6 @@ SynthEngine::SynthEngine() : fxReverbForceIndex (findParamIndex (hashKey ("rever
             if (morphTypeParamIdx[i] >= 0 && morphTypeParamIdx[i] < static_cast<int> (kMaxParams))
                 paramHook[static_cast<size_t> (morphTypeParamIdx[i])] |= kHookMorphType;
             userSpecSlot[i] = registerUserWavetableSlot();
-        }
-        static const char* const kUniLawKeys[4] = { "osc1.unison.law", "osc2.unison.law", "osc3.unison.law", "osc4.unison.law" };
-        for (int i = 0; i < 4; ++i)
-        {
-            const ParamInfo* info = findParamByKey (kUniLawKeys[i]);
-            uniLawParamIdx[i] = info != nullptr ? findParamIndex (info->id) : -1;
-            if (uniLawParamIdx[i] >= 0 && uniLawParamIdx[i] < static_cast<int> (kMaxParams))
-                paramHook[static_cast<size_t> (uniLawParamIdx[i])] |= kHookOscType;
         }
         const ParamIndex& pIdx = paramIndex();
         for (int f = 0; f < 2; ++f)
@@ -358,14 +342,11 @@ void SynthEngine::setQuality (const Quality& q) noexcept
     qualityTier.store (q.oversampling <= 1 ? 0 : (q.interpolation == Interpolation::spectral ? 2 : 1), std::memory_order_relaxed);
     economyMask.store (economyOf (q), std::memory_order_relaxed);
     spectralStartOn.store (spectralStartOf (q), std::memory_order_relaxed);
-    spectralStartBudget.store (q.spectralStartBudgetUs, std::memory_order_relaxed);
-    if (spectralStartCacheOf (q))
-        spectral::StartCache::instance().prepare();   // allocates the table once, here and not on the audio thread
-    spectralStartCacheOn.store (spectralStartCacheOf (q), std::memory_order_relaxed);
     tierLowCap.store (q.economy < 0 && q.oversampling <= 1, std::memory_order_relaxed);
     fxMask.store (q.fxMask, std::memory_order_relaxed);
     fxMakeup.store (q.fxMakeup, std::memory_order_relaxed);
     fxBudgetPct.store (std::max (q.fxBudgetPct, 0), std::memory_order_relaxed);
+    maxGrains.store (std::max (q.maxGrains, 0), std::memory_order_relaxed);
 }
 
 bool SynthEngine::fxBudgetStatus (FxBudgetStatus& out) const noexcept
@@ -373,8 +354,7 @@ bool SynthEngine::fxBudgetStatus (FxBudgetStatus& out) const noexcept
     out.budgetCenti = fxBudgetPct.load (std::memory_order_relaxed) * 100;
     out.admittedCenti = budgetStatus[0].load (std::memory_order_relaxed);
     out.requestedCenti = budgetStatus[1].load (std::memory_order_relaxed);
-    out.overModules = static_cast<uint32_t> (budgetStatus[2].load (std::memory_order_relaxed));
-    out.overSlots = static_cast<uint32_t> (budgetStatus[3].load (std::memory_order_relaxed));
+    out.overSlots = static_cast<uint32_t> (budgetStatus[2].load (std::memory_order_relaxed));
     return true;
 }
 
@@ -440,6 +420,8 @@ void SynthEngine::setTransport (const TransportInfo& t) noexcept
     tpBpm.store (t.bpm > 0.0 ? t.bpm : 120.0, std::memory_order_relaxed);
     tpPos.store (t.songPosBeats, std::memory_order_relaxed);
     tpPlaying.store (t.playing, std::memory_order_relaxed);
+    tpLoopStart.store (t.loopStartBeats, std::memory_order_relaxed);
+    tpLoopEnd.store (t.loopEndBeats, std::memory_order_relaxed);
 }
 
 void SynthEngine::prepare (double newSampleRate, int maxBlockFrames, const Quality& quality)
@@ -479,13 +461,12 @@ void SynthEngine::prepare (double newSampleRate, int maxBlockFrames, const Quali
         const int idx = wtParamIdx[o];
         const int choice = idx >= 0 ? std::clamp (static_cast<int> (params[static_cast<size_t> (idx)].load (std::memory_order_relaxed) + 0.5f), 0, kNumWavetableChoices - 1) : kWavetableSaw;
         wtHeld[o] = choice == kWavetablePresetTable ? nullptr : builtinWavetableIfReady (choice);
+        requestSpectrumOf (o, choice, wtHeld[o]);
     }
     // the lazily built tables of the keys (they allocate on first use): build them here
     (void) paramIndex();
     (void) libKeys (0);   // the library oscillator key table (snprintf, hashing on its first call): not on the audio thread
     (void) destLawOf (0);
-    (void) WtOsc::decimatorTaps();
-    (void) isImplemented (0);
 
     const auto tVoices0 = std::chrono::steady_clock::now();
     stopFxWorker();   // stop before resetting voices/resource queues
@@ -539,14 +520,13 @@ void SynthEngine::prepare (double newSampleRate, int maxBlockFrames, const Quali
         budgetStatus[s].store (0, std::memory_order_relaxed);
     for (int i = 0; i < 3; ++i)
     {
-        fx[i].setOverBudget (0u, 0u);
+        fx[i].setOverBudget (0u);
         fx[i].setRack (i);
         fx[i].setPool (&fxPool);
         fx[i].setBusDeferred (i != 0);
         fx[i].prepare (sampleRate, maxBlockFrames);
     }
     prepareFxMs.store (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - tFx0).count(), std::memory_order_relaxed);
-    smoothedGain.reset (sampleRate, 0.02);
     presetFadeTotal = std::max (1, static_cast<int> (std::lround (sampleRate * kPresetFadeSeconds)));
     presetFading = false;
     presetFadeLeft = 0;
@@ -631,12 +611,11 @@ void SynthEngine::reset()
     }
     sustainPendingMask = 0;
     noteCounter = 0;
-    numClipHeld = numClipPlaying = 0;
     resetSequencers();
-    classicOpening = {};
-    classicHistory = classicwt::kHistoryStart;
+    for (auto& s : globalSlotState)
+        s = {};
+    globalModAge = 0.0f;
     voiceCtlCounter = 0;
-    spectralScratch->start.reset();
     for (auto& row : chokeLatest)
         for (auto& x : row)
             x = 0;
@@ -653,7 +632,7 @@ void SynthEngine::reset()
     for (int i = 0; i < 4; ++i)
     {
         rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
-        rlfoSh[i] = ClassicSampleHoldState{};
+        rlfoCycles[i] = 0.0;
         rlfoValue[i] = 0.0f;
         rlfoValueY[i] = -1.0f;
         rlfoUnits[i] = 0.0f;
@@ -668,7 +647,7 @@ void SynthEngine::reset()
         pdelta[static_cast<size_t> (ptouched[static_cast<size_t> (i)])] = 0.0f;
     pnumTouched = 0;
     classicMasterGain.reset();
-    smoothedGain.setCurrentAndTarget (dbToGain (readParam (kParamMasterVolume)) * (readParam (kParamMasterVolume) > -60.0f ? 1.0f : 0.0f));
+    snapMasterGain = true;
     activeCount.store (0, std::memory_order_relaxed);
     cntNoteOns = cntNoteOffs = cntUnmatched = cntStolen = 0;
 }
@@ -680,7 +659,7 @@ float SynthEngine::modVelocity() const noexcept
         if (latest < 0 || pressed[i].order > pressed[latest].order)
             latest = i;
     const float velocity = latest >= 0 ? pressed[latest].velocity : lastVelocity;
-    if (velocity > 0.0f && base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] >= 0.5f)
+    if (velocity > 0.0f)
         return classicVelocity (velocity, globals.lfoContent != nullptr ? &globals.lfoContent->velocityCurve : nullptr);
     return velocity;
 }
@@ -693,37 +672,13 @@ bool SynthEngine::hasVoice (const Pressed& n) const noexcept
     return false;
 }
 
-/** Every LFO the modulation matrix routes moves the shared start cursor of the source instrument before the first note, whatever its type, amount or destination (measured):
-    the number of routed LFOs picks the start draws of a monophonic note. A free-running LFO does not move it, nor does an LFO that is routed twice count twice. */
-classicwt::PrngProfile SynthEngine::noiseGenProfileOf (const Voice* starting) const noexcept
-{
-    // the draw of a note depends on the number of keys held when it starts (a note whose key is up draws as a detached one, even while its release sounds)
-    int held = 0;
-    for (const auto& v : voices)
-        if (v.get() != starting && v->isActive() && ! v->isReleased() && ! v->killing())
-            ++held;
-    return held <= 0 ? classicwt::PrngProfile::noiseGen : held == 1 ? classicwt::PrngProfile::noiseGenHeld1 : held == 2 ? classicwt::PrngProfile::noiseGenHeld2 : classicwt::PrngProfile::noiseGenHeld3;
-}
-
-int SynthEngine::routedLfoCount() const noexcept
-{
-    const ParamIndex& pi = paramIndex();
-    const SourceMask routed = matrix.sourceMask();
-    int count = 0;
-    for (int l = 0; l < 10; ++l)
-        if (routed.test (srcLfo (l)) && static_cast<int> (base[static_cast<size_t> (pi.lfo[l].syncType)] + 0.5f) != 1)
-            ++count;
-    for (int r = 0; r < 4; ++r)
-        if ((routed.test (srcRlfo (r)) || routed.test (srcRlfoY (r))) && static_cast<int> (base[static_cast<size_t> (pi.rlfo[r].syncType)] + 0.5f) != 1)
-            ++count;
-    return count;
-}
-
 void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* releasing) noexcept
 {
     const auto& indices = paramIndex();
     const MasterIdx& mi = indices.master;
-    const bool legato = base[static_cast<size_t> (mi.legato)] >= 0.5f;
+    // Legato with one voice takes the held note over; with more voices each key keeps its own voice, and a new one goes on from the state of the held one (below)
+    const bool mono = base[mi.polyphony] < 1.5f;
+    const bool legato = mono && base[static_cast<size_t> (mi.legato)] >= 0.5f;
     const bool glideAlways = base[static_cast<size_t> (mi.portAlways)] >= 0.5f;
     NoteStart ns;
     ns.key = n.key;
@@ -735,9 +690,9 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     ns.serial = noteCounter++;
     ns.sequence = ++voiceCtlCounter;
     const int others = fromRecall ? 1 : std::max (0, numPressed - 1); // the pressed notes besides this one
-    if (!fromRecall && base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f)
+    if (!fromRecall)
     {
-        // The mono sample and hold LFO of the source restarts its clock (and takes the next measured row of values) at a note on while no voice sounds.
+        // a Mono random LFO with Retrigger starts again at a note on while no voice sounds (measured)
         bool anySounding = false;
         for (const auto& v : voices)
             if (v->isActive() && v->ampEnvelopeSounding())
@@ -749,10 +704,10 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
             for (int r = 0; r < 4; ++r)
             {
                 const RlfoIdx& ri = indices.rlfo[r];
-                if (ri.style >= 0 && static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f) == 1 && static_cast<int> (base[static_cast<size_t> (ri.syncType)] + 0.5f) == 1)
+                if (static_cast<int> (base[static_cast<size_t> (ri.voices)] + 0.5f) == kRlfoMono && static_cast<int> (base[static_cast<size_t> (ri.syncType)] + 0.5f) != 1)
                 {
-                    rlfoSh[r].source = static_cast<int> (base[static_cast<size_t> (ri.sourceLfo)] + 0.5f);
-                    rlfo[r].restartClassic (rlfoSh[r]);
+                    rlfo[r].restart();
+                    readRandomLfo (r, 0.0f);
                 }
             }
     }
@@ -767,8 +722,9 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
             held = const_cast<Voice*> (releasing);
         if (held != nullptr)
         {
-            classicOpening.legato (fromRecall ? 0u : ns.serial);
             ns.glide = true;
+            // measured: without a portamento time the voice keeps the velocity of its first note, with one it has that of the sounding key
+            ns.keepVelocity = base[static_cast<size_t> (mi.portTime)] <= 0.0f;
             held->legatoTo (ns);
             lastNoteSemis = ns.tunedNote;
             haveLastNote = true;
@@ -780,26 +736,22 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     ns.glideFromSemis = releasing != nullptr ? releasing->currentSemitones() : lastNoteSemis;
     // Read the imported monophonic sources before allocation can put the old voice into a steal fade.
     uint32_t prevPhase[4][Voice::kPhaseCount];
-    const bool mono = base[mi.polyphony] < 1.5f;
-    const bool carryNoise = mono && base[indices.noise.on] >= 0.5f && base[indices.noise.classicPlayback] >= 0.5f;
+    const bool carryNoise = mono && base[indices.noise.on] >= 0.5f;
     Voice::NoisePlayback prevNoise;
     bool havePrev = false, prevHeld = false, prevSounding = false;
-    int heldBeforeStart = 0;
     const auto readPreviousPhases = [&]
     {
         const Voice* prev = nullptr;
         for (const auto& v : voices)
             if (v->isActive() && !v->killing())
             {
-                if (!v->isReleased())
-                    ++heldBeforeStart;
                 if (prev == nullptr || v->serial() > prev->serial())
                     prev = v.get();
             }
         havePrev = prev != nullptr;
         prevHeld = havePrev && !prev->isReleased();
         prevSounding = havePrev && prev->ampEnvelopeSounding();
-        if (carryNoise && havePrev)
+        if (carryNoise && prevSounding)
             prev->captureNoisePlayback (prevNoise);
         for (int o = 0; havePrev && o < 4; ++o)
             prev->oscPhases (o, prevPhase[o]);
@@ -807,7 +759,7 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     bool classicMono = carryNoise;
     if (mono)
         for (const auto& osc : indices.osc)
-            classicMono = classicMono || (base[osc.type] < 0.5f && base[osc.uniLaw] >= 0.5f);
+            classicMono = classicMono || (base[osc.type] < 0.5f);
     if (classicMono)
         readPreviousPhases();
 
@@ -819,9 +771,10 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
     for (size_t i = 0; i < voices.size(); ++i)
         if (voices[i].get() == chosen)
             sustainPendingMask &= ~(uint64_t (1) << i); // a pedal hold that belonged to the voice's previous note does not carry over to the new one
-    // poly legato: a note played while another is held continues that voice's envelopes instead of attacking again
+    // legato with more than one voice: a note played while another is held continues that voice's envelopes instead of attacking again and has its velocity,
+    // random numbers and alternation (measured); the note source is the new key's
     const Voice* heldVoice = nullptr;
-    if (base[static_cast<size_t> (mi.polyLegato)] >= 0.5f && !legato)
+    if (!mono && base[static_cast<size_t> (mi.legato)] >= 0.5f)
         for (const auto& v : voices)
             if (v.get() != chosen && v->envelopeHeld() && !v->killing())
             {
@@ -830,42 +783,24 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
             }
     if (!classicMono)
         readPreviousPhases();
-    const bool classicMode = base[static_cast<size_t> (indices.classicMatrixTransfer)] >= 0.5f;
     // A voice whose amplitude envelope has ended is gone for the source instrument, however long the engine keeps it (the next note on it draws a fresh start phase)
     const bool stolen = chosen->isActive() && chosen->ampEnvelopeSounding();
-    ns.envFromCurrent = classicMode && mono && stolen && !legato; // the imported mono voice retaken by a new note attacks from the envelope values it had
+    ns.envFromCurrent = mono && stolen && !legato; // the mono voice retaken by a new note attacks from the envelope values it had
     uint32_t stolenPhase[4][Voice::kPhaseCount] = {};
-    if (stolen && classicMode)
+    if (stolen)
         for (int o = 0; o < 4; ++o)
             chosen->oscPhases (o, stolenPhase[o]);
-    ns.classicOpening = classicOpening.start (ns.serial, mono, prevSounding, fromRecall);
-    ns.classicPrngProfile = !classicMode ? classicwt::PrngProfile::standard
-        : (classicPrngProfile == 1 && !mono && prevHeld && ns.serial >= 1 && ns.serial < 5) ? classicwt::PrngProfile::hyperFreePolyHeld
-        : (classicPrngProfile == 1 && !mono && prevSounding && ns.serial >= 1) ? classicwt::PrngProfile::hyperFreePolyOverlap
-        : (classicPrngProfile == 2 && !mono && (prevSounding || classicOpening.sequence == classicwt::Opening::polyOverlap) && ns.serial >= 1 && ns.serial < 5)
-            ? classicwt::PrngProfile::hyperRandomShPolyOverlap
-        : (classicPrngProfile == 0 && mono) ? static_cast<classicwt::PrngProfile> (static_cast<int> (classicwt::PrngProfile::monoLfo0) + std::min (routedLfoCount(), classicwt::kMonoLfoProfiles - 1))
-        : (classicPrngProfile == 0 && !mono && classicNoiseGenContext) ? noiseGenProfileOf (chosen)
-        : static_cast<classicwt::PrngProfile> (classicPrngProfile);
-    ns.classicHistory = fromRecall ? 0u : classicwt::historyAppend (classicHistory, prevHeld ? classicwt::kStartHeld : prevSounding ? classicwt::kStartTail : classicwt::kStartDetached);
-    classicHistory = ns.classicHistory;
-    globals.startHeldKeys = !mono && !fromRecall && (!chosen->isActive() || chosen->isReleased()) ? heldBeforeStart : -1;
     chosen->start (ns, chosen->lastL(), chosen->lastR());
+    globalModAge = 0.0f;   // the delay of a global route counts from the newest note
     if (heldVoice != nullptr)
-        chosen->inheritEnvelopes (*heldVoice);
+        chosen->inheritNote (*heldVoice);
     updateLowestNote();
-    globals.freeLfoAhead = classicMode ? static_cast<float> (blockFramesLeft / sampleRate) : 0.0f; // the free LFOs of the imported mode read the clock of the end of the block of the note on
-    globals.startLfos = classicMode ? routedLfoCount() : -1;
-    for (int i = 0; i < forcedDrawCount; ++i)
-        if (forcedDrawSerial[i] == ns.serial)
-            globals.forcedStartDraw = forcedDrawValue[i];
+    globals.freeLfoAhead = static_cast<float> (blockFramesLeft / sampleRate); // the free LFOs read the clock of the end of the block of the note on
+    shareGrains();
     chosen->tick (globals, static_cast<int> (std::find_if (voices.begin(), voices.end(), [&] (const auto& p) { return p.get() == chosen; }) - voices.begin()), controlPos);
     globals.freeLfoAhead = 0.0f;
-    globals.forcedStartDraw = -1;
-    globals.startHeldKeys = -1;
-    globals.startLfos = -1;
-    applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld);
-    if (stolen && classicMode)
+    applyPhaseOptions (*chosen, havePrev ? prevPhase : nullptr, prevHeld, prevSounding);
+    if (stolen)
         for (int o = 0; o < 4; ++o)
             chosen->setOscPhases (o, stolenPhase[o]);
     if (prevNoise.loop.sample != nullptr)
@@ -882,40 +817,25 @@ void SynthEngine::startNote (const Pressed& n, bool fromRecall, const Voice* rel
 }
 
 /** Phase Memory and Phase Legato of the wavetable oscillators, after the note started (classic wavetable synth manual p.43 and 44). Memory All Voices: the note starts with PHASE and RAND (nothing here). Contiguous: it
-    continues with the phase the previous note has now. Per Voice: it starts with the same phase every time, the one captured from the previous note when this mode was entered (the first note after it, with no previous
-    note, captures its own). Phase Legato (the oscillator's switch or the global voice.phase_legato, memory on All Voices): a note that starts while the key of the previous note is still held takes that note's phases instead of PHASE and RAND. Arrays: [oscillator][unison voice] or null. */
-void SynthEngine::applyPhaseOptions (Voice& v, const uint32_t (*prev)[Voice::kPhaseCount], bool prevHeld) noexcept
+    continues with the phase the previous note has now. Per Voice: the note starts with PHASE and RAND too (measured). Phase Legato (master.phase_legato, memory on All Voices): a note that starts while the key of the previous note is still held takes that note's phases instead of PHASE and RAND. Arrays: [oscillator][unison voice] or null. */
+void SynthEngine::applyPhaseOptions (Voice& v, const uint32_t (*prev)[Voice::kPhaseCount], bool prevHeld, bool prevSounding) noexcept
 {
     for (int o = 0; o < 4; ++o)
     {
         const OscIdx& oi = paramIndex().osc[o];
         const int mode = static_cast<int> (base[static_cast<size_t> (oi.phaseMemory)] + 0.5f);
         const bool wavetable = base[static_cast<size_t> (oi.type)] < 0.5f;
-        if (mode != 2)
-            memValid[o] = false;   // leaving Per Voice forgets the captured phases: entering it captures again
         if (!wavetable)
             continue;
         if (mode == 1 && prev != nullptr)
             v.setOscPhases (o, prev[o]);
-        else if (mode == 2 && base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] < 0.5f)
-        {
-            if (!memValid[o])
-            {
-                if (prev != nullptr)
-                    std::copy (prev[o], prev[o] + Voice::kPhaseCount, memPhase[o]);
-                else
-                    v.oscPhases (o, memPhase[o]);
-                memValid[o] = true;
-            }
-            v.setOscPhases (o, memPhase[o]);
-        }
         else if (mode == 0 && prev != nullptr)
         {
             const auto& master = paramIndex().master;
-            const bool phaseLegato = prevHeld && (base[oi.phaseLegato] >= 0.5f || base[master.voicePhaseLegato] >= 0.5f);
+            const bool phaseLegato = prevHeld && base[master.phaseLegato] >= 0.5f;
             // The imported mono oscillator keeps its phase and RAND draw until the previous voice falls silent.
-            const bool classicMono = base[oi.uniLaw] >= 0.5f && base[master.polyphony] < 1.5f;
-            if (phaseLegato || classicMono)
+            const bool classicMono = base[master.polyphony] < 1.5f;
+            if (phaseLegato || (classicMono && prevSounding))
                 v.setOscPhases (o, prev[o]);
         }
     }
@@ -955,18 +875,18 @@ void SynthEngine::noteOn (const Event& e) noexcept
                 switchKeySnap[o] = e.key;
             }
 
-    // a key that is already held
+    // the same key again: a voice that is held, or for Steal one that still fades after its note off
     for (size_t i = 0; i < voices.size(); ++i)
     {
         auto& v = voices[i];
-        if (v->isActive() && !v->isReleased() && !v->killing() && v->playedKey() == e.key && v->channel() == n.channel)
+        if (v->isActive() && (!v->isReleased() || sameNote == 0) && !v->killing() && v->playedKey() == e.key && v->channel() == n.channel)
         {
             if (sameNote == 2) // Ignore
                 return;
-            if (sameNote == 0) // Steal: the old note fades out before the new one starts
+            if (sameNote == 0) // Steal: the old note ends early while the new one starts
             {
                 sustainPendingMask &= ~(1ull << i);
-                v->release (0.0f);
+                v->cutShort();
             }
         }
     }
@@ -983,7 +903,7 @@ void SynthEngine::noteOn (const Event& e) noexcept
     startNote (n, false, nullptr);
 }
 
-void SynthEngine::noteOff (const Event& e) noexcept
+void SynthEngine::noteOff (const Event& e, bool ownVoiceOnly) noexcept
 {
     const int channel = std::clamp<int> (e.channel, 0, numChannels - 1);
     ++cntNoteOffs;
@@ -991,9 +911,8 @@ void SynthEngine::noteOff (const Event& e) noexcept
     removePressed (e.key, channel);
     const float relVel = std::isnan (e.value) ? 0.0f : std::clamp (e.value, 0.0f, 1.0f);
     bool recalled = false;
-    // imported mode with the same-note limit off (Stack): a note off ends every voice of the key, however many were stacked
-    const bool releaseAllOfKey = base[static_cast<size_t> (paramIndex().classicMatrixTransfer)] >= 0.5f
-                                 && static_cast<int> (base[static_cast<size_t> (paramIndex().master.sameNote)] + 0.5f) == 1;
+    // the same-note limit off (Stack): a key let go ends every voice of the key, however many were stacked; a note of the arpeggiator or of a clip ends its own voice only
+    const bool releaseAllOfKey = ! ownVoiceOnly && static_cast<int> (base[static_cast<size_t> (paramIndex().master.sameNote)] + 0.5f) == 1;
     for (size_t i = 0; i < voices.size(); ++i)
     {
         Voice& v = *voices[i];
@@ -1022,14 +941,14 @@ void SynthEngine::noteOff (const Event& e) noexcept
                 else if (priority == 0 ? pressed[k].order > pressed[pick].order
                          : priority == 2 ? pressed[k].key > pressed[pick].key
                          : priority == 3 ? pressed[k].key < pressed[pick].key
+                         : priority == 4 ? pressed[k].velocity > pressed[pick].velocity
                          : false)
                     pick = k;
             }
             if (pick >= 0)
             {
                 Pressed n = pressed[pick];
-                n.velocity = v.velocity();
-                const bool killRecall = base[static_cast<size_t> (mi.voiceOverride)] < 0.5f && base[static_cast<size_t> (mi.legato)] < 0.5f;
+                const bool killRecall = base[static_cast<size_t> (mi.voiceOverride)] < 0.5f && ! (base[static_cast<size_t> (mi.legato)] >= 0.5f && base[static_cast<size_t> (mi.polyphony)] < 1.5f);
                 if (killRecall)
                 {
                     // Kill mode: kill the released voice BEFORE allocateVoice() so it neither double-kills v nor steals another held voice.
@@ -1108,8 +1027,6 @@ void SynthEngine::handleEvent (const Event& e) noexcept
                 arpKeyOn (e);
             else if (extClipActive())
                 extClipKeyOn (e);
-            else if (clipActive())
-                clipKeyOn (e);
             else
                 noteOn (e);
             break;
@@ -1118,8 +1035,6 @@ void SynthEngine::handleEvent (const Event& e) noexcept
                 arpKeyOff (e);
             else if (extClipActive() || numExtHeld > 0)
                 extClipKeyOff (e);
-            else if (clipActive() || numClipHeld > 0 || numClipPlaying > 0)
-                clipKeyOff (e);
             else
                 noteOff (e);
             break;
@@ -1128,7 +1043,7 @@ void SynthEngine::handleEvent (const Event& e) noexcept
             const int channel = std::clamp<int> (e.channel, 0, numChannels - 1);
             const float v = std::isnan (e.value) ? 0.0f : std::clamp (e.value, -1.0f, 1.0f);
             const float up = mpe && channel > 0 ? base[static_cast<size_t> (mi.mpeBendRange)] : base[static_cast<size_t> (mi.bendRange)];
-            const float down = mpe && channel > 0 ? up : (base[static_cast<size_t> (mi.bendDownLink)] >= 0.5f ? up : base[static_cast<size_t> (mi.bendDownRange)]);
+            const float down = mpe && channel > 0 ? up : base[static_cast<size_t> (mi.bendDownRange)];
             bendSemis[channel] = v * (v >= 0.0f ? up : down);
             if (mpe && channel > 0 && base[static_cast<size_t> (mi.mpeBendToX)] >= 0.5f)
             {
@@ -1161,7 +1076,6 @@ void SynthEngine::handleEvent (const Event& e) noexcept
                     std::fill (std::begin (sustainDown), std::end (sustainDown), false);
                 sustainPendingMask = 0;
                 numPressed = 0;
-                numClipHeld = numClipPlaying = 0;
                 resetSequencers();
             }
             else
@@ -1220,22 +1134,67 @@ void SynthEngine::handleEvent (const Event& e) noexcept
     }
 }
 
-/** Imported mode: the rate of a free running LFO moves with the slots that modulate it (the source clock is global: every voice reads it), by the fourth-root dial law of
-    lfoRateHzClassic. A slot reads the sources that have a value without a voice (macros, wheels, aftertouch, the last velocity and note, fixed); the voice sources a slot on
-    the rate would read are not available to a clock that no voice owns. Native presets (no classic transfer) and presets without such a slot keep lfoRateMod at 0. */
-void SynthEngine::updateFreeRunRateMod() noexcept
+float SynthEngine::sharedLfoValue (int l, const float* src) noexcept
+{
+    const LfoIdx& li = paramIndex().lfo[l];
+    const int shape = static_cast<int> (base[static_cast<size_t> (li.shape)] + 0.5f);
+    const int syncType = std::clamp (static_cast<int> (base[static_cast<size_t> (li.syncType)] + 0.5f), 0, 5);
+    const int dir = static_cast<int> (base[static_cast<size_t> (li.direction)] + 0.5f);
+    const float swing = li.swing >= 0 ? clamp01 (base[static_cast<size_t> (li.swing)] * 0.01f) : 0.0f;
+    const float knob = base[static_cast<size_t> (li.phase)] * (1.0f / 360.0f);
+    const CompiledShape* custom = (shape == 12 && globals.lfoContent != nullptr && globals.lfoContent->lfo[static_cast<size_t> (l)].present) ? &globals.lfoContent->lfo[static_cast<size_t> (l)] : nullptr;
+    const bool mono = syncType >= 2 && li.mono >= 0 && base[static_cast<size_t> (li.mono)] >= 0.5f;
+    const float pos = mono ? lfoEnvelopeHoldPosition (monoCore[l].position (syncType, knob), syncType, custom) : lfoPhase[l] + knob;
+    return lfoShapeAt (shape, pos, ! mono || syncType <= 1, swing, dir, custom, src, engineShapeScratch, noteCounter + static_cast<uint32_t> (l));
+}
+
+float SynthEngine::wheelOf (int channel) const noexcept
+{
+    const MasterIdx& mi = paramIndex().master;
+    const bool member = channel > 0 && base[static_cast<size_t> (mi.mpeOn)] >= 0.5f;
+    const float range = base[static_cast<size_t> (member ? mi.mpeBendRange : (bendSemis[channel] < 0.0f ? mi.bendDownRange : mi.bendRange))];
+    return range > 0.0f ? std::clamp (bendSemis[channel] / range, -1.0f, 1.0f) : 0.0f;
+}
+
+float SynthEngine::wheelSource() const noexcept
+{
+    int c = 0;
+    for (int k = 1; k < numChannels; ++k)
+        if (std::fabs (bendSemis[k]) > std::fabs (bendSemis[c]))
+            c = k;
+    return 0.5f + 0.5f * wheelOf (c);
+}
+
+/** The rate of a clock that no single voice owns (Free-run and mono LFOs, Free-run random LFOs) moves with the slots that modulate it.
+    The rate of an LFO follows the fourth-root dial law of lfoRateHzClassic (lfoRateMod); the rate of a random LFO and the key tracking offsets add the control sum of their slots like a voice does (clockParam). A voice source reads the
+    most recently started active voice at its last period and keeps the last value without a voice, as a global destination does; Rise and Fall need the state of a voice and do not act. */
+void SynthEngine::updateClockRateMod() noexcept
 {
     const ParamIndex& pi = paramIndex();
-    bool any = false;
-    if (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f && matrix.size() > 0)
-        for (int l = 0; l < 10 && !any; ++l)
-            any = pi.lfo[l].rate >= 0 && matrix.targets (pi.lfo[l].rate);
-    if (!any)
-    {
-        for (float& m : lfoRateMod)
-            m = 0.0f;
+    clockModulated = false;
+    for (float& m : lfoRateMod)
+        m = 0.0f;
+    if (matrix.size() == 0)
         return;
+    // only the clocks something reads (a voice in the Free-run or mono mode, a slot on a global destination) are worth an evaluation
+    auto moved = [&] (int source, int syncType, int rate, int transpose, int tune) noexcept
+    {
+        return (base[static_cast<size_t> (syncType)] >= 0.5f || matrix.globalSourceMask().test (static_cast<size_t> (source)))
+               && (matrix.targets (rate) || matrix.targets (transpose) || matrix.targets (tune));
+    };
+    bool any = false;
+    for (int l = 0; l < 10 && !any; ++l)
+    {
+        const LfoIdx& li = pi.lfo[l];
+        any = moved (srcLfo (l), li.syncType, li.rate, li.keyTranspose, li.keyTune);
     }
+    for (int r = 0; r < 4 && !any; ++r)
+    {
+        const RlfoIdx& ri = pi.rlfo[r];
+        any = moved (srcRlfo (r), ri.syncType, ri.rate, ri.keyTranspose, ri.keyTune) || moved (srcRlfoY (r), ri.syncType, ri.rate, ri.keyTranspose, ri.keyTune);
+    }
+    if (!any)
+        return;
     for (int i = 0; i < pnumTouched; ++i)
         pdelta[static_cast<size_t> (ptouched[static_cast<size_t> (i)])] = 0.0f;
     pnumTouched = 0;
@@ -1246,6 +1205,24 @@ void SynthEngine::updateFreeRunRateMod() noexcept
         mw = std::max (mw, modWheel[c]);
         at = std::max (at, aftertouch[c]);
     }
+    EvalContext pc;
+    {
+        if (heldSrcValid)
+            std::copy (heldSrc, heldSrc + kNumSourceIds, psrc);
+        if (activeMask == 0) // no voice moves its LFOs: the shared clocks stand in for them
+            for (int l = 0; l < 10; ++l)
+                psrc[srcLfo (l)] = sharedLfoValue (l, psrc);
+        if (activeMask == 0)
+            for (int r = 0; r < 4; ++r)
+            {
+                psrc[srcRlfo (r)] = 0.5f + 0.5f * rlfoValue[r];
+                psrc[srcRlfoY (r)] = 0.5f + 0.5f * rlfoValueY[r];
+            }
+        psrc[kSrcPitchWheel] = wheelSource();
+        psrc[kSrcActiveVoices] = static_cast<float> (globals.activeVoices) * (1.0f / 32.0f);
+        if (!pi.vctl.enabled (base.data()))
+            pc.sourceMask = voiceControlBypassMask();
+    }
     for (int m = 0; m < kNumMacros; ++m)
         psrc[srcMacro (m)] = globals.macro[m];
     psrc[kSrcVelocity] = modVelocity();
@@ -1253,10 +1230,6 @@ void SynthEngine::updateFreeRunRateMod() noexcept
     psrc[kSrcAftertouch] = at;
     psrc[kSrcModWheel] = mw;
     psrc[kSrcFixed] = 1.0f;
-    SourceMask mask = (uint64_t (1) << kSrcVelocity) | (uint64_t (1) << kSrcNote) | (uint64_t (1) << kSrcAftertouch) | (uint64_t (1) << kSrcModWheel) | (uint64_t (1) << kSrcFixed);
-    for (int m = 0; m < kNumMacros; ++m)
-        mask.set (srcMacro (m));
-    EvalContext pc;
     pc.src = psrc;
     pc.global = false;
     pc.delta = pdelta.data();
@@ -1265,29 +1238,63 @@ void SynthEngine::updateFreeRunRateMod() noexcept
     pc.maxTouched = kNumModSlots;
     pc.dt = static_cast<float> (kControlPeriod / sampleRate);
     pc.bpm = globals.bpm;
-    pc.sourceMask = mask;
     pc.reference = globals.referenceControl;
     matrix.evaluate (pc);
+    clockModulated = true;
     for (int l = 0; l < 10; ++l)
     {
-        const int r = pi.lfo[l].rate;
-        const float width = r >= 0 ? destLawOf (static_cast<size_t> (r)).width : 0.0f;
-        lfoRateMod[l] = (r >= 0 && width > 0.0f) ? pdelta[static_cast<size_t> (r)] / width : 0.0f;
+        const LfoIdx& li = pi.lfo[l];
+        const float width = destLawOf (static_cast<size_t> (li.rate)).width;
+        lfoRateMod[l] = width > 0.0f ? pdelta[static_cast<size_t> (li.rate)] / width : 0.0f;
+        lfoClockMod[l][0] = pdelta[static_cast<size_t> (li.keyTranspose)];
+        lfoClockMod[l][1] = pdelta[static_cast<size_t> (li.keyTune)];
     }
+    for (int r = 0; r < 4; ++r)
+    {
+        const RlfoIdx& ri = pi.rlfo[r];
+        const int keys[3] = { ri.rate, ri.keyTranspose, ri.keyTune };
+        for (int k = 0; k < 3; ++k)
+            rlfoClockMod[r][k] = pdelta[static_cast<size_t> (keys[k])];
+    }
+}
+
+float SynthEngine::clockParam (int idx, float delta) const noexcept
+{
+    const float knob = base[static_cast<size_t> (idx)];
+    return !clockModulated || delta == 0.0f ? knob : modulatedValue (paramTable()[static_cast<size_t> (idx)], destLawOf (static_cast<size_t> (idx)), knob, delta);
+}
+
+float SynthEngine::lfoClockHz (int l) const noexcept
+{
+    const LfoIdx& li = paramIndex().lfo[l];
+    const float knob = base[static_cast<size_t> (li.rate)];
+    return paramIndex().vctl.lfoFactor (base.data()) * lfoRateHzClassic (static_cast<int> (base[static_cast<size_t> (li.sync)] + 0.5f), knob, static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), knob,
+                                                                         lfoRateMod[l], globals.bpm, 440.0f, lastNoteSemis, clockParam (li.keyTranspose, lfoClockMod[l][0]), clockParam (li.keyTune, lfoClockMod[l][1]));
+}
+
+float SynthEngine::rlfoClockHz (int r) const noexcept
+{
+    const RlfoIdx& ri = paramIndex().rlfo[r];
+    return paramIndex().vctl.lfoFactor (base.data()) * lfoRateHz (static_cast<int> (base[static_cast<size_t> (ri.sync)] + 0.5f), clockParam (ri.rate, rlfoClockMod[r][0]),
+                                                                  static_cast<int> (base[static_cast<size_t> (ri.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
+                                                                  clockParam (ri.keyTranspose, rlfoClockMod[r][1]), clockParam (ri.keyTune, rlfoClockMod[r][2]));
+}
+
+void SynthEngine::readRandomLfo (int r, float cycles) noexcept
+{
+    const RlfoIdx& ri = paramIndex().rlfo[r];
+    rlfo[r].setSmooth (0.01f * base[static_cast<size_t> (ri.smooth)]);
+    rlfoValue[r] = rlfo[r].advance (static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f), cycles);
+    rlfoValueY[r] = rlfo[r].yOutput();
+    rlfoUnits[r] = rlfo[r].unitsRun();
 }
 
 void SynthEngine::advanceFreeRunLfos (int frames) noexcept
 {
-    const ParamIndex& pi = paramIndex();
     const float seconds = static_cast<float> (frames / sampleRate);
-    const float voiceLfoFactor = pi.vctl.lfoFactor (base.data());
     for (int l = 0; l < 10; ++l)
     {
-        const LfoIdx& li = pi.lfo[l];
-        const int sync = static_cast<int> (base[static_cast<size_t> (li.sync)] + 0.5f);
-        const float rate = voiceLfoFactor * lfoRateHzClassic (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), base[static_cast<size_t> (li.rate)], lfoRateMod[l], globals.bpm, 440.0f, lastNoteSemis,
-                                                       base[static_cast<size_t> (li.keyTranspose)], base[static_cast<size_t> (li.keyTune)]);
-        lfoPhase[l] += rate * seconds;
+        lfoPhase[l] += lfoClockHz (l) * seconds;
         lfoPhase[l] -= ffloor (lfoPhase[l]);
     }
 }
@@ -1302,39 +1309,31 @@ void SynthEngine::controlTick() noexcept
     // global LFO phases (free running; the voices read them for the free-run LFOs) and the shared instance of the mono LFOs
     // Voice scaling belongs to the owning shared clock, once; local/host
     // clocks apply the same factor in Voice::lfoValue.
-    const float voiceLfoFactor = pi.vctl.lfoFactor (base.data());
     bool anyDown = numPressed > 0;
     for (int c = 0; c < numChannels && !anyDown; ++c)
         anyDown = sustainDown[c];
-    updateFreeRunRateMod();
+    updateClockRateMod();
     for (int l = 0; l < 10; ++l)
     {
         const LfoIdx& li = pi.lfo[l];
         const int sync = static_cast<int> (base[static_cast<size_t> (li.sync)] + 0.5f);
-        const float rate = voiceLfoFactor * lfoRateHzClassic (sync, base[static_cast<size_t> (li.rate)], static_cast<int> (base[static_cast<size_t> (li.division)] + 0.5f), base[static_cast<size_t> (li.rate)], lfoRateMod[l], globals.bpm, 440.0f, lastNoteSemis,
-                                      base[static_cast<size_t> (li.keyTranspose)], base[static_cast<size_t> (li.keyTune)]);
+        const float rate = lfoClockHz (l);
         lfoPhase[l] += rate * fdt;
         lfoPhase[l] -= ffloor (lfoPhase[l]);   // (ffloor: std::floor for every float, without the libm call)
         const int syncType = static_cast<int> (base[static_cast<size_t> (li.syncType)] + 0.5f);
         if (syncType >= 2 && li.mono >= 0 && base[static_cast<size_t> (li.mono)] >= 0.5f)
             monoCore[l].advance (syncType, base[static_cast<size_t> (li.phase)] * (1.0f / 360.0f), rate, base[static_cast<size_t> (li.delay)] * 0.001f, fdt, anyDown,
-                                 lfoDelayClockScale (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f, sync, globals.bpm));
+                                 lfoDelayClockScale (sync, globals.bpm));
     }
     for (int r = 0; r < 4; ++r)
     {
         const RlfoIdx& ri = pi.rlfo[r];
-        const int sync = static_cast<int> (base[static_cast<size_t> (ri.sync)] + 0.5f);
-        const float rate = voiceLfoFactor * lfoRateHz (sync, base[static_cast<size_t> (ri.rate)], static_cast<int> (base[static_cast<size_t> (ri.division)] + 0.5f), globals.bpm, 440.0f, lastNoteSemis,
-                                      base[static_cast<size_t> (ri.keyTranspose)], base[static_cast<size_t> (ri.keyTune)]);
-        rlfoSh[r].source = static_cast<int> (base[static_cast<size_t> (ri.sourceLfo)] + 0.5f);
+        const float rate = rlfoClockHz (r);
         const int rlfoStyle = static_cast<int> (base[static_cast<size_t> (ri.style)] + 0.5f);
-        const bool classicRlfo = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
-        if (classicRlfo && (rlfoStyle == 3 || rlfoStyle == 4)) // the free running Lorenz / Rossler LFO of the imported mode: 0.08 s of head start at the start of the render, no run beyond 0.1875 / 0.582 units before the first note
+        if ((rlfoStyle == 3 || rlfoStyle == 4)) // the free running Lorenz / Rossler LFO of the imported mode: 0.08 s of head start at the start of the render, no run beyond 0.1875 / 0.582 units before the first note
             rlfo[r].classicClock (freeAttractorHead (rlfoStyle, rate), noteCounter == 0 ? freeAttractorStart (rlfoStyle) : 0.0f);
-        rlfo[r].setSmooth (ri.smooth >= 0 ? 0.01f * base[static_cast<size_t> (ri.smooth)] : 0.0f);
-        rlfoValue[r] = rlfo[r].advance (rlfoStyle, rate * fdt, classicRlfo, &rlfoSh[r]);
-        rlfoValueY[r] = rlfo[r].yOutput();
-        rlfoUnits[r] = rlfo[r].unitsRun();
+        rlfoCycles[r] += static_cast<double> (rate * fdt);
+        readRandomLfo (r, rate * fdt);
     }
     // the macros are destinations too: the modulation of the last period moves their control (an MPE axis that drives a macro wins)
     for (int m = 0; m < kNumMacros; ++m)
@@ -1359,7 +1358,10 @@ void SynthEngine::controlTick() noexcept
     {
         const bool mpe = base[static_cast<size_t> (pi.master.mpeOn)] >= 0.5f;
         for (int c = 0; c < numChannels; ++c)
+        {
             effBend[c] = bendSemis[c] + (mpe && c > 0 ? bendSemis[0] : 0.0f);
+            effWheel[c] = std::clamp (wheelOf (c) + (mpe && c > 0 ? wheelOf (0) : 0.0f), -1.0f, 1.0f);
+        }
     }
     globals.activeVoices = liveActive;
     // the voice the display reads (the newest, as writeReadout and the global modulation find it): the other voices skip what only the display of an unused LFO needs
@@ -1396,33 +1398,26 @@ void SynthEngine::controlTick() noexcept
     float gsrc[kNumSourceIds] = {};
     for (int m = 0; m < kNumMacros; ++m)
         gsrc[srcMacro (m)] = globals.macro[m];
-    for (int l = 0; l < 10; ++l)
-    {
-        if (!matrix.globalSourceMask().test (srcLfo (l))) // only a global slot reads these values
-            continue;
-        const LfoIdx& li = pi.lfo[l];
-        gsrc[srcLfo (l)] = 0.5f + 0.5f * lfoShape (static_cast<int> (base[static_cast<size_t> (li.shape)] + 0.5f), lfoPhase[l], 1u);
-    }
     for (int r = 0; r < 4; ++r)
         gsrc[srcRlfo (r)] = 0.5f + 0.5f * rlfoValue[r];
     for (int r = 0; r < 4; ++r)
         gsrc[srcRlfoY (r)] = 0.5f + 0.5f * rlfoValueY[r];
-    float mw = 0.0f, at = 0.0f, pb = 0.0f;
+    float mw = 0.0f, at = 0.0f;
     for (int c = 0; c < numChannels; ++c)
     {
         mw = std::max (mw, modWheel[c]);
         at = std::max (at, aftertouch[c]);
-        if (std::fabs (bendSemis[c]) > std::fabs (pb))
-            pb = bendSemis[c];
     }
-    const float bendRange = base[static_cast<size_t> (pi.master.bendRange)];
     gsrc[kSrcModWheel] = mw;
     gsrc[kSrcAftertouch] = at;
-    gsrc[kSrcPitchWheel] = 0.5f + 0.5f * (bendRange > 0.0f ? std::clamp (pb / bendRange, -1.0f, 1.0f) : 0.0f);
+    gsrc[kSrcPitchWheel] = wheelSource();
     gsrc[kSrcVelocity] = modVelocity();
     gsrc[kSrcNote] = lastNoteSemis * (1.0f / 127.0f);
     gsrc[kSrcActiveVoices] = static_cast<float> (liveActive) * (1.0f / 32.0f);
     gsrc[kSrcFixed] = 1.0f;
+    for (int l = 0; l < 10; ++l)
+        if (matrix.globalSourceMask().test (srcLfo (l))) // only a global slot reads these values
+            gsrc[srcLfo (l)] = sharedLfoValue (l, gsrc);
     {
         EvalContext ctx;
         // A voice source on a global destination reads the most recently started active voice (a released voice that still sounds counts); with no active voice the voice
@@ -1462,11 +1457,15 @@ void SynthEngine::controlTick() noexcept
         ctx.touched = gtouched.data();
         ctx.numTouched = &gnumTouched;
         ctx.maxTouched = kNumModSlots;
+        ctx.state = globalSlotState;
+        ctx.voiceAge = globalModAge;
         ctx.dt = fdt;
         ctx.bpm = globals.bpm;
         ctx.reference = globals.referenceControl;
         matrix.evaluate (ctx);
+        globalModAge += fdt;
     }
+    arpModulate();
     // The readout without a sounding voice: the voice parameters (filter, oscillators ...) that the sources an idle engine has (macros, mod wheel, aftertouch, pitch
     // wheel, the last velocity / note, fixed) modulate, evaluated once per block like a voice would (audio output unchanged: only writeReadout reads pdelta).
     for (int i = 0; i < pnumTouched; ++i)
@@ -1730,6 +1729,7 @@ SynthEngine::BlockSnapshot SynthEngine::snapshotBlock (EventCursor& input, int n
     else
         globals.playing = false;
     globals.songSeconds = globals.songBeats * 60.0 / std::max (globals.bpm, 1.0);
+    updateArp (blockDirty);
     {
         const bool mpe = base[static_cast<size_t> (pi.master.mpeOn)] >= 0.5f;
         const int xyz = mpe ? static_cast<int> (base[static_cast<size_t> (pi.master.mpeXyz)] + 0.5f) : 0;
@@ -1744,49 +1744,23 @@ SynthEngine::BlockSnapshot SynthEngine::snapshotBlock (EventCursor& input, int n
     }
     for (int m = 0; m < kNumMacros; ++m)
         globals.macro[m] = macroOverridden[m] ? macroOverride[m] : (pi.macro[m] >= 0 ? clamp01 (base[static_cast<size_t> (pi.macro[m])] * 0.01f) : 0.0f);
-    const bool useMts = base[static_cast<size_t> (pi.master.tuningMts)] >= 0.5f;
-    if ((blockDirty && tuningDirty) || (useMts && noteTuning.needsMtsRefresh()))
+    if (blockDirty && tuningDirty)
     {
         statTuningComputes.fetch_add (1u, std::memory_order_relaxed);
-        noteTuning.compute (tunedNotes, static_cast<int> (base[static_cast<size_t> (pi.master.tuningScale)] + 0.5f), base[static_cast<size_t> (pi.master.tuningA4)],
-                            useMts);
+        noteTuning.compute (tunedNotes, static_cast<int> (base[static_cast<size_t> (pi.master.tuningScale)] + 0.5f), base[static_cast<size_t> (pi.master.tuningA4)]);
     }
     globals.noSmoothing = noSmoothingIndex >= 0 && base[static_cast<size_t> (noSmoothingIndex)] >= 0.5f;
     globals.tunedNotes = tunedNotes;
-    globals.tuningNoteOnOnly = useMts && pi.master.tuningMtsNoteOnOnly >= 0 && base[static_cast<size_t> (pi.master.tuningMtsNoteOnOnly)] >= 0.5f
-                               && noteTuning.mtsConnected();
-    if (blockDirty)
-    {
-        // Only FXHyperD (among all FX unit types, regardless of enable state or voice count) advances the shared oscillator-start PRNG cursor;
-        // Chorus, Delay, Conv, Reverb, EQ, Filter, Comp, Dist, Flanger, Bode, and Utils advance by 0.
-        bool hasHyper = false;
-        if (base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f)
-            for (int slot = 0; slot < kNumFxInstances; ++slot)
-                if (fxItemType (base.data(), FxRackItem{ true, slot }) == kFxTypeHyperDimension)
-                {
-                    hasHyper = true;
-                    break;
-                }
-        classicNoiseGenContext = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f && pi.noise.classicPlayback >= 0 && pi.noise.type >= 0
-                                 && base[static_cast<size_t> (pi.noise.classicPlayback)] >= 0.5f && base[static_cast<size_t> (pi.noise.type)] < 0.5f;
-        if (!hasHyper)
-            classicPrngProfile = 0;
-        else
-        {
-            bool hasRandomSh = false;
-            for (int r = 0; r < 4; ++r)
-                if (pi.rlfo[r].style >= 0 && static_cast<int> (base[static_cast<size_t> (pi.rlfo[r].style)] + 0.5f) == 1)
-                    hasRandomSh = true;
-            classicPrngProfile = hasRandomSh ? 2 : 1;
-        }
-    }
+
     globals.channelBendSemis = effBend;
+    globals.channelWheel = effWheel;
     globals.channelModWheel = modWheel;
     globals.channelAftertouch = aftertouch;
     globals.lfoPhase = lfoPhase;
     globals.rlfoValue = rlfoValue;
     globals.rlfoValueY = rlfoValueY;
     globals.rlfoUnits = rlfoUnits;
+    globals.rlfoCycles = rlfoCycles;
     {
         int mu = unisonCap.load (std::memory_order_relaxed);
         const int lowCap = lowUnisonCap.load (std::memory_order_relaxed);
@@ -1825,7 +1799,11 @@ SynthEngine::BlockSnapshot SynthEngine::snapshotBlock (EventCursor& input, int n
                 w = built;
             else if (previous != contentHeld && previous && w && previous->userTable[o].get() == w)
                 fallbackTable[o].store (w);   // hand off from the still-pinned old set before its slot can be reused
-            tablesMoved = tablesMoved || w != wtHeld[o];
+            if (w != wtHeld[o])
+            {
+                tablesMoved = true;
+                requestSpectrumOf (o, choice, w);
+            }
             wtHeld[o] = w;
         }
     if (tablesMoved && activeMask != 0)   // (no voice: nothing crossfades, a note that starts now starts on the new table)
@@ -1855,6 +1833,23 @@ SynthEngine::BlockSnapshot SynthEngine::snapshotBlock (EventCursor& input, int n
     return { pi, holdState, snapMasterMute, (globals.economy & kEconomyControl) != 0 };
 }
 
+void SynthEngine::shareGrains() noexcept
+{
+    globals.grainsPerCloud = granular::kMaxGrains;
+    const int limit = maxGrains.load (std::memory_order_relaxed);
+    if (limit <= 0)
+        return;
+    int perVoice = 0;   // the clouds of one note: one per unison voice of every Granular oscillator that is on
+    for (const auto& oi : paramIndex().osc)
+        if (base[static_cast<size_t> (oi.on)] >= 0.5f && static_cast<int> (base[static_cast<size_t> (oi.type)] + 0.5f) == kOscTypeGranular)
+            perVoice += std::clamp (static_cast<int> (base[static_cast<size_t> (oi.uniVoices)] + 0.5f), 1, globals.maxUnison);
+    if (perVoice == 0)
+        return;
+    int notes = 0;
+    forEachActive ([&] (int) { ++notes; });
+    globals.grainsPerCloud = std::clamp (limit / (perVoice * std::max (1, notes)), 1, granular::kMaxGrains);
+}
+
 int SynthEngine::countSounding() noexcept
 {
     int cnt = 0;
@@ -1871,13 +1866,8 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
 {
     const MasterIdx& mi = pi.master;
     soundingAtPeriodStart = countSounding();
-    // Tick the spectral start ledger before the voices at each control boundary.
-    {
-        const int budget = spectralStartBudget.load (std::memory_order_relaxed);
-        spectralScratch->start.configure (spectralStartOn.load (std::memory_order_relaxed), budget > 0 ? budget : spectral::kStartBudgetUs);
-    }
-    spectralScratch->startCache = spectralStartCacheOn.load (std::memory_order_relaxed);
-    spectralScratch->start.beginTick();
+    shareGrains();
+    spectralScratch->late = spectralStartOn.load (std::memory_order_relaxed);
     controlTick();
     // contentHold[contentHeldSlot ^ 1] remains pinned across the voices' render of this control period so any table-switch crossfade
     // reading the prior ContentSet's userTable stays valid until controlPos wraps to 0.
@@ -1898,10 +1888,9 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
         {
             budgetStatus[0].store (now.admittedCenti, std::memory_order_relaxed);
             budgetStatus[1].store (now.requestedCenti, std::memory_order_relaxed);
-            budgetStatus[2].store (static_cast<int> (now.overModules), std::memory_order_relaxed);
-            budgetStatus[3].store (static_cast<int> (now.overSlots), std::memory_order_relaxed);
+            budgetStatus[2].store (static_cast<int> (now.overSlots), std::memory_order_relaxed);
             for (auto& f : fx)
-                f.setOverBudget (now.overModules, now.overSlots);
+                f.setOverBudget (now.overSlots);
         }
     }
     const bool snapChangedHere = (snapEpoch != lastControlSnapEpoch);
@@ -1919,13 +1908,10 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
         if (gdelta[vi] != 0.0f)
             db = modulatedValue (paramTable()[vi], destLawOf (vi), db, gdelta[vi]);
         const float gain = db > -60.0f ? dbToGain (db) : 0.0f;
-        useClassicMasterGain = base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
-        if (useClassicMasterGain)
-            classicMasterGain.setTarget (gain);
-        else if (globals.noSmoothing || snapMasterGain)
-            smoothedGain.setCurrentAndTarget (gain);
+        if (globals.noSmoothing || snapMasterGain)
+            classicMasterGain.snapTo (gain);
         else
-            smoothedGain.setTarget (gain);
+            classicMasterGain.setTarget (gain);
         snapMasterGain = false;
         {
             // master.stereo_routing: 100 % leaves the channels alone, 0 % sums them to mono at -3 dB
@@ -1949,7 +1935,6 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
     frame.realtime = realtimeFlag;
     frame.makeup = fxMakeup.load (std::memory_order_relaxed);
     frame.lowCost = (globals.economy & kEconomyMath) != 0;
-    frame.distOs2 = (globals.economy & kEconomyWarp) == 0;
     frame.scalarLoops = (savingsOff.load (std::memory_order_relaxed) & kSavingVectorFilters) != 0;
     frame.muteSkip = (globals.economy & kEconomyControl) != 0 && (savingsOff.load (std::memory_order_relaxed) & kSavingFxMute) == 0;
     const bool latencyKey = (savingsOff.load (std::memory_order_relaxed) & kSavingLatencyKey) == 0;
@@ -1967,7 +1952,7 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
         float db = base[static_cast<size_t> (idx)];
         if (gdelta[static_cast<size_t> (idx)] != 0.0f)
             db += gdelta[static_cast<size_t> (idx)];
-        return db > -59.99f ? dbToGain (std::min (db, 6.0f)) : 0.0f;
+        return db > -59.99f ? dbToGain (std::min (db, 12.05f)) : 0.0f;
     };
     busGainPrev[1] = busGain[1];
     busGainPrev[2] = busGain[2];
@@ -1979,8 +1964,7 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
         directGain = levelOf (pi.directLevel);
         busDest[0] = pi.bus1Dest >= 0 ? static_cast<int> (base[static_cast<size_t> (pi.bus1Dest)] + 0.5f) : 0;
         busDest[1] = pi.bus2Dest >= 0 ? static_cast<int> (base[static_cast<size_t> (pi.bus2Dest)] + 0.5f) : 0;
-        busBypass[0] = pi.bus1Bypass >= 0 && base[static_cast<size_t> (pi.bus1Bypass)] >= 0.5f;
-        busBypass[1] = pi.bus2Bypass >= 0 && base[static_cast<size_t> (pi.bus2Bypass)] >= 0.5f;
+
         mainBypass = pi.mainBypass >= 0 && base[static_cast<size_t> (pi.mainBypass)] >= 0.5f;
         if (globals.noSmoothing)
         {
@@ -1996,8 +1980,8 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
     {
         statLatencyPlans.store (statLatencyPlans.load (std::memory_order_relaxed) + 1u, std::memory_order_relaxed);
         const int dest[2] = { busDest[0], busDest[0] == 2 && busDest[1] == 2 ? 0 : busDest[1] };
-        const int lat[2] = { busBypass[0] ? 0 : fx[1].rackLatency (1, false), busBypass[1] ? 0 : fx[2].rackLatency (2, false) };
-        const int lat0 = mainBypass ? 0 : fx[0].rackLatency (0, false);
+        const int lat[2] = { fx[1].rackLatency (1), fx[2].rackLatency (2) };
+        const int lat0 = mainBypass ? 0 : fx[0].rackLatency (0);
         const LatencyPlan plan = LatencyPlan::compute (lat0, lat, dest);
         dlVoices.set (plan.voicesToMain);
         for (int b = 0; b < 2; ++b)
@@ -2007,9 +1991,7 @@ void SynthEngine::beginControlPeriod (const ParamIndex& pi) noexcept
         }
         dlMainOut.set (plan.mainOut);
         dlDirect.set (plan.direct);
-        const int latR[2] = { busBypass[0] ? 0 : fx[1].rackLatency (1, true), busBypass[1] ? 0 : fx[2].rackLatency (2, true) };
-        const LatencyPlan rep = LatencyPlan::compute (mainBypass ? 0 : fx[0].rackLatency (0, true), latR, dest);
-        reportedLatency.store (rep.total, std::memory_order_relaxed);
+        reportedLatency.store (plan.total, std::memory_order_relaxed);
         latCached = true;
     }
 }
@@ -2029,6 +2011,17 @@ int SynthEngine::dispatchEvents (const BlockSnapshot& block, EventCursor& input,
             handleEvent (presetDeferred[k]);
         presetDeferredCount = 0;
     }
+    // The due notes of the sequencers start here, after the control tick and like the events of the host: a note started at the end of the last chunk would run one tick ahead of its sound.
+    if (controlPos != 0)
+        soundingBeforeMid = countSounding();
+    const int32_t startedBefore = extNextNoteId;
+    // A key that goes down exactly on a step belongs to that step: a chord kept by Hold is replaced first, and only the new one plays (m-1279).
+    bool keyNow = false;
+    for (int k = ei; k < numEvents && events[k].frame <= pos && ! keyNow; ++k)
+        keyNow = events[k].type == Event::NoteOn;
+    if (! keyNow)
+        playSequencers();
+    midNoteOn = controlPos != 0 && extNextNoteId != startedBefore;
     if (block.eventGrid)
     {
         // Tier low groups events on the control grid. Imported note gates
@@ -2040,30 +2033,32 @@ int SynthEngine::dispatchEvents (const BlockSnapshot& block, EventCursor& input,
             const bool timedGate = event.type == Event::NoteOn || event.type == Event::NoteOff
                 || event.type == Event::SustainPedal
                 || (event.type == Event::AllNotesOff && event.value < 0.5f);
-            if (timedGate && event.frame > pos && base[static_cast<size_t> (block.pi.classicMatrixTransfer)] >= 0.5f)
+            if (timedGate && event.frame > pos)
             {
                 end = event.frame;
                 break;
             }
             handleEvent (events[ei++]);
         }
+        if (keyNow)
+            playSequencers();
     }
     else
     {
-        if (controlPos != 0 && ei < numEvents && events[ei].frame <= pos)
-            soundingBeforeMid = countSounding();
         while (ei < numEvents && events[ei].frame <= pos)
         {
             if (controlPos != 0 && events[ei].type == Event::NoteOn)
                 midNoteOn = true;
             handleEvent (events[ei++]);
         }
+        if (keyNow)
+            playSequencers();
         if (ei < numEvents)
             end = std::min (end, std::max (events[ei].frame, pos + 1));
         end = nextSequencerFrames (pos, end);
     }
-    if (arpRunning && numArpHeld > 0 && arpNextStepSample <= seqSampleClock + 1e-6)
-        advanceSequencers (0);
+    if (arpRunning && numArpHeld > 0)
+        playSequencers();   // the first step of a key that came just now
     if (controlPos == 0)
     {
         updateVoiceCountGain (block.pi, soundingAtPeriodStart, kControlPeriod);
@@ -2089,9 +2084,7 @@ int SynthEngine::dispatchEvents (const BlockSnapshot& block, EventCursor& input,
 void SynthEngine::updateVoiceCountGain (const ParamIndex& pi, int soundingBefore, int stepSamples) noexcept
 {
     voiceCountGainPrev = voiceCountGainCur;
-    const bool importedNoVcg = !voiceCountAlphaExplicit.load (std::memory_order_relaxed)
-        && base[static_cast<size_t> (pi.classicMatrixTransfer)] >= 0.5f;
-    const float alpha = importedNoVcg ? 0.0f : voiceCountAlpha.load (std::memory_order_relaxed);
+    const float alpha = voiceCountAlpha.load (std::memory_order_relaxed);
     if (alpha <= 0.0f)
     {
         voiceCountGainCur = 1.0f;
@@ -2100,7 +2093,7 @@ void SynthEngine::updateVoiceCountGain (const ParamIndex& pi, int soundingBefore
     else
     {
         const MasterIdx& mIdx = pi.master;
-        const bool monoOrLegato = (base[static_cast<size_t> (mIdx.polyphony)] <= 1.0f) || (base[static_cast<size_t> (mIdx.legato)] >= 0.5f);
+        const bool mono = base[static_cast<size_t> (mIdx.polyphony)] <= 1.0f;
         float s1 = 0.0f, s2 = 0.0f;
         int counted = 0;
         forEachActive ([&] (int i)
@@ -2117,7 +2110,7 @@ void SynthEngine::updateVoiceCountGain (const ParamIndex& pi, int soundingBefore
             }
         });
         float n_eff = 1.0f;
-        if (!monoOrLegato && counted > 1 && s2 >= 1e-12f)
+        if (!mono && counted > 1 && s2 >= 1e-12f)
         {
             n_eff = (s1 * s1) / s2;
             if (n_eff < 1.0f)
@@ -2301,11 +2294,8 @@ void SynthEngine::renderChunk (const BlockSnapshot& block, int pos, int end, flo
         // the makeup of the bypassed effects of this bus (Quality::fxMakeup): the gain that makes what the bus adds to Main as loud as the active effects would have, given how much
         // of the bus input is a copy of what Main carries (a send of a source that also plays in Main): see makeupOfBus
         float mkGain = 1.0f, mkPrev = 1.0f;
-        if (!busBypass[b - 1])
-        {
-            makeupOfBus (b, n, mkPrev, mkGain);
-            fx[b].process (mixL[b], mixR[b], n, controlPos);
-        }
+        makeupOfBus (b, n, mkPrev, mkGain);
+        fx[b].process (mixL[b], mixR[b], n, controlPos);
         float outL[kControlPeriod], outR[kControlPeriod];
         if (busGainPrev[b] == busGain[b] && mkGain == 1.0f && mkPrev == 1.0f)
         {
@@ -2353,7 +2343,7 @@ void SynthEngine::renderChunk (const BlockSnapshot& block, int pos, int end, flo
     {
         // the display's "rack asleep" bits (LiveValues::fxAsleep): a rack that was called and did not run (the silent rack rule); a bypassed rack is not called and
         // reports 0. Written only when a bit changes.
-        const uint32_t asleep = (!mainBypass && fx[0].asleep() ? 1u : 0u) | (!busBypass[0] && fx[1].asleep() ? 2u : 0u) | (!busBypass[1] && fx[2].asleep() ? 4u : 0u);
+        const uint32_t asleep = (!mainBypass && fx[0].asleep() ? 1u : 0u) | (fx[1].asleep() ? 2u : 0u) | (fx[2].asleep() ? 4u : 0u);
         if (asleep != fxAsleepShown)
         {
             fxAsleepShown = asleep;
@@ -2375,10 +2365,7 @@ void SynthEngine::renderChunk (const BlockSnapshot& block, int pos, int end, flo
         mp.directNow = directGain;
         mp.controlPos = controlPos;
         mp.clipped = &blockClipped;
-        if (useClassicMasterGain)
-            master::stage (left + pos, chunkRight, mixL[3], mixR[3], n, mp, classicMasterGain);
-        else
-            master::stage (left + pos, chunkRight, mixL[3], mixR[3], n, mp, smoothedGain);
+        master::stage (left + pos, chunkRight, mixL[3], mixR[3], n, mp, classicMasterGain);
     }
     const bool masterMuted = (globals.mixerMuteMask & (1u << 9)) != 0;
     {
@@ -2429,7 +2416,7 @@ void SynthEngine::renderChunk (const BlockSnapshot& block, int pos, int end, flo
             left[pos + i] = 0.5f * (left[pos + i] + monoRight[i]);
     controlPos = (controlPos + n) % kControlPeriod;
     tableSwitchHold = std::max (0, tableSwitchHold - n);
-    advanceSequencers (n);
+    seqSampleClock += static_cast<double> (n);
     if (controlPos == 0 && tableSwitchHold == 0)
         contentHold[contentHeldSlot ^ 1].store (nullptr, std::memory_order_release);   // no crossfade reads the set of before any more
 }
@@ -2441,8 +2428,6 @@ void SynthEngine::finishBlock (EventCursor input, bool blockClipped) noexcept
     lastOutputPeak = std::max (masterBlockPeakL, masterBlockPeakR);
     while (input.next < input.numEvents)
         handleEvent (input.events[input.next++]);
-    if (arpRunning && numArpHeld > 0 && arpNextStepSample <= seqSampleClock + 1e-6)
-        advanceSequencers (0);
 
     // Each overflow victim either stops or enters a kill fade. Both leave the reported count.
     const int count = killExcess();

@@ -219,7 +219,7 @@ TEST (filter_response_every_model_at_96000_is_finite_and_fast)
 {
     FilterResponse fr (kSr96);
     const int models = static_cast<int> (findParamByKey ("filter1.model")->max) + 1;
-    CHECK (models == 27);
+    CHECK (models == 29);
 #ifdef NDEBUG
     const bool measureSpeed = !sbtest::instrumented();
 #else

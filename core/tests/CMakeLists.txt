@@ -49,7 +49,9 @@ synthyboy_add_test(synthyboy_test_state_v4   test_state_v4.cpp)
 synthyboy_add_test(synthyboy_test_macro_names test_macro_names.cpp)
 target_compile_definitions(synthyboy_test_macro_names PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 synthyboy_add_test(synthyboy_test_lfo_grid   test_lfo_grid.cpp)
-synthyboy_add_test(synthyboy_test_fxextra_keys test_fxextra_keys.cpp)
+synthyboy_add_test(synthyboy_test_single_carrier test_single_carrier.cpp)
+target_include_directories(synthyboy_test_single_carrier PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
+target_compile_definitions(synthyboy_test_single_carrier PRIVATE SB_TEST_NEON=1)
 synthyboy_add_test(synthyboy_test_fxinstance_keys test_fxinstance_keys.cpp)
 synthyboy_add_test(synthyboy_test_fxrack test_fxrack.cpp)
 synthyboy_add_test(synthyboy_test_events     test_events.cpp)
@@ -78,7 +80,7 @@ target_compile_options(synthyboy_test_fx PRIVATE -Wno-unused-function)   # test_
 synthyboy_add_test(synthyboy_test_osc_options test_osc_options.cpp)
 synthyboy_add_test(synthyboy_test_content_prepare test_content_prepare.cpp)   # content prepared off thread (prepareStateContent) sounds bit-identical to the usual load; contentReadyFor
 target_include_directories(synthyboy_test_content_prepare PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
-synthyboy_add_test(synthyboy_test_compressor_opt test_compressor_opt.cpp)   # the CPU optimisation of the Compressor limiter changes no output sample
+synthyboy_add_test(synthyboy_test_compressor_opt test_compressor_opt.cpp)
 target_include_directories(synthyboy_test_compressor_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 target_compile_options(synthyboy_test_compressor_opt PRIVATE -ffp-contract=off)
 synthyboy_add_test(synthyboy_test_fastmath_edges test_fastmath_edges.cpp)   # edge inputs and accuracy of fastmath log2 / exp2 / pow / exp / pow10 against libm in double
@@ -103,7 +105,7 @@ target_include_directories(synthyboy_test_osc_types PRIVATE "${PROJECT_SOURCE_DI
 synthyboy_add_test(synthyboy_test_memory test_memory_footprint.cpp)   # the heap bytes, allocation count and prepare time of SynthEngine::prepare (replaces global operator new/delete)
 target_include_directories(synthyboy_test_memory PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_unison_cap test_unison_cap.cpp)
-target_include_directories(synthyboy_test_unison_cap PRIVATE "${PROJECT_SOURCE_DIR}/bench")
+target_include_directories(synthyboy_test_unison_cap PRIVATE "${PROJECT_SOURCE_DIR}/bench" "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_sub_table test_sub_table.cpp)
 target_include_directories(synthyboy_test_sub_table PRIVATE "${PROJECT_SOURCE_DIR}/bench")
 synthyboy_add_test(synthyboy_test_filter_response test_filter_response.cpp)
@@ -155,8 +157,9 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$")
     add_test(NAME synthyboy_test_master_stage COMMAND synthyboy_test_master_stage)
     # The voice filter (FilterUnit) and the chorus with their vector forms against their scalar loops (the --scalar-filters switch): the filters-extra sources compiled
     # into the test with the pair kernels and the NEON loops on, without fused multiply-add.
-    add_executable(synthyboy_test_filter_unit_lanes test_filter_unit_lanes.cpp test_chorus_lanes.cpp "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter.cpp"
-        "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter_types.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
+    add_executable(synthyboy_test_filter_unit_lanes test_filter_unit_lanes.cpp
+        "${PROJECT_SOURCE_DIR}/core/filters-extra/src/filter_types.cpp" "${PROJECT_SOURCE_DIR}/core/filters-extra/src/loop_filter.cpp"
+        "${PROJECT_SOURCE_DIR}/core/filters-extra/src/pole_zero.cpp" "${PROJECT_SOURCE_DIR}/core/filters-extra/src/space_filter.cpp" "${PROJECT_SOURCE_DIR}/core/filters-extra/src/stage_filter.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
     target_include_directories(synthyboy_test_filter_unit_lanes PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine"
         "${PROJECT_SOURCE_DIR}/core/filters-extra/include" "${PROJECT_SOURCE_DIR}/core/filters-extra/src")
     target_compile_features(synthyboy_test_filter_unit_lanes PRIVATE cxx_std_17)
@@ -227,7 +230,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$")
     target_link_libraries(synthyboy_test_morph_transform PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_morph_transform COMMAND synthyboy_test_morph_transform)
 endif()
-# The optimised wavetable oscillator against the code it replaced (WtOsc::setReference), bit for bit on random patches; the NEON forms on, no fused multiply-add.
+# The wavetable oscillator, noise colours and Pulse; the NEON forms on, no fused multiply-add.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$")
     add_executable(synthyboy_test_wt_osc_opt test_wt_osc_opt.cpp "${PROJECT_SOURCE_DIR}/core/engine/osc/morph.cpp"
         "${PROJECT_SOURCE_DIR}/core/engine/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
@@ -239,19 +242,6 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$")
     target_link_libraries(synthyboy_test_wt_osc_opt PRIVATE Threads::Threads)
     add_test(NAME synthyboy_test_wt_osc_opt COMMAND synthyboy_test_wt_osc_opt)
 endif()
-# The second round of oscillator savings against the code paths they replaced: bit for bit where the saving is bit identical, within a stated bound
-# where it is not; the NEON forms on (also on Apple's arm64) and no fused multiply-add; the morph and wavetable sources only.
-add_executable(synthyboy_test_wt_osc_savings test_wt_osc_savings.cpp "${PROJECT_SOURCE_DIR}/core/engine/osc/morph.cpp"
-    "${PROJECT_SOURCE_DIR}/core/engine/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
-target_include_directories(synthyboy_test_wt_osc_savings PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine"
-    "${PROJECT_SOURCE_DIR}/core/src")
-target_compile_features(synthyboy_test_wt_osc_savings PRIVATE cxx_std_17)
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$")
-    target_compile_definitions(synthyboy_test_wt_osc_savings PRIVATE SB_TEST_NEON=1)
-endif()
-target_compile_options(synthyboy_test_wt_osc_savings PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
-target_link_libraries(synthyboy_test_wt_osc_savings PRIVATE Threads::Threads)
-add_test(NAME synthyboy_test_wt_osc_savings COMMAND synthyboy_test_wt_osc_savings)
 # Adaptive keyframes, int16 mip storage, O(1) locate, multi-segment step crossfade and on-demand spectrum tests; portable, links morph and wavetable sources.
 add_executable(synthyboy_test_wavetable_storage test_wavetable_storage.cpp "${PROJECT_SOURCE_DIR}/core/engine/osc/morph.cpp"
     "${PROJECT_SOURCE_DIR}/core/engine/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
@@ -264,6 +254,18 @@ endif()
 target_compile_options(synthyboy_test_wavetable_storage PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
 target_link_libraries(synthyboy_test_wavetable_storage PRIVATE Threads::Threads)
 add_test(NAME synthyboy_test_wavetable_storage COMMAND synthyboy_test_wavetable_storage)
+# The ramps of the warp amount and of the low tier morph; NEON forms on.
+add_executable(synthyboy_test_wavetable_ramps test_wavetable_ramps.cpp "${PROJECT_SOURCE_DIR}/core/engine/osc/morph.cpp"
+    "${PROJECT_SOURCE_DIR}/core/engine/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
+target_include_directories(synthyboy_test_wavetable_ramps PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine"
+    "${PROJECT_SOURCE_DIR}/core/src")
+target_compile_features(synthyboy_test_wavetable_ramps PRIVATE cxx_std_17)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64|arm|armv7.*)$")
+    target_compile_definitions(synthyboy_test_wavetable_ramps PRIVATE SB_TEST_NEON=1)
+endif()
+target_compile_options(synthyboy_test_wavetable_ramps PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
+target_link_libraries(synthyboy_test_wavetable_ramps PRIVATE Threads::Threads)
+add_test(NAME synthyboy_test_wavetable_ramps COMMAND synthyboy_test_wavetable_ramps)
 synthyboy_add_test(synthyboy_test_wavetable_registry test_wavetable_registry.cpp)
 target_include_directories(synthyboy_test_wavetable_registry PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_wavetable_switch_fade test_wavetable_switch_fade.cpp)
@@ -271,20 +273,10 @@ target_include_directories(synthyboy_test_wavetable_switch_fade PRIVATE "${PROJE
 # The Add Harmonics warp of the spectral oscillator with multiplications for the second and fourth harmonic against the loop with divisions (bit identical; the old loop is a test hook of spectral.cpp).
 synthyboy_add_test(synthyboy_test_spectral_add_harmonics test_spectral_add_harmonics.cpp LINK synthyboy_spectral)
 target_compile_options(synthyboy_test_spectral_add_harmonics PRIVATE -ffp-contract=off)
-# The shared decimation of the oversampled oscillator path against the decimator per unison voice (bounded float difference); portable, links only the morph and wavetable sources.
-add_executable(synthyboy_test_wt_osc_shared_decim test_wt_osc_shared_decim.cpp "${PROJECT_SOURCE_DIR}/core/engine/osc/morph.cpp"
-    "${PROJECT_SOURCE_DIR}/core/engine/osc/wavetable_bank.cpp" $<TARGET_OBJECTS:synthyboy_test_main>)
-target_include_directories(synthyboy_test_wt_osc_shared_decim PRIVATE "${PROJECT_SOURCE_DIR}/core/tests" "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/core/engine"
-    "${PROJECT_SOURCE_DIR}/core/src")
-target_compile_features(synthyboy_test_wt_osc_shared_decim PRIVATE cxx_std_17)
-target_compile_options(synthyboy_test_wt_osc_shared_decim PRIVATE -Wall -Wextra -Wpedantic -ffp-contract=off)
-target_link_libraries(synthyboy_test_wt_osc_shared_decim PRIVATE Threads::Threads)
-add_test(NAME synthyboy_test_wt_osc_shared_decim COMMAND synthyboy_test_wt_osc_shared_decim)
 # A legato note takes the envelope scaling of its voice control step also while nothing of the voice is modulated.
 synthyboy_add_test(synthyboy_test_voice_legato_env test_voice_legato_env.cpp)
 target_include_directories(synthyboy_test_voice_legato_env PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
-synthyboy_add_test(synthyboy_test_voice_opt test_voice_opt.cpp)   # the CPU optimisations of the voice control and the matrix change no sample and no display value
-synthyboy_add_full_run(synthyboy_test_voice_opt)
+synthyboy_add_test(synthyboy_test_voice_opt test_voice_opt.cpp)
 target_include_directories(synthyboy_test_voice_opt PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 target_compile_definitions(synthyboy_test_voice_opt PRIVATE SYNTHYBOY_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 synthyboy_add_test(synthyboy_test_fx_mute test_fx_mute.cpp)   # an effect whose mix is exactly 0 is not processed (economy group Control)
@@ -361,6 +353,7 @@ target_include_directories(synthyboy_test_filter_savings PRIVATE "${PROJECT_SOUR
 target_compile_options(synthyboy_test_filter_savings PRIVATE -ffp-contract=off)
 synthyboy_add_test(synthyboy_test_keys_claimed test_keys_claimed.cpp)
 synthyboy_add_test(synthyboy_test_note_storm test_note_storm.cpp)
+synthyboy_add_test(synthyboy_test_same_note test_same_note.cpp)
 synthyboy_add_test(synthyboy_test_content_policy test_content_policy.cpp)
 # The aliasing tests every core/tests/test_alias_<name>.cpp is registered as synthyboy_test_alias_<name> (a new task adds no line here).
 file(GLOB SYNTHYBOY_ALIAS_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_alias_*.cpp")
@@ -370,9 +363,8 @@ foreach(alias_src ${SYNTHYBOY_ALIAS_TEST_SOURCES})
     synthyboy_add_test(synthyboy_test_alias_${alias_short} "${alias_src}")
     target_include_directories(synthyboy_test_alias_${alias_short} PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 endforeach()
-# These tests instantiate WtOsc directly. Match the engine's FP contraction setting for bit-identical block splits.
-target_compile_options(synthyboy_test_alias_warp_blamp PRIVATE -ffp-contract=off)
-target_compile_options(synthyboy_test_alias_warp_blep PRIVATE -ffp-contract=off)
+# This test instantiates WtOsc directly. Match the engine's FP contraction setting for bit-identical block splits.
+target_compile_options(synthyboy_test_alias_warp_laws PRIVATE -ffp-contract=off)
 
 # tests of the measurement helpers (bench/perf/*.h): every core/tests/perf/test_perf_*.cpp is one test executable named synthyboy_<file name>
 file(GLOB SYNTHYBOY_PERF_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/perf/test_perf_*.cpp")

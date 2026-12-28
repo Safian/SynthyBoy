@@ -22,7 +22,7 @@ Overlay detachment and display completion share one shutdown deadline. If a call
 
 ## Mod Matrix content edits
 
-The [matrix](../../shell-mpc/overlay/mod_ui.h) routes mouse wheel events over the list and its native cells to row scrolling. A drag, a held native value, a modal editor, a source board or a detail view prevents scrolling. Check both MPCs with the pointer over a gap, AMOUNT, SOURCE and DESTINATION. Compare the first visible slot, the original parameter value and the wheel event and taken counters. A notch should move the window without changing the route.
+The [matrix](../../shell-mpc/overlay/mod_ui.h) routes mouse wheel events over the list and its native cells to row scrolling. A drag, a held native value, a modal editor, a source board or a detail view prevents scrolling.
 
 Explicit route reset disarms the scalar source and posts a generation-bound content edit. The display thread removes the slot's external target and imported source/AUX curve together (external slots are zero-based, curve content slots are one-based); only a changed curve requires an engine content update. The allocator skips slots with pending resets and schedules cleanup of an incomplete imported slot that still owns a curve before permitting reuse. The pending edit is visible to the matrix and chunk capture until the committed snapshot is published. Edits coalesce by slot and generation; later target selection retains an earlier curve reset and completion of an older revision cannot consume a newer edit. Preset changes discard obsolete generations. External transport evaluates committed targets, excludes slots with pending edits and ignores cancelled worker results; the overlay live indicator reads atomic accepted-contribution tokens rather than the display thread's mutable route records. An RPC already dispatched to the host cannot be recalled. Source: `shell-mpc/mod_slot_edits.h`, `shell-mpc/external_matrix.h`, `shell-mpc/synthyboy_mpc_*.inc`; regression tests: `shell-mpc/overlay/tests/views_host.cpp`.
 
@@ -39,7 +39,7 @@ The CPU and GPU apply source-atop after drawing the graph. The cursor contribute
 
 A plane has one presenter. For scanout capture, resolve FB_ID to its current buffer for each sample or verify its backing identity. DRM can reuse an FB_ID after a prior import is freed. On the observed rotated 800 × 1280 panels, UI coordinates map to `(799 - y, x)` on XL and `(y, 1279 - x)` on Key 61.
 
-A development-only XL commit shim can withdraw the plugin plane in a host frame commit on a marker mismatch. The helper honors the guard and awaits fresh page confirmation before resuming the plane. The shim uses a fixed-size framebuffer mapping cache and evicts mappings when the host removes the framebuffer. Normal packages use the plugin's detector and helper independently of this tool. [The XL trace](../measurements/README.md#m-687) records the guard settings and idle wakes. The stop timeout was not measured separately.
+A development-only XL commit shim can withdraw the plugin plane in a host frame commit on a marker mismatch. The helper honors the guard and awaits fresh page confirmation before resuming the plane. The shim uses a fixed-size framebuffer mapping cache and evicts mappings when the host removes the framebuffer. Normal packages use the plugin's detector and helper independently of this tool. [The XL trace](../measurements/README.md#m-687) records the guard settings and idle wakes.
 
 ## Page detection, handoff and standby
 
@@ -47,7 +47,10 @@ When the host preset picker hides Macros, the controller remembers the page, slo
 
 The public [MPC SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk/tree/main/docs) documents `tabName`, `TabLimited` and `Local` as skin fields, not as plugin tab-change events. [Overlay layout](../../shell-mpc/overlay/overlay_layout.json) defines the page marks, instance marks, origin and drawing regions; the detector reads page identity and background sentinels in the same primary scanout frame.
 
-On an eligible Play/Macros touch on XL, `Controller::nativeTabTouch` can withdraw the foreground plane before the MPC swaps the native tab. Release outside, ignored switches and lost-release recovery return to a confirmed source. Other navigation uses the normal detector. `page_view_host` covers both directions, cancellation and an unknown host screen.
+On an eligible Play/Macros touch on XL, `Controller::nativeTabTouch` can withdraw the foreground plane before the MPC swaps the native tab. Release outside, ignored switches and lost-release recovery return to a confirmed source. `page_view_host` covers both directions, cancellation and an unknown host screen.
+
+The host switches the tab some time after the press, and the plane keeps the old curve until the detector sees the new page. A press or release on the function key bar (`Controller::watchFooter`) therefore runs the detector at the touch poll rate, before the next scene, until the new page is found or the [slowest measured switch](../measurements/README.md#m-164) has passed. The plane stays on during the wait, because a press on a pager or on the current tab brings no new page.
+The host paints the new page into a framebuffer that is not on screen and shows that one afterwards. Every step of a page reads the page markers in the mapped host buffers (`Controller::lookAtBuffers`), without a call to the display. A buffer that changes to another page takes the plane off before the host's flip and starts the same fast detection, also for a hardware button or a switch slower than the wait. A buffer that still held the new page from an earlier visit shows no change; the plane then goes off when the page is found on screen. The helper keeps its buffers and cached layers (`kMsgBlank`), so the first picture of the new page follows without the pace grid. A graph area can be empty until then, but never holds the curve of another page.
 
 The standalone native Control Modulations page keeps the instance marker visible. A covered page can retain its slot only for the same live instance generation. If a visible page has no identifiable owner, the controller requests ordinary slot markers even from open stacks and waits for identification before resuming input.
 
@@ -65,23 +68,25 @@ The popup waits for page markers to disappear and return. Its opening fallback u
 
 The router assigns distinct virtual targets to the three Play selectors and to [Voice STEP and ROW](../ui-components/screens/voice.md#q-groups). The host reads the target code to choose the display text. A cached layout can survive a tab change. Rebinding the slot invalidates pending writes for its previous target.
 
+The display above a Q-Link repeats the control on the page: `knobText` answers its name and its value with the unit. A value of an effect slot takes the label, format and steps of the effect in the slot (`shownInfo`), not of the table row `FX Slot NN PNN`. A rate or an envelope time has one name in every timing.
+
 [Editor rules](../../shell-mpc/ui/AGENTS.md#rules-that-must-hold) and [player controls](../usermanual/en/controls.md#q-link-knobs) use the detected knob count. The NOTE and VELO editors draw their active bank through `QGroup`. It suppresses the frame and marker on sixteen-knob devices and retains both on four-knob devices, independently of processor generation. The XL's 4 × 4 SDK notation describes the virtual grid rather than the physical encoder strip. [Akai MPC XL top panel, pp. 377–378](https://cdn.inmusicbrands.com/Software/37/MPC%20Live%20III%2C%20MPC%20XL%20-%20User%20Guide%20-%20v3.7.pdf#page=378)
 
 ## Native page latency
 
 Use the [expanded tree of the entering tab](skin-host-behaviour.md#tab-switch-cost-follows-the-tab-entered-not-the-other-tabs-key-61) to estimate layout cost. Same-binary case comparisons and frame captures: `key61-inactive-tab-cost` and `key61-osc-pattern`. Shared canvas and duplicate filmstrip results: [m-131](../measurements/README.md#m-131). Native poll cost: [m-132](../measurements/README.md#m-132). First stable image measures arrival by an upper bound; unchanged or transparent widgets cannot reveal instantiation time.
 
-The Meter probe updated visible widgets more often on XL than on Key 61 and stopped on another page. Plots bound to the tested `Info` and `Parameter` handles stayed blank on Key 61, but a Meter with `Parameter/Named/<name>` or `Parameter <index>` worked. Evidence: the `flipwatch` and `k61-trial` probes. Meter works for slow host-owned readouts; the GPU supplies moving plots and playhead cues.
+Meter works for slow host-owned readouts; the GPU supplies moving plots and playhead cues.
 
 The developer installer uses the MPC's BusyBox `stat` to report available blocks and inodes on the Key 61 and XL filmstrip filesystems. It stops acvs, removes only regular `temp_*.img` files, then requires at least 5% of blocks and 1% of inodes available before activating a package. An unverifiable preflight leaves the host running; a failed check after cleanup restarts the previous installation without replacing it. The thresholds are a development guard, not a measured host minimum.
 
-Osc A–D and Noise use darker marker pairs in the static host picture (same geometry, exact colour matching; the layout JSON, C++ detector and XL shim agree). Device standby / remote-viewer validation is still required.
+Osc A–D and Noise use darker marker pairs in the static host picture (same geometry, exact colour matching; the layout JSON, C++ detector and XL shim agree).
 
 The host loads decoded filmstrip images into its heap. XL read-only mapping and FD checks showed no mapping of `/var/tmp/filmstrips`; modifying those files does not change the loaded skin. [Platform cache observations](platform-key61.md#device-notes) describe the Key 61 disk cache.
 
 ## Cached GPU frame scratch
 
-The GPU helper retains the cell plan, layer keys, damage boxes and partial-paint history scratch across pictures. An unchanged layer is matched by a linear prefix pass without allocating the old-cell match table. Changed cells use the existing greedy match for the remaining suffix; duplicate keys are consumed once. Invalid plans clear their logical state without releasing their storage. The cache and buffer-age rules are unchanged (`cell_cache_host`, `cell_plan_host`). This removes allocation work on steady frames; device time and peak RAM effects require the device measurement protocol.
+The GPU helper retains the cell plan, layer keys, damage boxes and partial-paint history scratch across pictures. An unchanged layer is matched by a linear prefix pass without allocating the old-cell match table. Changed cells use the existing greedy match for the remaining suffix; duplicate keys are consumed once. Invalid plans clear their logical state without releasing their storage. This removes allocation work on steady frames. A picture drawn whole without cells, or under another clip, counts as changed everywhere in the history: without that the older back buffers keep what only that picture had. The loading pill is a live op at the end of the picture, not a cell.
 
 ## Navigation, recall and input revisions
 
@@ -91,9 +96,11 @@ An inactive Filter dial stores its read-only source in the cell revision with a 
 
 Build the initial compact native bindings before exposing an instance to the host. Preset and project restoration publish current read-only values without arming input. `QBindingRestore` retires the previous map; Q-Link and pending virtual writes wait for the complete map of the restored view. `play_restore_host` verifies host echo ordering and identical chunk bytes.
 
-The native oscillator detail grid reuses a value/kind slot for the Sample SLICE header mode selector. Its queued writes remain revision-checked by the detail bank, while the active Q frame stays below the waveform when that bank also contains a body dial. The detail-grid and binding contract is covered by `views_host` and `test_osc_abc_layout.py`.
+Every control of an oscillator detail page has its own value and state slot (`shell-mpc/ui/osc_detail_layout.h`). Queued writes stay revision-checked by the detail bank. The binding contract is covered by `views_host`.
 
 Reporting live values and requesting host metadata are separate. The queue coalesces metadata requests: `requestNativeControlNames()` and `requestProxyNames()` record the display tick and wake the display thread, and `flushProxyNames()` sends one refresh in the display tick after the one that raised the request (no timer). Q values publish immediately, and a view change sets `statusDue_` for immediate status output. Tests: `play_env_lfo_host --cold-play`, `--native-root-paint`; per-view tab policies are in the [screen documentation](../ui-components/screens/README.md).
+
+A recall writes the parameters first and publishes the matching content after decoding. `IInstance::stateTransition` is odd in between. The controller still updates the view but draws nothing until an update has read one complete state, so all graphs of a page change in the same picture. The plane keeps the previous picture of the same page and instance; a page without one stays off. `ViewInput::freshState` makes the first complete update rebuild the scene without waiting for the scheduler.
 
 A display calculation accepts the new content identity only when it finishes; budget deferral leaves it pending. The controller reads the immutable oscillator analysis paired with the published state. On recall, the powered OSC root can retain its detail if the type is unchanged, and an active PZ editor reloads saved points instead of committing its previous draft. LFO takes the new points and grid; FX selects the new rack if its previous module selection is stale. Input is validated against the current preset, source, view and binding revision. A stale release must not edit the recalled preset. Evidence: `views_host`, `osc_page_host`, `fx_native_ui_host`, `controller_host`.
 
@@ -101,7 +108,13 @@ A display calculation accepts the new content identity only when it finishes; bu
 
 `ResourceScheduler` (`shell-mpc/overlay/resource_scheduler.h`) throttles background and display work across `Active`, `Loading` and `Idle` states. `SceneBuilder::copyFrom()` (`shell-mpc/overlay/gpu/scene.h`) reuses the last built scene in `describe()` without rebuilding geometry.
 
-`BasicPageView` (`OscPageUi`, `MixerUi`, `VoiceUi`) and `PlayView` use `bool`-returning `update()` dirty tracking so idle ticks skip scene rebuilds. `OverlayLoader` (`shell-mpc/ui/loader.h`) debounces the loading pill by 120 ms using theme tokens in `BasicPageView` and `PlayView`.
+`BasicPageView` (`OscPageUi`, `MixerUi`, `VoiceUi`) and `PlayView` use `bool`-returning `update()` dirty tracking so idle ticks skip scene rebuilds. `OverlayLoader` (`shell-mpc/ui/loader.h`) debounces the loading pill by 120 ms using theme tokens in `BasicPageView` and `PlayView`. A visible pill stays for at least half a sweep. During a recall the controller draws the pill over the kept picture (`Controller::drawOver`).
+
+The first use of the GPU costs more than a picture: the buffers, their framebuffers, the layer textures and the driver's shader variants ([times](../measurements/README.md#m-1172)). The controller therefore warms a helper that is ready before a page of ours is on screen (`kMsgWarm`): it makes the buffers and draws once with every program while the plane is off. The plane update of the first picture takes whole refresh periods; a higher GPU clock does not shorten it ([m-1206](../measurements/README.md#m-1206)). The native window picture of the page covers that time, so no opaque layer may stand above it.
+
+The first picture of a page waits for a GPU helper that is still starting, so no reduced CPU picture precedes it. The helper's start time-out ends the wait and the CPU draws. The helper pre-warms again after the last instance has closed.
+
+A layer that fails is tried again. The first pause is twice the time an attempt needs to fail on an unreadable framebuffer, and it doubles up to five minutes. An exhausted GPU helper gets one new start every five minutes. Meanwhile the oscillator message label on the Play and Osc pages shows `NO GRAPHICS:` and the reason (`IInstance::displayLayerOff`).
 
 ## Envelope graph
 
@@ -113,9 +126,7 @@ Play and the Envelope editor share the [Envelope graph](../ui-components/env-gra
 
 Both MPC XL and MPC Key 61 retain the settled oscillator waveform on the hardware GPU overlay plane with no new submits while idle. The overlay never writes into the host's primary framebuffer (`plane 34`), avoiding scanout tearing when the host repaints continuously (such as during transport playback). Key 61 [m-176](../measurements/README.md#m-176) and [m-177](../measurements/README.md#m-177) cover sampled visibility on the retained GPU path.
 
-The developer status report can also expose per-instance audio deadline counters and optional section timing; see [developer-only live diagnostics](../PERFORMANCE.md#developer-only-live-diagnostics). The optional native clip import reads on an instance-owned worker and applies its shape only in the matching editor context.
-
-GPU utilisation comes from a dynamically discovered devfreq node using the [Rockchip load format](https://docs.armsom.org/armsom-sige7) (integer percent or percent at frequency); missing or unsupported values are reported as unavailable. The host fixture checks both data formats and missing-node behavior. This is a device-wide counter and is not a SynthyBoy-only measurement.
+The developer status report can also expose per-instance audio deadline counters and optional section timing; see [developer-only live diagnostics](../PERFORMANCE.md#developer-only-live-diagnostics). The optional native clip import reads on an instance-owned worker and applies its shape only in the matching editor context. GPU utilisation in that report is the device-wide devfreq load in the [Rockchip format](https://docs.armsom.org/armsom-sige7).
 
 ## Play output modulation
 
@@ -125,7 +136,7 @@ The Play route caption uses the seven [destination names](../../shell-mpc/native
 
 The overlay uses `oscmodel::layoutCompact` for the dial centres and `dial.vertical` for their diameter. Play requests the engine's LEVEL and PAN targets for A–D and LEVEL and FILTER for Noise alongside the waveform targets. It converts the selected source's base and live values from plain units to the native dial scale, draws the signed span from the editable base to the modulated value on LEVEL (left) and PAN or FILTER (right), and places the marker at the live endpoint. With no valid readout or with the source disabled, the dial has no live arc. [Play readout and drawing](../../shell-mpc/overlay/play_view.h)
 
-The `views_host` regression sends engine readout through Play and checks the signed arcs, endpoint markers, the Osc A to Noise selection change and the missing-readout fallback. On Key 61 and XL, three FIXED test presets verified opposing PAN and LEVEL deflections, their reversal, and the absence of both arcs and live markers with zero depth. The editable values stayed at center and 50% throughout.
+The `views_host` regression sends engine readout through Play and checks the signed arcs, endpoint markers, the Osc A to Noise selection change and the missing-readout fallback.
 
 ## LFO controls
 
@@ -141,4 +152,4 @@ The compact Play LFO and read-only previews feed the engine’s point evaluator 
 
 ## FX parameter models
 
-The [FX display contract](../ui-components/fx-display.md) describes the static parameter models and their DSP verification. Read-only display state comes from the selected effect descriptor and the existing prepared content snapshot; drawing does not process audio, load an IR or run a helper job.
+The [FX display contract](../ui-components/fx-display.md) describes the static parameter models and their DSP verification. Read-only display state comes from the selected effect descriptor and the existing prepared content snapshot; drawing does not process audio or run a helper job.

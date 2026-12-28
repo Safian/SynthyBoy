@@ -11,8 +11,8 @@ Start with **PRESET → Init**. Route Osc A to **F1**. Turn Filter 1 on, choose 
 ## Build the sound
 
 1. Set **Osc A → WAVE → Saw** and **FIN** to −5 cents. Turn **Osc B** on, route it to **F1** and choose **WAVE → Triangle** at +5 cents. Use one voice on each.
-2. Open **Mix**. Keep A at 50% and set B to 35%. Centre both pans. In **Filter 1**, set **CUTOFF** to 1.8 kHz and **RESO** to 15.
-3. In **Env 1**, set **ATTACK** to 700 ms, **DECAY** to 900 ms, **SUSTAIN** to 75% and **RELEASE** to 1,600 ms.
+2. Open **Mix**. Set A to 50% and B to 35%. Centre both pans. In **Filter 1**, set **CUTOFF** to 1.8 kHz and **RESO** to 15.
+3. In **Env 1**, set **ATTACK** to 700 ms, **DECAY** to 900 ms, **SUSTAIN** to -5 dB and **RELEASE** to 1,600 ms.
 4. Hold C–E–G for four beats, release, then play A–C–E while the first chord fades.
 
 ## What you should hear

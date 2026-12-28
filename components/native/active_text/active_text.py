@@ -392,7 +392,7 @@ def titled_active_text_group_entry(
 
     Args:
         name: Instance name on the page/tab (e.g. 'Voice Target Scope').
-        definition_type: Registered component definition name (e.g. 'voiceNativeTargets').
+        definition_type: Registered component definition name (e.g. 'exampleTargets').
         rect: (x, y, w, h) bounding box on the tab.
         mappings: Iterable of (handle_key, parameter_target) tuples,
                   e.g. [('ActiveA', 'Parameter 226'), ('ActiveB', 'Parameter 227'), ...].
@@ -425,10 +425,10 @@ def titled_active_text_group_entry(
     }
 
 
-def active_text_cell_pictures(key, text, size):
+def active_text_cell_pictures(key, text, size, inverted=False):
     """{state: (file name, picture)} of a toggle cell: `<key>_on.png` / `<key>_off.png`, the text alone at `active_text.skin_cell_font`, centred, in the state colour."""
     font = _style_size("active_text.skin_cell_font")
-    return {state: (f"{key}_{state}.png", render_active_text_art(text, state == "on", size[0], size[1], font_size=font, anchor="mm", dot=False)) for state in ("on", "off")}
+    return {state: (f"{key}_{state}.png", render_active_text_art(text, (state == "on") != inverted, size[0], size[1], font_size=font, anchor="mm", dot=False)) for state in ("on", "off")}
 
 
 def active_text_cell_definition(key, size):
@@ -497,7 +497,7 @@ def state_images(button, prefix, gates):
 
 def active_text_cells(skins_dir, file):
     """The toggle cells of `active_text.skin_cells` (key -> file, text, size, inactive) that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`.
-    `inactive` names the disabled twin, derived from the enabled cell with StateOff and StateOn gates on Data."""
+    `inverted` lights the text while the parameter is 0 (a BYPASS shown as ON); `inactive` names the disabled twin, derived from the enabled cell with StateOff and StateOn gates on Data."""
     from components.native.button.button import write_pictures, write_transparent_hit
     cells = {}
     for key, row in _style_size("active_text.skin_cells").items():
@@ -507,7 +507,7 @@ def active_text_cells(skins_dir, file):
             write_transparent_hit(skins_dir)
             cells[key] = named_active_text_cell_definition(row["size"])
             continue
-        pictures = active_text_cell_pictures(key, row["text"], row["size"])
+        pictures = active_text_cell_pictures(key, row["text"], row["size"], row.get("inverted", False))
         write_pictures(skins_dir, pictures)
         cells[key] = active_text_cell_definition(key, row["size"])
         if row.get("inactive"):

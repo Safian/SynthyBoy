@@ -7,10 +7,12 @@ add_library(synthyboy_core STATIC
     src/params.cpp
     src/param_table.cpp
     src/modulation.cpp
+    src/fx_schema.cpp
     src/fx_types.cpp
     src/fx_rack.cpp
     src/state.cpp
     src/content_state.cpp
+    src/sequencer.cpp
     src/sha256.cpp
     src/preset.cpp
     src/content_pack.cpp
@@ -32,11 +34,11 @@ add_library(synthyboy_core STATIC
     engine/synth_engine_sequencers.cpp
     engine/synth_engine_voice_resources.cpp
     engine/synth_engine_voices.cpp
-    engine/engine_support.cpp
     engine/fx/fx_budget.cpp
     engine/fx/fx_chain.cpp
     engine/fx/fx_modules.cpp
     engine/fx/fx_makeup.cpp
+    engine/fx/fx_picture.cpp
     engine/osc/wavetable_bank.cpp
     engine/osc/cache_file.cpp
     engine/osc/wavetable_registry.cpp

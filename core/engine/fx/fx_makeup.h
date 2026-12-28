@@ -17,11 +17,9 @@ constexpr int kBands = 54;
 float bandFreq (int band) noexcept;   // centre, Hz
 float bandWeight (int band) noexcept; // sums to 1 over the bands
 
-/** The equal power crossfade of the effects (`MixGains` of fx_reverb.h: dry cos, wet sin, a quarter turn over the knob) of a wet path with the mean power W against the dry path,
+/** The equal power crossfade (dry cos, wet sin, a quarter turn over the knob) of a wet path with the mean power W against the dry path,
     wet and dry uncorrelated (a reverb, an echo cloud): cos^2 + sin^2 W. `mix` 0 .. 1. */
 float equalPowerMix (float mix, float wetPower) noexcept;
-/** The linear crossfade (1 - m) x + m w of Hyper (the Dimension part adds on top, hyperPower ()), wet power W, cross correlation of dry and wet c (as a power: E [x w]). */
-float linearMix (float mix, float wetPower, float cross) noexcept;
 
 /** The wet path of an effect that acts like a linear filter on the program, seen per band: the mean power gain |H|^2 and the mean of the complex gain H over the band (the mean of
     H is what dry and wet add up to when they are correlated: a short impulse response, a delay line). Convolve fills it from its impulse (on the helper thread), everything else is
@@ -88,24 +86,22 @@ private:
 };
 
 /** The loudness factors of the models: the share of the steady state power of the wet path that the loudest 100 ms of a played note carries (a reverb tail builds up and falls, a
-    swelling pad is ahead of its reverb), measured against the engine's own loudness figure (scripts/tier-makeup-population.py). */
+    swelling pad is ahead of its reverb), measured against the engine's own loudness figure. */
 constexpr float kReverbLoudnessPluck = 0.4f;    // the share of the steady state wet power in the loudest 100 ms of a program with steadiness 0 (measured on the factory presets: 0.4 whatever the steadiness of their gestures) ...
-constexpr float kReverbLoudnessHeld = 1.0f;     // ... and 1 (a held note: the reverb has its steady state; steady 4 below)
+constexpr float kReverbLoudnessHeld = 1.35f;    // ... and 1.35 (a held program at its steady state, against the reverb itself; steady 4 below)
 constexpr float kReverbSteadyPower = 4.0f;      // the steepness: the gestures of 24 factory presets have a steadiness of 0.12 to 0.66 (median 0.47), one of 0.95 (a held saw chord): only a really held sound goes towards 1
 constexpr float kFlangerLoudness = 1.0f;
-constexpr float kHyperLoudness = 0.91f; // the bias of the band model over 36 programs (+0.43 dB loudest 100 ms): section 8
-constexpr float kBodeLoudness = 1.0f;
 
-/** The keys of the reverb as the model reads them (plain values of the keys; mix in percent too). */
+/** The knobs of the reverb (positions 0 .. 1) that move the power of its wet path. */
 struct ReverbIn
 {
-    float mix = 25.0f, size = 50.0f, decayMs = 1500.0f, lowCutHz = 20.0f, highCutHz = 8000.0f, highShelfDb = -1.0f, highShelfHz = 1400.0f, lowShelfDb = 0.0f, widthPct = 100.0f, feedbackPct = 50.0f;
-    int type = 0, room = 2;
+    int type = 1;
+    float size = 0.35f, decay = 0.35f, lowCut = 0.0f, highCut = 0.35f, width = 0.2f, scaleA = 0.7f;
 };
-/** The power of the reverb at mix 100 on the program, in dB: the table of the neutral reverb by type (room), decay and size (feedback scales the decay of types 4 and 5), then the curves of
-    the low cut, high cut, shelves and width; the `reverbLoudness` factor of the time smear of the loudest 100 ms is not in it. */
+/** The power of the reverb at mix 100 on the standard program, in dB, from the loop gains: an all-pass chain keeps the power, a loop of gain g around it makes 1 / (1 - g^2); the cuts take
+    their loss on the program at every pass. The `reverbLoudness` factor of the time smear of the loudest 100 ms is not in it. */
 float reverbWetDb (const ReverbIn& in) noexcept;
-/** Program power of the reverb (equal power crossfade, wet and dry uncorrelated, the wet power scaled by kReverbLoudness). */
+/** Program power of the reverb (its own Mix law, wet and dry uncorrelated, the wet power scaled by kReverbLoudness). */
 float reverbPower (float mixPct, float wetDb, const ProgramDesc& d) noexcept;
 
 /** Flanger: equal power crossfade, wet power by feedback (percent) and centre frequency (Hz). */
@@ -114,18 +110,14 @@ float flangerPower (float mixPct, const BandGains& wet, const ProgramDesc& d) no
 /** Hyper / Dimension: the power of the whole module by unison choice (0 .. 7), hyper mix and dim mix (percent). */
 BandGains hyperBandGains (int unison, float hyperMixPct, float dimMixPct) noexcept;
 float hyperPower (const BandGains& whole, const ProgramDesc& d) noexcept;
-/** Bode: linear crossfade; the wet power by feed (percent), shifted or not (the shift in Hz is |shift x range|); `monoInput` sums the input to mono first. */
-BandGains bodeBandGains (float mixPct, float feedPct, float shiftHz) noexcept;
-float bodePower (const BandGains& whole, bool monoInput, const ProgramDesc& d) noexcept;
+/** Bode: linear crossfade; the power by mix and feed (percent) and the shift in Hz (|shift x range|); `monoInput` sums the input to mono first. */
+float bodeGain (float mixPct, float feedPct, float shiftHz) noexcept;
+float bodePower (float gain, bool monoInput, const ProgramDesc& d) noexcept;
 
-/** The tone and pre delay of Convolve on the wet path: the tilt of the engine's law (`classicLaw` false: +-6 dB around 1 kHz, a one pole split) or the first order low / high pass of the
-    classic wavetable synth law (corner `makeupCornerHz`), and `delaySeconds` of pre delay. */
+/** The tone and pre delay of Convolve on the wet path: the band pass of `tone` (-1 .. 1), and `delaySeconds` of pre delay. */
 struct WetShaping
 {
     float tone = 0.0f;           // -1 .. 1
-    bool classicLaw = false;
-    bool classicMix = false;     // the imported Wet law: dry 1 - sin^4 a, wet sin^2 a instead of cos a and sin a
-    float makeupCornerHz = 0.0f;
     float delaySeconds = 0.0f;
 };
 

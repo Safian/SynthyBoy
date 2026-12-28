@@ -15,6 +15,7 @@ constexpr int kPower = kCount;   // one mailbox, reachable through the currently
 enum Visibility { kHidden, kRootOff, kRootOn };
 constexpr int kLastSource = 5, kLastRoute = 6;
 constexpr int kSubSettings = 7, kNoiseSettings = 12, kSettings = kSubSettings + kNoiseSettings;
+constexpr int kNoiseLoop = kSubSettings + 10;   // the Noise LOOP radio (One-shot, Forward, Ping-pong), a fixed host range like the envelope's
 constexpr int kNoiseEnvelope = kSubSettings + 7;   // the settings slot of the Noise ENVELOPE radio (OFF, ENV 1 .. ENV 4); its host range is fixed in effGetParameterProperties (views_host pins the slot)
 // The view value is the number the skin gates the Osc Settings panels on (1 noise, 2 noise sample, 3 wavetable .. 7 granular, 8 sub; scripts/tests/test_osc_abc_layout.py).
 enum SettingsView { SettingsHidden, SettingsNoise, SettingsNoiseSample,
@@ -54,7 +55,7 @@ constexpr int kAbcExtraBase = 1000;
 // switch handles, e.g. the noise sound handle lists the noise sounds: a BLEND on it read "Digital Hash"). The extras that show a value text therefore stand on the slots with no replacement strings (1, 2, 3, 9, 10, 11, 12, 15);
 // the buttons and switches, which show no text, take the others.
 constexpr int kAbcExtraSlot[kAbcExtras] = { 0, 4, 5, 6, 7, 8, 13, 14,      // ENV REGION SLICE FILTER SCAN GRAIN WINDOW OPTIONS (page buttons)
-                                            1, 2, 3, 16, 9,                 // BLEND, W1 PHASE, W2 PHASE, OVERRIDE (switch), VEL TRACK
+                                            1, 2, 3, 16, 9,                 // BLEND, W1 PHASE, W2 PHASE, VEL OVR (switch), VEL TRACK
                                             10, 11, 12, 15, 17,             // reserved (VOICES shares AbcUnisonCount), LEN RAND, PAN RAND, LVL RAND, LOOP (switch)
                                             18 };                           // MONO (lowest_only switch when TYPE == Sub: kOscAbcSettings + the MONO slot)
 constexpr bool abcExtraShowsText (int extra) noexcept { return extra == ExtraBlend || extra == ExtraWarp1Phase || extra == ExtraWarp2Phase || extra == ExtraVelTrack
@@ -67,8 +68,8 @@ constexpr bool isAbcSource (int source) noexcept { return source >= 1 && source 
 constexpr int kTypeChoices[] { 0, 4, 1, 2, 3, 5 };    // order of the TYPE choices (Sub is last)
 constexpr const char* kNames[kCount] = { "Osc Source", "Osc Routing", "Osc Native View" };
 constexpr const char* kSourceNames[kLastSource] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise" };
-constexpr const char* kRoutingNames[kLastSource] = { "Osc A Routing", "Osc B Routing", "Osc C Routing", "Osc D Routing", "Osc Noise Routing" };
-constexpr const char* kPowerNames[kLastSource] = { "Osc A Power", "Osc B Power", "Osc C Power", "Osc D Power", "Osc Noise Power" };
+constexpr const char* kRoutingNames[kLastSource] = { "Osc A Routing", "Osc Routing", "Osc C Routing", "Osc D Routing", "Osc Noise Routing" };
+constexpr const char* kPowerNames[kLastSource] = { "Osc A Power", "Osc Power", "Osc C Power", "Osc D Power", "Osc Noise Power" };
 constexpr const char* kDestinationNames[kLastRoute + 1] = {
     "Filter 1", "Filter 2", "Filter 1+2", "Effects", "Direct Out", "Filter blend", "None"
 };

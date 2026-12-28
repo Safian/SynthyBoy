@@ -12,10 +12,26 @@ Sets the crossover between the low and high bands.
 
 Sets the output gain of the effect.
 
-### 3. LOW BYPASS
+### 3. Open Low band
 
-Bypasses processing in the low band rack.
+Opens the effect chain of the low band.
 
-### 4. HIGH BYPASS
+### 4. LOW BYPASS
 
-Bypasses processing in the high band rack.
+Skips the effects of the low band; the band still sounds.
+
+### 5. Add to Low band
+
+Opens the effect list and adds the chosen effect at the end of the low band.
+
+### 6. Open High band
+
+Opens the effect chain of the high band.
+
+### 7. HIGH BYPASS
+
+Skips the effects of the high band; the band still sounds.
+
+### 8. Add to High band
+
+Opens the effect list and adds the chosen effect at the end of the high band.

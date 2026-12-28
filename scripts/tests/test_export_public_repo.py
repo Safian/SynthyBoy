@@ -24,7 +24,7 @@ TRACKED = {".agents/skills/demo/SKILL.md", ".claude/skills/demo", ".claude/launc
 class Exclusion(unittest.TestCase):
     def test_private_files_stay_private(self):
         for rel in (
-            "TODO.md", "SynthyBoyVST-review.md", ".agents/REVIEW.md", ".claude/launch.json", "scripts/mpc_expert_knowledge.py",
+            "TODO.md", ".claude/launch.json", "scripts/mpc_expert_knowledge.py",
         ):
             self.assertTrue(exporter.is_excluded(rel, TRACKED), rel)
 
@@ -109,7 +109,7 @@ class InstructionLinks(unittest.TestCase):
 
 class Repository(unittest.TestCase):
     def test_the_repository_exports_clean(self):
-        result = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, cwd=ROOT)
+        result = subprocess.run([sys.executable, str(SCRIPT), "--check", "--offline"], capture_output=True, text=True, cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_explicit_export_uses_only_the_selected_commit_and_validates_it(self):
@@ -117,7 +117,7 @@ class Repository(unittest.TestCase):
             root = Path(tmp) / "source"
             scripts = root / "scripts"
             scripts.mkdir(parents=True)
-            for name in (SCRIPT.name, "check-doc-links.py", "check-license-headers.py"):
+            for name in (SCRIPT.name, "check-doc-links.py", "check-license-headers.py", "check-public-links.py"):
                 shutil.copy2(ROOT / "scripts" / name, scripts / name)
 
             def git(*args):
@@ -140,7 +140,7 @@ class Repository(unittest.TestCase):
             (scripts / "check-doc-links.py").unlink()
 
             out = Path(tmp) / "published"
-            command = [sys.executable, str(scripts / SCRIPT.name), "--out", str(out)]
+            command = [sys.executable, str(scripts / SCRIPT.name), "--out", str(out), "--offline"]
             invalid = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(invalid.returncode, 1, invalid.stdout + invalid.stderr)
             self.assertIn("check-doc-links.py failed", invalid.stdout)

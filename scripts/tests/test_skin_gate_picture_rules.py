@@ -56,7 +56,9 @@ class GateAndPictureRules(unittest.TestCase):
     def test_filmstrip_over_the_limit_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = self.copy_skin(tmp)
-            Image.new("RGBA", (4, 12400), (0, 0, 0, 0)).save(target / "glide_curve_33f_228x244.png")
+            strip = re.search(r'"imageType"\s*:\s*"FilmStrip"[^{}]*?"image"\s*:\s*"([^"]+\.png)"', (target / "defs_common.json").read_text())
+            self.assertIsNotNone(strip, "Expected a film strip picture in the common skin definitions")
+            Image.new("RGBA", (4, 12400), (0, 0, 0, 0)).save(target / strip.group(1))
             result = validate(target)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("strips over 12288 px", result.stdout + result.stderr)

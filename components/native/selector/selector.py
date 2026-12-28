@@ -14,7 +14,9 @@ from components.native.button.button import action_art, gradient_face, in_slot
 from components.native.level.level import value_label
 from components.style import (
     dim_artwork,
+    focus_ring_part,
     list_open_actions,
+    list_opener_button,
     number_actions,
     focus_ring_data,
     host_font_height,
@@ -99,7 +101,7 @@ def build_choice_definition(source_def, rect, label, decoration=(), label_height
         action for action in definition.get("actions", [])
         if action.get("handler") != "Show Overlay" and action.get("onAction") not in menu_triggers
     ]
-    definition["actions"] += list_open_actions()   # container popup: Show Overlay on Data; container panel: none (the cell's ListOpen Button writes the handle)
+    definition["actions"] += list_open_actions()
     if decoration:
         for state in ("focussed", "unfocussed"):
             if state in definition.get("backgroundData", {}):
@@ -238,15 +240,16 @@ def render_dropdown_face(width, height, *, chevron=True, size=None, inset=None, 
 
 
 def dropdown_definition(width, height, *, actions, skins_dir=None, value_handle="Data", value_name="Value",
-                        remaps=(), filename=None, frame_name="Selector face", size=None):
-    """A native value selector whose caller owns all commands and value bindings."""
+                        remaps=(), filename=None, frame_name="Selector face", size=None, face_height=None):
+    """A native value selector whose caller owns all commands and value bindings. `face_height`: the box is that high and centred in the touch cell."""
     filename = filename or dropdown_asset_name(width, height)
     if size:
         filename = filename.replace(".png", f"_{size.rsplit('.', 1)[-1]}.png")
     if skins_dir is not None:
         directory = Path(skins_dir)
         directory.mkdir(parents=True, exist_ok=True)
-        save_png_filter0(render_dropdown_face(width, height, size=size), directory / filename)
+        face = render_dropdown_face(width, height, size=size) if face_height is None else in_slot(render_dropdown_face(width, face_height, size=size, inset=0), (width, height))
+        save_png_filter0(face, directory / filename)
     style = _style_size("selector.dropdown")
     inset = style["inset"]
     left = inset + style["text_inset"]
@@ -448,89 +451,19 @@ def selector_definition(
     return definition
 
 
-FILTER_CHAIN_STATES = (
-    # id, Filter 1 on, Filter 2 on, picture, caption (shown in the HTML, never in the picture)
-    ("f1-on-f2-off", True, False, "filter-selector-f1-on-f2-off.png", "F1 be, F2 ki"),
-    ("both-on", True, True, "filter-selector-both-on.png", "F1 be, F2 be"),
-    ("both-off", False, False, "filter-selector-both-off.png", "Both filters off"),
-    ("f1-off-f2-on", False, True, "filter-selector-f1-off-f2-on.png", "F1 ki, F2 be"),
-)
-
 FILTER_ROUTE_STATES = (
     ("route-on", True, "Filter 1", "filter-selector-route-150x40.png", "Active route (Filter 1)"),
     ("route-off", False, "Filter 1", "filter-selector-route-150x40-off.png", "Oscillator off"),
 )
 
 
-def render_filter_chain_face():
-    """The 56 x 39 chain face: the dropdown face without a chevron and the centred "CHAIN" label (one static picture)."""
-    geometry = _style_size("filter.chain")
-    w, h = geometry["width"], geometry["height"] - geometry["face_y"]
-    face = render_dropdown_face(w, h, chevron=False)
-    draw = ImageDraw.Draw(face)
-    font_size = _style_size("selector.dropdown.preview_font")
-    room = w - 2 * geometry["label_pad"]
-    while font_size > 8 and draw.textlength("CHAIN", font=bold(font_size)) > room:
-        font_size -= 1
-    draw.text((w / 2, h / 2), "CHAIN", font=bold(font_size), fill=_style_color("theme.neon.text"), anchor="mm")
-    return face
-
-
-def filter_chain_definition(skins_dir):
-    """One native tap target that opens the filter routing menu (Parallel, F1 to F2, F2 to F1), with two independent power lamps. The face names the routing ("CHAIN"), not the filter: the edited
-    filter is the hardware sub-tab (the page title says which), so nothing on the chip looks like a filter selector."""
-    geometry = _style_size("filter.chain")
-    w, h = geometry["width"], geometry["height"]
-    face_y, gap = geometry["face_y"], geometry["lamp_gap"]
-    filename = "filter_chain_selected.png"
-    save_png_filter0(render_filter_chain_face(), Path(skins_dir) / filename)
-    items = [_entry("Chain face", "Image", {"version": 2, "imageType": "Regular", "image": filename,
-                    "colour": _style_native_color("transparent")},
-                    (0, face_y, w, h - face_y), focus="No")]
-    lamp_w = (w - gap) // 2
-    lamp_h = geometry["lamp_height"]
-    lamps = Image.new("RGBA", (lamp_w, 2 * lamp_h))
-    for frame, colour in enumerate(("theme.neon.track", "accent.cyan")):
-        top = frame * lamp_h
-        ImageDraw.Draw(lamps).rounded_rectangle((0, top, lamp_w - 1, top + lamp_h - 1),
-                                                radius=lamp_h // 2, fill=_style_color(colour))
-    lamp_image = "filter_chain_power.png"
-    save_png_filter0(lamps, Path(skins_dir) / lamp_image)
-    for n in range(2):
-        items.append(_entry(f"F{n + 1} power", "Image",
-                            {"version": 2, "imageType": "FilmStrip", "image": lamp_image, "colour": _style_native_color("transparent"),
-                             "numFrames": 2, "handleName": f"Power{n + 1}"},
-                            (n * (lamp_w + gap), geometry["lamp_y"], lamp_w, lamp_h), focus="No"))
-    definition = passive_layer(items)
-    definition.update(ignoreMousePresses=False, disableCoarseDataWheel=True, actions=list_open_actions())
-    return definition
-
-
-def render_filter_chain_state(f1_on, f2_on):
-    """The 56 x 48 chip for one lamp state, composed from the images of the real definition (static face, lamp frames)."""
-    geometry = _style_size("filter.chain")
-    with tempfile.TemporaryDirectory() as tmp:
-        definition = filter_chain_definition(tmp)
-        chip = Image.new("RGBA", (geometry["width"], geometry["height"]))
-        for child in definition["componentsData"]:
-            item = child["componentData"]
-            if item.get("type") != "Image" or not item.get("data", {}).get("image"):
-                continue
-            x, y, w, h = map(int, child["bounds"]["bounds"].split())
-            on = {"F1 power": f1_on, "F2 power": f2_on}.get(item["name"], False)
-            with Image.open(Path(tmp) / item["data"]["image"]) as picture:
-                frame = h if on and item["data"]["imageType"] == "FilmStrip" else 0
-                chip.alpha_composite(picture.convert("RGBA").crop((0, frame, w, frame + h)), (x, y))
-    return chip
-
-
 def render_route_face(width, height):
-    """The textless face of a route cell: the box fills its slot (inset 0, the corner radius of a control), as the header buttons (SETUP) do."""
-    return render_dropdown_face(width, height, chevron=False, inset=0, radius=_style_size("radius.control"))
+    """The textless face of a route cell: a dropdown whose box fills its slot (inset 0, the corner radius of a control), as the header buttons (SETUP) do."""
+    return render_dropdown_face(width, height, inset=0, radius=_style_size("radius.control"))
 
 
 def render_filter_route_face(*, active=True):
-    """The 150 x 40 textless face of the route cell: `render_dropdown_face(..., chevron=False)`, dimmed when inactive."""
+    """The 150 x 40 textless face of the route cell: `render_route_face`, dimmed when inactive."""
     g = _style_size("filter.route")
     face = render_route_face(g["width"], g["height"])
     return face if active else dim_artwork(face)
@@ -547,13 +480,11 @@ def render_filter_route_sample(active=True, value="Filter 1"):
 
 
 def write_filter_catalog_images(directory):
-    """Write the filter chain and route catalogue pictures into `directory` (the component's own img/): old pictures first, then the folder, then the new ones."""
+    """Write the route catalogue pictures into `directory` (the component's own img/): old pictures first, then the folder, then the new ones."""
     directory = Path(directory)
-    for _, _, _, file, _ in FILTER_CHAIN_STATES + FILTER_ROUTE_STATES:
+    for _, _, _, file, _ in FILTER_ROUTE_STATES:
         (directory / file).unlink(missing_ok=True)
     directory.mkdir(parents=True, exist_ok=True)
-    for _, f1, f2, file, _ in FILTER_CHAIN_STATES:
-        render_filter_chain_state(f1, f2).save(directory / file)
     for _, active, value, file, _ in FILTER_ROUTE_STATES:
         render_filter_route_sample(active=active, value=value).save(directory / file)
 
@@ -740,8 +671,7 @@ def list_cell_picture(variant, width, height):
 def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     """One list cell of `selector.skin_list_cells` (components/sizes.json). A row holds only what differs between members: `file`, `variant` (a key of `selector.skin_list_variants`, which
     owns every look value: picture recipe, face height, title and caption text sizes / colours / case / boxes, label and button names), the `width` of the face, `x` / `y` of the face
-    when it is not the variant's own place, `caption_text` (Text captions), `focus` (a focus ring on the face), `button` = "self" (the cell toggles Data and shows the list) and the
-    host binding ids `button_id` / `button_count`. The hit button covers the cell wherever its popup action can fire. `inactive` names the disabled twin (derived by
+    when it is not the variant's own place and `caption_text` (Text captions). The hit button covers the whole cell (`style.list_opener_button`). `inactive` names the disabled twin (derived by
     `name_value.disabled_cell_definition`, its picture drawn too). The face picture is drawn by the variant's recipe at the face's real size and named by one rule
     (`list_cell_picture`); `disabled_picture`: its disabled twin is drawn as well (a header row shows the cell's Off look, `header_rows`)."""
     variant = _style_size("selector.skin_list_variants")[row["variant"]]
@@ -756,12 +686,8 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
         save_png_filter0(draw(), Path(skins_dir) / image)
         if row.get("inactive") or disabled_picture:
             save_png_filter0(dim_artwork(draw()), Path(skins_dir) / image.replace(".png", "_disabled.png"))
-    own_tap = row.get("button") == "self"
-    overlay = list_open_actions(toggle=own_tap, button=None if own_tap else variant["button"]["handle"])
     clear = {"version": 1, "colour": _style_argb(variant["ground"]) if "ground" in variant else variant.get("background", "0"), "image": ""}
-    parts = []
-    if row.get("focus", True):
-        parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed"))
+    parts = [_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed")]
     title = variant["title"]
     if pictured:
         parts.append(_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect))
@@ -769,11 +695,8 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     parts[-1]["bounds"]["showWhenDataModelInvalid"] = title.get("show", "Show")
     if variant.get("caption"):
         parts.append(cell_caption(variant["caption"], width, face, row.get("caption_text")))
-    if not own_tap:
-        button = {"version": 2, "onImage": "native_button_hit.png", "offImage": "native_button_hit.png", "buttonId": row["button_id"], "numButtonsInGroup": row["button_count"],
-                  "handleName": variant["button"]["handle"], "gestureBehaviour": "Instant"}
-        parts.append(_list_cell_part(variant["button"]["name"], "Button", button, "0 0 1 1", hw_focus="Yes", show="Hide", bounds_type="Proportional"))
-    return {"version": 2, "actions": overlay, "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+    parts.append(list_opener_button())
+    return {"version": 2, "actions": list_open_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": variant.get("no_wheel", False), "componentsData": parts}
 
 
@@ -873,7 +796,7 @@ def header_row_definition(row, *, skins_dir=None):
         pairs = dict(member["handles"])
         own = pairs["Data"][1:-1] if pairs["Data"].startswith("{") else None
         pairs = dict(zip(pairs, host_params.resolve(*pairs.values())))
-        if own and "ListOpen" not in pairs:
+        if own and member["cell"] in _style_size("selector.skin_list_cells") and "ListOpen" not in pairs:
             pairs["ListOpen"] = host_params.list_open(own)[own]
         return pairs
 
@@ -884,7 +807,8 @@ def header_row_definition(row, *, skins_dir=None):
         values, count = [views[f"osc::{name}"] for name in names], views["osc::kLastSettings"] + 1
         return [f"{'Indexed' if len(values) == 1 else 'Ranged'}Enabling/{'/'.join(str(v) for v in values)}/{count}/{view_handle}"]
 
-    title = _list_cell_label("Title", look["title_height"], _style_argb("text.value"), "left verticallyCentred", "Original", row["title_kind"], f"{margin} {margin} {row['title_width']} {height}")
+    inset = _style_size("text.label_inset")   # the text of the title starts on the left edge of the page
+    title = _list_cell_label("Title", look["title_height"], _style_argb("text.value"), "left verticallyCentred", "Original", row["title_kind"], f"{margin - inset} {margin} {row['title_width'] + inset} {height}")
     title["handle remapping"]["map"] = [{"key": "Data", "value": alias["title"]}]
     x = margin + row["title_width"] + gap
     power = {"version": 2, "onImage": HEADER_POWER[0], "offImage": HEADER_POWER[1], "buttonId": 1, "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}
@@ -921,96 +845,10 @@ def header_row_definition(row, *, skins_dir=None):
                                   focus="Children", show="Hide"))
     if row.get("targets"):
         (width, cell_height), _ = header_member(HEADER_TARGETS, skins_dir, off=False)
-        parts.append(_header_part("Targets", HEADER_TARGETS, dict(instance), (x, margin, width, cell_height), remaps=[("Data", alias["targets"])], gates=[targets_gate], show="Hide"))
+        parts.append(_header_part("Targets", HEADER_TARGETS, dict(instance), (x, margin, width, cell_height), remaps=[("Data", alias["targets"])], gates=[targets_gate], focus="Yes", show="Hide"))
     clear = {"version": 1, "colour": "0", "image": ""}
     return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
-
-
-# ---- The tiles of the Osc detail grid: one definition per row of the grid, every cell kind of that row stacked over the whole tile, shown by its kind gate ----
-DETAIL_TILE_KINDS = (("Uni", None, ()), ("Bi", None, ()), ("Toggle", "oscNativeSetting_toggle", ()),
-                     ("Action", "oscNativeSetting_action", (("Data", "DataAct"),)))
-DETAIL_TILE_MENU = ("oscDetailMenuFace", "oscNativeSetting_menuDetailValue")   # the face every menu kind shares (gate `KindMenu`), the value cell of one menu
-
-
-def detail_tile_definition(menus, kinds=None, menu_face=True, radios=(), shared_menu_face=False, shared_radio_caption=False):
-    """One tile of the Osc detail grid for the `menus` (indices of `oscdetail::kMenuSuffixes`) its row can show: the cell of every plain kind (`oscdetail::Kind`), the menu
-    face and one value cell per menu, each gated on the alias `Kind<visual kind>` (a menu's visual kind follows `oscdetail::Action`); a menu binds
-    its own handle (`oscDetailMenuOffset (menu)`) and the opener of its list. Radio groups write the tile's Data directly."""
-    from components.native.host_params import host_params
-    selected_kinds = DETAIL_TILE_KINDS if kinds is None else tuple(k for k in DETAIL_TILE_KINDS if k[0] in kinds)
-    kind_names = host_params.offsets(*(f"oscdetail::{name}" for name, _, _ in DETAIL_TILE_KINDS))
-    handles = [f"oscDetailMenuOffset ({menu})" for menu in menus]
-    data, opener = (host_params.parameters(*handles), host_params.list_open(*handles)) if handles else ({}, {})
-    instance = {"version": 1, "handleName": "Data"}
-
-    tile = _style_size("selector.detail_tile")
-
-    def layer(name, kind, gate, remaps=(), focus="Yes"):
-        rect = tile["menu" if kind in DETAIL_TILE_MENU else "switch"]
-        part = _list_cell_part(name, kind, dict(instance), rect, hw_focus=focus, show="Hide")
-        part["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in remaps]
-        part["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
-        return part
-
-    parts = []
-    # Compose the existing labelled-dial recipe directly: both polarities share
-    # one dynamic caption/value pair. Avoid duplicating wrappers in the tab tree.
-    from components.native.level.level import dial_label_justification, labelled_dial_definition, vertical_cell
-    dial_kinds = [name for name, cell, _ in selected_kinds if cell is None]
-    if dial_kinds:
-        rects, style, _ = vertical_cell(tile["width"])
-        labels = []
-        for name in dial_kinds:
-            polarity = "UniPolar" if name == "Uni" else "BiPolar"
-            dial, caption, value = labelled_dial_definition(rects, polarity=polarity, focus=False,
-                                                            justification=dial_label_justification(rects), **style)["componentsData"]
-            gate = f"Kind{kind_names[f'oscdetail::{name}']}"
-            dial["componentData"]["name"] = name
-            dial["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=[gate])
-            parts.append(dial)
-            if not labels:
-                labels = [caption, value]
-        for label in labels:
-            label["componentData"]["data"]["handleName"] = "Data"
-            gate = "KindDial" if len(dial_kinds) == 2 else f"Kind{kind_names[f'oscdetail::{dial_kinds[0]}']}"
-            label["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=[gate])
-            parts.append(label)
-    parts.extend(layer(str(kind_names[f"oscdetail::{name}"]), cell, f"Kind{kind_names[f'oscdetail::{name}']}", remaps)
-                 for name, cell, remaps in selected_kinds if cell is not None)
-    if menu_face and (not radios or shared_menu_face):
-        parts.append(layer("Menu face", DETAIL_TILE_MENU[0], "KindMenu", focus="No"))
-    first_menu = kind_names["oscdetail::Action"] + 1
-    for menu, handle in zip(menus, handles):
-        kind = first_menu + menu
-        gate = f"Kind{kind}"
-        if menu_face and radios and not shared_menu_face:
-            parts.append(layer(f"Menu face {kind}", DETAIL_TILE_MENU[0], gate, focus="No"))
-        parts.append(layer(str(kind), DETAIL_TILE_MENU[1], gate, (("Data", data[handle]), ("ListOpen", opener[handle]))))
-    if radios:
-        layout = _style_size("selector.detail_radio")
-        kinds = host_params.offsets(*(f"oscdetail::kind (oscdetail::{raw})" for raw, _, _ in radios))
-        for raw, definition, caption in radios:
-            gate = f"Kind{kinds[f'oscdetail::kind (oscdetail::{raw})']}"
-            group = _list_cell_part(definition, definition, dict(instance), layout["buttons"], hw_focus="Children", show="Hide")
-            # A null caption uses the active field's name on the shared radio tile.
-            dynamic = caption is None
-            if raw == radios[0][0] or not (shared_radio_caption or dynamic):
-                label = _list_cell_label(caption or "Radio caption", _style_size("font.caption"), _style_argb("text.muted"), "left verticallyCentred",
-                                         "Original", "Name" if dynamic else "Text", layout["caption"], caption)
-                caption_gate = "RadioCaption" if dynamic else "ModeCaption" if shared_radio_caption else gate
-                label["bounds"].update(version=2, additionalInvalidatingHandles=[caption_gate])
-                parts.append(label)
-            group["bounds"].update(version=2, additionalInvalidatingHandles=[gate])
-            parts.append(group)
-    return passive_layer(parts)
-
-
-def detail_tiles(skins_dir, file):
-    """The detail tiles of `selector.skin_detail_tiles` (key -> file, menus) that live in skin/`file`: {definition key: definition}."""
-    return {key: detail_tile_definition(row["menus"], kinds=row.get("kinds"), menu_face=row.get("menu_face", True), radios=row.get("radios", ()),
-                                        shared_menu_face=row.get("shared_menu_face", False), shared_radio_caption=row.get("shared_radio_caption", False))
-            for key, row in _style_size("selector.skin_detail_tiles").items() if row["file"] == file}
 
 
 def header_rows(skins_dir, file):

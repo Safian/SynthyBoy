@@ -1,6 +1,7 @@
 // SynthyBoy - regression: the continuous compressor values are modulation destinations and reach the DSP.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "../../bench/fx_slot.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -8,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "fx/fx_compressor.h"
 #include "fx/fx_module.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/fx_types.h"
@@ -21,40 +23,18 @@ namespace
 {
 int indexOf (const char* key)
 {
-    const auto* p = findParamByKey (key);
+    const auto* p = findParamByKey (bench::fxSlotKey (key).c_str());
     CHECK (p != nullptr);
     return p != nullptr ? findParamIndex (p->id) : 0;
 }
 void set (IEngine& e, const char* key, float value)
 {
-    e.setParam (paramTable()[indexOf (key)].id, value);
-}
-std::vector<float> defaults()
-{
-    std::vector<float> b (paramCount());
-    for (size_t i = 0; i < b.size(); ++i) b[i] = paramTable()[i].def;
-    return b;
+    if (! bench::setFx (e, key, value))
+        e.setParam (paramTable()[indexOf (key)].id, value);
 }
 const char* const bands[] = { "low", "mid", "high" };
-const char* const fields[] = { "lower_threshold", "upper_threshold", "lower_ratio", "upper_ratio" };
+const char* const fields[] = { "gain", "threshold", "deadband", "ratio", "upward" };
 std::string bandKey (int b, int f) { return std::string ("compressor.") + bands[b] + "." + fields[f]; }
-std::vector<float> moduleRender (const std::vector<float>& base, const std::vector<float>& delta)
-{
-    auto m = synth::makeFxModule (1);
-    m->prepare (48000.0, 128);
-    synth::FxFrame frame;
-    frame.sampleRate = 48000.0;
-    m->configure (frame, base.data(), delta.data());
-    std::vector<float> l (8192), r (8192);
-    sbtest::Rng rng (53);
-    for (size_t i = 0; i < l.size(); ++i)
-        l[i] = r[i] = static_cast<float> (0.01 * (rng.uniform() * 2 - 1)
-            + 0.025 * (std::sin (6.283185307179586 * 70.0 * i / 48000.0)
-                     + std::sin (6.283185307179586 * 800.0 * i / 48000.0)
-                     + std::sin (6.283185307179586 * 8000.0 * i / 48000.0)));
-    m->run (l.data(), r.data(), static_cast<int> (l.size()));
-    return l;
-}
 double difference (const std::vector<float>& a, const std::vector<float>& b)
 {
     double d = 0;
@@ -70,9 +50,8 @@ std::unique_ptr<IEngine> patch (bool enabled)
     set (*e, "filter1.on", 0); set (*e, "filter2.on", 0);
     set (*e, "env1.attack", 0); set (*e, "env1.decay", 0); set (*e, "env1.sustain", 100);
     set (*e, "env2.attack", 80); set (*e, "env2.decay", 0); set (*e, "env2.sustain", 100);
-    set (*e, "compressor.on", enabled ? 1 : 0); set (*e, "compressor.bands", 3);
-    set (*e, "compressor.mix", 100); set (*e, "compressor.mid.upper_threshold", -40);
-    set (*e, "compressor.mid.upper_ratio", 80);
+    set (*e, "compressor.on", enabled ? 1 : 0); set (*e, "compressor.multiband", 1);
+    set (*e, "compressor.mix", 100); set (*e, "compressor.threshold", 70);
     return e;
 }
 void route (IEngine& e, const char* destination, float amount)
@@ -88,10 +67,10 @@ std::vector<float> sounding (IEngine& e)
 }
 }
 
-TEST (fx_compressor_band_thresholds_and_ratios_are_modulation_destinations)
+TEST (fx_compressor_band_values_are_modulation_destinations)
 {
     for (int b = 0; b < 3; ++b)
-        for (int f = 0; f < 4; ++f)
+        for (int f = 0; f < 5; ++f)
         {
             const int idx = indexOf (bandKey (b, f).c_str());
             CHECK ((paramTable()[idx].flags & kParamModulatable) != 0);
@@ -99,78 +78,37 @@ TEST (fx_compressor_band_thresholds_and_ratios_are_modulation_destinations)
             CHECK (choice != 0u);
             CHECK_EQ (modDestinationParamIndex (choice), idx);
         }
-    for (const char* key : { "compressor.bands", "compressor.limit", "chorus.voices", "reverb.type", "reverb.room", "reverb.er_size", "convolve.ir" })
-        CHECK_EQ (modDestinationChoiceOf (static_cast<size_t> (indexOf (key))), 0u);
-}
-
-TEST (fx_compressor_all_twelve_modulated_values_reach_dsp_and_clamp)
-{
-    auto base = defaults();
-    std::vector<float> delta (paramCount(), 0);
-    base[indexOf ("compressor.bands")] = 0;
-    for (int b = 0; b < 3; ++b)
-    {
-        base[indexOf (bandKey (b, 0).c_str())] = -30;
-        base[indexOf (bandKey (b, 1).c_str())] = -50;
-        base[indexOf (bandKey (b, 2).c_str())] = 20;
-        base[indexOf (bandKey (b, 3).c_str())] = 50;
-    }
-    const auto dry = moduleRender (base, delta);
-    for (int b = 0; b < 3; ++b)
-        for (int f = 0; f < 4; ++f)
-        {
-            const int idx = indexOf (bandKey (b, f).c_str());
-            const auto& info = paramTable()[idx];
-            auto changed = base;
-            // dB controls use a plain delta; percent controls use control units (1 ==100%).
-            delta[idx] = f < 2 ? 8.0f : 0.25f;
-            changed[idx] += f < 2 ? 8.0f : 25.0f;
-            const auto mod = moduleRender (base, delta);
-            const auto expected = moduleRender (changed, std::vector<float> (paramCount(), 0));
-            CHECK_EQ (mod, expected);
-            const double change = difference (mod, dry);
-            if (change <= 1.0e-4) std::printf ("    no output change for %s: %.9g\n", info.key, change);
-            CHECK (change > 1.0e-4);
-            for (float extreme : { -1000.0f, 1000.0f })
-            {
-                delta[idx] = extreme;
-                changed[idx] = extreme < 0 ? info.min : info.max;
-                const auto edge = moduleRender (base, delta);
-                CHECK (sbtest::allFinite (edge));
-                CHECK_EQ (edge, moduleRender (changed, std::vector<float> (paramCount(), 0)));
-            }
-            delta[idx] = 0;
-            CHECK_EQ (moduleRender (base, delta), dry);
-        }
 }
 
 TEST (fx_compressor_envelope_changes_output_and_zero_depth_or_off_is_identical)
 {
     auto plain = patch (true); const auto baseline = sounding (*plain);
-    auto zero = patch (true); route (*zero, "compressor.mid.upper_threshold", 0);
+    auto zero = patch (true); route (*zero, "compressor.mid.threshold", 0);
     CHECK_EQ (sounding (*zero), baseline);
-    auto env = patch (true); route (*env, "compressor.mid.upper_threshold", 25);
+    auto env = patch (true); route (*env, "compressor.mid.threshold", 25);
     const auto mod = sounding (*env);
     CHECK (sbtest::allFinite (mod));
     CHECK (difference (mod, baseline) > 1.0);
     auto off = patch (false); const auto dry = sounding (*off);
-    auto offEnv = patch (false); route (*offEnv, "compressor.mid.upper_threshold", 25);
+    auto offEnv = patch (false); route (*offEnv, "compressor.mid.threshold", 25);
     CHECK_EQ (sounding (*offEnv), dry);
-    CHECK_EQ (env->getParam (paramTable()[indexOf ("compressor.mid.upper_threshold")].id), -40.0f);
+    CHECK_EQ (env->getParam (paramTable()[indexOf ("compressor.mid.threshold")].id), plain->getParam (paramTable()[indexOf ("compressor.mid.threshold")].id));   // the route leaves the knob
 }
 
 TEST (fx_compressor_destination_state_roundtrip)
 {
-    for (float destination : { 1.0f, 258.0f, 519.0f, 1249.0f, 1250.0f, 1261.0f })
+    const auto choiceFor = [] (const char* key) { return static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (indexOf (key)))); };
+    const float last = static_cast<float> (choiceCount (paramTable()[indexOf ("mod01.destination")]) - 1);
+    for (float destination : { 1.0f, choiceFor ("compressor.low.gain"), choiceFor ("compressor.mid.threshold"), choiceFor ("compressor.high.upward"), last })
     {
         ParamValues before = ParamValues::defaults();
         before.plain[indexOf ("mod01.destination")] = destination;
-        before.plain[indexOf ("compressor.mid.upper_threshold")] = -37;
+        before.plain[indexOf ("compressor.mid.threshold")] = 0.37f;
         const auto saved = saveState (before);
         ParamValues after = ParamValues::defaults();
         CHECK_EQ (loadState (saved.data(), saved.size(), after).status, LoadStatus::ok);
         CHECK_EQ (after.plain[indexOf ("mod01.destination")], destination);
-        CHECK_EQ (after.plain[indexOf ("compressor.mid.upper_threshold")], -37.0f);
+        CHECK_EQ (after.plain[indexOf ("compressor.mid.threshold")], 0.37f);
     }
 }
 
@@ -187,12 +125,12 @@ TEST (fx_compressor_pool_envelope_targets_only_its_own_slot)
             e->setParam (paramTable()[keys.type].id, kFxTypeCompressor);
             for (int n = 0; n < type.count; ++n)
             {
-                const auto& src = paramTable()[type.source[n]];
+                const ParamInfo& src = *fxInstanceSource (kFxTypeCompressor, n);
                 float plain = src.def;
-                if (std::strcmp (src.key, "compressor.bands") == 0) plain = 3;
+                if (std::strcmp (src.key, "compressor.multiband") == 0) plain = 1;
                 if (std::strcmp (src.key, "compressor.mix") == 0) plain = 100;
-                if (std::strcmp (src.key, "compressor.mid.upper_threshold") == 0) { plain = -40; thresholdNumber = n; }
-                if (std::strcmp (src.key, "compressor.mid.upper_ratio") == 0) plain = 80;
+                if (std::strcmp (src.key, "compressor.threshold") == 0) plain = 70;
+                if (std::strcmp (src.key, "compressor.mid.threshold") == 0) thresholdNumber = n;
                 e->setParam (paramTable()[keys.p[n]].id, fxInstanceNormalise (kFxTypeCompressor, n, plain));
             }
             e->setParam (paramTable()[keys.on].id, s == activeSlot ? 1.0f : 0.0f);
@@ -209,5 +147,28 @@ TEST (fx_compressor_pool_envelope_targets_only_its_own_slot)
         CHECK (sbtest::allFinite (own));
         CHECK (difference (plain, own) > 1.0);
         CHECK_EQ (render (activeSlot, 1 - activeSlot, 25), plain);
+    }
+}
+
+TEST (one_band_compressor_has_a_hard_ceiling_behind_the_makeup_and_three_bands_have_none)
+{
+    for (const bool bands : { false, true })
+    {
+        synth::Compressor c;
+        c.prepare (48000.0);
+        synth::Compressor::Params p;
+        p.knobs.multiband = bands;
+        p.knobs.threshold = 0.0f;
+        p.knobs.makeup = 31.0f;
+        p.mix = 1.0f;
+        c.set (p);
+        std::vector<float> l (4800), r;
+        for (size_t i = 0; i < l.size(); ++i)
+            l[i] = 0.5f * std::sin (6.2831853f * 1000.0f * static_cast<float> (i) / 48000.0f);
+        r = l;
+        c.process (l.data(), r.data(), static_cast<int> (l.size()));
+        const float peak = std::fabs (*std::max_element (l.begin() + 2400, l.end(), [] (float a, float b) { return std::fabs (a) < std::fabs (b); }));
+        if (!CHECK (bands ? peak > 5.0f : std::fabs (peak - 3.3244f) < 0.08f)) // the DC blocker behind the ceiling still settles
+            std::printf ("    three bands %d: peak %.4f\n", bands, peak);
     }
 }

@@ -18,6 +18,8 @@ enum class Scale : uint8_t
 {
     linear,   // plain = min + (max - min) * normalised
     exp_skew, // normalised = pow (proportion, skew); skew < 1 gives more room to the low end
+    log,      // plain = min * (max / min) ^ normalised (a frequency; min > 0)
+    level,    // plain = max + 40 log10 (normalised) dB, the gain is the square of the knob; 0 gives min (silence)
     stepped   // choice parameter: integer steps 0..max, interval 1, display names
 };
 
@@ -56,8 +58,8 @@ enum class ChoiceSet : uint8_t
 
 struct ParamInfo
 {
-    uint32_t id;         // == hashKey (key); stable, never reused or reordered, new ids only appended
-    const char* key;     // stable string key ("osc1.level"), used in state files, never renamed
+    uint32_t id;         // == hashKey (key); ids do not depend on the position in the table
+    const char* key;     // stable string key ("osc1.level"), used in state files
     const char* name;    // display name, unique in the table ("Osc 1 Level")
     const char* group;   // section hierarchy, levels separated by " / " ("Osc 1 / Unison")
     float min, max, def; // plain values
@@ -73,14 +75,12 @@ struct ParamInfo
     uint16_t order;             // display order (position in the table; set when the table is built)
 };
 
-/** Upper bound of the table size; fixed-size containers (ParamValues, engine) are sized with it. Raised from 2048 to 4096 for the FX
-    instance pool (block B22): it is a compile-time constant and part of no file format (ids are
-    hashKey (key), the state stores keys), so the raise changes no saved state. Table indices are stored as uint16_t (IdIndex, order). */
+/** Upper bound of the table size: fixed-size containers (ParamValues, engine) are sized with it. Table indices are stored as uint16_t (IdIndex, order). */
 constexpr size_t kMaxParams = 4096;
 static_assert (kMaxParams <= 65535, "table indices are stored as uint16_t");
 /** The number of keys of the table (paramCount ()) as a compile time constant: the plugin shell sizes its internal id blocks with it. param_table.cpp checks it against the table. */
 constexpr int kNumMacros = 16;
-constexpr size_t kParamCount = 2891;
+constexpr size_t kParamCount = 2641;
 static_assert (kParamCount <= kMaxParams, "the table is larger than kMaxParams");
 
 /** Ids of the parameters the engines and tests address by name (== hashKey of the keys, see core/src/param_table.cpp). */
@@ -103,14 +103,14 @@ constexpr int kWavetableSub = 15;
 constexpr int kNumLfoShapes = 12;
 /** The choice of lfoN.shape after the built-in ones: "Custom" (point list in content.lfo_shapes[]). */
 constexpr int kLfoShapeCustom = 12;
-/** Number of effect slots of the FX chain (fx.order.1 .. fx.order.16) and of effect modules (the choices of fx.order.N). */
-constexpr int kNumFxSlots = 16;
+/** The splitters of the effect racks (L/H, L/M/H, M/S): fixed modules with parameters of their own; every other effect is a slot of the pool (fx_types.h). */
+constexpr int kNumFxSplitters = 3;
 /** distortion.type entries 0 .. 5 are the base laws, in every engine; 6 .. 13 are the further ones. */
 constexpr int kNumBaseDistortionTypes = 6;
-/** Number of entries of the warp lists (52 .. 75: FM Thru-Zero / Exp / Linear, PD, AM and RM from the Noise, Sub, Filter 1 and Filter 2; 52 after block B21). */
-constexpr int kNumWarpTypes = 99; // 76 .. 98 are the 23 spectral warps
+/** Number of entries of the warp lists. */
+constexpr int kNumWarpTypes = 96;
 
-/** The values of oscN.type: 0 and 1 are the wavetable and sample oscillators of state version 3, 2 .. 4 were appended in the blocks B28 .. B30. */
+/** The values of oscN.type. */
 constexpr int kOscTypeWavetable = 0;
 constexpr int kOscTypeSample = 1;
 constexpr int kOscTypeGranular = 2;
@@ -118,9 +118,9 @@ constexpr int kOscTypeSpectral = 3;
 constexpr int kOscTypeMultisample = 4;
 constexpr int kOscTypeSub = 5;
 /** The first entry of the warp lists that only the spectral oscillator acts on. */
-constexpr int kFirstSpectralWarp = 76;
+constexpr int kFirstSpectralWarp = 73;
 
-/** The table, in stable order (state files and UIs list parameters in this order). */
+/** The table: base parameters first, then the extra instances, sequences last (see param_table.cpp). State files and lists use this order. */
 const ParamInfo* paramTable() noexcept;
 size_t paramCount() noexcept;
 

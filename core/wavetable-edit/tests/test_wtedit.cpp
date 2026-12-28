@@ -6,6 +6,7 @@
 #include "synthyboy/user_content.h"
 #include "test_runner.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -229,4 +230,49 @@ TEST(wav_writers_write_these_header_bytes)
     CHECK(e32.size() >= 102 && std::memcmp(e32.data(), wantE32, 36) == 0);
     CHECK(e32.size() >= 102 && std::memcmp(e32.data() + 36, wantClm, 8) == 0);
     CHECK(e32.size() >= 102 && std::memcmp(e32.data() + 94, wantData32, 8) == 0);
+}
+
+//==============================================================================
+namespace
+{
+std::vector<float> partial(size_t length, size_t harmonic, double phase)
+{
+    std::vector<float> x(length);
+    for (size_t i = 0; i < length; ++i)
+        x[i] = static_cast<float>(0.5 * std::sin(2.0 * 3.14159265358979323846 * static_cast<double>((i * harmonic) % length) / static_cast<double>(length) + phase));
+    return x;
+}
+
+double worstDifference(const std::vector<float>& cycle, const std::vector<float>& expected)
+{
+    std::vector<float> out(kWaveformSize);
+    resampleCycle(cycle.data(), cycle.size(), out.data());
+    double worst = 0.0;
+    for (size_t i = 0; i < kWaveformSize; ++i)
+        worst = std::max(worst, std::fabs(static_cast<double>(out[i]) - static_cast<double>(expected[i])));
+    return worst;
+}
+} // namespace
+
+TEST(resample_cycle_keeps_harmonics_to_1023_and_folds_nothing_back)
+{
+    const std::vector<float> silence(kWaveformSize, 0.0f);
+    // the same harmonic with the same phase over the whole frame, its edges included, whatever the length of the cycle
+    for (size_t length : { size_t{64}, size_t{600}, size_t{1024}, size_t{2047}, size_t{2049}, size_t{3000}, size_t{4096}, size_t{8192}, size_t{100001} })
+        for (size_t harmonic : { size_t{1}, size_t{29}, size_t{200}, size_t{1023} })
+            if (2 * harmonic < length)
+                CHECK(worstDifference(partial(length, harmonic, 0.7), partial(kWaveformSize, harmonic, 0.7)) < 1.0e-5);
+    // what a frame cannot hold is dropped (cubic reading brought 1848 of 4096 and 3896 of 8192 back at harmonic 200, at full level)
+    CHECK(worstDifference(partial(4096, 1848, 0.7), silence) < 1.0e-5);
+    CHECK(worstDifference(partial(8192, 3896, 0.7), silence) < 1.0e-5);
+    CHECK(worstDifference(partial(4096, 1024, 0.7), silence) < 1.0e-5);
+    // the shared top harmonic of an even short cycle, a constant, one sample
+    CHECK(worstDifference(partial(600, 300, 1.5707963267948966), partial(kWaveformSize, 300, 1.5707963267948966)) < 1.0e-5);
+    CHECK(worstDifference(std::vector<float>(777, 0.25f), std::vector<float>(kWaveformSize, 0.25f)) < 1.0e-5);
+    CHECK(worstDifference(std::vector<float>(1, 0.25f), std::vector<float>(kWaveformSize, 0.25f)) < 1.0e-5);
+    // 2048 samples are the same bits
+    const auto exact = partial(kWaveformSize, 77, 0.3);
+    std::vector<float> out(kWaveformSize);
+    resampleCycle(exact.data(), exact.size(), out.data());
+    CHECK(std::memcmp(out.data(), exact.data(), kWaveformSize * sizeof(float)) == 0);
 }

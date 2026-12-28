@@ -38,7 +38,7 @@
 [Mod row](../ui-components/README.md) — One route of the mod matrix\
 ![Mod row](../../components/native/mod_row/img/catalog-mod-row.png)
 
-[Band lane](../ui-components/README.md) — One band of a splitter or compressor\
+[Band lane](../ui-components/README.md) — One band of a splitter\
 ![Band lane](../../components/native/band_lane/img/catalog-band-lane.png)
 
 [Meter](../ui-components/README.md) — Level and activity indicators\
@@ -54,7 +54,7 @@
 
 [Note and velocity curve editor](../ui-components/scalar-curve-editor.md) — The two transfer curves of the Note and Velocity sources
 
-[Master displays](../ui-components/voice-displays.md) — The glide slope and the native readouts
+[Voice and Master displays](../ui-components/voice-displays.md) — Sounding steps, output level, voices and glide
 
 [FX display](../ui-components/fx-display.md) — The graph of the selected effect
 

@@ -28,14 +28,6 @@ constexpr double kRate = 48000.0;        // the rate the oscillator is run at; o
 constexpr int kWarmCycles = 2;           // cycles run before the one that is kept (the oversampling filter, the morph cross-fade)
 constexpr int kMaxDisplayPoints = 4096;
 
-float divisionBeats (int idx) noexcept
-{
-    idx = std::clamp (idx, 0, 23);
-    const float whole = 4.0f / static_cast<float> (1 << (idx / 3));
-    const int m = idx % 3;
-    return whole * (m == 1 ? 2.0f / 3.0f : (m == 2 ? 1.5f : 1.0f));
-}
-
 void computeSampleOverview (const sampleosc::SampleView& view, int numPoints, float* outMin, float* outMax) noexcept
 {
     const int64_t numFrames = view.numFrames;
@@ -98,6 +90,7 @@ struct OscCycle::Impl
     std::vector<float> specBins;
     std::vector<float> specFilterGain;
     std::vector<float> fltX, fltY;
+    float slices[synth::ContentSet::Sample::kMaxSlices] = {};
 };
 
 OscCycle::OscCycle() : impl (new Impl) {}
@@ -193,7 +186,7 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
             res.end = 1.0f;
             res.loopStart = 0.0f;
             res.loopEnd = 1.0f;
-            res.loopOn = P (ni.loop) >= 0.5f;
+            res.loopOn = P (ni.loopMode) >= 0.5f;
             res.kind = Kind::sample;
             return res;
         }
@@ -267,7 +260,6 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
         }
         t.frame = frame;
         t.oversample = false;
-        t.lowWarp = false;
         t.lowMorph = false;
         t.fastMath = false;
         t.scalarWarp = false;
@@ -289,9 +281,7 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
             first = false;
             w.render (0, synth::kControlPeriod, m.L.data() + s, m.R.data() + s, nullptr, kRate);
         }
-        const bool warped = synth::warpNeedsOversampling (synth::warpFamily (t.warp[0])) || synth::warpNeedsOversampling (synth::warpFamily (t.warp[1]));
-        const int delay = warped ? synth::WtOsc::kExactDelay : 0; // the tick above asks for the exact 4x form
-        const float* src = m.L.data() + kWarmCycles * numPoints + delay;
+        const float* src = m.L.data() + kWarmCycles * numPoints + synth::WtOsc::kExactDelay;
         std::copy (src, src + numPoints, outMin);
         for (int i = 0; i < numPoints; ++i)
             if (!std::isfinite (outMin[i]))
@@ -314,13 +304,9 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
     const float end = synth::clamp01 (P (lk.idx[synth::lk_sEnd]) * 0.01f);
     float loopLo = synth::clamp01 (P (lk.idx[synth::lk_sLoopStart]) * 0.01f);
     float loopHi = synth::clamp01 (P (lk.idx[synth::lk_sLoopEnd]) * 0.01f);
-    if (P (lk.idx[synth::lk_sLoopRelative]) >= 0.5f)
-    {
-        loopLo = start + loopLo * (end - start);
-        loopHi = start + loopHi * (end - start);
-    }
     const int lm = static_cast<int> (P (lk.idx[synth::lk_sLoopMode]) + 0.5f);
     const bool loopOn = lm != 0;
+    const auto secondsOf = [] (const sampleosc::SampleView& view) { return view.sampleRate > 0.0 && view.numFrames > 0 ? static_cast<double> (view.numFrames) / view.sampleRate : 1.0; };
 
     // 2. Sample oscillator
     if (oscType == kOscTypeSample)
@@ -337,6 +323,9 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
         res.loopStart = loopLo;
         res.loopEnd = loopHi;
         res.loopOn = loopOn;
+        res.fileSeconds = static_cast<float> (secondsOf (smp->view));
+        res.numSlices = smp->slices (static_cast<int> (P (lk.idx[synth::lk_sSliceMode]) + 0.5f), P (lk.idx[synth::lk_sSliceThreshold]) * 0.01f, m.slices);
+        res.slices = m.slices;
         res.kind = Kind::sample;
         return res;
     }
@@ -357,28 +346,26 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
         res.loopEnd = loopHi;
         res.loopOn = loopOn;
 
-        const bool manual = P (lk.idx[synth::lk_gManual]) >= 0.5f;
-        const float posRel = synth::clamp01 (P (lk.idx[synth::lk_gPosition]) * 0.01f);
+        const bool manual = P (lk.idx[synth::lk_sManual]) >= 0.5f;
+        const float posRel = synth::clamp01 (P (lk.idx[synth::lk_sPosition]) * 0.01f);
         res.grainPosition = manual ? (start + posRel * (end - start)) : start;
 
-        const int lmod = static_cast<int> (P (lk.idx[synth::lk_gLengthMode]) + 0.5f);
-        float lengthSec = std::max (P (lk.idx[synth::lk_gLength]), 1.0f) * 0.001f;
-        const double bpm = (r.bpm && std::isfinite (*r.bpm) && *r.bpm >= 1.0) ? *r.bpm : 120.0;
-        if (lmod == 1) // BPM Sync
-            lengthSec = divisionBeats (static_cast<int> (P (lk.idx[synth::lk_gLengthSync]) + 0.5f)) * 60.0f / static_cast<float> (bpm);
-        else if (lmod == 2) // Percent
-        {
-            const int dm = static_cast<int> (P (lk.idx[synth::lk_gDensityMode]) + 0.5f);
-            float density = std::clamp (P (lk.idx[synth::lk_gDensity]), 0.1f, 1000.0f);
-            if (dm == 1)
-                density = static_cast<float> (bpm) / 60.0f / divisionBeats (static_cast<int> (P (lk.idx[synth::lk_gDensitySync]) + 0.5f));
-            else if (dm == 2)
-                density = std::max (1.0f, P (lk.idx[synth::lk_gDensityGrains])) / std::max (lengthSec, 1.0e-3f);
-            density = std::clamp (density, 0.1f, 1000.0f);
-            lengthSec = std::max (P (lk.idx[synth::lk_gLengthPercent]), 5.0f) * 0.01f / density;
-        }
-        lengthSec = std::clamp (lengthSec, 0.001f, 8.0f);
-        const double fileSec = (smp->view.sampleRate > 0.0 && smp->view.numFrames > 0) ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
+        granular::GrainRates rates;
+        rates.densityMode = static_cast<int> (P (lk.idx[synth::lk_gDensityMode]) + 0.5f);
+        rates.lengthMode = static_cast<int> (P (lk.idx[synth::lk_gLengthMode]) + 0.5f);
+        rates.densityHz = P (lk.idx[synth::lk_gDensity]);
+        rates.grains = P (lk.idx[synth::lk_gDensityGrains]);
+        rates.densityDivision = static_cast<int> (P (lk.idx[synth::lk_gDensitySync]) + 0.5f);
+        rates.lengthSec = P (lk.idx[synth::lk_gLength]) * 0.001f;
+        rates.lengthDivision = static_cast<int> (P (lk.idx[synth::lk_gLengthSync]) + 0.5f);
+        rates.lengthPercent = P (lk.idx[synth::lk_gLengthPercent]);
+        rates.bpm = static_cast<float> ((r.bpm && std::isfinite (*r.bpm) && *r.bpm >= 1.0) ? *r.bpm : 120.0);
+        float densityHz = 0.0f, lengthSec = 0.0f;
+        rates.resolve (densityHz, lengthSec);
+        const double fileSec = secondsOf (smp->view);
+        res.fileSeconds = static_cast<float> (fileSec);
+        res.grainRateHz = densityHz;
+        res.grainSeconds = lengthSec;
         res.grainSize = std::clamp (static_cast<float> (lengthSec / fileSec), 0.0f, 1.0f);
 
         res.kind = Kind::granular;
@@ -395,7 +382,7 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
         }
         const multisample::Instrument& inst = *cs->instrument[o];
         const int note = std::clamp (r.note, 0, 127);
-        const int key = multisample::Instrument::timbreKey (note, std::clamp (P (lk.idx[synth::lk_mTimbre]) * 0.01f, -1.0f, 1.0f));
+        const int key = multisample::Instrument::timbreKey (note, P (lk.idx[synth::lk_mTimbre]));
         int zoneIdx = -1;
         const int numSelected = inst.selectZones (key, 64, 0.0f, 0, inst.switchDefault(), &zoneIdx, 1);
         if (numSelected <= 0 || zoneIdx < 0)
@@ -435,8 +422,8 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
             return res;
         }
 
-        const bool manual = P (lk.idx[synth::lk_pManual]) >= 0.5f;
-        const float posRel = synth::clamp01 (P (lk.idx[synth::lk_pPosition]) * 0.01f);
+        const bool manual = P (lk.idx[synth::lk_sManual]) >= 0.5f;
+        const float posRel = synth::clamp01 (P (lk.idx[synth::lk_sPosition]) * 0.01f);
         const float frac = manual ? (start + posRel * (end - start)) : start;
         const double frame = frac * static_cast<double> (std::max (smp->analysis.numFrames() - 1, 0));
 
@@ -477,6 +464,7 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
         }
         if (fwt != nullptr && fwt->numKeys() > 0)
         {
+            res.filterFrames = fwt->numFrames();
             const float pos = std::round (synth::clamp01 (P (lk.idx[synth::lk_fltFrame]) * 0.01f) * static_cast<float> (std::max (fwt->numFrames() - 1, 0)) * 256.0f) / 256.0f;
             const synth::Wavetable::KeyPair kp = fwt->locate (pos);
             const float sc = fwt->scale();
@@ -498,6 +486,9 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
                 }
                 spectral::buildFilterGains (m.specFilterGain.data(), m.fltX.data(), m.fltY.data(), 257, cut, mix, smp->analysis.fileRate() / spectral::kFftSize);
                 sp.filterGain = m.specFilterGain.data();
+                res.filterX = m.fltX.data();
+                res.filterY = m.fltY.data();
+                res.numFilter = 257;
             }
         }
         else if (cs != nullptr && !cs->specFilterX[o].empty() && cs->specFilterX[o].size() == cs->specFilterY[o].size())
@@ -505,6 +496,9 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
             spectral::buildFilterGains (m.specFilterGain.data(), cs->specFilterX[o].data(), cs->specFilterY[o].data(),
                                         static_cast<int> (cs->specFilterX[o].size()), cut, mix, smp->analysis.fileRate() / spectral::kFftSize);
             sp.filterGain = m.specFilterGain.data();
+            res.filterX = cs->specFilterX[o].data();
+            res.filterY = cs->specFilterY[o].data();
+            res.numFilter = static_cast<int> (cs->specFilterX[o].size());
         }
 
         spectral::computeMagnitudeSpectrum (smp->analysis, sp, frame, m.specBins.data(), m.specScratch);

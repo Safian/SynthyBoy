@@ -27,11 +27,10 @@ int main()
     check(bridgeEntries("PARAM index=4 name=\"Cutoff\" automatable=1\nEND count=2\n",false,true).empty(),"truncated external catalog rejected");
     check(std::fabs(externalDepth(0,true,true,0.5f,0.5f)-0.5f)<1e-6f,"bipolar center");
     check(std::fabs(externalDepth(1,false,false,-0.25f,0.5f)-0.25f)<1e-6f,"negative amount");
-    check(std::fabs(externalAux(0.25f,0,true,2)-1.5f)<1e-6f,"aux inversion and scaling");
+    check(std::fabs(externalAux(0.25f,0,true)-0.75f)<1e-6f,"aux inversion");
     check(externalShape(0.5f,5)>0.5f,"route curve reshapes source");
     check(std::fabs(externalSlew(0,1,1000,0,1)-0.9f)<1e-5f&&externalSlew(1,0,1000,0,0.1f)==0,"rise/fall control-rate slew");
-    check(externalDelayOpen(-1,0,0,false,120)&&!externalDelayOpen(-1,30,0,false,120)&&!externalDelayOpen(0.01f,30,0,false,120)&&externalDelayOpen(0.05f,30,0,false,120),"note-relative millisecond delay");
-    check(!externalDelayOpen(0.2f,0,1,true,120)&&externalDelayOpen(0.51f,0,1,true,120),"beat-relative delay");
+    check(externalDelayOpen(-1,0)&&!externalDelayOpen(-1,30)&&!externalDelayOpen(0.01f,30)&&externalDelayOpen(0.05f,30),"note-relative millisecond delay");
     check(externalMayFeedProducer("plugin","Safian - SynthyBoy")&&!externalMayFeedProducer("plugin","Test FX"),"unidentified source cannot own a possible feedback edge");
     std::string path="mock";
     std::atomic<int> project{7},writes{0},clipWrites{0};std::atomic<float> latest{0};

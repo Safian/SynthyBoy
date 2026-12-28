@@ -9,7 +9,7 @@ The picture of a DAHDSR envelope (delay, attack, hold, decay, sustain, release a
 ## State fields (EnvGraph::State)
 | Field | Meaning | Default |
 |---|---|---|
-| `shape`, `defaults` | `envgraph::Shape`: `t[5]` normalised times (delay, attack, hold, decay, release), `timeMs[5]`, `maxMs[5]` and `skew[5]` (the range and scale of the time parameter behind each `t`; the defaults are the `env.*` parameters, another envelope gives its own), `sustain`, `curve[3]` (-20 to 20) | see header |
+| `shape`, `defaults` | `envgraph::Shape`: `t[5]` normalised times (delay, attack, hold, decay, release), `timeMs[5]`, `maxMs[5]` and `skew[5]` (the range and scale of the time parameter behind each `t`; the defaults are the `env.*` parameters, another envelope gives its own), `sustain` (the held level), `curve[3]` (the bend of attack, decay, release: the power of `powerShape`, the attack with the other sign). The owner (`EnvUi::shapeOf`) makes them with the laws of the engine: the held level is the square of the SUSTAIN knob, the bends come from `synthyboy/env_curve.h` | see header |
 | `ghost`, `ghostShape` | another envelope drawn behind | false |
 | `ghostBeats`, `ghostTimeScale` | unit of the reference shape and factor converting its durations to the foreground axis | false, 1 |
 | `numDots`, `dots[kMaxDots = 8]` | running dots: `stage` 1 to 6 (0 = none), `fraction` | 0 |

@@ -4,34 +4,34 @@
 
 ![Numbered FX · Hyper/Dimension controls](images/fx-hyper-dimension.jpg)
 
-### 1. UNISON
+### 1. VOICES
 
 Sets the number of copies in the Hyper stage.
 
 ### 2. RATE
 
-Sets the speed of the effect modulation.
+Sets the speed of the Hyper modulation from 0 to 100%.
 
 ### 3. DETUNE
 
 Detunes the Hyper copies relative to each other.
 
-### 4. HYPER MIX
+### 4. RETRIG
+
+Restarts the Hyper modulation with every note, all copies together.
+
+### 5. HYPER MIX
 
 Sets how much of the Hyper stage is heard.
 
-### 5. DIM SIZE
+### 6. DIM SIZE
 
 Changes the size of the Dimension stereo effect.
 
-### 6. DIM MIX
+### 7. DIM MIX
 
 Sets how much of the Dimension stage is heard.
 
-### 7. LEVEL
+### 8. LEVEL
 
 Sets the output gain of the effect.
-
-### 8. RETRIG
-
-Restarts the Hyper modulation on retrigger.

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../bench/fx_slot.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/params.h"
 
@@ -41,6 +42,8 @@ inline void applyOverrides (synthyboy::IEngine& e, const Overrides& ov)
 {
     for (const auto& kv : ov)
     {
+        if (synthyboy::bench::setFx (e, kv.first.c_str(), kv.second)) // an effect name sets the pool slot of that effect
+            continue;
         const auto* p = synthyboy::findParamByKey (kv.first.c_str());
         if (p == nullptr)
             std::fprintf (stderr, "unknown key %s\n", kv.first.c_str());

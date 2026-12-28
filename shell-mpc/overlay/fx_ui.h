@@ -1,6 +1,6 @@
 // SynthyBoy - MPC overlay: the FX UI, the page of the FX tab: the chain of the effects of ONE rack at a time (Main, Bus 1 or Bus 2: the rack view of the screen header) and the page of the selected effect, wired to the
-// engine's FX racks (fx_rack.h: the modules of the fixed chain and the slots of the pool) and to the parameter descriptors of the effect types (fx_types.h: the name, the range and the unit of every parameter come from the
-// descriptor's source key: one source of truth).: the C++ layer has no UI elements. Every control of the page (the tiles of the chain, the + tile, the header with its rack view, the move arrows, the
+// engine's FX racks (fx_rack.h: the slots of the pool and the three splitters) and to the effect schema (fx_types.h: the name, the range and the unit of every parameter of a type come from
+// its schema row: one source of truth). The C++ layer has no UI elements. Every control of the page (the tiles of the chain, the + tile, the header with its rack view, the move arrows, the
 // power, the trash, the rack move dropdown, the choice dropdowns, the dials, the toggles) is a native component of the host skin; this page holds the DATA behind them (FxEditorModel: the table of the effect, the live controls,
 // the geometry the skin lays out) and the native bridge (the chain, the header, the choices, the cells and the band lanes), the Q-Link groups (one per row of the effect) and the displays (ui::FxDisplay: the graph of every
 // effect the host cannot draw). One object per (page view, plugin instance). Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView.
@@ -9,15 +9,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // What it shows: the page is always open. The screen header holds the rack view (MAIN | BUS 1 | BUS 2: the chain below shows that one serial rack) and, for the selected effect, the move arrows (< >: the effect moves one
-// place earlier or later in its rack, a bypassed one too), the power and the trash (REMOVE: the slots of the pool are freed, the modules of the fixed chain are switched off). A native tap on a tile selects the effect; the
+// place earlier or later in its rack, a bypassed one too), the power and the trash (REMOVE: a slot of the pool is freed, a splitter is switched off). A native tap on a tile selects the effect; the
 // + tile opens the native list of the effect types and adds the chosen one at the end of the viewed rack (an effect of a band: at the end of the band). Eight tiles are visible: the window of the chain slides with the
 // selection. The panel of the effect has its rack dropdown (the effect moves to another rack and the view follows it), the tabs, up to four choice dropdowns, the display and up to ten dials / toggles in two rows (a row of
 // four values is one Q group; the rows of the panel are the groups).
-// THE RACKS OF THE BANDS: the page of a splitter has the data of one lane per band (FxBandData: the tile and the chain of the band). The commands of a lane (openBand, bandAdd, bandSelect, bandPower, bandMove) open the chain
-// of the band (scope_): the chain row then holds the cards of that band (engine racks 3 .. 9; only the 13 modules of instance 0 that are no splitters sit in them), the header shows "< SPLITTER" (ExitBand: the way up) and the
-// place of the band, and the page of the selected effect is the same table page as in the Main chain. The chain offers the types whose module is free (off and not in a band), moves the module into the band and switches it on;
-// the rack dropdown of the page moves the effect to any of the ten racks; REMOVE switches the effect off and takes it out of its band. The lanes are the native BandLane component (components/native/band_lane, handles
-// nativeui::fxbands): the tile and ADD open the band, a card selects or switches, a drag of the MOVE grip of a card reorders it.
+// THE RACKS OF THE BANDS: the page of a splitter has one lane per band (native BandLane component, components/native/band_lane, handles nativeui::fxbands). Its tile opens the chain of the band (scope_): the chain row
+// then holds the effects of that band (engine racks 3 .. 9), the header shows "< SPLITTER" (ExitBand: the way up) and the place of the band, and the page of the selected effect is the same table page as in the Main chain.
+// A card of a lane opens the chain with its effect selected; order, power and trash are in the header there. The + tile opens the list of the effect types and adds the chosen one at the end of the band. BYPASS is the
+// bypass of the band in the engine. The rack dropdown of the page moves an effect to any of the ten racks; REMOVE takes it out of its band.
 // LEAVING THE TAB suspends the four banks (suspendNativeFx: writes disarmed, the display values stay readable); prepareSnapshot () fills them before the tab is ever shown (cold pre-population).
 #pragma once
 
@@ -42,6 +41,7 @@
 #include "../ui/content_name.h"
 #include "../ui/native_apertures.h"
 #include "fx_editor_model.h"
+#include "impulse_list.h"
 #include "instance_view.h"
 #include "native_marker_covers.h"
 #include "page_view.h"
@@ -76,36 +76,7 @@ public:
     ui::Rect headerRect() const noexcept { return { 0, kTabY, w_, kHeaderH }; }
     ui::Rect chainTileRect (int i) const noexcept { return { kTileX + i * kTilePitch, kTabY + kChainY + kTileTop, kTileW, kTileH }; }
     ui::Rect chainAddRect (int count) const noexcept { return { kTileX + std::clamp (count, 0, kVisibleTiles) * kTilePitch, kTabY + kChainY + kTileTop, kAddTileW, kTileH }; }
-    // ---- the native band lanes of a splitter page (nativeui::fxbands::geometry: the skin's fxNativeBandLane entries; screen coordinates) -------------------------------------------------------------------------
-    static_assert (kTabY + nativeui::fxbands::geometry::kY == FxEditorModel::bandLaneRect (0).y && nativeui::fxbands::geometry::kPitch == FxEditorModel::bandLaneRect (1).y - FxEditorModel::bandLaneRect (0).y
-                   && nativeui::fxbands::geometry::kX == FxEditorModel::bandLaneRect (0).x, "the lanes stand where the editor model leaves them open");
-    ui::Rect bandLaneRect (int lane) const noexcept
-    {
-        namespace g = nativeui::fxbands::geometry;
-        return { g::kX, kTabY + g::kY + lane * g::kPitch, g::kAddX + g::kAddW, g::kHeight };
-    }
-    ui::Rect bandTileRect (int lane) const noexcept { const auto r = bandLaneRect (lane); return { r.x, r.y, nativeui::fxbands::geometry::kTileW, r.h }; }
-    ui::Rect bandAddRect (int lane) const noexcept { const auto r = bandLaneRect (lane); return { r.x + nativeui::fxbands::geometry::kAddX, r.y, nativeui::fxbands::geometry::kAddW, r.h }; }
-    ui::Rect bandCardRect (int lane, int card) const noexcept
-    {
-        namespace g = nativeui::fxbands::geometry;
-        const auto r = bandLaneRect (lane);
-        return { r.x + g::kCardX + card * g::kCardPitch, r.y, g::kCardW, r.h };
-    }
-    ui::Rect bandPowerRect (int lane, int card) const noexcept { auto r = bandCardRect (lane, card); r.h = nativeui::fxbands::geometry::kPowerH; r.w = nativeui::fxbands::geometry::kGripX; return r; }
-    ui::Rect bandGripRect (int lane, int card) const noexcept
-    {
-        namespace g = nativeui::fxbands::geometry;
-        const auto r = bandCardRect (lane, card);
-        return { r.x + g::kGripX, r.y, g::kGripW, g::kGripH };
-    }
-    ui::Rect bandSelectRect (int lane, int card) const noexcept
-    {
-        namespace g = nativeui::fxbands::geometry;
-        const auto r = bandCardRect (lane, card);
-        return { r.x, r.y + g::kPowerH, r.w, r.h - g::kPowerH };
-    }
-    bool bandsShown() const noexcept { return editorShown_ && editor_.hasBands() && editor_.bands.numBands > 0 && scope_ == 0; }
+    bool bandsShown() const noexcept { return editorShown_ && editor_.hasBands() && editor_.bands.bands > 0 && scope_ == 0; }
     FxUi()
     {
         plain_.assign (synthyboy::paramCount(), 0.0f);
@@ -172,6 +143,8 @@ public:
             selectionChanged_ = true;
             dropGesture();
             qSlots_.forget();
+            impulses_.close (inst);
+            impulseAsked_ = false;
         }
         refreshEditor (inst, sig);
         // The native editor uses the regular instance marker: the page never needs to mask the underlying tab.
@@ -184,10 +157,13 @@ public:
             readRackStructure (inst);
             refreshEditor (inst, structureSignature());
         }
+        serviceImpulseList (inst);
         syncNativeCells (inst);
         publishNative (inst);
         publishQGroup (inst);
     }
+    /** The host popup of the IMPULSE list closed. */
+    void closeOwnedList (UiStack&, IInstanceView& inst) { impulses_.close (inst); }
 
     /** Cold pre-population (page-load pattern rule 7): the data of the Main rack with its first effect (an empty chain when there is none) is read and published through `inst` BEFORE the tab is ever shown; `inst` publishes
         the banks read-only (a private view whose setNativeFx* calls publish with `interactive = false`, the banks then stay suspended). It claims no gesture, no Q group and no root frame. Called after every program or chunk
@@ -238,11 +214,6 @@ public:
         const bool inTab = bounds.contains (x, y);
         if (! inTab)
             return false;
-        if (bandsShown())
-            for (int l = 0; l < editor_.bands.numBands; ++l)
-                for (int i = 0; i < std::min (editor_.bands.lane[l].numCards, nativeui::fxbands::kVisibleCards); ++i)
-                    if (bandGripRect (l, i).contains (x, y))
-                        return true;
         bool found = editorShown_ && editor_.isNativeControl (x, y);
         visitNativeChainControls ([&] (ui::Rect area) { found = found || area.contains (x, y); });
         return ! found;
@@ -264,39 +235,8 @@ public:
             if (! covers (ev.x, ev.y))
                 return false;
             dragSignature_ = chainSig_;
-            if (bandsShown())
-                for (int l = 0; l < editor_.bands.numBands && bandDrag_.lane < 0; ++l)
-                    for (int i = 0; i < std::min (editor_.bands.lane[l].numCards, nativeui::fxbands::kVisibleCards); ++i)
-                        if (bandGripRect (l, i).contains (ev.x, ev.y))
-                        {
-                            bandDrag_ = { l, i };   // the MOVE grip of a card of a lane: the drop picks the place in that lane
-                            break;
-                        }
-            gestureDown_ = true;   // the touch of a part of the page the overlay owns (the display, a MOVE grip): swallowed
-            if (bandDrag_.lane < 0)
-                beginDisplayDrag (ev, inst);
-            return true;
-        }
-        if (bandDrag_.lane >= 0)
-        {
-            if (ev.kind == TouchEvent::Up)
-            {
-                const int lane = bandDrag_.lane, card = bandDrag_.card, count = std::min (editor_.bands.lane[lane].numCards, nativeui::fxbands::kVisibleCards);
-                int target = card, best = 1 << 30;   // the card the finger was released over (the nearest one)
-                for (int i = 0; i < count; ++i)
-                {
-                    const ui::Rect r = bandCardRect (lane, i);
-                    const int d = std::abs (ev.x - (r.x + r.w / 2));
-                    if (d < best)
-                    {
-                        best = d;
-                        target = i;
-                    }
-                }
-                if (target != card)
-                    bandMove (inst, lane, card, target);
-                dropGesture();
-            }
+            gestureDown_ = true;   // the touch of a part of the page the overlay owns (the display): swallowed
+            beginDisplayDrag (ev, inst);
             return true;
         }
         if (! gestureDown_)
@@ -322,7 +262,6 @@ public:
     void dropGesture() noexcept
     {
         gestureDown_ = false;
-        bandDrag_ = {};
         displayDrag_ = {};
     }
     void forgetQGroup() noexcept { qSlots_.forget(); }
@@ -365,8 +304,8 @@ public:
             uibind::writeNorm (inst, idx, next);
     }
 
-    /** The table index of control p of the effect on the page (-1 none): the parameter of the slot of the pool for a control that is one of the type's own, else the engine's key of the control itself (the splitters,
-        the modules of the fixed chain, the force enable of the reverb). The page is the one of `item` (the selected effect). */
+    /** The table index of control p of the effect on the page (-1 none): the parameter of the slot of the pool for a control that is one of the type's own, else the parameter with the control's key (the splitters,
+        the force enable of the reverb). The page is the one of `item` (the selected effect). */
     int paramIndexOf (const synthyboy::FxRackItem& item, int p) const noexcept
     {
         const synthyboy::ParamInfo* pi = editor_.infoOf (p);
@@ -399,7 +338,7 @@ public:
             selectedItem_ = item;
             selectionChanged_ = true;
             scope_ = target >= ui::fxl::kFirstBandRack ? target : 0;   // the page follows the effect: into the band it went to, or back to the chain of the buses
-            if (target < synthyboy::kNumPoolRacks)
+            if (target < synthyboy::kNumBusRacks)
                 activeRack_ = target;   // the rack view follows it too
             windowStart_ = 0;
         }
@@ -432,7 +371,7 @@ public:
             selectionChanged_ = true;
         }
     }
-    /** REMOVE: a slot of the pool is freed, a module of instance 0 is switched off and leaves its band. */
+    /** REMOVE: a slot of the pool is freed, a splitter is switched off. */
     void removeSelected (IInstanceView& inst)
     {
         if (cardItems_.empty() || selectedSlot_ < 0 || selectedSlot_ >= numCards())
@@ -446,11 +385,9 @@ public:
             removed = synthyboy::fxRemoveSlot (plain_.data(), item.index, writes);
         }
         else
-        {   // a module of instance 0 is switched off and leaves its band (an off module in a bus is not on the page)
+        {   // an off splitter is not on the page
             synthyboy::fxSetOn (plain_.data(), item, false, writes);
-            if (synthyboy::fxItemRack (plain_.data(), item) >= ui::fxl::kFirstBandRack && item.index < 13)
-                writes.push_back ({ synthyboy::fxTypeDescriptor (item.index + 1).rackIndex, 0.0f });
-            removed = ! writes.empty();
+            removed = true;
         }
         if (removed)
         {
@@ -479,13 +416,14 @@ public:
         if (rack >= 0)
             enterBand (rack, { false, -1 });
     }
-    /** + ADD of a lane: the chain of the band opens; its + tile (the native list of the types it can still take) adds the effect. */
-    void bandAdd (int band)
+    /** The type the list of a lane's + tile chose: it is added at the end of the band and the chain of the band opens with it. */
+    bool bandAdd (IInstanceView& inst, int band, int type)
     {
         const int rack = bandRackOfSelected (band);
-        if (rack < 0)
-            return;
+        if (rack < 0 || type <= synthyboy::kFxTypeNone || type >= ui::fxl::kKindSplitterLh || poolFull())
+            return false;
         enterBand (rack, { false, -1 });
+        return addEffect (inst, type);
     }
     /** A tap on card `card` of a lane: the band opens with that effect selected. */
     void bandSelect (int band, int card)
@@ -497,38 +435,19 @@ public:
         if (card >= 0 && card < static_cast<int> (items.size()))
             enterBand (rack, items[static_cast<size_t> (card)]);
     }
-    /** The power of card `card` of a lane. */
-    void bandPower (IInstanceView& inst, int band, int card, bool on)
+    /** The BYPASS switch of a lane: the engine parameter of the band. */
+    void bandBypass (IInstanceView& inst, int band, bool on)
     {
-        const int rack = bandRackOfSelected (band);
-        if (rack < 0)
-            return;
-        const std::vector<Item>& items = bandItems_[static_cast<size_t> (rack - ui::fxl::kFirstBandRack)];
-        if (card >= 0 && card < static_cast<int> (items.size()))
-        {
-            std::vector<synthyboy::FxWrite> writes;
-            synthyboy::fxSetOn (plain_.data(), items[static_cast<size_t> (card)], on, writes);
-            applyWrites (inst, writes);
-        }
+        const int kind = editor_.currentType();
+        const char* key = ui::fxl::bandBypassKey (kind, band);
+        if (key != nullptr && editor_.powerOn)
+            writePlainOfKey (inst, key, on ? 1.0f : 0.0f);
     }
-    /** A card of a lane dropped on position `target` of the same lane. */
-    void bandMove (IInstanceView& inst, int band, int card, int target)
-    {
-        const int rack = bandRackOfSelected (band);
-        if (rack < 0)
-            return;
-        const std::vector<Item>& items = bandItems_[static_cast<size_t> (rack - ui::fxl::kFirstBandRack)];
-        if (card < 0 || card >= static_cast<int> (items.size()) || ! dragChainCurrent (inst))
-            return;
-        std::vector<synthyboy::FxWrite> writes;
-        if (synthyboy::fxMove (plain_.data(), items[static_cast<size_t> (card)], rack, std::clamp (target, 0, static_cast<int> (items.size()) - 1), writes))
-            applyWrites (inst, writes);
-    }
-
 
 private:
     using Item = synthyboy::FxRackItem;
-    static constexpr int kMaxItems = nativeui::fxheader::kItems;   // the effects a chain can hold: the 16 slots of the pool and the 16 modules of the fixed chain
+    static constexpr int kMaxItems = nativeui::fxheader::kItems;   // room for every effect of a chain: the slots of the pool and the splitters
+    static int itemCode (const Item& item) noexcept { return item.pool ? nativeui::fxheader::kPoolItem + item.index : item.index; }
     int firstCard() const noexcept { return windowStart_; }
     int visibleCards() const noexcept { return std::clamp (numCards() - firstCard(), 0, kVisibleTiles); }
     /** The window of eight tiles slides with the selection: the selected effect is always in it, and an effect on the edge of the window shows its neighbour beyond (so every effect of a long chain can be reached by taps). */
@@ -562,16 +481,16 @@ private:
         return h;
     }
 
-    /** The page of an item: the type of a slot or of a module of the chain, or the kind of a splitter (modules 13 .. 15 of the fixed chain have no type of the pool). */
+    /** The page of an item: the type of a slot, or the kind of a splitter. */
     int kindOfItem (const Item& item) const noexcept
     {
         const int type = synthyboy::fxItemType (plain_.data(), item);
         if (type != synthyboy::kFxTypeNone)
             return type;
-        return ! item.pool && item.index >= 13 && item.index <= 15 ? ui::fxl::kKindSplitterLh + (item.index - 13) : synthyboy::kFxTypeNone;
+        return ! item.pool && item.index >= 0 && item.index < synthyboy::kNumFxSplitters ? ui::fxl::kKindSplitterLh + item.index : synthyboy::kFxTypeNone;
     }
 
-    /** The cards of the chain row: every effect of the pool in the viewed rack and the modules of the fixed chain that are on (or selected) there, in processing order; in a band the modules of that band rack. */
+    /** The cards of the chain row: the items of the viewed rack in processing order (the selected splitter stays while it is off); in a band the slots of that band rack. */
     void rebuildChain()
     {
         const synthyboy::FxRacks racks = synthyboy::fxRacks (plain_.data());
@@ -586,18 +505,20 @@ private:
         }
         else
         {
-            for (const synthyboy::FxRackItem& item : racks.rack[static_cast<size_t> (activeRack_)])
-            {
-                if (numCards() >= kMaxItems)
-                    break;
-                if (item.pool)
-                {
-                    if (kindOfItem (item) != synthyboy::kFxTypeNone)
-                        cardItems_.push_back (item);
-                }
-                else if (synthyboy::fxItemOn (plain_.data(), item) || (selectedItem_.index >= 0 && selectedItem_ == item))
-                    cardItems_.push_back (item);
+            const synthyboy::FxRacks* shown = &racks;
+            synthyboy::FxRacks withSelected;
+            if (selectedItem_.index >= 0 && ! selectedItem_.pool && ! synthyboy::fxItemOn (plain_.data(), selectedItem_))
+            {   // the selected splitter keeps its place while it is off
+                std::vector<synthyboy::FxWrite> writes;
+                synthyboy::fxSetOn (plain_.data(), selectedItem_, true, writes);
+                std::vector<float> view = plain_;
+                synthyboy::fxApply (view.data(), writes);
+                withSelected = synthyboy::fxRacks (view.data());
+                shown = &withSelected;
             }
+            for (const synthyboy::FxRackItem& item : shown->rack[static_cast<size_t> (activeRack_)])
+                if (numCards() < kMaxItems)
+                    cardItems_.push_back (item);
         }
         if (cardItems_.empty())
         {
@@ -627,39 +548,21 @@ private:
         out[i] = '\0';
     }
 
-    /** The types a band can still take: a module of instance 0 that is no splitter, off, and not parked in a band (a module that sits in a band is a card there). */
-    bool moduleFree (int module) const noexcept
-    {
-        const Item item { false, module };
-        return module >= 0 && module < 13 && ! synthyboy::fxItemOn (plain_.data(), item) && synthyboy::fxItemRack (plain_.data(), item) < ui::fxl::kFirstBandRack;
-    }
-    int numFreeModules() const noexcept
-    {
-        int n = 0;
-        for (int m = 0; m < 13; ++m)
-            n += moduleFree (m) ? 1 : 0;
-        return n;
-    }
-    /** The kinds the + tile list offers: every type and splitter in the Main chain, the free types in a band. */
+    /** The kinds the + tile list offers: every type and splitter in the Main chain, every type in a band; with a full pool only the splitters that are off. */
     int offeredKinds (int* out) const noexcept
     {
         int n = 0;
-        const bool limited = scope_ == 0 && poolFull();
         for (int k = 1; k < ui::fxl::kNumKinds; ++k)
         {
-            bool offered = true;
-            if (scope_ != 0)
-                offered = k < ui::fxl::kKindSplitterLh && moduleFree (k - 1);
-            else if (limited)
-                offered = k >= ui::fxl::kKindSplitterLh && ! synthyboy::fxItemOn (plain_.data(), { false, k - 1 });
-            if (offered)
+            const bool splitter = k >= ui::fxl::kKindSplitterLh;
+            if (splitter ? scope_ == 0 && (! poolFull() || ! synthyboy::fxItemOn (plain_.data(), { false, k - ui::fxl::kKindSplitterLh })) : ! poolFull())
                 out[n++] = k;
         }
         return n;
     }
 
-    /** The value (plain) of control p of the item, from the instance: a slot of the pool stores the normalised value of the type's own parameters (fxInstancePlain turns it into the plain value of its source), the other
-        controls (the modules of the fixed chain, the splitters, the force enable of the reverb) are engine keys of their own. */
+    /** The value (plain) of control p of the item, from the instance: a slot of the pool stores the normalised value of the type's own parameters (fxInstancePlain turns it into the plain value of its schema row), the other
+        controls (the splitters, the force enable of the reverb) are parameters of their own. */
     float plainOfControl (const Item& item, IInstanceView& inst, int p) const
     {
         const synthyboy::ParamInfo* pi = editor_.infoOf (p);
@@ -677,23 +580,6 @@ private:
     {
         const int p = editor_.controlOfKey (key);
         return p >= 0 && paramIndexOf (item, p) >= 0 ? plainOfControl (item, inst, p) : def;
-    }
-
-    // Graph models also need imported-law flags that have no native control.
-    // Read the selected instance's source descriptor, never the fixed module's flags for a pool slot.
-    float displayParamOfKey (const Item& item, int type, IInstanceView& inst, const char* key, float def) const
-    {
-        const auto* info = synthyboy::findParamByKey (key);
-        if (info == nullptr)
-            return def;
-        const int index = static_cast<int> (info - synthyboy::paramTable());
-        if (!item.pool)
-            return inst.param (index);
-        const auto& desc = synthyboy::fxTypeDescriptor (type);
-        for (int p = 0; p < desc.count; ++p)
-            if (desc.source[p] == index)
-                return synthyboy::fxInstancePlain (type, p, inst.param (synthyboy::fxInstanceKeys (item.index).p[p]));
-        return def;
     }
 
     // Keep table indexing for the rack helpers. The editor reads its live controls directly.
@@ -738,7 +624,7 @@ private:
 
     bool nativeAddAvailable() const noexcept
     {
-        if (scope_ == 0 && ! poolFull())
+        if (! poolFull())
             return true;
         int kinds[ui::fxl::kNumKinds];
         return offeredKinds (kinds) > 0;
@@ -753,50 +639,19 @@ private:
         visit (chainAddRect (visibleCards()));
         for (int i = 0; i < visibleCards(); ++i)
             visit (chainTileRect (i));
-        if (bandsShown())
-            for (int l = 0; l < editor_.bands.numBands; ++l)
-            {
-                const FxBandData::Lane& lane = editor_.bands.lane[l];
-                visit (bandTileRect (l));
-                if (lane.addEnabled)
-                    visit (bandAddRect (l));
-                for (int i = 0; i < std::min (lane.numCards, nativeui::fxbands::kVisibleCards); ++i)
-                {
-                    visit (bandPowerRect (l, i));
-                    visit (bandSelectRect (l, i));
-                }
-            }
     }
 
     nativeui::fxbands::State nativeBands() const noexcept
     {
-        namespace b = nativeui::fxbands;
-        b::State state;
         if (! bandsShown())
-            return state;
+            return {};
+        nativeui::fxbands::State state = editor_.bands;
         state.shown = true;
-        state.bands = editor_.bands.numBands;
         state.structure = chainSig_ ^ 0x5bd1e995u;
-        for (int l = 0; l < state.bands; ++l)
-        {
-            const FxBandData::Lane& in = editor_.bands.lane[l];
-            b::Lane& out = state.lane[static_cast<size_t> (l)];
-            out.kind = in.kind;
-            out.band = in.band;
-            out.colour = in.colour;
-            out.count = std::min (in.numCards, b::kVisibleCards);   // the lane shows eight cards
-            out.low = in.low;
-            out.high = in.high;
-            out.bypassed = in.bypassed;
-            out.idle = in.idle;
-            out.addAvail = in.addEnabled;
-            for (int i = 0; i < out.count; ++i)
-                out.cards[static_cast<size_t> (i)] = { in.cards[i].item, in.cards[i].type, in.cards[i].on };
-        }
         return state;
     }
 
-    /** The presses of the native lanes: the tile and ADD open the band, a card selects it or switches its power. */
+    /** The presses of the native lanes: the tile opens the band, a card opens it with its effect, BYPASS switches the band, the list of the + tile adds an effect. */
     bool syncNativeBands (IInstanceView& inst)
     {
         namespace b = nativeui::fxbands;
@@ -815,20 +670,16 @@ private:
                 openBand (lane);
                 applied = true;
             }
-            else if (field == b::Add && value >= 0.5f)
-            {
-                bandAdd (lane);
-                applied = true;
-            }
-            else if (field >= b::Select && field < b::Power && value >= 0.5f)
+            else if (field == b::Add)
+                applied = bandAdd (inst, lane, static_cast<int> (std::lround (value * b::kAddTypes)));
+            else if (field >= b::Select && field < b::Select + b::kCards && value >= 0.5f)
             {
                 bandSelect (lane, field - b::Select);
                 applied = true;
             }
-            else if (field >= b::Power && field < b::Power + b::kVisibleCards && field - b::Power < state.lane[static_cast<size_t> (lane)].count
-                     && state.lane[static_cast<size_t> (lane)].cards[static_cast<size_t> (field - b::Power)].on != (value >= 0.5f))
+            else if (field == b::Bypass && state.lane[static_cast<size_t> (lane)].bypassed != (value >= 0.5f))
             {
-                bandPower (inst, lane, field - b::Power, value >= 0.5f);
+                bandBypass (inst, lane, value >= 0.5f);
                 applied = true;
             }
             if (applied)
@@ -858,7 +709,7 @@ private:
         for (int i = 0; i < state.count; ++i)
         {
             const auto& item = cardItem (firstCard() + i);
-            state.cards[static_cast<size_t> (i)] = { item.index + (item.pool ? synthyboy::kNumFxSlots : 0),
+            state.cards[static_cast<size_t> (i)] = { itemCode (item),
                 kindOfItem (item), synthyboy::fxItemRack (plain_.data(), item), synthyboy::fxItemOn (plain_.data(), item) };
         }
         return state;
@@ -905,19 +756,18 @@ private:
     {
         namespace h = nativeui::fxheader;
         h::State state;
-        state.activeRack = std::clamp (activeRack_, 0, synthyboy::kNumPoolRacks - 1);
+        state.activeRack = std::clamp (activeRack_, 0, synthyboy::kNumBusRacks - 1);
         state.inBand = scope_ != 0;
         state.path = chainPath_;
         state.hasSelection = editorShown_ && selectedItem_.index >= 0 && editor_.nativeLayout() != 0;
         if (! state.hasSelection)
             return state;
         const auto& ed = editor_;
-        state.item = selectedItem_.index + (selectedItem_.pool ? synthyboy::kNumFxSlots : 0);
+        state.item = itemCode (selectedItem_);
         state.kind = kindOfItem (selectedItem_);
         state.layout = ed.nativeLayout() == 2 ? h::SplitterLanes : h::EffectPanel;
         state.rack = ed.rackIndex;
-        const int mask = ed.bandDisabledMask();
-        state.bandMode = ! ed.nativeBandShown() ? h::NoBand : mask == 4 ? h::LowAndMid : mask == 1 ? h::MidAndHigh : h::AllBands;
+        state.bandMode = ed.nativeBandShown() ? h::AllBands : h::NoBand;
         state.band = state.bandMode != h::NoBand ? ed.effectiveBand() : -1;
         state.tab = ed.pageIndex();
         state.panelCount = ed.numPages();
@@ -925,7 +775,11 @@ private:
         state.canMoveLeft = selectedSlot_ > 0;
         state.canMoveRight = selectedSlot_ >= 0 && selectedSlot_ < numCards() - 1;
         for (int i = 0; i < nativeui::kFxChoices; ++i)
-            state.choiceGate[i] = nativeChoice (i).live();
+        {
+            const nativeui::ChoiceSlot slot = nativeChoice (i);
+            const auto* source = slot.isBand() || slot.source < 0 ? nullptr : nativeui::fxSourceInfo (slot.source);
+            state.choiceGate[i] = ! slot.live() ? h::NoChoice : h::choiceLookOf (source != nullptr ? source->key : nullptr, source != nullptr ? source->numChoices : 0);
+        }
         state.title = ed.title();
         state.notice = ed.notice;
         for (int i = 0; i < 3 && i < ed.numPages(); ++i)
@@ -946,7 +800,7 @@ private:
             bool applied = false;
             if (field == h::ActiveRack)
             {
-                const int rack = std::clamp (static_cast<int> (std::lround (value * 2.0f)), 0, synthyboy::kNumPoolRacks - 1);
+                const int rack = std::clamp (static_cast<int> (std::lround (value * 2.0f)), 0, synthyboy::kNumBusRacks - 1);
                 if (rack != activeRack_ && scope_ == 0)
                 {
                     viewRack (rack);
@@ -1012,7 +866,7 @@ private:
         return false;
     }
 
-    /** The four choice dropdowns of the panel (Choice 0 .. 3): the live control of each slot of the table of the effect, or the view-local BAND selector of the compressor. */
+    /** The four choices of the panel (Choice 0 .. 3, the look: fxheader::choiceLookOf): the live control of each slot of the table of the effect, or the view-local BAND selector of the compressor. */
     nativeui::ChoiceSlot nativeChoice (int index) const noexcept
     {
         nativeui::ChoiceSlot slot;
@@ -1033,7 +887,7 @@ private:
         if (source == nullptr)
             return slot;
         slot.target = paramIndexOf (selectedItem_, p);
-        slot.source = synthyboy::findParamIndex (source->id);
+        slot.source = nativeui::fxSourceOf (source->key);
         slot.kind = ed.nativeKindOf (p);
         return slot;
     }
@@ -1048,6 +902,8 @@ private:
             float value;
             if (! slot.live() || ! inst.takeNativeFxChoice (index, slot, value))
                 continue;
+            if (ed.isIgnored (ed.choiceControl (index)))
+                continue;
             if (slot.isBand())
             {
                 const int band = std::clamp (static_cast<int> (std::lround (value * 2.0f)), 0, 2);
@@ -1059,10 +915,10 @@ private:
                 }
                 continue;
             }
-            if (slot.target < 0 || slot.source < 0 || ! ed.powerOn)
+            if (slot.target < 0 || slot.source < 0)
                 continue;
             const nativeui::FxCell cell { slot.target, slot.source, slot.kind };
-            if (std::strcmp (synthyboy::paramTable()[slot.source].key, "fxfilter.style") == 0)
+            if (std::strcmp (nativeui::fxSourceInfo (slot.source)->key, "fxfilter.style") == 0)
             {
                 // the grouped list: the row is a (model, style) pair, both parameters of the effect are written together
                 int model = 0, style = 0;
@@ -1071,7 +927,7 @@ private:
                 if (modelIdx < 0 || ! nativeui::filterstyles::decode (value, model, style))
                     continue;
                 const auto& modelInfo = *ed.infoOf (modelP);
-                const auto& styleInfo = synthyboy::paramTable()[cell.source];
+                const auto& styleInfo = *nativeui::fxSourceInfo (cell.source);
                 const float modelNorm = synthyboy::toNormalised (modelInfo, static_cast<float> (model));
                 const float styleNorm = synthyboy::toNormalised (styleInfo, static_cast<float> (style));
                 if (std::fabs (synthyboy::toNormalised (modelInfo, inst.param (modelIdx)) - modelNorm) <= 1.0e-6f
@@ -1096,6 +952,38 @@ private:
         return false;
     }
 
+    /** The list of the IMPULSE field: a row of the preset is chosen at once, a file is loaded in the background and chosen when it is there. */
+    void serviceImpulseList (IInstanceView& inst)
+    {
+        const int p = editorShown_ ? editor_.controlOfKey ("convolve.ir") : -1;
+        const int param = p >= 0 ? paramIndexOf (selectedItem_, p) : -1;
+        if (inst.takeImpulseBrowse() && param >= 0)
+            impulses_.open (inst, param, static_cast<int> (std::lround (plainOfControl (selectedItem_, inst, p))));
+        if (! impulses_.isOpen())
+            return;
+        if (impulses_.param() != param)   // another effect is on the page now
+        {
+            impulses_.close (inst);
+            inst.requestScreenListClose();
+            return;
+        }
+        impulses_.publish (inst,
+            [&] (int choice)
+            {
+                inst.cancelImpulse();
+                editor_.focusNativeControl (p);
+                writeChoice (inst, selectedItem_, p, choice);
+                pullEditor (inst);
+            },
+            [&] (const std::string& path)
+            {
+                editor_.focusNativeControl (p);
+                inst.requestImpulse (param, path);
+                impulseAsked_ = true;
+                pullEditor (inst);
+            });
+    }
+
     /** Publishes the four banks and the choices (the cells follow in syncNativeCells): the values and texts first, the gates and the layout last. */
     void publishNative (IInstanceView& inst) const
     {
@@ -1109,18 +997,18 @@ private:
         inst.setNativeFxCpu (cpuMarkers());
     }
 
-    /** The flags of the FX tab the skin gates on (native_fx_cpu.h): bit `fxcpu::kOneRow` = the page of the open panel has one row of controls; the CPU markers: bit i = the effect in chain tile i is bypassed by the tier-low 35% FX CPU budget, bit `fxcpu::kDisplay` = the effect of the open
-        panel is (only while the panel shows a display: the pill sits under it). */
+    /** The flags of the FX tab the skin gates on (native_fx_cpu.h): bit i = the effect in chain tile i is bypassed by the tier-low 35% FX CPU budget, bit `fxcpu::kDisplay` = the effect of the open
+        panel is. */
     uint32_t cpuMarkers() const noexcept
     {
-        uint32_t bits = editorShown_ && editor_.oneRow() ? 1u << nativeui::fxcpu::kOneRow : 0u;
-        if (fxBudget_.overModules == 0u && fxBudget_.overSlots == 0u)
+        uint32_t bits = 0u;
+        if (fxBudget_.overSlots == 0u)
             return bits;
         const int n = std::min (visibleCards(), nativeui::fxcpu::kTiles);
         for (int i = 0; i < n; ++i)
             if (itemOverBudget (cardItem (firstCard() + i)))
                 bits |= 1u << i;
-        if (editorShown_ && editor_.hasDisplay() && editor_.display.kind != ui::FxDisplay::Kind::None && itemOverBudget (selectedItem_))
+        if (editorShown_ && itemOverBudget (selectedItem_))
             bits |= 1u << nativeui::fxcpu::kDisplay;
         return bits;
     }
@@ -1144,7 +1032,7 @@ private:
         if (kind == nativeui::kFxHidden)
             return {};
         const auto* source = ed.infoOf (p);
-        return { paramIndexOf (selectedItem_, p), synthyboy::findParamIndex (source->id), kind };
+        return { paramIndexOf (selectedItem_, p), nativeui::fxSourceOf (source->key), kind };
     }
 
     /** The cells of the grid: the presses of the dials and toggles are written to the engine, then the cells of the (possibly changed) page are published. A page, rack or power change swaps the cells in one publish: no empty pass. */
@@ -1162,7 +1050,7 @@ private:
         {
             const auto cell = nativeCell (slot);
             float value;
-            if (inst.takeNativeFxCell (slot, cell, value) && cell.target >= 0 && ed.powerOn)
+            if (inst.takeNativeFxCell (slot, cell, value) && cell.target >= 0 && ! ed.isIgnored (ed.slotControl (slot)))
             {
                 const float norm = nativeui::fxEngineValue (cell, value);
                 const auto& real = synthyboy::paramTable()[cell.target];
@@ -1185,16 +1073,20 @@ private:
     {
         const int layout = editorShown_ ? editor_.nativeLayout() : 0;
         nativeui::FxCell cells[nativeui::kFxSlotCount];
+        const char* names[nativeui::kFxSlotCount] = {};
         if (layout != 0)
             for (int slot = 0; slot < nativeui::kFxSlotCount; ++slot)
+            {
                 cells[slot] = nativeCell (slot);
-        inst.setNativeFxCells (layout, cells);
+                names[slot] = editor_.tableNameOf (editor_.slotControl (slot));
+            }
+        inst.setNativeFxCells (layout, cells, names);
     }
 
     /** The rack view of the header: the chain row shows rack `rack` (0 Main, 1 Bus 1, 2 Bus 2), its first effect is selected. */
     void viewRack (int rack) noexcept
     {
-        activeRack_ = std::clamp (rack, 0, synthyboy::kNumPoolRacks - 1);
+        activeRack_ = std::clamp (rack, 0, synthyboy::kNumBusRacks - 1);
         selectedItem_ = { false, -1 };
         selectedSlot_ = 0;
         windowStart_ = 0;
@@ -1234,18 +1126,26 @@ private:
         const int kind = kindOfItem (item);
         FxEditorModel& ed = editor_;
         ed.notice[0] = '\0';
-        if (kind == synthyboy::kFxTypeConvolve && (inst.missingContent() & (1u << 6)) != 0)   // the impulse of Convolve is not there: the effect is bypassed, the page says which file it wants
+        std::string failure;
+        const int load = impulseAsked_ ? inst.contentLoad (&failure) : 0;
+        impulseAsked_ = load == 1 || load == 3;
+        if (kind == synthyboy::kFxTypeConvolve && impulseAsked_)
+            std::snprintf (ed.notice, sizeof ed.notice, "%s", load == 1 ? "loading ..." : failure.c_str());
+        else if (const int choice = kind == synthyboy::kFxTypeConvolve ? static_cast<int> (std::lround (plainOfKey (item, kind, inst, "convolve.ir", 0.0f))) : 0; choice > 0)
         {
-            std::string nm;
-            const std::shared_ptr<const synthyboy::StateContent> c = inst.content();
-            if (c != nullptr && ! c->impulses.empty())
-                nm = ui::contentname::display (c->impulses[0].name, c->impulses[0].file);
-            if (nm.empty())
-                std::snprintf (ed.notice, sizeof ed.notice, "content missing");
-            else
-                std::snprintf (ed.notice, sizeof ed.notice, "content missing: %s", nm.c_str());
+            // the impulse this Convolve asks for is not there: the effect is bypassed, the page says which file it wants
+            const auto content = inst.oscContent();
+            const auto at = static_cast<size_t> (choice - 1);
+            if (content.prepared == nullptr || ! synthyboy::contentSlotUsable (*content.prepared, synthyboy::ContentSlotKind::impulse, choice - 1))
+            {
+                const bool named = content.state != nullptr && at < content.state->impulses.size() && ! content.state->impulses[at].file.empty();
+                if (named)
+                    std::snprintf (ed.notice, sizeof ed.notice, "content missing: %s", ui::contentname::display (content.state->impulses[at].name, content.state->impulses[at].file).c_str());
+                else
+                    std::snprintf (ed.notice, sizeof ed.notice, "no impulse loaded");
+            }
         }
-        ed.setType (kind, true);   // every effect can be removed: a slot of the pool is freed, a module of instance 0 is switched off and leaves its band
+        ed.setType (kind, true);   // every effect can be removed
         // the state of the effect decides which controls are live (the table of the effect, ui/fx_layout.h): the rows that have nothing live close up
         auto valueOf = [&] (const char* key) { return plainOfKey (item, kind, inst, key, 0.0f); };
         if (displayDrag_.active && ! ed.sameConditions (valueOf))
@@ -1257,6 +1157,7 @@ private:
         // the power, the rack
         ed.powerOn = synthyboy::fxItemOn (plain_.data(), item);
         ed.setModuleEnabled (ed.powerOn);
+        ed.display.setInactive (! ed.powerOn);
         const int rack = synthyboy::fxItemRack (plain_.data(), item);
         ed.rackCount = rackChoices (item);
         ed.rackIndex = std::clamp (rack, 0, ed.rackCount - 1);
@@ -1266,10 +1167,10 @@ private:
         pullDisplay (inst, item, kind, ed.display);
     }
 
-    /** The racks an item can be moved to: the ten of the engine for a module of instance 0 that is no splitter (Main, Bus 1, Bus 2 and the seven band racks), else the three buses. */
-    static int rackChoices (const Item& item) noexcept { return ! item.pool && item.index < 13 ? ui::fxl::kNumRacks : synthyboy::kNumPoolRacks; }
+    /** The racks an item can be moved to: Main, Bus 1, Bus 2 and the seven band racks, for a splitter the three buses. */
+    static int rackChoices (const Item& item) noexcept { return item.pool ? ui::fxl::kNumRacks : synthyboy::kNumBusRacks; }
 
-    /** The place of the effect over its name: "MAIN CHAIN", "BUS 1 CHAIN", or for an effect of a band "MAIN CHAIN > SPLITTER L/M/H > MID BAND" (the chain the splitter sits in). */
+    /** The place of the effect over its name: "MAIN CHAIN", "BUS 1 CHAIN", or for an effect of a band "SPLITTER L/M/H > MID BAND" (the text of a parameter holds 31 characters). */
     void pullPath (FxEditorModel& ed, int rack)
     {
         char path[72];
@@ -1278,8 +1179,7 @@ private:
         {
             char sp[24];
             upper (sp, sizeof sp, ui::fxl::layoutOf (kind).name);
-            const int splitterRack = synthyboy::fxItemRack (plain_.data(), { false, 13 + (kind - ui::fxl::kKindSplitterLh) });
-            std::snprintf (path, sizeof path, "%s CHAIN  >  %s  >  %s BAND", ui::fxl::rackName (splitterRack), sp, ui::fxl::bandName (kind, band));
+            std::snprintf (path, sizeof path, "%s  >  %s BAND", sp, ui::fxl::bandName (kind, band));
         }
         else
             std::snprintf (path, sizeof path, "%s CHAIN", ui::fxl::rackName (rack));
@@ -1289,45 +1189,33 @@ private:
     /** The lanes of the page of a splitter: per band the facts of the tile and the cards of its rack. */
     void pullBands (IInstanceView& inst, const Item& item, int kind)
     {
-        FxBandData& board = editor_.bands;
-        const int nb = ui::fxl::bandsOfSplitter (kind);
-        const bool splitterOn = synthyboy::fxItemOn (plain_.data(), item);
-        const char* const pre = kind == ui::fxl::kKindSplitterLh ? "splitter_lh." : (kind == ui::fxl::kKindSplitterLmh ? "splitter_lmh." : "splitter_ms.");
-        auto val = [&] (const char* suffix, float def) { return plainOfKey (item, kind, inst, (std::string (pre) + suffix).c_str(), def); };
-        float f1 = 0.0f, f2 = 0.0f;
-        if (kind == ui::fxl::kKindSplitterLh)
-            f1 = val ("freq", 500.0f);
-        else if (kind == ui::fxl::kKindSplitterLmh)
+        namespace b = nativeui::fxbands;
+        b::State& board = editor_.bands;
+        const auto val = [&] (const char* key) { return key != nullptr ? plainOfKey (item, kind, inst, key, 0.0f) : 0.0f; };
+        const bool two = kind == ui::fxl::kKindSplitterLh, three = kind == ui::fxl::kKindSplitterLmh;
+        const float low = two ? val ("splitter_lh.freq") : three ? val ("splitter_lmh.freq_low") : 0.0f;
+        const float high = three ? val ("splitter_lmh.freq_high") : 0.0f;
+        const bool splitterOn = synthyboy::fxItemOn (plain_.data(), item), room = ! poolFull();
+        board.bands = std::min (ui::fxl::bandsOfSplitter (kind), b::kLanes);
+        for (int band = 0; band < board.bands; ++band)
         {
-            f1 = val ("freq_low", 200.0f);
-            f2 = val ("freq_high", 3000.0f);
-        }
-        board.numBands = std::min (nb, FxBandData::kMaxBands);
-        for (int b = 0; b < board.numBands; ++b)
-        {
-            const int rack = ui::fxl::bandRack (kind, b);
-            const std::vector<Item>& items = bandItems_[static_cast<size_t> (rack - ui::fxl::kFirstBandRack)];
-            const int n = std::min (static_cast<int> (items.size()), FxBandData::kMaxCards);
-            FxBandData::Lane& lane = board.lane[b];
+            const std::vector<Item>& items = bandItems_[static_cast<size_t> (ui::fxl::bandRack (kind, band) - ui::fxl::kFirstBandRack)];
+            b::Lane& lane = board.lane[static_cast<size_t> (band)];
+            lane = {};
             lane.kind = kind;
-            lane.band = b;
-            lane.numCards = n;
-            for (int i = 0; i < n; ++i)
-            {
-                FxBandData::Card& card = lane.cards[i];
-                card.item = items[static_cast<size_t> (i)].index;
-                card.type = kindOfItem (items[static_cast<size_t> (i)]);
-                card.on = synthyboy::fxItemOn (plain_.data(), items[static_cast<size_t> (i)]);
-            }
-            lane.addEnabled = numFreeModules() > 0 && n < FxBandData::kMaxCards;
+            lane.band = band;
+            lane.colour = band == 0 ? 0 : (band == board.bands - 1 ? 3 : 1);
+            lane.count = static_cast<int> (items.size());
+            lane.low = low;
+            lane.high = high;
+            lane.bypassed = val (ui::fxl::bandBypassKey (kind, band)) > 0.5f;
             lane.idle = ! splitterOn;
-            lane.low = f1;
-            lane.high = f2;
-            lane.colour = kind == ui::fxl::kKindSplitterMs ? (b == 0 ? 0 : 3) : (b == 0 ? 0 : (b == nb - 1 ? 3 : 1));
-            if (kind == ui::fxl::kKindSplitterMs)
-                lane.bypassed = val (b == 0 ? "mid_bypass" : "side_bypass", 0.0f) > 0.5f;
-            else
-                lane.bypassed = val (b == 0 ? "low_bypass" : (b == nb - 1 ? "high_bypass" : "mid_bypass"), 0.0f) > 0.5f;
+            lane.addAvail = room;
+            for (int i = 0; i < std::min (lane.count, b::kCards); ++i)
+            {
+                const Item& card = items[static_cast<size_t> (i)];
+                lane.cards[static_cast<size_t> (i)] = { itemCode (card), kindOfItem (card), synthyboy::fxItemOn (plain_.data(), card) };
+            }
         }
     }
 
@@ -1342,13 +1230,14 @@ private:
     {
         const int sync = static_cast<int> (std::lround (plainOfKey (item, type, inst, "delay.sync", 1.0f)));
         if (sync <= 0)
-            return plainOfKey (item, type, inst, timeKey, 300.0f);
+            return plainOfKey (item, type, inst, timeKey, 300.0f) - 1.0f;   // the free TIME counts from 1 ms (core/engine/fx/fx_effects.h)
         const float factor = sync == 2 ? 1.5f : (sync == 3 ? 2.0f / 3.0f : 1.0f);
         return beatsOfDivision (static_cast<int> (std::lround (plainOfKey (item, type, inst, divKey, 5.0f)))) * factor * static_cast<float> (60000.0 / std::max (20.0, inst.bpm()));
     }
 
     void pullDisplay (IInstanceView& inst, const Item& item, int type, ui::FxDisplay& d)
     {
+        const float rate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
         using K = ui::FxDisplay::Kind;
         switch (d.kind)
         {
@@ -1372,25 +1261,25 @@ private:
                 band (d.eq.mid, "eq.mid", false);
                 band (d.eq.mid2, "eq.mid2", true);
                 band (d.eq.high, "eq.high", false);
-                d.eq.law = static_cast<int> (std::lround (plainOfKey (item, type, inst, "eq.law", 0.0f)));
-                d.eq.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
+                d.eq.sampleRate = rate;
                 break;
             }
             case K::Compressor:
             {
                 static const char* const kBand[3] = { "low", "mid", "high" };
+                synthyboy::CompressorKnobs knobs;
                 for (int b = 0; b < 3; ++b)
                 {
-                    char key[48];
-                    ui::FxDisplay::CompBand& cb = d.comp.band[b];
-                    std::snprintf (key, sizeof key, "compressor.%s.lower_threshold", kBand[b]); cb.lowerThr = plainOfKey (item, type, inst, key, -40.0f);
-                    std::snprintf (key, sizeof key, "compressor.%s.upper_threshold", kBand[b]); cb.upperThr = plainOfKey (item, type, inst, key, -20.0f);
-                    std::snprintf (key, sizeof key, "compressor.%s.lower_ratio", kBand[b]); cb.lowerRatio = plainOfKey (item, type, inst, key, 0.0f) * 0.01f;
-                    std::snprintf (key, sizeof key, "compressor.%s.upper_ratio", kBand[b]); cb.upperRatio = plainOfKey (item, type, inst, key, 50.0f) * 0.01f;
-                    std::snprintf (key, sizeof key, "compressor.%s.gain", kBand[b]); cb.gainDb = plainOfKey (item, type, inst, key, 0.0f);
+                    auto of = [&] (const char* name, float fallback) { char key[48]; std::snprintf (key, sizeof key, "compressor.%s.%s", kBand[b], name); return plainOfKey (item, type, inst, key, fallback); };
+                    knobs.band[b] = { of ("gain", 0.0f), of ("threshold", 100.0f) * 0.01f, of ("deadband", 7.0f), of ("ratio", 100.0f) * 0.01f, of ("upward", 100.0f) * 0.01f };
                 }
-                d.comp.bands = static_cast<int> (std::lround (plainOfKey (item, type, inst, "compressor.bands", 0.0f)));
-                d.comp.mode = static_cast<int> (std::lround (plainOfKey (item, type, inst, "compressor.limit", 0.0f)));
+                knobs.threshold = plainOfKey (item, type, inst, "compressor.threshold", 50.0f) * 0.01f;
+                knobs.ratio = plainOfKey (item, type, inst, "compressor.ratio", 4.0f);
+                knobs.makeup = plainOfKey (item, type, inst, "compressor.makeup", 1.0f);
+                knobs.upward = plainOfKey (item, type, inst, "compressor.upward", 0.0f) * 0.01f;
+                knobs.multiband = plainOfKey (item, type, inst, "compressor.multiband", 0.0f) >= 0.5f;
+                d.comp.knobs = knobs;
+                d.comp.law = synthyboy::compressorLaw (knobs);
                 d.comp.mix = plainOfKey (item, type, inst, "compressor.mix", 100.0f) * 0.01f;
                 // the band of the row of knobs that is on screen (the first live member of the active row names it)
                 {
@@ -1419,7 +1308,14 @@ private:
                 break;
             case K::Distortion:
                 d.dist.type = static_cast<int> (std::lround (plainOfKey (item, type, inst, "distortion.type", 0.0f)));
-                d.dist.driveDb = plainOfKey (item, type, inst, "distortion.drive", 0.0f);
+                d.dist.stages = static_cast<int> (std::lround (plainOfKey (item, type, inst, "distortion.stages", 1.0f)));
+                d.dist.drive = plainOfKey (item, type, inst, "distortion.drive", 25.0f) * 0.01f;
+                {
+                    const auto snapshot = inst.oscContent();
+                    for (int k = 0; k < 2; ++k)
+                        d.dist.shaper[k] = snapshot.prepared ? synthyboy::contentShaper (*snapshot.prepared, k) : nullptr;
+                    d.dist.content = snapshot.prepared;
+                }
                 d.dist.mix = plainOfKey (item, type, inst, "distortion.mix", 100.0f) * 0.01f;
                 {   // where the signal is now: the meter of the rack's input (the bus meters are before their racks; the main rack: the master meter, after it), 0 = -60 dBFS .. 1 = full scale
                     const int rk = std::clamp (synthyboy::fxItemRack (plain_.data(), item), 0, 2);
@@ -1427,116 +1323,6 @@ private:
                     d.dist.inLevel = pk > 0.005f ? std::pow (10.0f, (pk * 60.0f - 60.0f) / 20.0f) : -1.0f;
                 }
                 break;
-            case K::Reverb:
-                d.reverb.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
-                d.reverb.type = static_cast<int> (std::lround (plainOfKey (item, type, inst, "reverb.type", 0.0f)));
-                d.reverb.room = static_cast<int> (std::lround (plainOfKey (item, type, inst, "reverb.room", 2.0f)));
-                d.reverb.erSize = plainOfKey (item, type, inst, "reverb.er_size", 50.0f) * 0.01f;
-                d.reverb.feedback = plainOfKey (item, type, inst, "reverb.feedback", 50.0f) * 0.01f;
-                d.reverb.lowDampDb = plainOfKey (item, type, inst, "reverb.low_shelf_gain", 0.0f);
-                d.reverb.lowCutHz = plainOfKey (item, type, inst, "reverb.pre_low_cut", 20.0f);
-                d.reverb.classic = displayParamOfKey (item, type, inst, "reverb.classic_mix", 0.0f) > 0.5f;
-                d.reverb.predelayMs = plainOfKey (item, type, inst, "reverb.predelay", 0.0f);
-                d.reverb.decayMs = plainOfKey (item, type, inst, "reverb.decay", 1500.0f);
-                d.reverb.dampDb = plainOfKey (item, type, inst, "reverb.high_shelf_gain", -1.0f);
-                d.reverb.size = plainOfKey (item, type, inst, "reverb.size", 50.0f) * 0.01f;
-                d.reverb.mix = plainOfKey (item, type, inst, "reverb.mix", 25.0f) * 0.01f;
-                break;
-            case K::Chorus:
-                d.chorus.classic = displayParamOfKey (item, type, inst, "chorus.classic_phase", -1.0f) >= 0.0f;
-                d.chorus.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
-                d.chorus.voices = static_cast<int> (std::lround (plainOfKey (item, type, inst, "chorus.voices", 4.0f)));
-                d.chorus.rateHz = ui::fxdisp::chorusRateHz (
-                    plainOfKey (item, type, inst, "chorus.rate", 0.4f),
-                    static_cast<int> (std::lround (plainOfKey (item, type, inst, "chorus.sync", 0.0f))),
-                    static_cast<int> (std::lround (plainOfKey (item, type, inst, "chorus.division", 8.0f))), inst.bpm());
-                d.chorus.depth = plainOfKey (item, type, inst, "chorus.depth", 50.0f) * 0.01f;
-                d.chorus.feedback = plainOfKey (item, type, inst, "chorus.feedback", 40.0f) * 0.01f;
-                d.chorus.delay1Ms = plainOfKey (item, type, inst, "chorus.delay1", 2.0f);
-                d.chorus.delay2Ms = plainOfKey (item, type, inst, "chorus.delay2", 8.0f);
-                d.chorus.cutoffHz = plainOfKey (item, type, inst, "chorus.filter_cutoff", 260.0f);
-                d.chorus.spread = plainOfKey (item, type, inst, "chorus.filter_spread", 100.0f) * 0.01f;
-                d.chorus.mix = plainOfKey (item, type, inst, "chorus.mix", 50.0f) * 0.01f;
-                break;
-            case K::Flanger:
-                d.flanger.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
-                d.flanger.centerHz = plainOfKey (item, type, inst, "flanger.center", 330.0f);
-                d.flanger.depth = plainOfKey (item, type, inst, "flanger.depth", 50.0f) * 0.01f;
-                d.flanger.feedback = plainOfKey (item, type, inst, "flanger.feedback", 50.0f) * 0.01f;
-                d.flanger.phaseDeg = plainOfKey (item, type, inst, "flanger.phase_offset", 120.0f);
-                d.flanger.mix = plainOfKey (item, type, inst, "flanger.mix", 50.0f) * 0.01f;
-                break;
-            case K::Phaser:
-                d.phaser.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
-                d.phaser.centerHz = plainOfKey (item, type, inst, "phaser.center", 2000.0f);
-                d.phaser.depthSt = plainOfKey (item, type, inst, "phaser.depth", 24.0f);
-                d.phaser.depth2St = plainOfKey (item, type, inst, "phaser.depth2", 0.0f);
-                d.phaser.blend = plainOfKey (item, type, inst, "phaser.blend", 50.0f) * 0.01f;
-                d.phaser.feedback = plainOfKey (item, type, inst, "phaser.feedback", 50.0f) * 0.01f;
-                d.phaser.phaseDeg = plainOfKey (item, type, inst, "phaser.phase_offset", 120.0f);
-                d.phaser.mix = plainOfKey (item, type, inst, "phaser.mix", 50.0f) * 0.01f;
-                break;
-            case K::HyperDim:
-                d.hyperDim.classic = displayParamOfKey (item, type, inst, "hyperdim.classic_mode", 0.0f) > 0.5f;
-                d.hyperDim.unison = static_cast<int> (std::lround (plainOfKey (item, type, inst, "hyperdim.unison", 4.0f)));
-                d.hyperDim.detune = plainOfKey (item, type, inst, "hyperdim.detune", 50.0f) * 0.01f;
-                d.hyperDim.hyperMix = plainOfKey (item, type, inst, "hyperdim.mix", 50.0f) * 0.01f;
-                d.hyperDim.dimSize = plainOfKey (item, type, inst, "hyperdim.dim_size", 50.0f) * 0.01f;
-                d.hyperDim.dimMix = plainOfKey (item, type, inst, "hyperdim.dim_mix", 0.0f) * 0.01f;
-                break;
-            case K::Utility:
-                d.utility.sampleRate = inst.sampleRate() > 0.0 ? static_cast<float> (inst.sampleRate()) : 48000.0f;
-                d.utility.width = plainOfKey (item, type, inst, "utility.width", 100.0f) * 0.01f;
-                d.utility.pan = plainOfKey (item, type, inst, "utility.pan", 0.0f) * 0.01f;
-                d.utility.hpfHz = plainOfKey (item, type, inst, "utility.hpf", 20.0f);
-                d.utility.lpfHz = plainOfKey (item, type, inst, "utility.lpf", 20000.0f);
-                d.utility.monoFreqHz = plainOfKey (item, type, inst, "utility.mono_freq", 120.0f);
-                d.utility.mix = plainOfKey (item, type, inst, "utility.mix", 100.0f) * 0.01f;
-                d.utility.monoBass = plainOfKey (item, type, inst, "utility.mono_bass", 0.0f) > 0.5f;
-                d.utility.polL = plainOfKey (item, type, inst, "utility.polarity_l", 0.0f) > 0.5f;
-                d.utility.polR = plainOfKey (item, type, inst, "utility.polarity_r", 0.0f) > 0.5f;
-                break;
-            case K::Bode:
-                d.bode.shift = plainOfKey (item, type, inst, "bode.shift", 0.0f) * 0.01f;
-                d.bode.rangeHz = plainOfKey (item, type, inst, "bode.range", 100.0f);
-                d.bode.dir = plainOfKey (item, type, inst, "bode.dir", 100.0f) * 0.01f;
-                d.bode.balance = plainOfKey (item, type, inst, "bode.balance", 0.0f) * 0.01f;
-                d.bode.feedback = plainOfKey (item, type, inst, "bode.feed", 0.0f) * 0.01f;
-                d.bode.width = plainOfKey (item, type, inst, "bode.width", 100.0f) * 0.01f;
-                d.bode.mix = plainOfKey (item, type, inst, "bode.mix", 50.0f) * 0.01f;
-                break;
-            case K::Convolve:
-            {
-                const int sync = static_cast<int> (std::lround (plainOfKey (item, type, inst, "convolve.sync", 0.0f)));
-                const double bpm = inst.bpm();
-                d.convolve.predelayMs = sync > 0 && bpm > 10.0
-                    ? beatsOfDivision (static_cast<int> (std::lround (plainOfKey (item, type, inst, "convolve.division", 5.0f))))
-                        * (sync == 2 ? 1.5f : (sync == 3 ? 2.0f / 3.0f : 1.0f)) * static_cast<float> (60000.0 / bpm)
-                    : plainOfKey (item, type, inst, "convolve.predelay", 0.0f);
-                d.convolve.attackMs = plainOfKey (item, type, inst, "convolve.attack", 0.0f);
-                d.convolve.decay = plainOfKey (item, type, inst, "convolve.decay", 100.0f) * 0.01f;
-                d.convolve.size = plainOfKey (item, type, inst, "convolve.size", 50.0f) * 0.01f;
-                d.convolve.mix = plainOfKey (item, type, inst, "convolve.mix", 30.0f) * 0.01f;
-                d.convolve.irGainDb = std::round (plainOfKey (item, type, inst, "convolve.ir_gain", 0.0f) * 10.0f) / 10.0f;
-                d.convolve.sampleRate = inst.sampleRate();
-                d.convolve.classicLaw = displayParamOfKey (item, type, inst, "convolve.law", 0.0f) >= 0.5f;
-                d.convolve.classicMix = displayParamOfKey (item, type, inst, "convolve.classic_mix", 0.0f) >= 0.5f;
-                d.convolve.irSelected = plainOfKey (item, type, inst, "convolve.ir", 0.0f) >= 0.5f;
-                d.convolve.sourceFrames = 0;
-                d.convolve.sourceRate = 0.0;
-                if (d.convolve.irSelected && (inst.missingContent() & (1u << 6)) == 0)
-                {
-                    const auto snapshot = inst.oscContent();
-                    int frames = 0;
-                    double rate = 0.0;
-                    if (snapshot.prepared && synthyboy::contentImpulse (*snapshot.prepared, frames, rate))
-                    {
-                        d.convolve.sourceFrames = frames;
-                        d.convolve.sourceRate = rate;
-                    }
-                }
-                break;
-            }
             default: break;
         }
     }
@@ -1583,12 +1369,23 @@ private:
         d.filter.cutoffActive = editor_.isLive (editor_.controlOfKey ("fxfilter.cutoff"));
     }
 
-    /** The groups of the page are ALL the rows (blocks) of the open effect, the functional panels in tab order, in reading order: the active row is on Q 1 .. 4, the other rows (wrapping) on 5 .. 16 (the XL keeps up to
-        four rows where they are). */
+    /** The banks of the page are the areas of the panel on screen (FxEditorModel::bankControl); a dim control has no knob. */
     void publishQGroup (IInstanceView& inst)
     {
         const char* name = "";
         FxEditorModel& ed = editor_;
+        qSlots_.beginIgnored();
+        const auto mark = [&] (int control, int p)
+        {
+            // FORCE ALL only lifts the effect budget: without one it does nothing
+            const bool spare = p >= 0 && fxBudget_.budgetCenti == 0 && ed.infoOf (p) != nullptr && std::strcmp (ed.infoOf (p)->key, "reverb.force_enable") == 0;
+            qSlots_.ignore (inst, control, editorShown_ && (spare || ed.isIgnored (p)), p >= 0 && p != FxEditorModel::kSel ? paramIndexOf (selectedItem_, p) : -1);
+        };
+        for (int slot = 0; slot < nativeui::kFxSlotCount; ++slot)
+            mark (nativeui::ignored::FxSlot0 + slot, ed.slotControl (slot));
+        for (int choice = 0; choice < nativeui::kFxChoices; ++choice)
+            mark (nativeui::ignored::FxChoice0 + choice, ed.choiceControl (choice));
+        qSlots_.ignore (inst, nativeui::ignored::FxBandBypass, bandsShown() && ! ed.powerOn, -1);   // a splitter that is off publishes no knob
         if (editorShown_ && selectedSlot_ >= 0 && selectedSlot_ < static_cast<int> (cardItems_.size()))
         {
             const int row = ed.activeRow();
@@ -1598,25 +1395,20 @@ private:
             // never publish parameter targets that could be turned accidentally.
             if (! ed.powerOn)
             {
-                qSlots_.publish (inst, 0, 0, [] (int, int*) {});
+                qSlots_.publishNone (inst);
                 ui::setText (qName_, sizeof qName_, name);
                 return;
             }
-            // ALL the rows of the effect are groups, the functional panels in tab order (the same physical routing is retained across panel selection): a row of the other view has no
-            // control on the screen but its knobs work and the XL's knob displays show its names. The rows are in the order of the page (QRouter rule: more than four rows are paged).
-            const int n = std::max (0, ed.numRows());
-            const int count = std::max (1, n), active = std::clamp (row, 0, count - 1);
-            qSlots_.publish (inst, count, active, [&] (int k, int* t)
-            {
-                for (int c = 0; c < 4; ++c)   // the live controls of the row: a dim control has no knob
-                {
-                    const int p = ed.memberControl (k, c);
-                    t[c] = p >= 0 ? paramIndexOf (item, p) : -1;
-                }
-            });
+            const int styleP = filtersStyleCount (static_cast<int> (std::lround (plainOfKey (item, kindOfItem (item), inst, "fxfilter.model", 0.0f)))) > 1 ? -1 : ed.controlOfKey ("fxfilter.style");   // one style: nothing to turn, the list also picks the model
+            const auto param = [&] (int p) { return p >= 0 && p != styleP ? paramIndexOf (item, p) : -1; };
+            const auto bank = [&] (int k, int* t) { for (int c = 0; c < 4; ++c) t[c] = param (ed.bankControl (k, c)); };
+            if (ed.nativeLayout() != 1)   // a splitter: its lanes are on the page, its rows on the knobs
+                qSlots_.publishUnframed (inst, std::min (ed.numRows(), QRouter::kGroups), [&] (int k, int* t) { for (int c = 0; c < 4; ++c) t[c] = param (ed.memberControl (k, c)); });
+            else
+                qSlots_.publish (inst, FxEditorModel::kBanks, bank);
         }
         else
-            qSlots_.publish (inst, 0, 0, [] (int, int*) {});
+            qSlots_.publishNone (inst);
         ui::setText (qName_, sizeof qName_, name);
     }
 
@@ -1631,18 +1423,18 @@ private:
     }
 
     /** A new effect of `kind` (a type of the pool, synthyboy::FxInstanceType, or a splitter, ui::fxl::kKindSplitter*) at the end of the viewed rack (activeRack_: Main, Bus 1 or Bus 2; an effect of a band goes to the end of the
-        band); it becomes the selected one. A type of the pool takes a free slot (false: the pool is full); a splitter is a module of the fixed chain that is switched on and moved to the end of the viewed rack (one that
-        is on already is selected, and the rack view follows it). */
+        band); it becomes the selected one. A type of the pool takes a free slot (false: the pool is full); a splitter is switched on and moved to the end of the viewed rack (one that is on already is selected, and
+        the rack view follows it). */
     bool addEffect (IInstanceView& inst, int kind)
     {
         if (kind <= synthyboy::kFxTypeNone || kind >= ui::fxl::kNumKinds)
             return false;
         std::vector<synthyboy::FxWrite> writes;
-        if (scope_ != 0)
-            return addToBand (inst, kind);
         if (kind >= ui::fxl::kKindSplitterLh)
         {
-            const Item item { false, 13 + (kind - ui::fxl::kKindSplitterLh) };
+            if (scope_ != 0)
+                return false;   // a splitter only sits in a bus
+            const Item item { false, kind - ui::fxl::kKindSplitterLh };
             if (! synthyboy::fxItemOn (plain_.data(), item))
             {
                 synthyboy::fxSetOn (plain_.data(), item, true, writes);
@@ -1654,7 +1446,7 @@ private:
                 applyWrites (inst, writes);
             }
             else
-                activeRack_ = std::clamp (synthyboy::fxItemRack (plain_.data(), item), 0, synthyboy::kNumPoolRacks - 1);
+                activeRack_ = std::clamp (synthyboy::fxItemRack (plain_.data(), item), 0, synthyboy::kNumBusRacks - 1);
             selectedItem_ = item;
             selectionChanged_ = true;
             return true;
@@ -1663,27 +1455,12 @@ private:
         if (freeSlot < 0)
             return false;
         readSlotParameters (inst, freeSlot);
-        const int newSlot = synthyboy::fxAddModule (plain_.data(), kind, activeRack_, writes);
+        const int newSlot = synthyboy::fxAddModule (plain_.data(), kind, scope_ != 0 ? scope_ : activeRack_, writes);
         if (newSlot < 0)
             return false;
         selectedItem_ = { true, newSlot };
         selectionChanged_ = true;
         applyWrites (inst, writes);
-        return true;
-    }
-
-    /** A new effect of the type `kind` (1 .. 13) at the end of the band rack of the page: the module of instance 0 of that type (it is free: off, in no band) is moved into the rack, switched on and selected. */
-    bool addToBand (IInstanceView& inst, int kind)
-    {
-        if (scope_ == 0 || kind <= synthyboy::kFxTypeNone || kind >= ui::fxl::kKindSplitterLh || ! moduleFree (kind - 1))
-            return false;
-        const Item item { false, kind - 1 };
-        std::vector<synthyboy::FxWrite> writes;
-        synthyboy::fxSetOn (plain_.data(), item, true, writes);
-        synthyboy::fxMove (plain_.data(), item, scope_, static_cast<int> (synthyboy::fxRacks (plain_.data()).rack[static_cast<size_t> (scope_)].size()), writes);
-        applyWrites (inst, writes);
-        selectedItem_ = item;
-        selectionChanged_ = true;
         return true;
     }
 
@@ -1705,15 +1482,15 @@ private:
         if (! ui::fxl::bandOfRack (scope_, kind, band))
             return;
         scope_ = 0;
-        selectedItem_ = { false, 13 + (kind - ui::fxl::kKindSplitterLh) };
-        activeRack_ = std::clamp (synthyboy::fxItemRack (plain_.data(), selectedItem_), 0, synthyboy::kNumPoolRacks - 1);   // the rack view shows the chain the splitter sits in
+        selectedItem_ = { false, kind - ui::fxl::kKindSplitterLh };
+        activeRack_ = std::clamp (synthyboy::fxItemRack (plain_.data(), selectedItem_), 0, synthyboy::kNumBusRacks - 1);   // the rack view shows the chain the splitter sits in
         selectedSlot_ = 0;
         windowStart_ = 0;
         selectionChanged_ = true;
         editor_.setActiveRow (0);
         qSlots_.forget();
     }
-    /** The highest rack an item can be moved to: the ten racks for a module of instance 0 that is no splitter, else the buses. */
+    /** The highest rack an item can be moved to: the ten racks for a slot, the buses for a splitter. */
     static int rackLimit (const Item& item) noexcept { return rackChoices (item) - 1; }
 
     /** The engine rack of band `band` of the splitter that is on the page (-1: the page is no splitter's or the band does not exist). */
@@ -1766,6 +1543,8 @@ private:
     char chainPath_[128] = {};                             // band breadcrumb and visible range of a long chain
     int windowStart_ = 0;                                   // the first of the eight visible tiles of the viewed chain
     Item selectedItem_ { false, -1 }, renderedItem_ { false, -1 };
+    ImpulseList impulses_;
+    bool impulseAsked_ = false;   // this page asked for an impulse: the title bar says that it loads, or why it could not
     std::vector<Item> cardItems_;
     std::vector<Item> bandItems_[ui::fxl::kNumBandRacks];   // the modules of the band racks 3 .. 9 (the lanes of the page of a splitter)
     bool nativeControls_ = false;
@@ -1781,7 +1560,7 @@ private:
         if (item.index < 0 || item.index >= 32)
             return false;
         const uint32_t bit = 1u << item.index;
-        return item.pool ? (fxBudget_.overSlots & bit) != 0u : (fxBudget_.overModules & bit) != 0u;
+        return item.pool && (fxBudget_.overSlots & bit) != 0u;
     }
     uint64_t stateGeneration_ = 0;
 
@@ -1855,11 +1634,10 @@ private:
             case K::Compressor:
             {
                 const ui::Rect sq { plot.x, plot.y + 18, plot.w, std::max (30, plot.h - 18) };
-                const int b = std::clamp (d.comp.activeBand, 0, 2);
-                const float lo = -72.0f, hi = 0.0f;
-                const float xu = static_cast<float> (sq.x) + std::clamp ((d.comp.band[b].upperThr - lo) / (hi - lo), 0.0f, 1.0f) * static_cast<float> (sq.w);
-                const float xl = static_cast<float> (sq.x) + std::clamp ((d.comp.band[b].lowerThr - lo) / (hi - lo), 0.0f, 1.0f) * static_cast<float> (sq.w);
-                const int thrKind = std::fabs (static_cast<float> (ev.x) - xu) <= std::fabs (static_cast<float> (ev.x) - xl) ? 0 : 1;
+                const int b = d.comp.knobs.multiband ? std::clamp (d.comp.activeBand, 0, 2) : 0;
+                auto xOf = [&] (float db) { return static_cast<float> (sq.x) + std::clamp ((db - ui::fxdisp::kCompLowDb) / -ui::fxdisp::kCompLowDb, 0.0f, 1.0f) * static_cast<float> (sq.w); };
+                const synthyboy::CompressorLaw::Band& band = d.comp.law.band[b];
+                const int thrKind = ! d.comp.knobs.multiband || std::fabs (static_cast<float> (ev.x) - xOf (band.upperDb)) <= std::fabs (static_cast<float> (ev.x) - xOf (band.lowerDb)) ? 0 : 1;
                 displayDrag_ = { true, d.kind, b, thrKind };
                 applyDisplayDrag (ev, inst);
                 break;
@@ -1924,10 +1702,16 @@ private:
                 const int b = std::clamp (displayDrag_.part, 0, 2);
                 const ui::Rect sq { plot.x, plot.y + 18, plot.w, std::max (30, plot.h - 18) };
                 const float u = std::clamp (static_cast<float> (ev.x - sq.x) / static_cast<float> (sq.w), 0.0f, 1.0f);
-                const float thrDb = -72.0f + u * 72.0f;
-                char key[48];
-                std::snprintf (key, sizeof key, "compressor.%s.%s", kBand[b], displayDrag_.sub == 0 ? "upper_threshold" : "lower_threshold");
-                writePlainOfKey (inst, key, thrDb);
+                const ui::FxDisplay::CompState& comp = editor_.display.comp;
+                const float db = ui::fxdisp::kCompLowDb * (1.0f - u);
+                if (displayDrag_.sub == 0)
+                    writePlainOfKey (inst, "compressor.threshold", 100.0f * ui::fxdisp::compThresholdAt (comp.knobs, b, db));   // the knob of all bands
+                else
+                {
+                    char key[48];
+                    std::snprintf (key, sizeof key, "compressor.%s.deadband", kBand[b]);
+                    writePlainOfKey (inst, key, std::clamp (comp.law.band[b].upperDb - db, 3.0f, 24.0f));
+                }
                 break;
             }
             case K::Delay:
@@ -1959,7 +1743,6 @@ private:
     }
 
     struct DisplayDrag { bool active = false; ui::FxDisplay::Kind kind = ui::FxDisplay::Kind::None; int part = 0; int sub = 0; } displayDrag_;
-    struct BandDrag { int lane = -1, card = -1; } bandDrag_;   // the card of a lane whose MOVE grip the finger holds
     uint32_t dragSignature_ = 0;
     bool gestureDown_ = false;
     QSlots qSlots_;

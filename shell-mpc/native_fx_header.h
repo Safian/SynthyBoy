@@ -15,8 +15,25 @@
 namespace synthyboy_mpc::nativeui::fxheader
 {
 enum Layout { Hidden = 0, EffectPanel = 1, SplitterLanes = 2, kLastLayout = 2 };
-enum BandMode { NoBand, LowAndMid, AllBands, MidAndHigh };
-static_assert (kItems == synthyboy::kNumFxSlots * 2);
+enum BandMode { NoBand, AllBands };
+/** The look of the choice with the engine key `key` (nullptr: the BAND selector of the compressor) and `states` values. */
+inline ChoiceLook choiceLookOf (const char* key, int states) noexcept
+{
+    if (key == nullptr)
+        return BandRow;
+    if (std::strcmp (key, "distortion.type") == 0)
+        return WideDropdown;
+    if (std::strcmp (key, "distortion.filter_order") == 0)
+        return PlaceRow;
+    if (std::strcmp (key, "eq.mid2.mode") == 0)
+        return PeakRow;
+    if (std::strcmp (key, "chorus.filter_mode") == 0)
+        return PassRow;
+    return states == 2 ? Switch : Dropdown;
+}
+/** The item code of the header, the chain tiles and the band cards: a splitter (0 .. 2), then the slots of the pool. */
+constexpr int kPoolItem = synthyboy::kNumFxSplitters;
+static_assert (kItems >= kPoolItem + synthyboy::kNumFxInstances);
 
 struct State
 {
@@ -34,7 +51,7 @@ struct State
     bool canMoveRight = false;
     bool inBand = false;
     bool hasSelection = false;
-    bool choiceGate[kFxChoices] = {};
+    int choiceGate[kFxChoices] = {};   // ChoiceLook
     const char* title = "";
     const char* path = "";
     const char* notice = "";
@@ -42,8 +59,7 @@ struct State
 
     bool permitsBand (int choice) const noexcept
     {
-        return bandMode != NoBand && choice >= 0 && choice <= 2
-            && (choice != 0 || bandMode != MidAndHigh) && (choice != 2 || bandMode != LowAndMid);
+        return bandMode != NoBand && choice >= 0 && choice <= 2;
     }
 
     bool on() const noexcept { return powerOn; }
@@ -53,7 +69,7 @@ struct State
     static constexpr int kTabCountTop = 4;
     int tabCount() const noexcept { return std::clamp (panelCount, 0, 3); }
     int tabIndex() const noexcept { return std::clamp (tab, 0, std::max (0, tabCount() - 1)); }
-    int rackCount() const noexcept { return item >= 0 && item < 13 ? synthyboy::kNumFxRacks : synthyboy::kNumPoolRacks; }
+    int rackCount() const noexcept { return item >= kPoolItem ? synthyboy::kNumFxRacks : synthyboy::kNumBusRacks; }
 
     static constexpr int kGlobalTarget = kItems;
     static constexpr bool isInputAction (int field) noexcept
@@ -108,7 +124,7 @@ struct State
             case HasNotice: return hasNotice() ? 1.0f : 0.0f;
             case HasSelection: return hasSelection ? 1.0f : 0.0f;
             case ChoiceGate0: case ChoiceGate1: case ChoiceGate2: case ChoiceGate3:
-                return choiceGate[field - ChoiceGate0] ? 1.0f : 0.0f;
+                return static_cast<float> (choiceGate[field - ChoiceGate0]) / kLastChoiceLook;
             default: return 0.0f;
         }
     }
@@ -222,7 +238,7 @@ public:
         out.inBand = ((s >> 30) & 1ull) != 0;
         out.hasSelection = ((s >> 31) & 1ull) != 0;
         for (int i = 0; i < kFxChoices; ++i)
-            out.choiceGate[i] = ((s >> (32 + i)) & 1ull) != 0;
+            out.choiceGate[i] = static_cast<int> ((s >> (32 + 3 * i)) & 7ull);
         return out;
     }
 
@@ -322,8 +338,7 @@ private:
             | (s.inBand ? (1ull << 30) : 0ull)
             | (s.hasSelection ? (1ull << 31) : 0ull);
         for (int i = 0; i < kFxChoices; ++i)
-            if (s.choiceGate[i])
-                v |= (1ull << (32 + i));
+            v |= static_cast<uint64_t> (s.choiceGate[i] & 7) << (32 + 3 * i);
         return v;
     }
 

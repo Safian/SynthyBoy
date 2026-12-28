@@ -8,29 +8,8 @@ Macro names and LFO shape Save As / Rename use skin Buttons that send key codes 
 - Parameters (`shell-mpc/native_ui_params.h`): `TextEdit Context` (0 closed, 1..16 macro 1..16, 17 shape Save As, 18 shape Rename; display string = title), `TextEdit Key` (0..99, `ResetOnGestureEnd`: 0 idle, 1..95 = ASCII 32..126 minus 31, 96 backspace, 97 clear, 98 OK, 99 cancel), `TextEdit Text` (read-only, display string = text and caret, the end of it when longer than the 31 bytes of the host buffer). Skin indices are listed in [the host parameter list](host-parameters.md).
 - Plugin: `shell-mpc/native_text_entry.h`. `KeyPort` takes the codes of setParameter on the host thread and debounces them per key (the [Live III trace and guard](../measurements/README.md#m-688) also inform list openers; fast repeats of the same key can merge); `Model` is the plain data of the page (buffer, limit, backspace / clear, OK / CANCEL). The Macros page (`macro_ui.h`) and the LFO page (`lfo_ui.h`) own a `Model`, poll the keys in their update, publish context / title / text through `IInstanceView::setNativeTextEntry` and apply OK (macro name, shape save / rename) or CANCEL; leaving the keyboard page closes it (context 0).
 - A macro name tap starts in the current preset even before the next page update. A preset change between press and release cancels the tap. Opening the macro keyboard admits only its key handle during host restore. Closing it clears that exception.
-- On both devices, LFO 1 → Shapes → Save As accepts lower- and uppercase letters and digits, displays the result and returns to lowercase with ABC. CANCEL closes without saving. Key 61 also accepted two deliberate presses of the same key and dismissed the keyboard with the header close button.
+- On both devices, LFO 1 → Shapes → Save As accepts lower- and uppercase letters and digits, displays the result and returns to lowercase with ABC. CANCEL closes without saving.
 - On Key 61, touching outside Save As leaves the modal open. OK saves a new shape under the entered name, which appears when reopening MY SHAPES.
-
-## XL hardware input (official source)
-
-The MPC XL / Live III v3.10.1 User Guide, printed p387, documents the XL's physical
-**Numeric Keypad**: when the selected field is a number, its numbered buttons enter
-a value and keypad Enter commits; an onscreen numeric keypad with additional
-operations also appears. Printed p40 documents XL centre cursor/Enter as an
-alternative to double-tapping a selected control. This is device-specific numeric
-input evidence; it does not document a plugin arbitrary-text return channel.
-
-Source PDF SHA-256: `bd10926445a159597dcfdc1b4234d8c69fc5f8c1e04bc610dbb81daa6f2970ba`.
-
-## Factory text overlay definition
-
-On the XL, `/usr/share/Akai/SME0/Resources/Pages/Generic/Generic Text Overlay.json`
-and `Program Edit/Components/Generic Text Overlay.json` define `TextEditOverlay`
-with `handleName: Data`, `withNumbers: false`, and a `Focus Lost` action.
-`Program Edit/Midi/TUI.json` imports it; its button definition uses `Show Overlay`
-with `additionalData: text edit overlay` for `Enter Pressed`, `Double Click` and
-`Mouse Down`. Its instances remap Data to `PageIndex/Set/1, 1` etc. This shows the
-factory invocation syntax, not a plugin string setter.
 
 ## XL host string setter gate
 
@@ -94,8 +73,7 @@ FACT = documented or seen in source; HYPOTHESIS = unproven.
    own `<preset>` name and the plugin's state chunk (SDK `docs/presets.md:17-37`); the plugin
    only sees `effGetChunk`, never the name. FACT: a skin can trigger only four handlers:
    `Q-Link`, `Show Overlay`, `Toggle Switch`, `Focus Lost` (`ui-reference.md:512-517`); none
-   opens the save dialog. HYPOTHESIS: the host might call `effSetProgramName` on a rename;
-   nothing documents such a rename UI for plugin programs.
+   opens the save dialog.
 4. **Host-internal rename keyboards (track/program/macro/MIDI-CC names): not usable.** FACT:
    the manual lists many (p279 MIDI CC rename, p343 macro rename), all host-owned names.
    The XL factory MIDI page uses a host-side name element (`ParameterMapNameSetter`) that has
@@ -111,12 +89,7 @@ FACT = documented or seen in source; HYPOTHESIS = unproven.
    (XML; `<preset>` = our `effGetProgramName`, `<state>` = our `effGetChunk`). The file-name
    keyboard rejects `_` (only `#` and `-` special characters were active). FACT (XL): the same
    dialog writes a preset there. FACT: a skin cannot open that dialog (point 3); the user must
-   tap the host's disk icon. HYPOTHESIS: a plugin could learn the typed name by watching that
-   folder. Costs known from the facts: a 67 KB preset file per rename, a dialog that cannot be
+   tap the host's disk icon.
+   Costs known from the facts: a 67 KB preset file per rename, a dialog that cannot be
    opened from the Macros or LFO page, no `_`, a file name rather than free text, no documented
    contract.
-
-## Open questions
-
-- Key 61: does the host's `TextEditOverlay` setter reach a plugin parameter (point 1)? No source describes it.
-- Does the host ever send `effSetProgramName` (point 3)? No source shows it.

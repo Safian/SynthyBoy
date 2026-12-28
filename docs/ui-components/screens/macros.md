@@ -4,7 +4,7 @@
 
 ## What it shows
 
-- The sixteen macro cards in two rows of eight, two Q-Link banks per row (`macroCard`, 152 x 274: the vertical dial cell without its caption (`dial.vertical`: 96 px dial, 28 px Bold value), the card name field under it, the target action) with the card name and its underline (`macroNameLine`) under each. Tap the displayed card name to open the native rename keyboard. Its touch area surrounds the label, between the dial value and the target button.
+- The sixteen macro cards in two rows of eight, two Q-Link banks per row (`macroCard`, 151 x 245: the vertical dial cell without its caption (`dial.vertical`: 96 px dial, 28 px Bold value), the card name field under it, the target action) with the card name and its underline (`macroNameLine`) under each. Tap the displayed card name to open the native rename keyboard. Its touch area surrounds the label, between the dial value and the target button.
 - A macro opens `nativeModulationEditor` with the shared title, count, empty label and keyline (gate `kTextGate` 0). The first unused row contains `modSourceAddButton`. ADD TARGET opens the shared two-level picker. A group opens its parameters and a leaf adds the target. The subpage handle gates the targets and rename views.
 
 ## Header

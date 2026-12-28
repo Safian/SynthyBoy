@@ -59,7 +59,7 @@ while (d.takePending (pending))
 ```
 
 ## Used on
-`FilterFullScreen::display` (`shell-mpc/ui/filter_display.h`), wired in `shell-mpc/overlay/filter_ui.h` (`kDisplayCutoff`, `kDisplayFormant`, `kDisplayReso`, `kDisplayFormantY`; the curves from `synthyboy::FilterResponse`). Picture: `docs/screens/filter.jpg`.
+`ui::FilterDisplay` (`shell-mpc/ui/filter_display.h`), the member `display_` of `shell-mpc/overlay/filter_ui.h` (`kDisplayCutoff`, `kDisplayFormant`, `kDisplayReso`, `kDisplayFormantY`; the curves from `synthyboy::FilterResponse`). Picture: `docs/screens/filter.jpg`.
 
 ## Limits and pitfalls
 - Forget `takePending` and the resonance (or the formant Y) is never written. Do not skip the update of `state` while a finger is down: the point follows the parameter, nothing else moves it.

@@ -21,7 +21,7 @@ def prepare_oscillator(dev, row, navigate, sleep, check_view):
     kind = spec["type"]
     family = {"Sample": "sample", "Granular": "grain"}[kind]
     choices = next(p["choices"] for p in read("docs/params.json")["params"] if p["key"] == "osc2.type")
-    pack = read("content/factory-samples/contentpack.json")["id"]
+    pack = read("content/factory-samples/contentpack.json")["name"]
     filename = "drum_loop_120bpm.wav"
     anchors = read("scripts/control-anchors.json")
     controls = anchors["screens"][f"osc-{family}-root"]
@@ -96,12 +96,7 @@ def prepare_oscillator(dev, row, navigate, sleep, check_view):
         return drawer._size("choice_list." + key)
 
     def matches_label(label, text):
-        if text == label.casefold():
-            return True
-        # The host elides long pack IDs in the middle, retaining both ends.
-        head, dots, tail = text.partition("...")
-        return (label == pack and bool(dots) and len(head) >= 5 and len(tail) >= 7
-                and pack.startswith(head) and pack.endswith(tail))
+        return text == label.casefold()
 
     def choose(label):
         for _ in range(32):

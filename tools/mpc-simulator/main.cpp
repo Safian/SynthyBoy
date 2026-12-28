@@ -135,7 +135,7 @@ bool execute (Rig& rig, const std::string& command, std::istream& args)
             return true;
         }
         rig.inst.bank.hostWrite (slot - 1, normalised, false,
-                                [&] (int i, float value) { rig.inst.writeParam (i, value); }, rig.now);
+                                [&] (int i, float value) { rig.inst.writeParam (i, value); });
     }
     else if (command == "midi")
     {

@@ -5,35 +5,6 @@
   "title": "Selector",
   "sections": [
     {
-      "heading": "States: the face of the button shows the chain, the upper two-segment light bar shows the on/off state of the two filters (cyan = on, dim = off)",
-      "images": [
-        {
-          "presentation": "sample",
-          "file": "filter-selector-f1-on-f2-off.png",
-          "alt": "Selector: F1 be, F2 ki",
-          "caption": "F1 be, F2 ki · 56 × 48 px"
-        },
-        {
-          "presentation": "sample",
-          "file": "filter-selector-both-on.png",
-          "alt": "Selector: F1 be, F2 be",
-          "caption": "F1 be, F2 be · 56 × 48 px"
-        },
-        {
-          "presentation": "sample",
-          "file": "filter-selector-both-off.png",
-          "alt": "Selector: Both filters off",
-          "caption": "Both filters off · 56 × 48 px"
-        },
-        {
-          "presentation": "sample",
-          "file": "filter-selector-f1-off-f2-on.png",
-          "alt": "Selector: F1 ki, F2 be",
-          "caption": "F1 ki, F2 be · 56 × 48 px"
-        }
-      ]
-    },
-    {
       "heading": "Route selector header variant (150 × 40 px, no arrow, value centred)",
       "images": [
         {

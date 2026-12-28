@@ -25,7 +25,7 @@
 namespace synthyboy_mpc { namespace ui { namespace scurve {
 
 constexpr int kMaxPoints = 64, kMinPoints = 2, kUndoDepth = 16, kTableSize = 2048;   // the caps of the content (kMaxCurvePoints), the history, the engine's table
-constexpr float kMaxPower = 20.0f;      // |power| of a segment (kMaxPointPower of the content)
+constexpr float kMaxPower = 20.0f;      // the range of the CURVE controls; a loaded curve keeps a steeper segment (kMaxPointPower of the content)
 constexpr float kMinGap = 0.01f;        // the smallest distance a dragged point keeps from its neighbours (of the width)
 constexpr int kKeys = 127;              // x = key / 127 (NOTE) and x = velocity / 127 (VELO): the engine's scale
 
@@ -88,7 +88,7 @@ public:
         for (int i = 0; i < n; ++i)
         {
             const auto& q = sd.points[static_cast<size_t> (i)];
-            p[i] = { q.x, std::isfinite (q.y) ? std::clamp (q.y, 0.0f, 1.0f) : 0.0f, std::clamp (q.curve, -kMaxPower, kMaxPower) };
+            p[i] = { q.x, std::isfinite (q.y) ? std::clamp (q.y, 0.0f, 1.0f) : 0.0f, std::clamp (q.curve, -static_cast<float> (synthyboy::kMaxPointPower), static_cast<float> (synthyboy::kMaxPointPower)) };
         }
         bake();
     }
@@ -406,7 +406,7 @@ protected:
         {
             const int y = pl.y + static_cast<int> (std::lround (static_cast<double> (k) * (pl.h - 1) / 2.0));
             const int labelY = std::clamp (y - 8, pl.y - 4, pl.bottom() - 16);
-            p.textRight ({ rect_.x + 2, labelY, kLeft - 8, 16 }, kPct[k], T.fSmall, p.c (T.textDim, 255), T.fMin, T.faceSmall);
+            p.textRight ({ rect_.x + 2, labelY, kLeft - kHandleR - 4, 16 }, kPct[k], T.fSmall, p.c (T.textDim, 255), T.fMin, T.faceSmall);
         }
         p.textCentered ({ pl.x, pl.bottom() + 21, pl.w, 16 }, state.source == scurve::Source::Note ? "NOTE (KEY IN)" : "VELOCITY (IN)", T.fSmall, p.c (T.textFaint, 255), T.fMin, T.faceSmall);
         // the identity diagonal, faint, when the curve is a custom one
@@ -611,7 +611,7 @@ class ScalarCurveEditor : public Component
 public:
     // the ids of the parts (the owner reads them back from the changes)
     enum Id { kIdCanvas = 1, kIdPoint, kIdX, kIdY, kIdCurve, kIdGridX, kIdGridY, kIdSnap, kIdLegato, kIdInit, kIdUndo, kIdDelete, kIdTargets };
-    static constexpr int kMaxGroups = 2, kBandH = 100, kSideW = 400, kMargin = 8, kHeaderH = 60, kRowH = ScalarUsedByList::kRowH, kShownRows = ScalarUsedByList::kShownRows, kMaxRows = ScalarUsedBy::kMaxRows, kTitleH = 34, kGap = 4;
+    static constexpr int kMaxGroups = 2, kMargin = 8, kRowH = ScalarUsedByList::kRowH, kShownRows = ScalarUsedByList::kShownRows, kMaxRows = ScalarUsedBy::kMaxRows;
 
     ScalarCurveCanvas canvas;
     NumberFieldModel point { "POINT", NumberFieldModel::Format::IntPlain }, xField { "X", NumberFieldModel::Format::IntPlain }, yField { "Y", NumberFieldModel::Format::IntPlain }, curveField { "CURVE", NumberFieldModel::Format::Decimal2 };
@@ -661,7 +661,7 @@ public:
         if (rect_.w > 0)
             layout();
     }
-    static const char* groupName (int i) noexcept { static const char* const n[kMaxGroups] = { "EDIT", "LEGATO AND GRID" }; return i >= 0 && i < kMaxGroups ? n[i] : ""; }
+    static const char* groupName (int i) noexcept { static const char* const n[kMaxGroups] = { "SELECTED POINT", "LEGATO AND GRID" }; return i >= 0 && i < kMaxGroups ? n[i] : ""; }
     static const char* title (scurve::Source s) noexcept { return s == scurve::Source::Note ? "NOTE" : "VELO"; }
 
     // ---- the state the owner gives
@@ -680,7 +680,6 @@ public:
         active_ = i >= 0 && i < kMaxGroups ? i : -1;
     }
     Rect block (int i) const noexcept { return i >= 0 && i < kMaxGroups ? blocks_[i] : Rect {}; }
-    void setOwnQFrames (bool own) noexcept { ownQFrames_ = own; }
     Rect glideRect() const noexcept { return glideRect_; }
     /** Puts the model into the fields (the selected point, the grid, the buttons): after every change of the model and of the content. */
     void sync()
@@ -750,15 +749,12 @@ public:
         if (! enabled_ || ! rect_.contains (x, y))
             return Change::none();
         const int maxG = compact_ ? 1 : kMaxGroups;
-        if (ownQFrames_)
-        {
-            for (int i = 0; i < maxG; ++i)
-                if (blocks_[i].contains (x, y) || groups[i].rect().contains (x, y))
-                {
-                    setActiveGroup (i);
-                    break;
-                }
-        }
+        for (int i = 0; i < maxG; ++i)
+            if (blocks_[i].contains (x, y) || groups[i].rect().contains (x, y))
+            {
+                setActiveGroup (i);
+                break;
+            }
         if (! canvas.rect().contains (x, y))
             return Change::none();
         onCanvas_ = true;
@@ -790,13 +786,6 @@ public:
         Pen p (sb, enabled_, inactive_);
         drawNativeGraphFrame (p, graphRect_);
         canvas.draw (sb);
-        if (ownQFrames_)
-        {
-            const int maxG = compact_ ? 1 : kMaxGroups;
-            for (int i = 0; i < maxG; ++i)
-                if (i == active_)
-                    groups[i].draw (sb);
-        }
     }
     /** The live marker of the graph (the animated layer): call after `draw`. */
     void drawLive (gpu::SceneBuilder& sb) const { canvas.drawLive (sb); }
@@ -829,41 +818,31 @@ protected:
             layoutCompact();
             return;
         }
-        const int m = kMargin;
-        const int bandY = rect_.bottom() - m - kBandH;
+        const int m = kMargin, top = rect_.y - 8;   // `top`: the upper edge of the tab
         // ---- the header row of the page (the skin's native cells, y of the other pages' headers): INIT, UNDO, DEL POINT, then TARGETS at the right edge
         const int hy = rect_.y, hh = 40, tw = 84;
         targets.place ({ rect_.right() - m - tw, hy, tw, hh });
         del.place ({ targets.rect().x - m - 94, hy, 94, hh });
         undoButton.place ({ del.rect().x - m - 63, hy, 63, hh });
         init.place ({ undoButton.rect().x - m - 50, hy, 50, hh });
-        // ---- the graph under the header row (the same top as the graphs of the Env and Filter pages)
-        const Rect gr { rect_.x + m, rect_.y + kHeaderH, std::max (0, rect_.w - 3 * m - kSideW), std::max (0, bandY - m - (rect_.y + kHeaderH)) };
-        graphRect_ = gr;
-        canvas.place (gr);
-        // ---- the side column: the glide chip, then the USED BY block down to the foot of the graph
-        const int sx = gr.right() + m, sw = rect_.right() - m - sx;
-        glideRect_ = { sx, gr.y, sw, 40 };
-        const int uy = glideRect_.bottom() + m;
-        usedRect_ = { sx, uy, sw, std::max (0, gr.bottom() - uy) };
-        const int ly = usedRect_.y + kTitleH - 12;
-        usedListRect_ = { usedRect_.x + 8, ly, std::max (0, usedRect_.w - 16), std::max (0, usedRect_.bottom() - 8 - ly) };
-        // ---- the bottom band: two blocks, a Q group each
-        const int bwid = (rect_.w - 3 * m) / 2;
-        blocks_[0] = { rect_.x + m, bandY, bwid, kBandH };
-        blocks_[1] = { rect_.x + 2 * m + bwid, bandY, rect_.w - 3 * m - bwid, kBandH };
-        auto inner = [&] (int b, ControlModel* const* c)
-        {
-            const Rect in { blocks_[b].x + 6, blocks_[b].y + kTitleH, blocks_[b].w - 12, blocks_[b].h - kTitleH - 6 };
-            const int cw = (in.w - 3 * kGap) / 4;
-            for (int i = 0; i < 4; ++i)
-                c[i]->place ({ in.x + i * (cw + kGap), in.y, i == 3 ? in.w - 3 * (cw + kGap) : cw, in.h });
-            groups[b].setFrameRect (blocks_[b]);
-        };
-        ControlModel* edit[4] = { &point, &xField, &yField, &curveField };
-        ControlModel* opts[4] = { &legato, &gridX, &gridY, &snap };
-        inner (0, edit);
-        inner (1, opts);
+        // ---- the places of the EDIT page of an LFO: the window, SELECTED POINT under it, LEGATO and GRID in the two columns on the right, USED BY under them (`filterNativeCurveSurface`)
+        constexpr int colX = 976, rightX = 1132, fieldY = 559;
+        graphRect_ = { rect_.x + m, top + 60, 956, 452 };
+        canvas.place (graphRect_);
+        NumberFieldModel* edit[4] = { &point, &xField, &yField, &curveField };
+        for (int i = 0; i < 4; ++i)
+            edit[i]->place ({ rect_.x + m + i * 242, top + fieldY, 230, 56 });
+        legato.place ({ rect_.x + colX, top + 98, 146, 56 });
+        glideRect_ = { rect_.x + colX, top + 158, 146, 40 };
+        gridX.place ({ rect_.x + rightX, top + 98, 140, 56 });
+        gridY.place ({ rect_.x + rightX, top + 154, 140, 56 });
+        snap.place ({ rect_.x + rightX + 5, top + 210, 130, 56 });
+        usedRect_ = { rect_.x + colX, top + 282, 296, 214 };
+        usedListRect_ = { rect_.x + colX, top + 326, 296, 170 };
+        blocks_[0] = { rect_.x + m, top + 520, 956, 100 };
+        blocks_[1] = { rect_.x + colX, top + 60, 296, 210 };
+        groups[0].setFrameRect (blocks_[0]);
+        groups[1].setFrameRect (blocks_[1]);
     }
     void layoutCompact()
     {
@@ -901,7 +880,7 @@ protected:
     }
     Rect blocks_[kMaxGroups], usedRect_, glideRect_, graphRect_;
     int active_ = -1;
-    bool compact_ = false, ownQFrames_ = true, onCanvas_ = false;
+    bool compact_ = false, onCanvas_ = false;
 };
 
 }} // namespace synthyboy_mpc::ui

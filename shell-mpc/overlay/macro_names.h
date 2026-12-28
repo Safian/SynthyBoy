@@ -5,7 +5,7 @@
 //
 // The names are state (StateContent::macroNames, content.macro_names of the preset and of the chunk). A page object keeps a MacroNames of its own that it loads from the instance's content every update
 // and makes the ACTIVE one (NamesScope) while it updates, draws and handles input, so the helpers every page uses (uibind::sourceName, uibind::shortName) answer with the names of the instance on
-// screen without each of them being handed the names. Outside a scope the default names are the answer ("Macro 3", "MAC 3").
+// screen without each of them being handed the names. The names of the effect slots' parameters (fx_slot_names.h) travel with them. Outside a scope the default names are the answer ("Macro 3", "MAC 3").
 #pragma once
 
 #include <algorithm>
@@ -13,6 +13,7 @@
 #include <cstring>
 #include <string>
 
+#include "fx_slot_names.h"
 #include "synthyboy/content_state.h"
 #include "synthyboy/modulation.h"
 
@@ -71,6 +72,11 @@ public:
         return changed;
     }
 
+    /** What the effect slots of the instance hold (FxSlots::load). Returns true when something changed. */
+    template <class Plain>
+    bool loadFx (const Plain& plain) noexcept { return fx_.load (plain); }
+    const FxSlots& fx() const noexcept { return fx_; }
+
     /** The full name of macro m (0 .. 15): its name, or "Macro n". The pointer stays valid for the life of the object (the text may change with load ()). */
     const char* full (int m) const noexcept { return m >= 0 && m < kCount ? full_[m] : ""; }
     /** The short form of at most six bytes: "MAC n" for a macro without a name. */
@@ -125,6 +131,7 @@ private:
     char full_[kCount][kFullBytes] = {};
     char short_[kCount][kShortBytes] = {};
     bool custom_[kCount] = {};
+    FxSlots fx_;
 };
 
 /** The names the helpers of the pages answer with (the page on the thread that is updating, drawing or handling input). null: the defaults. */

@@ -37,6 +37,13 @@ public:
     void damage (int l, const std::vector<CellKey>& keys, std::vector<DamageRect>& out) const { layerDamage (cells_[l], keys, out); }
     void commit (int l, const std::vector<CellKey>& keys) { cells_[l] = keys; }
     void forget (int l) { cells_[l].clear(); }
+    /** The scene does not use layer l any more: the places its cells had are added to `out` (the picture still shows them), then the layer is forgotten. */
+    void drop (int l, std::vector<DamageRect>& out)
+    {
+        for (const CellKey& k : cells_[l])
+            out.push_back ({ k.x0, k.y0, k.x1, k.y1 });
+        forget (l);
+    }
     void forgetAll() { for (auto& c : cells_) c.clear(); }
     size_t size (int l) const noexcept { return cells_[l].size(); }
 
@@ -67,6 +74,8 @@ public:
         mergeBoxes (now, kMaxPartialBoxes);
         const bool clipChanged = std::memcmp (clip, lastClip_, sizeof lastClip_) != 0;
         std::memcpy (lastClip_, clip, sizeof lastClip_);
+        if (count_ == 0 || clipChanged)
+            now.assign (1, DamageRect { 0, 0, w, h });   // the picture before was drawn without this record, or under another clip: any place can differ from it, also for the next pictures in the older buffers
         bool full = false;
         framePaint (now, hist_, count_, age, out, full, kMaxPartialBoxes);
         for (int i = kHistory - 1; i > 0; --i)
@@ -84,7 +93,7 @@ public:
         }
         return area * 10 < static_cast<long long> (w) * h * 7;
     }
-    /** A picture that was drawn whole without cells: what the earlier ones changed does not help the next ones. */
+    /** A picture that was drawn whole without cells: what the earlier ones changed does not help the next ones, and the next one counts as changed everywhere. */
     void reset() { count_ = 0; prevLive_.clear(); }
     int historyCount() const noexcept { return count_; }
 

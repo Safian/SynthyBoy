@@ -50,7 +50,7 @@ TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_extra_
                     st.cutoffHz = 20.0f * std::pow (1000.0f, r.uni());
                     st.cutoffHzR = run % 2 == 0 ? -1.0f : 20.0f * std::pow (1000.0f, r.uni());
                     st.resonance = run == 5 ? 1.0f : r.uni();
-                    st.drive = run == 5 ? 1.0f : r.uni();
+                    st.driveKnob = run == 5 ? 1.0f : r.uni();
                     st.var = r.uni();
                     st.blend = r.uni();
                     st.mix = r.uni() < 0.6f ? 1.0f : r.uni();
@@ -95,4 +95,42 @@ TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_extra_
     std::printf ("    %lld samples: %lld blocks differ (%lld silent blocks with input: runaways or mix 0)\n", total, bad, runaways);
     CHECK_EQ (bad, 0);
     CHECK (runaways > 0);
+}
+
+TEST (a_cutoff_per_sample_keeps_the_mix_and_the_clean_mode_of_the_classic_models)
+{
+    // a steady cutoff given sample by sample is the steady cutoff: dry at mix 0, the same filter at half the mix and in the clean mode
+    for (int model : { 0, 1, 2, 3, 4 })
+        for (int form = 0; form < 3; ++form)
+        {
+            FilterSettings st;
+            st.model = model;
+            st.cutoffHz = 900.0f;
+            st.resonance = 0.6f;
+            st.driveKnob = 0.5f;
+            st.mix = form == 0 ? 0.0f : (form == 1 ? 0.5f : 1.0f);
+            st.clean = form == 2;
+            FilterUnit a, b;
+            a.prepare (48000.0);
+            b.prepare (48000.0);
+            HRng r (static_cast<uint32_t> (model + 11));
+            float worst = 0.0f, dryError = 0.0f, cut[32];
+            std::fill (cut, cut + 32, st.cutoffHz);
+            for (int blk = 0; blk < 40; ++blk)
+            {
+                a.set (st);
+                b.set (st);
+                float in[32], al[32], ar[32], bl[32], br[32];
+                for (float& x : in) x = 0.5f * r.bi();
+                a.process (in, in, al, ar, 32, 0);
+                b.processWithCutoffs (in, in, bl, br, cut, cut, 32, 0);
+                for (int i = 0; i < 32 && blk >= 20; ++i)   // behind the ramps of the first block
+                {
+                    worst = std::max (worst, std::fabs (al[i] - bl[i]));
+                    dryError = std::max (dryError, std::fabs (bl[i] - in[i]));
+                }
+            }
+            CHECK (worst < 1.0e-3f);
+            if (form == 0) CHECK (dryError < 1.0e-6f);
+        }
 }

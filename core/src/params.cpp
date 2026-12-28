@@ -118,6 +118,10 @@ float toNormalised (const ParamInfo& info, float plain) noexcept
         return 0.0f;
     if (std::isnan (plain))
         plain = info.def;
+    if (info.scale == Scale::log)
+        return plain <= info.min ? 0.0f : clamp01 (std::log (plain / info.min) / std::log (info.max / info.min));
+    if (info.scale == Scale::level)
+        return plain <= info.min ? 0.0f : clamp01 (std::pow (10.0f, (plain - info.max) * 0.025f));
     const float proportion = clamp01 ((plain - info.min) / span);
     if (info.scale == Scale::exp_skew && info.skew > 0.0f && info.skew != 1.0f)
         return clamp01 (std::pow (proportion, info.skew));
@@ -127,6 +131,10 @@ float toNormalised (const ParamInfo& info, float plain) noexcept
 float fromNormalised (const ParamInfo& info, float normalised) noexcept
 {
     float proportion = clamp01 (normalised);
+    if (info.scale == Scale::log)
+        return proportion >= 1.0f ? info.max : info.min * std::exp (proportion * std::log (info.max / info.min));
+    if (info.scale == Scale::level)
+        return proportion > 0.0f ? std::max (info.min, info.max + 40.0f * std::log10 (proportion)) : info.min;
     if (info.scale == Scale::exp_skew && info.skew > 0.0f && info.skew != 1.0f && proportion > 0.0f)
         proportion = clamp01 (std::exp (std::log (proportion) / info.skew));
     return snapToInterval (info, info.min + (info.max - info.min) * proportion);

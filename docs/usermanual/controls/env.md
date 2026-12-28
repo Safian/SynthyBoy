@@ -42,42 +42,50 @@ Bends the decay segment.
 
 Bends the release segment.
 
-### 10. Delay
+### 10. Start
+
+Sets the level a note begins at.
+
+### 11. End
+
+Sets the level the release ends at.
+
+### 12. Delay
 
 Sets the wait before attack starts.
 
-### 11. Hold
+### 13. Hold
 
 Sets how long the envelope stays at its peak before decay.
 
-### 12. Beats
+### 14. Beats
 
 Switches envelope times between milliseconds and beats.
 
-### 13. Retrig
+### 15. Retrig
 
 Chooses whether a new note restarts the envelope while another note remains held.
 
-### 14. Delay point
+### 16. Delay point
 
 Drag the start of the curve to adjust the initial delay.
 
-### 15. Attack point and hold
+### 17. Attack point and hold
 
 Drag the peak to adjust attack. With zero hold, begin just to its right to add hold time.
 
-### 16. Decay and sustain point
+### 18. Decay and sustain point
 
 Drag horizontally to set decay time and vertically to set sustain level.
 
-### 17. Release point
+### 19. Release point
 
 Drag the end of the curve to adjust release time.
 
-### 18. Decay curve handle
+### 20. Decay curve handle
 
 Drag this point to change the bend of the decay segment.
 
-### 19. Release curve handle
+### 21. Release curve handle
 
 Drag this point to change the bend of the release segment.

@@ -13,7 +13,6 @@
 #include "synthyboy/state.h"
 #include "synthyboy/mixer_routing.h"
 #include "osc/lib_osc.h"
-#include "synthyboy/spectral/start_cache.h"
 
 #include <chrono>
 #include "dsp/section_timing.h"
@@ -24,7 +23,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "engine_support.h"
 #include "synthyboy/fx_rack.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
@@ -42,8 +40,8 @@ inline constexpr uint32_t voiceResLibBit (int oscIdx, int type) noexcept
 inline constexpr uint32_t voiceResOscLibMask (int oscIdx) noexcept { return 0xFu << (oscIdx * 4); }
 inline constexpr uint32_t voiceResMorphBit (int oscIdx) noexcept { return uint32_t (1) << (16 + oscIdx); }
 inline constexpr uint32_t voiceResFiltCombBit (int f) noexcept { return uint32_t (1) << (20 + f); }
-inline constexpr uint32_t voiceResFiltExtraBit (int f) noexcept { return uint32_t (1) << (22 + f); }
 inline constexpr uint32_t voiceResFiltDelayBit (int f) noexcept { return uint32_t (1) << (24 + f); }
+inline constexpr uint32_t voiceResFiltModelsBit (int f) noexcept { return uint32_t (1) << (26 + f); }
 } // namespace
 
 struct SynthEngine::PendingVoiceBatch
@@ -58,8 +56,8 @@ struct SynthEngine::PendingVoiceBatch
     struct FilterSlots
     {
         std::vector<Stereo<std::vector<float>>> comb;
-        std::vector<Stereo<std::unique_ptr<filters::Filter>>> extra;
-        std::vector<Stereo<filters::DelayArenaData>> delay;
+        std::vector<std::vector<float>> delay;
+        std::vector<std::unique_ptr<FilterUnit::Models>> models;
     };
     // Each requested resource covers every voice. Empty columns own no per-voice storage.
     size_t voiceCount = 0;
@@ -78,8 +76,8 @@ uint32_t SynthEngine::computeVoiceResourceMask() const noexcept
         {
             const int type = static_cast<int> (params[static_cast<size_t> (oscTypeParamIdx[o])].load (std::memory_order_relaxed) + 0.5f);
             mask |= voiceResLibBit (o, type);
-            if (type == kOscTypeWavetable && uniLawParamIdx[o] >= 0 && static_cast<int> (params[static_cast<size_t> (uniLawParamIdx[o])].load (std::memory_order_relaxed) + 0.5f) == 1)
-                mask |= voiceResMorphBit (o); // the imported plain table reads cycles built to the exact harmonic count (WtOsc exactBand)
+            if (type == kOscTypeWavetable || type == kOscTypeSub)
+                mask |= voiceResMorphBit (o); // a plain table reads cycles built to the exact harmonic count (WtOsc exactBand)
         }
         if (morphTypeParamIdx[o] >= 0)
         {
@@ -94,12 +92,10 @@ uint32_t SynthEngine::computeVoiceResourceMask() const noexcept
         const int style = filterStyleParamIdx[f] >= 0 ? static_cast<int> (params[static_cast<size_t> (filterStyleParamIdx[f])].load (std::memory_order_relaxed) + 0.5f) : 0;
         if (FilterUnit::modelUsesClassicComb (model))
             mask |= voiceResFiltCombBit (f);
-        if (FilterUnit::modelUsesExtra (model))
-        {
-            mask |= voiceResFiltExtraBit (f);
-            if (FilterUnit::modelStyleUsesExtraDelays (model, style))
-                mask |= voiceResFiltDelayBit (f);
-        }
+        if (FilterUnit::modelUsesModels (model))
+            mask |= voiceResFiltModelsBit (f);
+        if (FilterUnit::modelStyleUsesDelays (model, style))
+            mask |= voiceResFiltDelayBit (f);
     }
     return mask;
 }
@@ -122,10 +118,10 @@ void SynthEngine::ensureVoiceResourcesSync (uint32_t mask)
         for (int f = 0; f < 2; ++f)
         {
             const bool needComb = (missing & voiceResFiltCombBit (f)) != 0;
-            const bool needExtra = (missing & voiceResFiltExtraBit (f)) != 0;
             const bool needDelays = (missing & voiceResFiltDelayBit (f)) != 0;
-            if (needComb || needExtra || needDelays)
-                vp->ensureFilterResources (f, needComb, needExtra, needDelays);
+            const bool needModels = (missing & voiceResFiltModelsBit (f)) != 0;
+            if (needComb || needDelays || needModels)
+                vp->ensureFilterResources (f, needComb, needDelays, needModels);
         }
     }
     voiceResBuiltMask.fetch_or (missing, std::memory_order_release);
@@ -151,11 +147,11 @@ SynthEngine::PendingVoiceBatch* SynthEngine::buildVoiceResourceBatch (uint32_t m
         auto& slots = batch->filter[f];
         if ((missing & voiceResFiltCombBit (f)) != 0)
             slots.comb.resize (batch->voiceCount);
-        if ((missing & voiceResFiltExtraBit (f)) != 0)
-            slots.extra.resize (batch->voiceCount);
-        else if ((missing & voiceResFiltDelayBit (f)) != 0)
-            slots.delay.resize (batch->voiceCount); // A new extra filter prepares its own delays.
-        builtNow |= missing & (voiceResFiltCombBit (f) | voiceResFiltExtraBit (f) | voiceResFiltDelayBit (f));
+        if ((missing & voiceResFiltDelayBit (f)) != 0)
+            slots.delay.resize (batch->voiceCount);
+        if ((missing & voiceResFiltModelsBit (f)) != 0)
+            slots.models.resize (batch->voiceCount);
+        builtNow |= missing & (voiceResFiltCombBit (f) | voiceResFiltDelayBit (f) | voiceResFiltModelsBit (f));
     }
     for (size_t vi = 0; vi < batch->voiceCount; ++vi)
     {
@@ -206,20 +202,10 @@ SynthEngine::PendingVoiceBatch* SynthEngine::buildVoiceResourceBatch (uint32_t m
                 slots.comb[vi].left = ClassicFilter::makeCombStorage (sampleRate);
                 slots.comb[vi].right = ClassicFilter::makeCombStorage (sampleRate);
             }
-            if (!slots.extra.empty())
-            {
-                const bool needDelays = (missing & voiceResFiltDelayBit (f)) != 0;
-                auto& pair = slots.extra[vi];
-                pair.left = std::make_unique<filters::Filter>();
-                pair.left->prepare (sampleRate, needDelays);
-                pair.right = std::make_unique<filters::Filter>();
-                pair.right->prepare (sampleRate, needDelays);
-            }
-            else if (!slots.delay.empty())
-            {
-                slots.delay[vi].left = filters::Filter::makeDelayArena (sampleRate);
-                slots.delay[vi].right = filters::Filter::makeDelayArena (sampleRate);
-            }
+            if (!slots.models.empty())
+                slots.models[vi] = FilterUnit::makeModels (sampleRate);
+            if (!slots.delay.empty())
+                slots.delay[vi] = FilterUnit::makeDelays();
         }
     }
     batch->builtMask = builtNow;
@@ -251,10 +237,10 @@ void SynthEngine::adoptVoiceBatch (PendingVoiceBatch& batch) noexcept
             auto& slots = batch.filter[f];
             if (!slots.comb.empty())
                 v.adoptFilterClassicComb (f, std::move (slots.comb[vi].left), std::move (slots.comb[vi].right));
-            if (!slots.extra.empty())
-                v.adoptFilterExtraFilters (f, std::move (slots.extra[vi].left), std::move (slots.extra[vi].right));
-            else if (!slots.delay.empty())
-                v.adoptFilterExtraDelays (f, std::move (slots.delay[vi].left), std::move (slots.delay[vi].right));
+            if (!slots.models.empty())
+                v.adoptFilterModels (f, std::move (slots.models[vi]));
+            if (!slots.delay.empty())
+                v.adoptFilterDelays (f, std::move (slots.delay[vi]));
         }
     }
     voiceResBuiltMask.fetch_or (batch.builtMask, std::memory_order_release);

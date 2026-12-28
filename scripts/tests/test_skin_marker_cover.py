@@ -21,6 +21,20 @@ def _opaque_definition(entries):
     return definition
 
 
+def _give_screen_top_a_ground(page, tabs):
+    """The shipped pages paint no full-page ground. Give the `Screen Top` definition of each tab one, the fault these checks exist for."""
+    definitions = {d["key"]: d["value"] for d in page["componentDefinitions"]["localComponentDefinitions"]}
+    for tab in page["tabs"]:
+        if tab["tabName"] in tabs:
+            top = next(e for e in tab["componentDefinition"]["componentsData"] if e["componentData"]["name"] == "Screen Top")
+            definition = definitions[top["componentData"]["type"]]
+            for side in ("focussed", "unfocussed"):
+                definition["backgroundData"][side]["colour"] = "ff090d19"
+
+
+MODULATION_TABS = [f"LFO {i}" for i in range(1, 11)] + [f"RND {i}" for i in range(1, 5)]
+
+
 class TestSkinMarkerCover(unittest.TestCase):
     def _page(self, order):
         entries = {
@@ -51,21 +65,24 @@ class TestSkinMarkerCover(unittest.TestCase):
         self.assertEqual(validator.find_marker_covers(page["pageData"]), [])
 
     def test_real_skin_with_screen_top_moved_behind_the_markers_is_reported(self):
-        """`Screen Top` (holding the opaque `lfoNativeFullEditor`) must not paint after the markers of a tab."""
+        """An opaque `Screen Top` must not paint after the markers of a tab."""
         findings = validator.Findings()
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", findings)["pageData"]
         tab = next(t for t in page["tabs"] if t["tabName"] == "LFO 9")
         comps = tab["componentDefinition"]["componentsData"]
+        _give_screen_top_a_ground(page, ["LFO 9"])
         names = [c["componentData"]["name"] for c in comps]
         comps.insert(names.index("Overlay Marker lfo9 right") + 1, comps.pop(names.index("Screen Top")))
         covers = validator.find_marker_covers(page)
-        self.assertEqual({(c["tab"], c["cover_name"]) for c in covers}, {("LFO 9", "LFO 1 Native Full Editor")})
+        self.assertEqual({(c["tab"], c["cover_name"]) for c in covers}, {("LFO 9", "Screen Top")})
 
     def test_shared_modulation_editor_is_not_covered_by_any_main_page(self):
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", validator.Findings())["pageData"]
         self.assertEqual(validator.find_modulation_editor_covers(page), [])
 
-        # Reintroduce the same missing parent gate on every LFO and RND tab.
+        # An opaque page ground without its parent gate, on every LFO and RND tab.
+        _give_screen_top_a_ground(page, MODULATION_TABS)
+        self.assertEqual(validator.find_modulation_editor_covers(page), [])
         affected = set()
         for tab in page["tabs"]:
             if tab["tabName"].startswith(("LFO ", "RND ")):
@@ -79,6 +96,7 @@ class TestSkinMarkerCover(unittest.TestCase):
         page = validator.load_skin_tui(ROOT / "skin" / "TUI.json", validator.Findings())["pageData"]
         tab = next(t for t in page["tabs"] if t["tabName"] == "LFO 1")
         top = next(e for e in tab["componentDefinition"]["componentsData"] if e["componentData"]["name"] == "Screen Top")
+        _give_screen_top_a_ground(page, ["LFO 1"])
         gate = top["bounds"]["additionalInvalidatingHandles"][0]
         top["bounds"]["additionalInvalidatingHandles"] = [gate.replace("IndexedEnabling/0/", "IndexedEnabling/3/")]
         self.assertEqual([tab for tab, _, _ in validator.find_modulation_editor_covers(page)], ["LFO 1"])

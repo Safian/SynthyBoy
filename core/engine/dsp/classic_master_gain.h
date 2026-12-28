@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
+#include <cmath>
 
 #include "util.h"
 
@@ -9,8 +10,8 @@ namespace synthyboy::synth
 {
 constexpr double kClassicMasterTrimDb = 2.98;
 
-/** A fresh source instance starts at a quarter of full gain. Its linear gain follows a one-pole recurrence
-    once per host sample at 44.1, 48 and 96 kHz. Single-precision steps determine the last sample of the ramp. */
+/** The linear gain follows a one-pole recurrence once per host sample at 44.1, 48 and 96 kHz. Single-precision steps
+    determine the last sample of the ramp. */
 class ClassicMasterGain
 {
 public:
@@ -23,6 +24,12 @@ public:
     {
         gainTarget = gain;
         target = gain * unitsPerGain;
+    }
+    /** Takes the gain at once. */
+    void snapTo (float gain) noexcept
+    {
+        setTarget (gain);
+        current = target;
     }
     float targetValue() const noexcept { return gainTarget; }
     bool settled() const noexcept { return current == target; }

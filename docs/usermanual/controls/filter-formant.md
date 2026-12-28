@@ -4,7 +4,7 @@
 
 ![Numbered Filter · Formant controls](images/filter-formant.jpg)
 
-Filter 1 with the Formant model. Choose a style of the Formant group in the Style list of Filter 1 or Filter 2; the display shows the XY pad and the response of the formants, and F1+F2 is hidden. Cutoff, Reso, Drive, Keytrack, Env 1 and Blend do not act on this model, so they are not shown.
+Filter 1 with the Formant model. Choose a style of the Formant group in the Style list of Filter 1 or Filter 2; the display shows the XY pad and the response of the formants, and F1+F2 is hidden. The dials of the Formant model stand in place of Cutoff, Reso, Drive, Blend and Var. Keytrack and Env 1 do not act on this model, so they are dimmed.
 
 ### 1. Power
 
@@ -12,7 +12,7 @@ Turns the selected filter on or off.
 
 ### 2. Chain
 
-Chooses parallel routing, Filter 1 into Filter 2, or Filter 2 into Filter 1.
+Shows and chooses the order of the two filters: parallel, Filter 1 into Filter 2, or Filter 2 into Filter 1. One setting for both filters.
 
 ### 3. Style
 

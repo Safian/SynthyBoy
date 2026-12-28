@@ -180,7 +180,7 @@ Chooses where the signal from this strip is sent.
 
 ### 44. F1 Level
 
-Sets output level; a bypassed filter has unity level in linear Filter Blend.
+Sets the output level of this strip.
 
 ### 45. F1 Peak meter
 
@@ -212,7 +212,7 @@ Chooses where the signal from this strip is sent.
 
 ### 52. F2 Level
 
-Sets output level; a bypassed filter has unity level in linear Filter Blend.
+Sets the output level of this strip.
 
 ### 53. F2 Peak meter
 

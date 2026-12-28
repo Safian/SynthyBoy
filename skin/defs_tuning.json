@@ -4,23 +4,16 @@
   "importFiles": [],
   "localComponentDefinitions": [
    {
-    "key": "masterNative_selector_500x80",
+    "key": "tuningRootPiano",
     "value": {
      "version": 2,
      "actions": [
       {
        "version": 1,
        "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "nativeListOverlay"
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
       }
      ],
      "backgroundData": {
@@ -36,7 +29,7 @@
        "image": ""
       }
      },
-     "ignoreMousePresses": false,
+     "ignoreMousePresses": true,
      "disableCoarseDataWheel": false,
      "componentsData": [
       {
@@ -62,10 +55,411 @@
         "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
-        "boundsType": "Absolute",
-        "bounds": "0 28 500 48"
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note C",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_white.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 126 206"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note D",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_white.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "132 0 126 206"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note E",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_white.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 4,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "264 0 126 206"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note F",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_white.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 5,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "396 0 126 206"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note G",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_white.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 7,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "528 0 126 206"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note A",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_white.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 9,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "660 0 126 206"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note B",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_white.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 11,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "792 0 126 206"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note Db",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_black.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "88 0 82 122"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note Eb",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_black.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 3,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "220 0 82 122"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note F#",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_black.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 6,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "484 0 82 122"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note Ab",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_black.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 8,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "616 0 82 122"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Note Bb",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "tuning_root_black.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 10,
+         "numButtonsInGroup": 12,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "748 0 82 122"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningHeaderScaleType",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "ListOpen",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Show Overlay",
+       "handleName": "Data",
+       "additionalData": "nativeListOverlay"
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
       {
        "version": 2,
        "componentData": {
@@ -76,7 +470,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "selector_face_500x48.png"
+         "image": "selector_dropdown_296x40_40.png"
         }
        },
        "handle remapping": {
@@ -89,7 +483,34 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 28 500 48"
+        "bounds": "0 8 296 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Absolute",
+        "bounds": "0 8 296 40"
        }
       },
       {
@@ -106,10 +527,10 @@
            "version": 1,
            "name": "Titillium Web",
            "style": "Bold",
-           "height": 19.0
+           "height": 33.5
           },
           "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
+          "justification": "horizontallyCentred verticallyCentred",
           "case": "Original"
          },
          "type": "Value",
@@ -126,44 +547,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 28 454 48"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Bold",
-           "height": 15.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 500 24"
+        "bounds": "12 8 252 40"
        }
       },
       {
@@ -188,7 +572,7 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Proportional",
@@ -199,1185 +583,7 @@
     }
    },
    {
-    "key": "masterNativeActiveText_MPE_404x56",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "button",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "masterNativeActiveText_MPE_404x56_on.png",
-         "offImage": "masterNativeActiveText_MPE_404x56_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "masterNative_number_404x80",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "fx editor number menu"
-      },
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Show Overlay",
-       "handleName": "Data",
-       "additionalData": "fx editor number menu"
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "focus",
-        "type": "Focus",
-        "data": {
-         "version": 1,
-         "backgroundColour": "19ffffff",
-         "outlineColour": "ff19c6e0",
-         "backgroundInset": 2.0,
-         "outlineThickness": 1.0
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "WhenFocussed",
-        "boundsType": "Absolute",
-        "bounds": "136 24 132 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "name_value_box_132x56.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "136 24 132 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Bold",
-           "height": 15.0
-          },
-          "colour": "ff829bc4",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Bold",
-           "height": 22.0
-          },
-          "colour": "ffebeffe",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "136 24 132 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeInactive masterNative_number_404x80",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Face",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "name_value_box_132x56_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "136 24 132 56"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Regular",
-           "height": 15.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "value",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Regular",
-           "height": 22.0
-          },
-          "colour": "ffb9bdc9",
-          "justification": "horizontallyCentred verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "136 24 132 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeActive masterNative_number_404x80 f5db438316ce",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "NativeInactive masterNative_number_404x80",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate0"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "masterNative_number_404x80",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate1"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "masterNativeActiveText_Y_TO_WHEEL_404x56",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "button",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "masterNativeActiveText_Y_TO_WHEEL_404x56_on.png",
-         "offImage": "masterNativeActiveText_Y_TO_WHEEL_404x56_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeInactive masterNativeActiveText_Y_TO_WHEEL_404x56",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "off",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "masterNativeActiveText_Y_TO_WHEEL_404x56_off_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 56",
-        "additionalInvalidatingHandles": [
-         "StateOff"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "on",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "masterNativeActiveText_Y_TO_WHEEL_404x56_on_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 56",
-        "additionalInvalidatingHandles": [
-         "StateOn"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeActive masterNativeActiveText_Y_TO_WHEEL_404x56 f5db438316ce",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "NativeInactive masterNativeActiveText_Y_TO_WHEEL_404x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate0"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "masterNativeActiveText_Y_TO_WHEEL_404x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate1"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "masterNativeActiveText_BEND_TO_X_404x56",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "button",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "masterNativeActiveText_BEND_TO_X_404x56_on.png",
-         "offImage": "masterNativeActiveText_BEND_TO_X_404x56_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeInactive masterNativeActiveText_BEND_TO_X_404x56",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "off",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "masterNativeActiveText_BEND_TO_X_404x56_off_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 56",
-        "additionalInvalidatingHandles": [
-         "StateOff"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "on",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "masterNativeActiveText_BEND_TO_X_404x56_on_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 404 56",
-        "additionalInvalidatingHandles": [
-         "StateOn"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeActive masterNativeActiveText_BEND_TO_X_404x56 f5db438316ce",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "NativeInactive masterNativeActiveText_BEND_TO_X_404x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate0"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "masterNativeActiveText_BEND_TO_X_404x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate1"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "masterNativeActiveText_Y_BIPOLAR_416x56",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Enter Pressed",
-       "handler": "Toggle Switch",
-       "handleName": "Data",
-       "additionalData": ""
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": false,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "button",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "masterNativeActiveText_Y_BIPOLAR_416x56_on.png",
-         "offImage": "masterNativeActiveText_Y_BIPOLAR_416x56_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 1,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 416 56"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeInactive masterNativeActiveText_Y_BIPOLAR_416x56",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "off",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "masterNativeActiveText_Y_BIPOLAR_416x56_off_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 416 56",
-        "additionalInvalidatingHandles": [
-         "StateOff"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "on",
-        "type": "Image",
-        "data": {
-         "version": 2,
-         "imageType": "Regular",
-         "colour": "0",
-         "image": "masterNativeActiveText_Y_BIPOLAR_416x56_on_disabled.png"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 416 56",
-        "additionalInvalidatingHandles": [
-         "StateOn"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "NativeActive masterNativeActiveText_Y_BIPOLAR_416x56 f5db438316ce",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "NativeInactive masterNativeActiveText_Y_BIPOLAR_416x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate0"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "masterNativeActiveText_Y_BIPOLAR_416x56",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate1"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "masterNativeBlock_scale",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": true,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "title",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Bold",
-           "height": 36.5
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Text",
-         "handleName": "Data",
-         "text": "SCALE"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "16 0 796 28"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "rule",
-        "type": "nativePanelKeyline",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "16 30 796 1"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "masterNativeBlock_tuning",
+    "key": "tuningBlock_tuning",
     "value": {
      "version": 2,
      "actions": [],
@@ -1432,7 +638,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 0 404 28"
+        "bounds": "-5 0 301 28"
        }
       },
       {
@@ -1456,14 +662,186 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 30 404 1"
+        "bounds": "0 30 296 1"
        }
       }
      ]
     }
    },
    {
-    "key": "masterNativeBlock_mpe",
+    "key": "tuningBlock_other",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "OTHER KEYS"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "-5 0 301 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 296 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningBlock_pitch",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "PITCH"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "-5 0 145 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 140 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningBlock_mpe",
     "value": {
      "version": 2,
      "actions": [],
@@ -1518,7 +896,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 0 1236 28"
+        "bounds": "-5 0 237 28"
        }
       },
       {
@@ -1542,17 +920,204 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "16 30 1236 1"
+        "bounds": "0 30 232 1"
        }
       }
      ]
     }
    },
    {
-    "key": "tuningHeaderScale",
+    "key": "tuningBlock_macros",
     "value": {
      "version": 2,
      "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "MACROS FROM XYZ"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "-5 0 305 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 300 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningBlock_axes",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "title",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "MPE AXES"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "-5 0 525 28"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "rule",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 520 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "masterNativeActiveText_MPE_128x56",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1573,12 +1138,39 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "ACTIVATE SCALE INPUT",
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "button",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_header_activate_scale_input_520x40_on.png",
-         "offImage": "btn_header_activate_scale_input_520x40_off.png",
+         "onImage": "masterNativeActiveText_MPE_128x56_on.png",
+         "offImage": "masterNativeActiveText_MPE_128x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -1591,11 +1183,659 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 128 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "masterNativeActiveText_Y_TO_WHEEL_164x56",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "button",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "masterNativeActiveText_Y_TO_WHEEL_164x56_on.png",
+         "offImage": "masterNativeActiveText_Y_TO_WHEEL_164x56_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "NativeInactive masterNativeActiveText_Y_TO_WHEEL_164x56",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "off",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "masterNativeActiveText_Y_TO_WHEEL_164x56_off_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 520 40"
+        "bounds": "0 0 164 56",
+        "additionalInvalidatingHandles": [
+         "StateOff"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "on",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "masterNativeActiveText_Y_TO_WHEEL_164x56_on_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56",
+        "additionalInvalidatingHandles": [
+         "StateOn"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "masterNativeActiveText_BEND_TO_X_164x56",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "button",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "masterNativeActiveText_BEND_TO_X_164x56_on.png",
+         "offImage": "masterNativeActiveText_BEND_TO_X_164x56_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "NativeInactive masterNativeActiveText_BEND_TO_X_164x56",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "off",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "masterNativeActiveText_BEND_TO_X_164x56_off_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56",
+        "additionalInvalidatingHandles": [
+         "StateOff"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "on",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "masterNativeActiveText_BEND_TO_X_164x56_on_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56",
+        "additionalInvalidatingHandles": [
+         "StateOn"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "masterNativeActiveText_Y_BIPOLAR_164x56",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "button",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "masterNativeActiveText_Y_BIPOLAR_164x56_on.png",
+         "offImage": "masterNativeActiveText_Y_BIPOLAR_164x56_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "NativeInactive masterNativeActiveText_Y_BIPOLAR_164x56",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "off",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "masterNativeActiveText_Y_BIPOLAR_164x56_off_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56",
+        "additionalInvalidatingHandles": [
+         "StateOff"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "on",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "masterNativeActiveText_Y_BIPOLAR_164x56_on_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 164 56",
+        "additionalInvalidatingHandles": [
+         "StateOn"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningHeaderScale",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "SCALE FROM THE PADS",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_header_scale_from_the_pads_204x40_on.png",
+         "offImage": "btn_header_scale_from_the_pads_204x40_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 204 40"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus hit SCALE FROM THE PADS",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "native_button_hit.png",
+         "offImage": "native_button_hit.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 204 40"
        }
       }
      ]
@@ -1662,616 +1902,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 8 171 40"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Scale Input",
-        "type": "tuningHeaderScale",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "HdrScale"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "187 8 520 40",
-        "additionalInvalidatingHandles": [
-         "HdrView"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Scale Input Status",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Bold",
-           "height": 19.0
-          },
-          "colour": "ffeef1ff",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Value",
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": [
-         {
-          "key": "Data",
-          "value": "HdrScale"
-         }
-        ]
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "723 8 537 40",
-        "additionalInvalidatingHandles": [
-         "HdrView"
-        ]
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "tuningRootPiano",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note C",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_c_on_114x108.png",
-         "offImage": "note_mask_c_off_114x108.png",
-         "buttonId": 0,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 114 108"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note D",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_d_on_114x108.png",
-         "offImage": "note_mask_d_off_114x108.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "114 0 114 108"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note E",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_e_on_114x108.png",
-         "offImage": "note_mask_e_off_114x108.png",
-         "buttonId": 4,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "228 0 114 108"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note F",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_f_on_115x108.png",
-         "offImage": "note_mask_f_off_115x108.png",
-         "buttonId": 5,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "342 0 115 108"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note G",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_g_on_114x108.png",
-         "offImage": "note_mask_g_off_114x108.png",
-         "buttonId": 7,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "457 0 114 108"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note A",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_a_on_114x108.png",
-         "offImage": "note_mask_a_off_114x108.png",
-         "buttonId": 9,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "571 0 114 108"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note B",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_b_on_115x108.png",
-         "offImage": "note_mask_b_off_115x108.png",
-         "buttonId": 11,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "685 0 115 108"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note C#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_cs_on_66x62.png",
-         "offImage": "note_mask_cs_off_66x62.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "81 0 66 62"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note D#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_ds_on_66x62.png",
-         "offImage": "note_mask_ds_off_66x62.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "195 0 66 62"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note F#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_fs_on_66x62.png",
-         "offImage": "note_mask_fs_off_66x62.png",
-         "buttonId": 6,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "424 0 66 62"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note G#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_gs_on_66x62.png",
-         "offImage": "note_mask_gs_off_66x62.png",
-         "buttonId": 8,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "538 0 66 62"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "Note A#",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "note_mask_as_on_66x62.png",
-         "offImage": "note_mask_as_off_66x62.png",
-         "buttonId": 10,
-         "numButtonsInGroup": 12,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "652 0 66 62"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "tuningModeButtons",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "CONFORM",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_conform_260x46_on.png",
-         "offImage": "btn_radio_led_vertical_large_conform_260x46_off.png",
-         "buttonId": 0,
-         "numButtonsInGroup": 2,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 260 46"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "MARK ONLY",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_mark_only_260x46_on.png",
-         "offImage": "btn_radio_led_vertical_large_mark_only_260x46_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 2,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 52 260 46"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "tuningMpeMapping",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "tuningMpeButtonsOff",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate0"
-        ]
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "State",
-        "type": "tuningMpeButtons",
-        "data": {
-         "version": 1,
-         "handleName": "Data"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 2,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1",
-        "additionalInvalidatingHandles": [
-         "NativeActiveGate1"
-        ]
+        "bounds": "3 8 1269 40"
        }
       }
      ]
@@ -2281,7 +1912,15 @@
     "key": "tuningSystemButtons",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -2302,164 +1941,14 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "12-TET",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_12_tet_232x46_on.png",
-         "offImage": "btn_radio_led_vertical_large_12_tet_232x46_off.png",
-         "buttonId": 0,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 232 46"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "PYTHAGOREAN",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_pythagorean_232x46_on.png",
-         "offImage": "btn_radio_led_vertical_large_pythagorean_232x46_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 52 232 46"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "JUST INTONATION",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_just_intonation_232x46_on.png",
-         "offImage": "btn_radio_led_vertical_large_just_intonation_232x46_off.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 104 232 46"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "USER FILE",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_user_file_232x46_on.png",
-         "offImage": "btn_radio_led_vertical_large_user_file_232x46_off.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "Yes",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 156 232 46"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "tuningMpeButtons",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "name",
-        "type": "Label",
+        "name": "focus",
+        "type": "Focus",
         "data": {
          "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Bold",
-           "height": 15.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
         }
        },
        "handle remapping": {
@@ -2470,9 +1959,184 @@
         "version": 1,
         "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "12-TET",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_led_vertical_large_12_tet_146x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_12_tet_146x24_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 416 24"
+        "bounds": "0 0 146 24"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "PYTHAGOREAN",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_led_vertical_large_pythagorean_146x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_pythagorean_146x24_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 146 24"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "JUST",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_led_vertical_large_just_146x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_just_146x24_off.png",
+         "buttonId": 2,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 60 146 24"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "USER FILE",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_led_vertical_large_user_file_146x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_user_file_146x24_off.png",
+         "buttonId": 3,
+         "numButtonsInGroup": 4,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 90 146 24"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningMpeButtons",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
        }
       },
       {
@@ -2483,8 +2147,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_led_vertical_large_off_416x34_on.png",
-         "offImage": "btn_radio_led_vertical_large_off_416x34_off.png",
+         "onImage": "btn_radio_led_vertical_large_off_300x34_on.png",
+         "offImage": "btn_radio_led_vertical_large_off_300x34_off.png",
          "buttonId": 0,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -2497,23 +2161,23 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 24 416 34"
+        "bounds": "0 0 300 34"
        }
       },
       {
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "XYZ TO MACROS 1, 2, 3",
+        "name": "X Y Z TO MACRO 1 2 3",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_led_vertical_large_xyz_to_macros_1_2_3_416x34_on.png",
-         "offImage": "btn_radio_led_vertical_large_xyz_to_macros_1_2_3_416x34_off.png",
+         "onImage": "btn_radio_led_vertical_large_x_y_z_to_macro_1_2_3_300x34_on.png",
+         "offImage": "btn_radio_led_vertical_large_x_y_z_to_macro_1_2_3_300x34_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -2526,23 +2190,23 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 64 416 34"
+        "bounds": "0 40 300 34"
        }
       },
       {
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "YZ TO MACROS 1, 2",
+        "name": "Y Z TO MACRO 1 2",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_led_vertical_large_yz_to_macros_1_2_416x34_on.png",
-         "offImage": "btn_radio_led_vertical_large_yz_to_macros_1_2_416x34_off.png",
+         "onImage": "btn_radio_led_vertical_large_y_z_to_macro_1_2_300x34_on.png",
+         "offImage": "btn_radio_led_vertical_large_y_z_to_macro_1_2_300x34_off.png",
          "buttonId": 2,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -2555,11 +2219,11 @@
        },
        "bounds": {
         "version": 1,
-        "acceptsHWFocus": "Yes",
+        "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 104 416 34"
+        "bounds": "0 80 300 34"
        }
       }
      ]
@@ -2590,50 +2254,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "name",
-        "type": "Label",
-        "data": {
-         "version": 1,
-         "textStyle": {
-          "version": 1,
-          "font": {
-           "version": 1,
-           "name": "Titillium Web",
-           "style": "Bold",
-           "height": 15.0
-          },
-          "colour": "ff829bc4",
-          "justification": "left verticallyCentred",
-          "case": "Original"
-         },
-         "type": "Name",
-         "handleName": "Caption"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 416 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
         "name": "OFF 0 on",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_off_416x34_on_disabled.png"
+         "image": "btn_radio_led_vertical_large_off_300x34_on_disabled.png"
         }
        },
        "handle remapping": {
@@ -2646,7 +2273,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 24 416 34",
+        "bounds": "0 0 300 34",
         "additionalInvalidatingHandles": [
          "Selected0"
         ]
@@ -2662,7 +2289,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_off_416x34_off_disabled.png"
+         "image": "btn_radio_led_vertical_large_off_300x34_off_disabled.png"
         }
        },
        "handle remapping": {
@@ -2675,7 +2302,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 24 416 34",
+        "bounds": "0 0 300 34",
         "additionalInvalidatingHandles": [
          "Selected1"
         ]
@@ -2691,7 +2318,7 @@
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_off_416x34_off_disabled.png"
+         "image": "btn_radio_led_vertical_large_off_300x34_off_disabled.png"
         }
        },
        "handle remapping": {
@@ -2704,7 +2331,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 24 416 34",
+        "bounds": "0 0 300 34",
         "additionalInvalidatingHandles": [
          "Selected2"
         ]
@@ -2714,13 +2341,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "XYZ TO MACROS 1, 2, 3 0 off",
+        "name": "X Y Z TO MACRO 1 2 3 0 off",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_xyz_to_macros_1_2_3_416x34_off_disabled.png"
+         "image": "btn_radio_led_vertical_large_x_y_z_to_macro_1_2_3_300x34_off_disabled.png"
         }
        },
        "handle remapping": {
@@ -2733,7 +2360,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 64 416 34",
+        "bounds": "0 40 300 34",
         "additionalInvalidatingHandles": [
          "Selected0"
         ]
@@ -2743,13 +2370,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "XYZ TO MACROS 1, 2, 3 1 on",
+        "name": "X Y Z TO MACRO 1 2 3 1 on",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_xyz_to_macros_1_2_3_416x34_on_disabled.png"
+         "image": "btn_radio_led_vertical_large_x_y_z_to_macro_1_2_3_300x34_on_disabled.png"
         }
        },
        "handle remapping": {
@@ -2762,7 +2389,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 64 416 34",
+        "bounds": "0 40 300 34",
         "additionalInvalidatingHandles": [
          "Selected1"
         ]
@@ -2772,13 +2399,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "XYZ TO MACROS 1, 2, 3 2 off",
+        "name": "X Y Z TO MACRO 1 2 3 2 off",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_xyz_to_macros_1_2_3_416x34_off_disabled.png"
+         "image": "btn_radio_led_vertical_large_x_y_z_to_macro_1_2_3_300x34_off_disabled.png"
         }
        },
        "handle remapping": {
@@ -2791,7 +2418,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 64 416 34",
+        "bounds": "0 40 300 34",
         "additionalInvalidatingHandles": [
          "Selected2"
         ]
@@ -2801,13 +2428,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "YZ TO MACROS 1, 2 0 off",
+        "name": "Y Z TO MACRO 1 2 0 off",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_yz_to_macros_1_2_416x34_off_disabled.png"
+         "image": "btn_radio_led_vertical_large_y_z_to_macro_1_2_300x34_off_disabled.png"
         }
        },
        "handle remapping": {
@@ -2820,7 +2447,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 104 416 34",
+        "bounds": "0 80 300 34",
         "additionalInvalidatingHandles": [
          "Selected0"
         ]
@@ -2830,13 +2457,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "YZ TO MACROS 1, 2 1 off",
+        "name": "Y Z TO MACRO 1 2 1 off",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_yz_to_macros_1_2_416x34_off_disabled.png"
+         "image": "btn_radio_led_vertical_large_y_z_to_macro_1_2_300x34_off_disabled.png"
         }
        },
        "handle remapping": {
@@ -2849,7 +2476,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 104 416 34",
+        "bounds": "0 80 300 34",
         "additionalInvalidatingHandles": [
          "Selected1"
         ]
@@ -2859,13 +2486,13 @@
        "version": 2,
        "componentData": {
         "version": 1,
-        "name": "YZ TO MACROS 1, 2 2 on",
+        "name": "Y Z TO MACRO 1 2 2 on",
         "type": "Image",
         "data": {
          "version": 2,
          "imageType": "Regular",
          "colour": "0",
-         "image": "btn_radio_led_vertical_large_yz_to_macros_1_2_416x34_on_disabled.png"
+         "image": "btn_radio_led_vertical_large_y_z_to_macro_1_2_300x34_on_disabled.png"
         }
        },
        "handle remapping": {
@@ -2878,9 +2505,266 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 104 416 34",
+        "bounds": "0 80 300 34",
         "additionalInvalidatingHandles": [
          "Selected2"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningModeButtons",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "CONFORM",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_led_vertical_large_conform_140x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_conform_140x24_off.png",
+         "buttonId": 0,
+         "numButtonsInGroup": 2,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 140 24"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "MARK ONLY",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "btn_radio_led_vertical_large_mark_only_140x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_mark_only_140x24_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 2,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 140 24"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tuningModeButtonsOff",
+    "value": {
+     "version": 2,
+     "actions": [],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": true,
+     "disableCoarseDataWheel": true,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "CONFORM 0 on",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "btn_radio_led_vertical_large_conform_140x24_on_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 140 24",
+        "additionalInvalidatingHandles": [
+         "Selected0"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "CONFORM 1 off",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "btn_radio_led_vertical_large_conform_140x24_off_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 140 24",
+        "additionalInvalidatingHandles": [
+         "Selected1"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "MARK ONLY 0 off",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "btn_radio_led_vertical_large_mark_only_140x24_off_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 140 24",
+        "additionalInvalidatingHandles": [
+         "Selected0"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "MARK ONLY 1 on",
+        "type": "Image",
+        "data": {
+         "version": 2,
+         "imageType": "Regular",
+         "colour": "0",
+         "image": "btn_radio_led_vertical_large_mark_only_140x24_on_disabled.png"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 30 140 24",
+        "additionalInvalidatingHandles": [
+         "Selected1"
         ]
        }
       }

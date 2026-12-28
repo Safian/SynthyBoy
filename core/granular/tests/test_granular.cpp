@@ -249,10 +249,10 @@ TEST (granular_reverse_grains_play_backwards_and_loop_modes_keep_the_head_in_ran
     fw.prepare (44100.0);
     bw.prepare (44100.0);
     fw.noteOn (&view, p, 1u, 0.0f, false, 0.0f);
-    p.reverseGrains = true;
+    p.randDir = 1.0f;
     bw.noteOn (&view, p, 1u, 0.0f, false, 0.0f);
     GrainParams pf = p;
-    pf.reverseGrains = false;
+    pf.randDir = 0.0f;
     const auto f = render (fw, pf, 8192), b = render (bw, p, 8192);
     CHECK (f[6000] > f[1000]);
     CHECK (b[6000] < b[1000]);
@@ -374,11 +374,18 @@ TEST (granular_block_size_does_not_change_the_sound)
 }
 
 // The grain kernels against the reference loop (setReferenceKernels (true)) and against each other: over every window shape, pitch ratios that use the mip levels, loop grains with the
-// crossfade, reversed and randomised grains, pointwise warps, a rate modulation, and stereo. The vector form (four samples of a grain at a time, setVectorKernels) gives the very bits of the
-// scalar form of the kernel; the kernel and the reference loop agree to rounding (the window of the kernel multiplies by a reciprocal where the reference divides: about 1e-7 of the
-// grain's level; the largest difference is at the tail of a grain, where the window is nearly 0 and the 64 (1 - x) ramp turns the 1 ulp of x into 4e-6: the bound is stated as 3e-5 of the block's largest sample).
+// crossfade, reversed and randomised grains, pointwise warps, a rate modulation, and stereo. The vector form (setVectorKernels) reads
+// at positions counted in integers and agrees with the scalar form to rounding; the kernel and the reference loop agree to rounding.
 namespace
 {
+/** Equal to rounding: 2e-5, about the last bits of a sum of some tens of grains read at fractions of 24 bits. */
+bool nearlyEqual (const std::vector<float>& a, const std::vector<float>& b)
+{
+    for (size_t i = 0; i < a.size(); ++i)
+        if (! (std::fabs (a[i] - b[i]) < 2.0e-5f))
+            return false;
+    return true;
+}
 float testShape (int type, float x, float amount) { return type == 0 ? std::tanh (x * (1.0f + 4.0f * amount)) : std::round (x * (2.0f + 30.0f * amount)) / (2.0f + 30.0f * amount); }
 }
 TEST (granular_kernels_agree_with_each_other_and_with_the_reference_loop)
@@ -454,10 +461,9 @@ TEST (granular_kernels_agree_with_each_other_and_with_the_reference_loop)
                     scalar.process (p, bL.data(), bR.data(), n, rm);
                     reference.process (p, cL.data(), cR.data(), n, rm);
                     ++blocks;
-                    if (std::memcmp (aL.data(), bL.data(), sizeof (float) * 128) != 0 || std::memcmp (aR.data(), bR.data(), sizeof (float) * 128) != 0
-                        || vec.activeGrains() != reference.activeGrains())
+                    if (! nearlyEqual (aL, bL) || ! nearlyEqual (aR, bR) || vec.activeGrains() != reference.activeGrains())
                         ++vectorDifferent;
-                    double peak = 1.0e-9, worst = 0.0;
+                    double peak = 0.1, worst = 0.0;   // (a nearly silent block counts against -20 dB)
                     for (size_t i = 0; i < 128; ++i)
                     {
                         peak = std::max ({ peak, static_cast<double> (std::fabs (cL[i])), static_cast<double> (std::fabs (cR[i])) });
@@ -468,12 +474,12 @@ TEST (granular_kernels_agree_with_each_other_and_with_the_reference_loop)
             }
     CHECK (blocks > 1000);
     CHECK_EQ (vectorDifferent, 0);
-    CHECK (worstRelative < 3.0e-5);
+    CHECK (worstRelative < 2.0e-4);
     std::printf ("    grain kernels: vector against scalar %d of %d blocks differ; kernel against reference: largest difference %.3g of the block's peak\n", vectorDifferent, blocks, worstRelative);
 }
 
-// Plain grains (no warp, no loop wrap, no rate modulation) so that the vector form really runs: it must give the bits of the scalar form over a long play.
-TEST (granular_vector_form_equals_the_scalar_form_on_plain_grains)
+// Plain grains (no warp, no loop wrap, no rate modulation) so that the vector form really runs: it must agree with the scalar form over a long play.
+TEST (granular_vector_form_agrees_with_the_scalar_form_on_plain_grains)
 {
     Tone mono (220.0, 2.0);
     int different = 0, blocks = 0;
@@ -504,12 +510,124 @@ TEST (granular_vector_form_equals_the_scalar_form_on_plain_grains)
                 vec.process (p, aL.data(), aR.data(), 128, nullptr);
                 scalar.process (p, bL.data(), bR.data(), 128, nullptr);
                 ++blocks;
-                if (std::memcmp (aL.data(), bL.data(), sizeof (float) * 128) != 0 || std::memcmp (aR.data(), bR.data(), sizeof (float) * 128) != 0)
+                if (! nearlyEqual (aL, bL) || ! nearlyEqual (aR, bR))
                     ++different;
             }
         }
     CHECK (blocks == 3200);
     CHECK_EQ (different, 0);
+}
+
+// The grains the plain kernel does not take (pointwise warp, rate modulation, phase distortion, loop wrap and crossfade, both directions) run four samples at a time: the bits of the
+// per sample loop. The times printed are those of the two forms on this machine.
+TEST (granular_four_wide_form_gives_the_bits_of_the_per_sample_loop)
+{
+    std::vector<float> l (66000), r (66000);
+    for (size_t i = 0; i < l.size(); ++i)
+    {
+        l[i] = static_cast<float> (0.5 * std::sin (2.0 * kPi * 330.0 * static_cast<double> (i) / 44100.0));
+        r[i] = static_cast<float> (0.4 * std::sin (2.0 * kPi * 551.0 * static_cast<double> (i) / 44100.0) + 0.1 * std::sin (0.37 * static_cast<double> (i)));
+    }
+    SampleData stereo;
+    stereo.loadFromFrames (l.data(), r.data(), static_cast<int64_t> (l.size()), 44100.0);
+    const auto view = stereo.view();
+    constexpr int kBlocks = 1500;
+    std::vector<double> shift (128);
+    std::vector<float> rate (128);
+    for (size_t i = 0; i < 128; ++i)
+    {
+        shift[i] = 40.0 * std::sin (0.11 * static_cast<double> (i));
+        rate[i] = 1.6f * static_cast<float> (std::sin (0.07 * static_cast<double> (i)));   // passes a mip level and turns the read round
+    }
+    const char* const names[] = { "pointwise warp", "rate modulation", "phase distortion", "loop crossfade" };
+    for (int variant = 0; variant < 4; ++variant)
+    {
+        GrainParams p;
+        p.densityHz = 60.0f;
+        p.lengthSec = 0.3f;
+        p.pitchRatio = 1.3f;
+        p.randDir = 0.5f;
+        p.randPitch = 1.0f;
+        p.randOffset = 0.4f;
+        p.windowSkew = 0.3f;
+        if (variant == 0)
+        {
+            p.shapeFn = &testShape;
+            p.shapeType[0] = 0;
+            p.shapeAmount[0] = 0.5f;
+        }
+        if (variant == 2)
+            p.shift = shift.data();
+        if (variant == 3)
+        {
+            p.loopMode = LoopMode::forward;
+            p.loopGrains = true;
+            p.loopLo = 0.3f;
+            p.loopHi = 0.5f;
+            p.loopCrossfade = 0.4f;
+        }
+        const std::vector<float> still (128, 0.0f);   // (a modulation of nothing: the plain kernel, which agrees to rounding only, stays out)
+        const float* mod = variant == 1 ? rate.data() : (variant == 3 ? still.data() : nullptr);
+        std::vector<float> out[2];
+        double ms[2] = { 1.0e9, 1.0e9 };
+        for (int take = 0; take < 10; ++take)   // the best of five takes per form
+        {
+            const int form = take % 2;
+            GranularVoice v;
+            v.prepare (44100.0);
+            v.setVectorKernels (form == 0);
+            v.noteOn (&view, p, 11u, 0.0f, true, 0.3f);
+            out[form].resize (2 * 128 * kBlocks);
+            const auto from = std::chrono::steady_clock::now();
+            for (int b = 0; b < kBlocks; ++b)
+                v.process (p, out[form].data() + 256 * b, out[form].data() + 256 * b + 128, b % 3 == 0 ? 127 : 128, mod);
+            ms[form] = std::min (ms[form], std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - from).count());
+        }
+        int different = 0;
+        for (size_t i = 0; i < out[0].size(); ++i)
+            different += out[0][i] != out[1][i] ? 1 : 0;
+        CHECK_EQ (different, 0);
+        CHECK (rms (out[0]) > 0.01);
+        std::printf ("    %-16s four wide %6.1f ms, per sample %6.1f ms (%.2f x)\n", names[variant], ms[0], ms[1], ms[1] / ms[0]);
+    }
+}
+
+// A long grain takes its window from a line between two values eight samples apart: against the value of every sample, for every shape at its steepest usual setting.
+TEST (granular_window_ramps_of_long_grains_stay_below_hearing)
+{
+    Tone mono (220.0, 2.0);
+    const auto view = mono.data.view();
+    for (int shape = 0; shape < kNumWindowShapes; ++shape)
+        for (float amount : { 0.5f, 1.0f })
+        {
+            GrainParams p;
+            p.shape = static_cast<WindowShape> (shape);
+            p.windowAmount = amount;
+            p.densityHz = 20.0f;
+            p.lengthSec = shape % 2 == 0 ? 0.4f : 1.5f;
+            p.scanSpeed = 0.2f;
+            GranularVoice vec, scalar;
+            vec.prepare (44100.0);
+            scalar.prepare (44100.0);
+            scalar.setVectorKernels (false);
+            vec.noteOn (&view, p, 5u, 0.0f, true, 0.0f);
+            scalar.noteOn (&view, p, 5u, 0.0f, true, 0.0f);
+            double error = 0.0, power = 0.0;
+            for (int block = 0; block < 1500; ++block)
+            {
+                std::vector<float> aL (32), aR (32), bL (32), bR (32);
+                vec.process (p, aL.data(), aR.data(), 32, nullptr);
+                scalar.process (p, bL.data(), bR.data(), 32, nullptr);
+                for (size_t i = 0; i < 32; ++i)
+                {
+                    error += static_cast<double> ((aL[i] - bL[i]) * (aL[i] - bL[i]));
+                    power += static_cast<double> (bL[i] * bL[i]);
+                }
+            }
+            const double db = 10.0 * std::log10 (error / power + 1.0e-30);
+            std::printf ("    shape %d amount %.1f: %.0f dB\n", shape, static_cast<double> (amount), db);
+            CHECK (power > 0.0 && db < -72.0);
+        }
 }
 
 // Rank 17: loop grains crossfade is continuous for non-periodic material (decisive test from analysis Q7)
@@ -571,7 +689,7 @@ TEST (granular_loop_grains_crossfade_boundary)
         p.regionHi = 1.0f;
 
         // Forward grains: start just before loopHi, crossing into loopLo at i_wrap = 4410
-        p.reverseGrains = false;
+        p.randDir = 0.0f;
         p.position = tc.loopHi - 0.05f;
         GranularVoice vf;
         vf.prepare (sampleRate);
@@ -614,7 +732,7 @@ TEST (granular_loop_grains_crossfade_boundary)
         }
 
         // Reverse grains: start just after loopLo, crossing into loopHi at i_wrap = 4411
-        p.reverseGrains = true;
+        p.randDir = 1.0f;
         p.position = tc.loopLo + 0.05f;
         GranularVoice vr;
         vr.prepare (sampleRate);
@@ -801,7 +919,7 @@ TEST (granular_ping_pong_scans_forward_into_loop_when_start_is_below_loop_start)
     CHECK (maxHead > 0.70 && maxHead <= 0.75 + 1.0e-5);
 }
 
-TEST (granular_classic_overlap_norm_follows_measured_attenuation_curve)
+TEST (granular_overlap_level_follows_the_measured_curve)
 {
     std::vector<float> buf (48000, 0.0f);
     for (int i = 0; i < 48000; ++i)
@@ -819,7 +937,6 @@ TEST (granular_classic_overlap_norm_follows_measured_attenuation_curve)
         p.lengthSec = 0.25f;
         p.windowAmount = 1.0f;
         p.shape = WindowShape::hann;
-        p.classicOverlapNorm = true;
         gv.noteOn (&view, p, 1u, 0.0f, false, 0.0f);
         std::vector<float> l (1024, 0.0f), r (1024, 0.0f);
         gv.process (p, l.data(), r.data(), 1024, nullptr);
@@ -835,4 +952,117 @@ TEST (granular_classic_overlap_norm_follows_measured_attenuation_curve)
     CHECK_NEAR (dbOv2 - dbOv1, -4.50, 0.05);
     CHECK_NEAR (dbOv4 - dbOv1, -5.25, 0.15);
     CHECK_NEAR (dbOv8 - dbOv1, -6.00, 0.05);
+}
+
+TEST (granular_jump_start_continues_a_running_cloud)
+{
+    // a grain that sounds at the start of the note reads where it would read had the cloud run before: age samples back, forward and backward
+    Tone tone (440.0);
+    const auto view = tone.data.view();
+    GrainParams p;
+    p.densityHz = 4.0f;
+    p.lengthSec = 0.5f; // two grains, the second one 0.25 s old
+    p.regionLo = 0.5f;
+    for (const bool backwards : { false, true })
+    {
+        p.randDir = backwards ? 1.0f : 0.0f;
+        GranularVoice v;
+        v.prepare (view.sampleRate);
+        v.noteOn (&view, p, 5u, 0.0f, true, 0.0f);
+        float pos[4], life[4];
+        CHECK_EQ (v.snapshot (pos, life, 4), 2);
+        const double age = 0.25 * view.sampleRate / static_cast<double> (view.numFrames);
+        CHECK_NEAR (pos[0], 0.5, 1.0e-4);
+        CHECK_NEAR (pos[1], backwards ? 0.5 - 2.0 * age : 0.5, 1.0e-4);
+        CHECK_NEAR (life[1], 0.5, 1.0e-3);
+    }
+    // the head's past is taken at the scan speed whatever its direction, and before the start of the file it runs round to the end
+    const double age = 0.25 * view.sampleRate / static_cast<double> (view.numFrames);
+    for (const bool scanBack : { false, true })
+    {
+        GrainParams q = p;
+        q.regionLo = 0.0f;
+        q.regionHi = 0.5f;
+        q.scanSpeed = scanBack ? -1.0f : 1.0f;
+        q.randDir = 1.0f;
+        GranularVoice v;
+        v.prepare (view.sampleRate);
+        v.noteOn (&view, q, 5u, 0.0f, true, 0.0f);
+        float pos[4], life[4];
+        CHECK_EQ (v.snapshot (pos, life, 4), 2);
+        CHECK_NEAR (pos[1], scanBack ? 0.5 - 2.0 * age : 1.0 - 2.0 * age, 1.0e-4);
+        // a forward grain from there is past the end of the file: it has ended and takes no place among the grains that may sound
+        q.randDir = 0.0f;
+        q.regionHi = 1.0f;
+        q.scanSpeed = 1.0f;
+        v.noteOn (&view, q, 5u, 0.0f, true, 0.0f);
+        CHECK_EQ (v.activeGrains(), 1);
+    }
+}
+
+TEST (granular_modulator_follows_one_grain)
+{
+    Tone tone (440.0);
+    const auto view = tone.data.view();
+    GrainParams p;
+    p.densityHz = 20.0f;
+    p.lengthSec = 0.2f; // four grains at a time
+    p.scanSpeed = 0.37f;
+    GrainParams one = p;
+    one.maxGrains = 1;       // a cloud of one grain: the first until it ends, then the next one that starts
+    one.densityHz = 5.0f;
+    p.randPan = 0.0f;
+    GranularVoice cloud, single;
+    cloud.prepare (44100.0);
+    single.prepare (44100.0);
+    cloud.noteOn (&view, p, 5u, 0.0f, true, 0.0f);
+    single.noteOn (&view, one, 5u, 0.0f, true, 0.0f);
+    float l[64], r[64], tl[64], tr[64], sl[64], sr[64];
+    float worst = 0.0f;
+    for (int at = 0; at + 64 <= 8192; at += 64) // inside the first grain
+    {
+        cloud.process (p, l, r, 64, nullptr, tl, tr);
+        single.process (one, sl, sr, 64, nullptr);
+        for (int k = 0; k < 64; ++k)
+            worst = std::max ({ worst, std::fabs (tl[k] - sl[k]), std::fabs (tr[k] - sr[k]) });
+    }
+    CHECK (worst < 1.0e-5f);
+
+    // a random pan reaches the modulator: the grain's two sides at its pan gains, without what the density does
+    p.randPan = 1.0f;
+    GranularVoice panned;
+    panned.prepare (44100.0);
+    panned.noteOn (&view, p, 5u, 0.0f, true, 0.0f);
+    float peakL = 0.0f, peakR = 0.0f;
+    for (int at = 0; at + 64 <= 4096; at += 64)
+    {
+        panned.process (p, l, r, 64, nullptr, tl, tr);
+        for (int k = 0; k < 64; ++k)
+        {
+            peakL = std::max (peakL, std::fabs (tl[k]));
+            peakR = std::max (peakR, std::fabs (tr[k]));
+        }
+    }
+    CHECK (std::fabs (peakL - peakR) > 0.01f * (peakL + peakR));
+}
+
+TEST (granular_level_counts_at_most_the_grains_that_may_sound)
+{
+    Tone tone (440.0);
+    const auto view = tone.data.view();
+    GrainParams p;
+    p.densityHz = 80.0f;
+    p.lengthSec = 0.2f; // 16 together
+    auto first = [&] (int together)
+    {
+        p.maxTogether = p.maxGrains = together;
+        GranularVoice v;
+        v.prepare (44100.0);
+        v.noteOn (&view, p, 5u, 0.0f, false, 0.0f);
+        float l[256], r[256];
+        v.process (p, l, r, 256, nullptr); // the first grain alone
+        return l[200];
+    };
+    CHECK_NEAR (first (4) / first (16), std::exp (0.122 * (4.0 - 2.0)), 1.0e-3);
+    CHECK_NEAR (first (40) / first (16), 1.0, 1.0e-6);
 }

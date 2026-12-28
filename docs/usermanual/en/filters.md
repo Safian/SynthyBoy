@@ -10,7 +10,7 @@ Use a filter to soften a bright sound, emphasise a frequency or add vowel-like m
 
 [Filter controls](../controls/filter.md) · [Note curve](../controls/note.md) · [Velocity curve](../controls/velo.md)
 
-- **Power** enables filtering. F1 starts on and [F2 starts off](../controls/filter-off.md). A bypassed filter still passes sound.
+- **Power** enables filtering. Both [start off](../controls/filter-off.md). A bypassed filter still passes sound.
 - **Style** opens a list grouped by model. Choose a model, then a style if offered. The small caption shows the model.
 - **CLEAN** selects the clean variant where available. Comb and Formant hide this switch.
 - **CHAIN** selects how the two filters connect. Set the input on the source strip in [Mix](mixer.md).
@@ -39,36 +39,39 @@ The response graph shows frequency from 20 Hz to 20 kHz and gain from +30 to −
 
 ## Blocks
 
-Each Q-Link group holds up to four controls. Inapplicable controls hide. Switching a filter off dims its controls.
+Each Q-Link group holds up to four controls. Inapplicable controls hide. Switching a filter off dims its controls. **ROUTING** is dimmed while it changes nothing, for example with one filter on and no source sent to the other.
 
 | Block | Control | Range and default |
 | :--- | :--- | :--- |
-| MAIN | CUTOFF | 20 Hz–20 kHz for most models, down to 8 Hz for MG Low 12. Default 12 kHz |
-| | RESO | 0 .. 100, default 20 |
-| | DRIVE | 0 .. 20 dB. Inactive for Comb and Digital Style F (shelf). Hidden for Formant |
+| MAIN | CUTOFF | 8 Hz–22 kHz, default 425 Hz |
+| | RESO | 0 .. 100, default 10 |
 | | MIX | 0 .. 100 percent, default 100 |
+| | DRIVE | 0 .. 100 percent, default 0. Shown for the styles that use it |
+| SHAPE | BLEND | 0 .. 100 percent. Formant has no BLEND control |
+| | VAR | 0 .. 100, default 0. Shown for the styles that have a variation. The [Comb model](../controls/filter-comb.md) shows COMB here (0 .. 84 semitones, default 42) |
 | TRACK | KEYTRACK | -100 .. +100 percent |
-| | ENV 1 | Applies Env 1 to the filter path (default on) |
-| | VAR | 0 .. 100, default 50. Available only when the chosen model and style use a variation parameter. N/A has no Q-Link target. Hidden for Formant |
-| | BLEND | 0 .. 100 percent. With the [Comb model](../controls/filter-comb.md) this slot shows COMB instead (0 .. 84 semitones, default 42) |
-| OUT | BLEND | 0 .. 100 percent. Shown here only for Comb. Formant has no BLEND control. |
-| | DEST, BUS 1, BUS 2, LEVEL, PAN | Readouts for the selected filter. |
+| | ENV 1 | Applies Env 1 to the filter path (default on). Dimmed on the first filter in series: its sound leaves through the second |
+| OUT | DEST, BUS 1, BUS 2, LEVEL, PAN | Readouts for the selected filter. |
 
 **Try [Formant](../controls/filter-formant.md).** Hold a rich, sustained note and drag the XY point between vowel letters. You should hear the tone change as if a singer were shaping a vowel. A second marker tracks modulation. The graph on the right shows the response of the four formants.
 
 - **FORMANT** — X and Y (0–100), TRANSPOSE (−12 to +12 semitones) and SPREAD (−100 to +100).
 - **MAIN** — F RESO (30–100, default 85) and MIX. The standard cutoff, drive and tracking controls disappear.
 
-**DEST** shows Effects only, Direct Out or None. Use the [Mixer](mixer.md) to change the destination, sends, LEVEL (-60 .. +12 dB), and F-PAN (-100 .. +100 percent). F-PAN offsets the cutoff between the stereo channels.
+**DEST** shows Effects only, Direct Out or None. Use the [Mixer](mixer.md) to change the destination, sends, LEVEL (-120 .. +12 dB), and F-PAN (L 50 .. C .. R 50). F-PAN offsets the cutoff between the stereo channels.
 
 ## PZ curve editor
 
-Choose [PZ SVF](../controls/filter-pz-svf.md) on an enabled filter and tap the expand button in the upper-right of its graph. In the [curve editor](../controls/filter-pz-editor.md), tap to add or select a point, then drag to move it. **DELETE POINT** removes the selected point when enabled. **RESET** replaces the draft with a flat curve. **APPLY** saves the draft to the selected filter. **BACK** discards the draft.
+[PZ SVF](../controls/filter-pz-svf.md) is a filter you draw. It has four graphs, A to D, in the corners of the XY pad beside its response. Drag the point to move the sound between them. X and Y are modulation targets.
+
+Tap the expand button in the upper-right of the graph to open the [editor](../controls/filter-pz-editor.md). The tabs A to D choose the graph. Each graph has up to eight points: left and right is the frequency around the cutoff, up and down the resonance. Tap an empty place to add a point and drag to move it. Tap the chosen point again for the next kind: HIGH PASS, LOW PASS, ALL PASS, BAND CUT, NOTCH, SOFT NOTCH or ZEROS. The ring of a ZEROS point is a dip you place freely. The grey point at the left edge sets the gain of the graph.
+
+**DELETE POINT** removes the chosen point. **RESET** clears all four graphs of the draft. **APPLY** saves the draft to the selected filter and is lit while there is something to apply. **BACK** discards the draft.
 
 ## Note and Velo curves
 
 The Note tab opens NOTE CURVE for key position. The Velo tab opens VELOCITY CURVE for strike velocity.
 
-Use **Note** to change how pitch drives a target or **Velo** to shape its response to playing strength. Tap a number field to open its choice list. **POINT** lists the points in the current curve. **X** sets the note or velocity position within its neighbouring points. The end positions stay fixed. **Y** sets the output percentage and **CURVE** bends the segment after the selected point. **GRID X** and **GRID Y** set the number of grid divisions. Use the list’s arrows to page through values. **TARGETS** opens the routes fed by this curve.
+Use **Note** to change how pitch drives a target or **Velo** to shape its response to playing strength. Turn the data wheel on a number field, or tap it and drag the ring of the number menu. **POINT** selects a point of the curve. **X** sets the note or velocity position within its neighbouring points. The end positions stay fixed. **Y** sets the output percentage and **CURVE** bends the segment after the selected point. **GRID X** and **GRID Y** set the number of grid divisions. **TARGETS** opens the routes fed by this curve.
 
 [Envelopes](envelopes.md) · [Modulation](modulation.md) · [FX Filter](../effects/fx-filter.md) · [Touch and Q-Links](controls.md) · [User manual](../README.md)

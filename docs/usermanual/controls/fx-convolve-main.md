@@ -6,40 +6,32 @@
 
 ### 1. IMPULSE
 
-Selects the impulse response that defines the effect.
+Opens the impulses of the preset and the folders to load a WAV file from.
 
-### 2. SCALING
-
-Chooses whether envelope times are relative to the impulse or in seconds.
-
-### 3. SYNC
+### 2. SYNC
 
 Chooses free timing or a beat division synchronized to the project tempo.
 
-### 4. DIVISION
+### 3. PRE-DELAY
 
-Sets the beat division when tempo synchronization is active. *(Not shown.)*
+Sets the delay between the input and the effect response: milliseconds in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.
 
-### 5. PRE-DELAY
+### 4. SIZE
 
-Sets the delay between the input and the effect response.
+Plays the impulse response shorter or longer, from 10 to 1000%.
 
-### 6. SIZE
+### 5. TONE
 
-Scales the length of the impulse response.
+Limits the effect to a band. The middle position leaves the full range.
 
-### 7. TONE
+### 6. ATTACK
 
-Shapes the tone of the impulse response.
+Fades the impulse response in, up to 3 seconds.
 
-### 8. ATTACK
+### 7. DECAY
 
-Sets the fade-in or attack of the impulse envelope.
+Fades the impulse response out. The top position adds no extra decay.
 
-### 9. DECAY
-
-Changes the decay of the impulse envelope.
-
-### 10. MIX
+### 8. MIX
 
 Balances the original signal with the processed signal.

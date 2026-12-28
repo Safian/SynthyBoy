@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "synthyboy/fx_rack.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
@@ -26,36 +27,20 @@ int positionOf (const char* key)
 }
 } // namespace
 
-TEST (fxi_block_b22_is_28_keys_per_slot_behind_b21)
+TEST (fxi_slot_keys_are_found_from_their_parameter)
 {
-    const int base = positionOf ("fxi01.type");   // the 16 slots stand next to each other, 28 keys each
-    CHECK (base >= 0);
-    const size_t ubase = static_cast<size_t> (base);
     for (int s = 0; s < kNumFxInstances; ++s)
     {
         const FxInstanceKeys& k = fxInstanceKeys (s);
-        const int first = base + 28 * s;
-        CHECK_EQ (k.type, first);
-        CHECK_EQ (k.on, first + 1);
-        CHECK_EQ (k.rack, first + 2);
-        CHECK_EQ (k.order, first + 3);
+        int slot = -1, number = -2;
+        CHECK (fxInstanceOfParam (static_cast<size_t> (k.type), slot, number) && slot == s && number == -1);
         for (int p = 0; p < kFxInstanceParams; ++p)
-            CHECK_EQ (k.p[p], first + 4 + p);
+            CHECK (fxInstanceOfParam (static_cast<size_t> (k.p[p]), slot, number) && slot == s && number == p);
     }
     CHECK_EQ (fxInstanceKeys (-1).type, -1);
     CHECK_EQ (fxInstanceKeys (kNumFxInstances).p[0], -1);
-
-    for (size_t i = 0; i < paramCount(); ++i)
-    {
-        int slot = -1, number = -2;
-        const bool isSlotKey = fxInstanceOfParam (i, slot, number);
-        CHECK_EQ (isSlotKey, i >= ubase && i < ubase + 16 * 28); // (the keys behind block B22 belong to later blocks)
-        if (isSlotKey)
-        {
-            CHECK_EQ (slot, static_cast<int> (i - ubase) / 28);
-            CHECK_EQ (number, static_cast<int> (i - ubase) % 28 < 4 ? -1 : static_cast<int> (i - ubase) % 28 - 4);
-        }
-    }
+    int slot = -1, number = -2;
+    CHECK (! fxInstanceOfParam (static_cast<size_t> (positionOf ("master.volume")), slot, number));
 }
 
 TEST (fxi_defaults_are_neutral_and_the_names_generic)
@@ -68,7 +53,7 @@ TEST (fxi_defaults_are_neutral_and_the_names_generic)
         CHECK_EQ (choiceCount (type), static_cast<size_t> (kNumFxInstanceTypes));
         CHECK_EQ (paramTable()[k.on].def, 0.0f);
         CHECK_EQ (paramTable()[k.rack].def, 0.0f);               // Main
-        CHECK_EQ (choiceCount (paramTable()[k.rack]), static_cast<size_t> (3)); // Main, Bus 1, Bus 2: the pool has no band racks
+        CHECK_EQ (choiceCount (paramTable()[k.rack]), static_cast<size_t> (kNumFxRacks)); // Main, the buses and the bands of the splitters
         CHECK_EQ (paramTable()[k.order].def, static_cast<float> (kFxOrderMax));
         CHECK_EQ (paramTable()[k.order].max, static_cast<float> (kFxOrderMax));
         for (int p = 0; p < kFxInstanceParams; ++p)
@@ -89,62 +74,29 @@ TEST (fxi_defaults_are_neutral_and_the_names_generic)
         CHECK (std::strcmp (choiceName (paramTable()[fxInstanceKeys (5).type], static_cast<size_t> (t)), fxTypeName (t)) == 0);
 }
 
-TEST (fxi_descriptor_maps_every_type_to_its_own_keys)
+TEST (fxi_every_type_has_its_own_schema_keys)
 {
-    // parameters per type: all of them fit into the 24 of a slot (decision P = 24: with 16 the compressor (24), the reverb (19) and the FX filter (18) did not)
-    const int expected[kNumFxInstanceTypes] = { 0, 13, 24, 15, 13, 18, 19, 11, 13, 22, 24, 13, 16, 15 };
-    int total = 0;
+    // all parameters of a type fit into a slot
     for (int t = 0; t < kNumFxInstanceTypes; ++t)
     {
         const FxTypeDescriptor& d = fxTypeDescriptor (t);
-        CHECK_EQ (d.count, expected[t]);
-        CHECK_EQ (d.unfit, 0);
-        total += d.count;
         if (t == 0)
             continue;
-        CHECK_EQ (d.module, t - 1);
-        CHECK (d.onIndex >= 0 && d.rackIndex >= 0);
-        CHECK (std::strcmp (paramTable()[d.onIndex].key, (std::string (d.prefix) + ".on").c_str()) == 0);
-        CHECK (std::strcmp (paramTable()[d.rackIndex].key, (std::string (d.prefix) + ".rack").c_str()) == 0);
-
-        std::set<int> seen;
-        int previous = -1;
+        CHECK (d.count > 0 && d.count <= kFxInstanceParams);
+        std::set<std::string> seen;
         for (int k = 0; k < d.count; ++k)
         {
-            const int source = d.source[k];
-            CHECK (source > previous);                           // table order
-            previous = source;
-            CHECK (seen.insert (source).second);
-            const std::string key = paramTable()[source].key;
+            const ParamInfo* source = fxInstanceSource (t, k);
+            CHECK (source != nullptr);
+            if (source == nullptr)
+                continue;
+            const std::string key = source->key;
+            CHECK (seen.insert (key).second);
             CHECK (key.compare (0, std::strlen (d.prefix) + 1, std::string (d.prefix) + ".") == 0);
-            CHECK (key != std::string (d.prefix) + ".on" && key != std::string (d.prefix) + ".rack");
-            CHECK (key != "reverb.force_enable" && key != "compressor.classic_limit"); // switches of the whole engine
-            CHECK (fxInstanceSource (t, k) == &paramTable()[source]);
+            CHECK_EQ (fxSchemaNumber (t, source->key), k);
         }
         for (int k = d.count; k < kFxInstanceParams; ++k)
-        {
-            CHECK_EQ (d.source[k], -1);
             CHECK (fxInstanceSource (t, k) == nullptr);
-        }
-    }
-    CHECK_EQ (total, 13 + 24 + 15 + 13 + 18 + 19 + 11 + 13 + 22 + 24 + 13 + 16 + 15);
-
-    // every key of every type of instance 0 is covered (nothing but .on, .rack and the reverb's force switch is left out)
-    std::set<int> covered;
-    for (int t = 1; t < kNumFxInstanceTypes; ++t)
-        for (int k = 0; k < fxTypeDescriptor (t).count; ++k)
-            covered.insert (fxTypeDescriptor (t).source[k]);
-    for (int t = 1; t < kNumFxInstanceTypes; ++t)
-    {
-        const std::string prefix = std::string (fxTypeDescriptor (t).prefix) + ".";
-        for (size_t i = 0; i < paramCount(); ++i)
-        {
-            const std::string key = paramTable()[i].key;
-            if (key.compare (0, prefix.size(), prefix) != 0 || key == prefix + "on" || key == prefix + "rack" || key == "reverb.force_enable" || key == "compressor.classic_limit")
-                continue;
-            if (! CHECK (covered.count (static_cast<int> (i)) == 1))
-                std::printf ("    %s is not mapped\n", key.c_str());
-        }
     }
 
     // the splitters are not in the pool, an unknown type is "none"
@@ -166,7 +118,7 @@ TEST (fxi_normalisation_uses_the_parameter_info_of_the_source)
                 CHECK_EQ (defaults[k], 0.0f);
                 continue;
             }
-            const ParamInfo& src = paramTable()[d.source[k]];
+            const ParamInfo& src = *fxInstanceSource (t, k);
             CHECK (defaults[k] >= 0.0f && defaults[k] <= 1.0f);
             // the default of the source comes back (a stepped parameter exactly, a continuous one to float precision)
             const float back = fxInstancePlain (t, k, defaults[k]);
@@ -182,15 +134,6 @@ TEST (fxi_normalisation_uses_the_parameter_info_of_the_source)
     }
     CHECK_EQ (fxInstancePlain (0, 0, 0.5f), 0.0f);
     CHECK_EQ (fxInstanceNormalise (3, kFxInstanceParams, 1.0f), 0.0f);
-}
-
-TEST (fxi_destinations_follow_the_table_order)
-{
-    // the 16 x 24 slot parameters are consecutive destinations, in table order
-    const size_t first = modDestinationChoiceOf (static_cast<size_t> (fxInstanceKeys (0).p[0]));
-    const size_t last = modDestinationChoiceOf (static_cast<size_t> (fxInstanceKeys (15).p[23]));
-    CHECK (first > 0);
-    CHECK_EQ (last, first + 16 * 24 - 1);
 }
 
 TEST (fxi_slots_survive_a_state_round_trip)
@@ -220,7 +163,7 @@ TEST (fxi_slots_survive_a_state_round_trip)
 
     // a state without the keys leaves the pool empty
     ParamValues small0 = ParamValues::defaults();
-    const std::string small = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-3}}";
+    const std::string small = "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-3}}";
     CHECK (loadState (small.data(), small.size(), small0).status == LoadStatus::ok);
     for (int s = 0; s < kNumFxInstances; ++s)
         CHECK_EQ (small0.plain[fxInstanceKeys (s).type], 0.0f);

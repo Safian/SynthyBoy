@@ -24,6 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+PUBLIC_REPO = "Safian/SynthyBoy"
+
 EXCLUDE_PREFIXES = (
     ".claude/",  # except the symlinks to published skills, see is_excluded
     "tools/xl-commit-shim/",
@@ -31,9 +33,6 @@ EXCLUDE_PREFIXES = (
 
 EXCLUDE_EXACT = {
     "TODO.md",
-    "SynthyBoyVST-review.md",  # Internal skin audit.
-    "SynthyBoy-review-2026-12.md",  # Internal code and performance review.
-    ".agents/REVIEW.md",  # Internal hardware review and evidence references.
     "scripts/mpc_expert_knowledge.py",
     "scripts/mpc-expert-sources.json",
     "scripts/mpc-kb-repo-sync.sh",
@@ -167,7 +166,14 @@ def copy_tree(files: dict[str, tuple[bytes, bytes]], out_dir: Path) -> None:
             raise ValueError("could not read the committed tree")
 
 
-def check_export(out_dir: Path, files: dict[str, tuple[bytes, bytes]]) -> int:
+def private_repos() -> list[str]:
+    """The repository this export is made from, when it is not the public one: no public file may link it."""
+    origin = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    match = re.search(r"github[^/:]*[/:]([^/]+/[^/]+?)(?:\.git)?$", origin)
+    return [match.group(1)] if match and match.group(1) != PUBLIC_REPO else []
+
+
+def check_export(out_dir: Path, files: dict[str, tuple[bytes, bytes]], offline: bool = False) -> int:
     """Validate the staged export and its index. The checked directory is the output."""
     problems: list[str] = []
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=out_dir, check=True)
@@ -186,9 +192,12 @@ def check_export(out_dir: Path, files: dict[str, tuple[bytes, bytes]]) -> int:
             continue  # binary
         problems.extend(check_text(rel, text))
     problems.extend(check_instruction_links(out_dir, list(files)))
-    for script in ("check-doc-links.py", "check-license-headers.py"):
+    links = ["check-public-links.py", "--self", PUBLIC_REPO] + [a for repo in private_repos() for a in ("--private", repo)]
+    if offline:
+        links.append("--offline")
+    for script, *options in (["check-doc-links.py"], ["check-license-headers.py"], links):
         result = subprocess.run([sys.executable, str(out_dir / "scripts" / script),
-                                 "--root", str(out_dir)], capture_output=True, text=True)
+                                 "--root", str(out_dir), *options], capture_output=True, text=True)
         if result.returncode != 0:
             problems.append(f"{script} failed in the export:\n{result.stdout}{result.stderr}")
     for p in problems:
@@ -204,6 +213,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="Print counts and excluded files without writing")
     ap.add_argument("--check", action="store_true", help="Export into a temporary folder and verify the public rules there (exit 1 on a finding)")
     ap.add_argument("--init-git", action="store_true", help="Initialize a fresh single-commit git repo in --out")
+    ap.add_argument("--offline", action="store_true", help="Do not fetch external links (tests); a release runs without it")
     args = ap.parse_args()
 
     commit = subprocess.check_output(
@@ -232,7 +242,7 @@ def main() -> int:
         staged = Path(tmp) / "export"
         staged.mkdir()
         copy_tree(kept, staged)
-        if check_export(staged, kept):
+        if check_export(staged, kept, args.offline):
             return 1
         if out_dir is None:
             return 0

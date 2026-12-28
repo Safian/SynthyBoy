@@ -5,12 +5,10 @@
 #include "synthyboy/content_store.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 
 #include "safe_path.h"
 #include "sha256.h"
-#include "synthyboy/flac_decode.h"
 
 namespace synthyboy
 {
@@ -21,22 +19,6 @@ bool shaMatches (const ContentFileRef& ref, const std::vector<uint8_t>& bytes)
     if (ref.sha256.empty())
         return true;
     return Sha256::hashBufferHex (bytes.data(), bytes.size()) == ref.sha256;
-}
-
-bool hasWavSuffix (const std::string& path) noexcept
-{
-    if (path.size() < 4)
-        return false;
-    const size_t p = path.size() - 4;
-    return path[p] == '.'
-        && std::tolower (static_cast<unsigned char> (path[p + 1])) == 'w'
-        && std::tolower (static_cast<unsigned char> (path[p + 2])) == 'a'
-        && std::tolower (static_cast<unsigned char> (path[p + 3])) == 'v';
-}
-
-std::string replaceWavWithFlac (const std::string& path)
-{
-    return path.substr (0, path.size() - 4) + ".flac";
 }
 
 std::FILE* openPackFile (const std::string& root, const std::string& pack, const std::string& file)
@@ -87,23 +69,6 @@ bool readFileStreamBounded (std::FILE* f, size_t limit, std::vector<uint8_t>& by
     }
     return true;
 }
-
-bool decodeFlacFallbackWav (const ContentFileRef& ref, const std::vector<uint8_t>& flacBytes, size_t limit, std::vector<uint8_t>& bytes, bool* tooLarge)
-{
-    std::vector<uint8_t> wav;
-    if (! flacToCanonicalWav (flacBytes.data(), flacBytes.size(), limit / 2u, wav))
-        return false;
-    if (wav.size() > limit)
-    {
-        if (tooLarge != nullptr)
-            *tooLarge = true;
-        return false;
-    }
-    if (! shaMatches (ref, wav))
-        return false;
-    bytes = std::move (wav);
-    return true;
-}
 } // namespace
 
 void MemoryContentStore::add (const std::string& pack, const std::string& file, std::vector<uint8_t> bytes)
@@ -114,20 +79,10 @@ void MemoryContentStore::add (const std::string& pack, const std::string& file, 
 bool MemoryContentStore::readFile (const ContentFileRef& ref, std::vector<uint8_t>& bytes) const
 {
     const auto it = files_.find (ref.pack + "/" + ref.file);
-    if (it != files_.end())
-    {
-        if (it->second.size() > kMaxContentFileBytes || ! shaMatches (ref, it->second))
-            return false;
-        bytes = it->second;
-        return true;
-    }
-    if (hasWavSuffix (ref.file))
-    {
-        const auto flacIt = files_.find (ref.pack + "/" + replaceWavWithFlac (ref.file));
-        if (flacIt != files_.end() && flacIt->second.size() <= kMaxContentFileBytes)
-            return decodeFlacFallbackWav (ref, flacIt->second, kMaxContentFileBytes, bytes, nullptr);
-    }
-    return false;
+    if (it == files_.end() || it->second.size() > kMaxContentFileBytes || ! shaMatches (ref, it->second))
+        return false;
+    bytes = it->second;
+    return true;
 }
 
 bool DirectoryContentStore::readFile (const ContentFileRef& ref, std::vector<uint8_t>& bytes) const
@@ -142,27 +97,14 @@ bool DirectoryContentStore::readFileBounded (const ContentFileRef& ref, std::vec
     if (! isSafeRelativePath (ref.pack, true) || ! isSafeRelativePath (ref.file))
         return false;
     const size_t limit = std::min (maxBytes, kMaxContentFileBytes);
-    if (std::FILE* f = openPackFile (root_, ref.pack, ref.file))
+    std::FILE* f = openPackFile (root_, ref.pack, ref.file);
+    if (f == nullptr || ! readFileStreamBounded (f, limit, bytes, tooLarge))
+        return false;
+    if (! shaMatches (ref, bytes))
     {
-        if (! readFileStreamBounded (f, limit, bytes, tooLarge))
-            return false;
-        if (! shaMatches (ref, bytes))
-        {
-            bytes.clear();
-            return false;
-        }
-        return true;
+        bytes.clear();
+        return false;
     }
-    if (hasWavSuffix (ref.file))
-    {
-        if (std::FILE* ff = openPackFile (root_, ref.pack, replaceWavWithFlac (ref.file)))
-        {
-            std::vector<uint8_t> flacBytes;
-            if (! readFileStreamBounded (ff, limit, flacBytes, tooLarge))
-                return false;
-            return decodeFlacFallbackWav (ref, flacBytes, limit, bytes, tooLarge);
-        }
-    }
-    return false;
+    return true;
 }
 } // namespace synthyboy

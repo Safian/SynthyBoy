@@ -38,7 +38,7 @@ enum FxMask : uint32_t
     kFxFlanger    = 1u << 6,
     kFxPhaser     = 1u << 7,
     kFxReverb     = 1u << 8,
-    // the classic wavetable synth modules of state version 3: effect slots 9 .. 15
+    // the classic wavetable synth modules: effect slots 9 .. 15
     kFxHyperDim   = 1u << 9,
     kFxUtility    = 1u << 10,
     kFxBode       = 1u << 11,
@@ -61,11 +61,10 @@ constexpr uint32_t effectiveFxMask (uint32_t tierMask, bool reverbForceEnable) n
     docs/MPC.md "Sound differences at tier low". The groups never touch a stored parameter value. */
 enum EconomyFlags : uint32_t
 {
-    kEconomyWarp    = 1u << 0, // a warped oscillator runs 2x oversampled with a 32 tap decimator (not 4x with 128 taps); its table band limit is 1.0 (not 3.2) times the host rate; distortion runs 1x without oversampling (not 2x with 15 samples latency)
-    kEconomyMorph   = 1u << 1, // the spectral morph cycle is rebuilt every 512 samples (not 256) from a transform of half the size
-    kEconomyMath    = 1u << 2, // table / rational / polynomial forms of tanh, sin, cos, exp, pow, log2; interpolated filter setups, held filter / chorus / phaser coefficients, the cheaper noise draw
-    kEconomyControl = 1u << 3, // unread modulators stepped every fourth control period, events on the 32 sample grid, a stolen voice faded by a short ramp, an effect rack on silence and an effect with mix 0 not processed
-    kEconomyAll     = (1u << 4) - 1u
+    kEconomyMorph   = 1u << 0, // the spectral morph cycle is rebuilt every 512 samples (not 256) from a transform of half the size
+    kEconomyMath    = 1u << 1, // table / rational / polynomial forms of tanh, sin, cos, exp, pow, log2; interpolated filter setups, held filter / chorus / phaser coefficients, the cheaper noise draw
+    kEconomyControl = 1u << 2, // unread modulators stepped every fourth control period, events on the 32 sample grid, a stolen voice faded by a short ramp, an effect rack on silence and an effect with mix 0 not processed
+    kEconomyAll     = (1u << 3) - 1u
 };
 
 /**
@@ -95,21 +94,17 @@ struct Quality
         core/engine/fx/fx_makeup.h): the sound keeps the level of the full quality, the character of the effect is still missing. Does nothing
         while no effect that is on is bypassed (the signal path is then the one of every earlier version). false: the bypassed effect leaves nothing (the levels of before the makeup). */
     bool fxMakeup = true;
-    /** The note start of the Spectral oscillator is spread over the host blocks (core/spectral start_ledger.h): a chord whose start work does not fit the budget of one block
-        starts its last voices some control periods later (they are silent until then). Negative (default): by the tier, on when `oversampling` is 1 (low). 0 off, 1 on. It needs the 32 sample
-        event grid of the control economy (see spectralStartOf), without it the setting does nothing. */
+    /** The voices of the Spectral oscillator that start together make their first frames in four different blocks (core/spectral SpectralVoice::noteOn, `late`): the first samples of a
+        frame, where its window is below 1 %, are left out. Negative (default): by the tier, on when `oversampling` is 1 (low). 0 off, 1 on. It needs the control economy (see spectralStartOf). */
     int spectralStart = -1;
-    /** The budget of the Spectral start ledger, in microseconds of start work per block. 0 (default): the built-in `kStartBudgetUs` (core/spectral start_ledger.h). Any value > 0 is the budget
-        itself (bench / measurement, e.g. tier_bench --start-budget-us); the profiles do not set it. */
-    int spectralStartBudgetUs = 0;
-    /** The start cache of the Spectral oscillator (core/spectral start_cache.h): the first frames of a note are kept in a process-wide table of 3.2 MB and a note
-        struck again with the same settings takes them from it. The sound is bit-identical to the cache off (only the work differs). Negative (default): by the tier, on when `oversampling` is 1 (low), off for medium and high. 0 off, 1 on (bench / measurement, tier_bench --start-cache / --no-start-cache). */
-    int spectralStartCache = -1;
     /** The FX cost budget (core/engine/fx/fx_budget.h, docs/dsp-knowledge/fx-budget.md): the most the effect instances that run may cost together, in percent of the time of a 128 frame block at 44.1 kHz on the
         Key 61 (the calibration of the cost table). 0 (default): unlimited, every effect the mask lets run runs, the sound is the one of every earlier version. > 0: the instances are admitted in the chain order
         (rack Main, Bus 1, Bus 2, then the order inside the rack) while the running sum of their costs stays within the budget; the rest are bypassed like an effect the mask switches off (the 10 ms crossfade,
         the loudness left as a gain). The parameters keep their values; the engine tells which instances are over budget (IEngine::fxBudgetStatus). */
     int fxBudgetPct = 0;
+    /** The most grains of the Granular oscillators that sound together, over all notes and oscillators of the instance (0: no limit beside oscN.gran.max_grains). The clouds share it evenly; a cloud
+        whose share is too small for its density and length starts its grains further apart, so the sound gets thinner and no gap is heard (docs/dsp-knowledge/granular.md). */
+    int maxGrains = 0;
     /** Prepare-time opt-in for hardware with a process-fixed voice cap and overflow policy. The host prepares again before
         changing that profile. By default the full pool is available to setQuality() while playing. */
     bool fixedVoiceProfile = false;
@@ -120,6 +115,9 @@ struct Quality
     the 16 dearest distinct configs: 82.4 % summed, p99 +99.0 %; two of the dearest of each type: 82.1 %, +102.7 %). With 35 % the stack adds at most 35 x 1.25 = 43.8 % at p99: 44.5 + 43.8 = 88.3 %, under the 90 % the
     block may take (a block over 100 % is a dropout; the 90 % leave room for the note starts, the display and a slower clock). 40 % would give 94.5 % and is not enough. The median is 21.0 + 35 = 56 %. */
 constexpr int kFxBudgetLowPct = 35;
+
+/** The grain limits of the tiers: at low a quarter of a block for grains beside the 35 % of the effects (measured on the Key 61, docs/dsp-knowledge/granular.md). */
+constexpr int kMaxGrainsLow = 256;
 
 /** The economy groups a quality runs with (see Quality::economy). */
 constexpr uint32_t economyOf (const Quality& q) noexcept
@@ -133,12 +131,6 @@ constexpr bool spectralStartOf (const Quality& q) noexcept
     return (q.spectralStart < 0 ? q.oversampling <= 1 : q.spectralStart != 0) && (economyOf (q) & static_cast<uint32_t> (kEconomyControl)) != 0u;
 }
 
-/** Whether the Spectral start cache runs with this quality: the setting, by the tier (low) when it is negative. */
-constexpr bool spectralStartCacheOf (const Quality& q) noexcept
-{
-    return q.spectralStartCache < 0 ? q.oversampling <= 1 : q.spectralStartCache != 0;
-}
-
 constexpr Quality qualityForTier (Tier tier) noexcept
 {
     switch (tier)
@@ -148,6 +140,7 @@ constexpr Quality qualityForTier (Tier tier) noexcept
         {
             Quality q { 8, 4, 1, Interpolation::linear, kFxAll };
             q.fxBudgetPct = kFxBudgetLowPct;
+            q.maxGrains = kMaxGrainsLow;
             return q;
         }
         case Tier::medium: return Quality { 16, 8, 2, Interpolation::linear, kFxAll };

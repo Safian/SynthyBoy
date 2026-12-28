@@ -25,7 +25,7 @@ float uni() { return static_cast<float> (next() >> 8) * (1.0f / 16777216.0f); }
 float fromBits (uint32_t u) { float f; std::memcpy (&f, &u, 4); return f; }
 uint32_t bitsOf (float f) { uint32_t u; std::memcpy (&u, &f, 4); return u; }
 
-const float kSpecial[] = { 0.0f, -0.0f, 1.0f, -1.0f, 1.8f, -1.8f, 1.8000001f, -1.8000001f, 1.7999999f, 2.5f, -7.0f, 100.0f, 3.0e38f, -3.0e38f, std::numeric_limits<float>::infinity(),
+const float kSpecial[] = { 0.0f, -0.0f, 1.0f, -1.0f, 4.0f, -4.0f, 4.0000005f, -4.0000005f, 3.9999998f, 1.8f, 5.5f, -7.0f, 100.0f, 3.0e38f, -3.0e38f, std::numeric_limits<float>::infinity(),
                            -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), -std::numeric_limits<float>::quiet_NaN(), 1.0e-40f, -1.0e-40f, 1.0e-20f, 0.9f };
 
 float sampleOf (int style)
@@ -156,10 +156,10 @@ TEST (master_stage_clip_flag_reports_safety_limit)
                 std::vector<float> r (static_cast<size_t> (n), -0.5f);
                 std::vector<float> dl (static_cast<size_t> (n), 0.0f);
                 std::vector<float> dr (static_cast<size_t> (n), 0.0f);
-                l[0] = 1.8f;
-                r[0] = -1.8f;
-                if (n > 1) { l[1] = -1.8f; r[1] = 1.8f; }
-                if (n > 3) { l[3] = 1.8f; r[3] = -1.8f; }
+                l[0] = 4.0f;
+                r[0] = -4.0f;
+                if (n > 1) { l[1] = -4.0f; r[1] = 4.0f; }
+                if (n > 3) { l[3] = 4.0f; r[3] = -4.0f; }
 
                 LinearSmoother a, b;
                 a.reset (44100.0, 0.02);
@@ -185,7 +185,7 @@ TEST (master_stage_clip_flag_reports_safety_limit)
                 }
             }
 
-            // (b) a block with ONE sample at 1.81 in the left channel at an index that is not a multiple of 4, and one with -1.9 in the right channel: clip
+            // (b) a block with ONE sample at 4.01 in the left channel at an index that is not a multiple of 4, and one with -4.1 in the right channel: clip
             {
                 std::vector<float> l (static_cast<size_t> (n), 0.2f);
                 std::vector<float> r (static_cast<size_t> (n), -0.2f);
@@ -194,8 +194,8 @@ TEST (master_stage_clip_flag_reports_safety_limit)
 
                 const size_t idxLeft = n >= 4 ? 3 : (n > 1 ? 1 : 0);
                 const size_t idxRight = n >= 4 ? 1 : (n > 1 ? 1 : 0);
-                l[idxLeft] = 1.81f;
-                r[idxRight] = -1.9f;
+                l[idxLeft] = 4.01f;
+                r[idxRight] = -4.1f;
 
                 LinearSmoother a, b;
                 a.reset (44100.0, 0.02);
@@ -231,7 +231,7 @@ TEST (master_stage_clip_flag_reports_safety_limit)
                 const float qnan = std::numeric_limits<float>::quiet_NaN();
                 l[0] = qnan;
                 if (n > 1) r[n - 1] = qnan;
-                if (n > 3) l[3] = 1.8f;
+                if (n > 3) l[3] = 4.0f;
 
                 LinearSmoother a, b;
                 a.reset (44100.0, 0.02);

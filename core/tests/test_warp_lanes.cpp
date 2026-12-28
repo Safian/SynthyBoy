@@ -29,7 +29,30 @@ struct WtOscLaneTest
         osc.tick.warp[1] = w1;
         osc.tick.warpPhase[0] = ph0;
         osc.tick.warpPhase[1] = ph1;
-        osc.warpedGroup4 (dst, phs, wbs, cA, cB, fscale, N, a0, a1);
+        osc.warpedGroup4 (dst, phs, wbs, cA, cB, fscale, N, vdupq_n_f32 (WtOsc::lanePhaseRate (w0, a0)), vdupq_n_f32 (WtOsc::lanePhaseRate (w1, a1)));
+    }
+    /** The largest difference of tubeGroup4 () to tubeTransfer () over `groups` groups of noise up to `peak`, the amounts moving or held; AArch64: the bits must be the same. */
+    static float tubeDifference (int groups, float peak, bool moves)
+    {
+        uint32_t s = 77u;
+        const auto uni = [&s] { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return static_cast<float> (s >> 8) * (1.0f / 16777216.0f); };
+        float worst = 0.0f;
+        for (int g = 0; g < groups; ++g)
+        {
+            float y[4], drive[4], expected[4];
+            const float held = static_cast<float> ((g / 64) % 11) * 0.1f;
+            for (int i = 0; i < 4; ++i)
+            {
+                y[i] = peak * (2.0f * uni() - 1.0f);
+                const float amount = moves ? uni() : held;
+                drive[i] = WtOsc::lanePhaseRate (kWarpDistTube, amount);
+                expected[i] = warpSample (kWarpDistTube, y[i], amount);
+            }
+            WtOsc::tubeGroup4 (y, vld1q_f32 (drive));
+            for (int i = 0; i < 4; ++i)
+                worst = std::max (worst, std::fabs (y[i] - expected[i]) / std::max (1.0f, std::fabs (expected[i])));
+        }
+        return worst;
     }
 };
 #endif
@@ -56,11 +79,11 @@ float scalarSample (bool fast, uint32_t ph, int w0, int w1, float a0, float a1, 
 {
     const float p = static_cast<float> (ph >> 8) * (1.0f / 16777216.0f);
     float window = 1.0f, w2 = 1.0f, pp = p;
+    if (w1 != 0) // the phase goes through slot 2 first
+        pp = warpPhase (w1, pp, a1, ph1, 0.0f, window, nullptr, fast);
     if (w0 != 0)
-        pp = warpPhase (w0, pp, a0, ph0, 0.0f, window, nullptr, fast);
-    if (w1 != 0)
     {
-        pp = warpPhase (w1, pp, a1, ph1, 0.0f, w2, nullptr, fast);
+        pp = warpPhase (w0, pp, a0, ph0, 0.0f, w2, nullptr, fast);
         window *= w2;
     }
     float q = pp;
@@ -74,9 +97,9 @@ float scalarSample (bool fast, uint32_t ph, int w0, int w1, float a0, float a1, 
     float y = r;
     y *= window;
     if (w0 != 0)
-        y = warpSample (w0, y, a0, 0.0f, fast);
+        y = warpSample (w0, y, a0);
     if (w1 != 0)
-        y = warpSample (w1, y, a1, 0.0f, fast);
+        y = warpSample (w1, y, a1);
     return y;
 }
 #endif
@@ -192,6 +215,26 @@ TEST (the_lane_floor_and_sine_equal_the_scalar_functions_over_their_whole_domain
 #endif
 }
 
+TEST (four_tube_samples_at_once_equal_the_averaged_scalar_curve)
+{
+#if SB_NEON
+    for (const bool moves : { false, true })
+        for (const float peak : { 0.01f, 1.0f, 1.5f })
+        {
+            const float d = WtOscLaneTest::tubeDifference (50000, peak, moves);
+            std::printf ("    %s amounts, peak %.2f: largest difference %.2e\n", moves ? "moving" : "held", static_cast<double> (peak), static_cast<double> (d));
+#if defined(__aarch64__)
+            CHECK (d == 0.0f);
+#else
+            CHECK (d < 2.0e-6f);   // div4 () is an estimate with two refinements on 32 bit ARM: -114 dB
+#endif
+        }
+#else
+    std::printf ("    no NEON in this build\n");
+    CHECK (true);
+#endif
+}
+
 TEST (four_warped_samples_at_once_equal_four_scalar_samples)
 {
 #if SB_NEON
@@ -206,18 +249,24 @@ TEST (four_warped_samples_at_once_equal_four_scalar_samples)
     }
     const float* cA = a.data() + 1;
     const float* cB = b.data() + 1;
-    static const int kTypes[] = { kWarpNone, kWarpSync, kWarpSyncVar, kWarpFormant, kWarpBend, kWarpBendBoth, kWarpBendPlus, kWarpBendMinus };
+    static const int kTypes[] = { kWarpNone, kWarpSync, kWarpSyncVar, kWarpFormant, kWarpBendBoth, kWarpBendPlus, kWarpBendMinus };
     for (const int t : kTypes)
         CHECK (WtOscLaneTest::laneType (t));
     CHECK (! WtOscLaneTest::laneType (kWarpQuantize));
     CHECK (! WtOscLaneTest::laneType (kWarpFilterLpf));
-    CHECK (! WtOscLaneTest::laneType (kWarpFmA));
+    CHECK (! WtOscLaneTest::laneType (kWarpFmLinA));
     long long bad = 0, total = 0;
     for (const int w0 : kTypes)
         for (const int w1 : kTypes)
         {
             if (w0 == kWarpNone && w1 == kWarpNone)
                 continue;
+#if ! defined(__aarch64__)
+            // div4 () of the Bend map is an estimate with two refinements on 32 bit ARM: no bit identity there
+            const auto bends = [] (int w) { return w == kWarpBendBoth || w == kWarpBendPlus || w == kWarpBendMinus; };
+            if (bends (w0) || bends (w1))
+                continue;
+#endif
             for (int rep = 0; rep < 1500; ++rep)
             {
                 const bool fast = rep % 4 != 3; // the table sine of the Math group, and every fourth time the library sine and cosine
@@ -245,7 +294,7 @@ TEST (four_warped_samples_at_once_equal_four_scalar_samples)
                 }
             }
         }
-    std::printf ("    %lld samples over the 63 pairs of phase warps: %lld differ\n", total, bad);
+    std::printf ("    %lld samples over the pairs of phase warps: %lld differ\n", total, bad);
     CHECK_EQ (bad, 0);
 #else
     CHECK (true);

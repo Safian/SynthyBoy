@@ -128,8 +128,8 @@ grep -qE "produced silence|extremely quiet" $B/test.log && { echo "ACCEPT FAIL: 
 $HSR "$LIB" "$ROUND_TRIP_MASK" $B/test32.log test --seconds 2 --block 32 --notes 60 || { grep -E "^(FAIL|WARN)|Result" $B/test32.log; echo "ACCEPT FAIL: host_sim test with --block 32"; exit 1; }
 grep -qE "produced silence" $B/test32.log && { echo "ACCEPT FAIL: block 32 run"; exit 1; }
 $B/host_sim "$LIB" dump > $B/dump.json 2> $B/dump.err || { tail -20 $B/dump.err; echo "ACCEPT FAIL: host_sim dump"; exit 1; }
-# the names that do not fit the 31 characters of the host's buffer are shortened by the plugin (host_strings.h): the docs names go through the same function
-c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc -o $B/short_name_filter shell-mpc/tests/short_name_filter.cpp || { echo "ACCEPT FAIL: short_name_filter build"; exit 1; }
+# the plugin letters the oscillators (ui/osc_names.h) and shortens the names that do not fit the 31 characters of the host's buffer (host_strings.h): the docs names go through the same function
+c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror $COREINC -I shell-mpc -o $B/short_name_filter shell-mpc/tests/short_name_filter.cpp || { echo "ACCEPT FAIL: short_name_filter build"; exit 1; }
 python3 shell-mpc/tests/check_param_table.py $B/dump.json docs/params.json $B/short_name_filter || { echo "ACCEPT FAIL: parameter table"; exit 1; }
 case "$(uname -s)" in
     Darwin) EXP=$(nm -gU "$LIB" | awk '{print $NF}' | sort | tr '\n' ' '); EXPECTED="_VSTPluginMain " ;;
@@ -182,7 +182,7 @@ import json, sys, pathlib
 d = json.load(open(sys.argv[1])); pr = d.get("programs", [])
 # the dump lists every factory preset of content/presets plus the built-in Init program: the count follows the folder, not a constant (it was 161 once and went stale)
 expected = len(list(pathlib.Path(sys.argv[2]).rglob("*.sbpreset"))) + 1
-ok = len(pr) == expected and pr[0] == "Init" and "808 Boom" in pr
+ok = len(pr) == expected and pr[0] == "Init" and "Rubber Hammer" in pr
 if not ok: print("programs in the dump:", len(pr), "expected", expected, pr[:5])
 sys.exit(0 if ok else 1)
 PY
@@ -225,7 +225,7 @@ grep -q "programs_host: OK" $T/programs.log || { grep -E "^FAIL|^      " $T/prog
 
 grp_overlay_a() { # overlay hosts, plain builds (geometry, curve, Q-Link panel, views, GPU backend, display, page detector)
 load_env
-c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined $COREINC -I shell-mpc/overlay -o $B/geometry_render_host $OVSRC/geometry_render_host.cpp || { echo "ACCEPT FAIL: geometry_render_host build"; exit 1; }
+c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined $COREINC -I shell-mpc/overlay -o $B/geometry_render_host $OVSRC/geometry_render_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: geometry_render_host build"; exit 1; }
 $B/geometry_render_host > $B/geometry-render.log 2>&1 || { grep -E "^FAIL|ERROR" $B/geometry-render.log | head; echo "ACCEPT FAIL: geometry_render_host (rotation mapping, renderer)"; exit 1; }
 c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror $COREINC -I shell-mpc/overlay -o $B/curve_host $OVSRC/curve_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: curve_host build"; exit 1; }
 $B/curve_host > $B/curve-host.log 2>&1 || { grep -E "^FAIL" $B/curve-host.log; echo "ACCEPT FAIL: curve_host (curve source)"; exit 1; }
@@ -275,9 +275,9 @@ fi
 c++ -std=c++17 -O1 -g -Wall -Wextra -Wpedantic -Werror $layer_tsan_warning -fsanitize=thread -pthread -I shell-mpc/overlay -o $B/layer_block_host_tsan $OVSRC/layer_block_host.cpp || { echo "ACCEPT FAIL: layer_block_host tsan build"; exit 1; }
 $B/layer_block_host_tsan > $B/layer-block-host-tsan.log 2>&1 || { grep -E "^FAIL|ThreadSanitizer" $B/layer-block-host-tsan.log | head; echo "ACCEPT FAIL: layer_block_host under ThreadSanitizer"; exit 1; }
 # the page of the oscillators as data: no two cells overlap, every cell in its zone, the value texts belong to their dials (the skin side is scripts/tests/test_osc_abc_layout.py)
-c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -DSYNTHYBOY_REPO_ROOT=\"$PWD\" -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc $COREINC -o $B/osc_layout_host $OVSRC/osc_layout_host.cpp || { echo "ACCEPT FAIL: osc_layout_host build"; exit 1; }
+c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -DSYNTHYBOY_REPO_ROOT=\"$PWD\" -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc $COREINC -o $B/osc_layout_host $OVSRC/osc_layout_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: osc_layout_host build"; exit 1; }
 $B/osc_layout_host > $B/osc-layout-host.log 2>&1 || { grep -E "^FAIL" $B/osc-layout-host.log; echo "ACCEPT FAIL: osc_layout_host (the oscillator page layout)"; exit 1; }
-c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc $COREINC -o $B/lfo_layout_host $OVSRC/lfo_layout_host.cpp || { echo "ACCEPT FAIL: lfo_layout_host build"; exit 1; }
+c++ -std=c++17 -O1 -Wall -Wextra -Wpedantic -Werror -I shell-mpc/overlay -I shell-mpc/ui -I shell-mpc $COREINC -o $B/lfo_layout_host $OVSRC/lfo_layout_host.cpp $OVCORE -lpthread || { echo "ACCEPT FAIL: lfo_layout_host build"; exit 1; }
 $B/lfo_layout_host > $B/lfo-layout-host.log 2>&1 || { grep -E "^FAIL" $B/lfo-layout-host.log; echo "ACCEPT FAIL: lfo_layout_host (the LFO page and editor layout)"; exit 1; }
 }
 
@@ -462,8 +462,8 @@ $B/device_profile_host_asan > $B/device-profile-host-asan.log 2>&1 || { grep -E 
 # the data of the FX tables is consistent (ui/fx_layout.h against the engine's parameter table), plainly and under AddressSanitizer + UBSan
 # the tool of the Sounds-browser files loads a program or a chunk into the built plugin (the dumper of the Sounds-browser set): it must compile and the program of the first factory preset must load
 c++ -std=c++17 -O1 -Wall -Wextra -Werror $COREINC -I $MPC_SDK/framework -I shell-mpc -o $B/chunk_load_host shell-mpc/tests/chunk_load_host.cpp $OVCORE -ldl || { echo "ACCEPT FAIL: chunk_load_host build"; exit 1; }
-# the headers of the oscillator pages stand alone (osc_spec_page.h: the spec tables of the pages; osc_marks.h: the marks of the oscillator displays)
-for h in osc_spec_page osc_marks; do
+# the headers of the oscillator pages stand alone (osc_detail_pages.h: the rules and windows of the detail pages; osc_marks.h: the marks of the oscillator display)
+for h in osc_detail_pages osc_marks; do
     echo "#include \"$h.h\"" > $B/hdr_$h.cpp
     c++ -std=c++17 -fsyntax-only -Wall -Wextra -Wpedantic -Werror $COREINC -I shell-mpc/overlay -I shell-mpc/ui $B/hdr_$h.cpp || { echo "ACCEPT FAIL: shell-mpc/overlay/$h.h does not compile on its own"; exit 1; }
 done

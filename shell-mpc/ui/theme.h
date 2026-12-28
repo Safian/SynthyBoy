@@ -54,6 +54,8 @@ struct Look
 
 // Theme values live only in components/colors.json + components/sizes.json and are filled at start by theme_loader.h.
 inline uint32_t kNativeCanvas = 0;
+inline uint32_t kNativePanel = 0;   // the ground of a panel (surface.panel)
+inline uint32_t kNativePanelOff = 0;   // the same under the veil of a switched-off effect (surface.canvas at opacity.veil)
 /** The ONE page-title size: every page (host captions and overlay drawing) writes its title in it, in the text colour. */
 inline float kPageTitleSize = 0.0f;
 inline float kStandardDialDiameter = 0.0f;
@@ -67,7 +69,7 @@ inline Look makeNamedLook (const char* name) noexcept
 
 inline Look kLook1 = makeNamedLook ("neon");
 
-/** The LEVEL OF DETAIL, next to the look: how much of the drawing is made (the number of frames of the wavetable stack, of unison hairlines, the spectrum, the soft light passes, the afterglow).
+/** The LEVEL OF DETAIL, next to the look: how much of the drawing is made (the number of frames of the wavetable stack, of unison hairlines, the soft light passes, the afterglow).
     "full" is the designed, richest picture; "reduced" is what a machine that cannot keep it within its frame time gets (the plugin chooses from the measured frame time of the GPU helper; a file
     overrides it, see controller.h). One table, no branches on the machine in the components. */
 struct Detail
@@ -75,12 +77,11 @@ struct Detail
     const char* name;
     int stackFrames;      // frames of the wavetable the STACK view shows behind the current wave (0 = none; the 2D view shows no frames and computes none)
     int unisonHairs;      // at most this many unison hairlines around the main curve
-    bool spectrum;        // the faint spectrum under a wave
     bool glow;            // the soft light passes (curves, arcs, dots)
     bool afterglow;       // the feedback layer under the displays
 };
-inline const Detail kDetailFull = { "full", 7, 6, true, true, true };
-inline const Detail kDetailReduced = { "reduced", 3, 2, false, false, false };
+inline const Detail kDetailFull = { "full", 7, 6, true, true };
+inline const Detail kDetailReduced = { "reduced", 3, 2, false, false };
 inline const Detail* g_detail = &kDetailFull;
 /** 1 = full, 2 = reduced (anything else: full). */
 inline void setDetail (int n) noexcept { g_detail = n == 2 ? &kDetailReduced : &kDetailFull; }

@@ -94,29 +94,6 @@ struct KeyboardMapping
     bool isValid() const noexcept;
 };
 
-/** Interface for an external dynamic tuning source (MTS-ESP style seam).
-    Plain abstract class providing a 128-key query seam without linking MTS-ESP. */
-class ITuningSource
-{
-public:
-    virtual ~ITuningSource() = default;
-
-    /** Returns true if this external dynamic tuning source is currently active/connected. */
-    virtual bool isConnected() const noexcept = 0;
-
-    /** Returns the frequency in Hz for the specified MIDI key (0..127).
-        Returns a fallback frequency or <= 0.0 if not connected or unmapped. */
-    virtual double frequencyForKey (int midiKey) const noexcept = 0;
-
-    /** Queries all 128 MIDI key frequencies (0..127) at once into outFrequencies.
-        Returns true if the tuning source is active and populated outFrequencies;
-        returns false if disconnected. */
-    virtual bool query128Keys (std::array<double, kNumKeys>& outFrequencies) const noexcept = 0;
-
-    /** Optional name of the active tuning source / MTS master. */
-    virtual const char* name() const noexcept { return ""; }
-};
-
 /** Microtonal tuning representation and 128-key lock-free frequency lookup table.
     Default is 12-TET at A4 = 440.0 Hz. */
 class Tuning

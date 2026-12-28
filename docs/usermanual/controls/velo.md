@@ -4,7 +4,7 @@
 
 ![Numbered Velocity curve controls](images/velo.jpg)
 
-The screenshot shows the default curve with no targets assigned.
+The screenshot shows the default curve with LEGATO on and no targets assigned.
 
 ### 1. Init
 
@@ -44,16 +44,20 @@ Bends the segment after the selected point.
 
 ### 10. Legato
 
-Applies the curve legato behavior.
+On overlapping notes the value glides from the last note to the new one.
 
-### 11. Grid X
+### 11. Time
+
+Sets the glide time, the same as GLIDE on the Master page. Shown while LEGATO is on.
+
+### 12. Grid X
 
 Sets horizontal grid spacing.
 
-### 12. Grid Y
+### 13. Grid Y
 
 Sets vertical grid spacing.
 
-### 13. Snap
+### 14. Snap
 
 Snaps curve editing to the grid.

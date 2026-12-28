@@ -112,8 +112,20 @@ void Helper::onShow (const Msg& m)
     viewIndex_ = static_cast<int> (m.f);
     std::snprintf (viewName_, sizeof viewName_, "%.31s", m.text);
     const bool same = shown_ && w == w_ && h == h_ && px == panelX_ && py == panelY_ && rot == rot_;
+    const bool warm = warm_;
+    warm_ = false;
     if (same)
         return;
+    const bool turnedAlready = rot_ == 90 || rot_ == 270, turnedNow = rot != 0 && rot != 180;
+    if (warm && shown_ && w == w_ && h == h_ && turnedAlready == turnedNow)
+    {
+        panelX_ = px;   // the buffers fit: only the place and the direction were not known yet
+        panelY_ = py;
+        rot_ = turnedNow ? (rot == 270 ? 270 : 90) : rot;
+        pacer_->presentNextImmediately();
+        send (makeMsg (kMsgShown, static_cast<uint32_t> (frames_)));
+        return;
+    }
     if (shown_)
         teardownSurface();
     w_ = w;
@@ -137,6 +149,7 @@ void Helper::onShow (const Msg& m)
     }
     shown_ = true;
     dirty_ = false;
+    pacer_->presentNextImmediately();   // the plane is off: there is no picture to keep a distance from
     send (makeMsg (kMsgShown, static_cast<uint32_t> (frames_)));
 }
 
@@ -157,6 +170,52 @@ void Helper::onHide()
     dirty_ = false;
     gate_.release();
     send (makeMsg (kMsgHidden, static_cast<uint32_t> (frames_)));
+}
+
+void Helper::onWarm (const Msg& m)
+{
+    if (shown_)
+        return;
+    const double t0 = nowMs();
+    onShow (m);
+    if (! shown_)
+        return;
+    const double tSurface = nowMs();
+    struct gbm_bo* made[2] = {};   // the buffer on the plane and the next one
+    bool ok = true;
+    for (struct gbm_bo*& bo : made)
+    {
+        warmDraws();
+        api_.glFinish();
+        if (! api_.eglSwapBuffers (dpy_, esurf_) || (bo = api_.gbm_surface_lock_front_buffer (gsurf_)) == nullptr)
+        {
+            ok = false;
+            break;
+        }
+        std::string error;
+        if (! framebufferFor (bo, error))
+        {
+            ok = false;
+            break;
+        }
+    }
+    for (struct gbm_bo* bo : made)
+        if (bo)
+            api_.gbm_surface_release_buffer (gsurf_, bo);
+    cache_.forgetAll();
+    partial_.reset();   // what the buffers hold is no picture
+    warm_ = ok;
+    if (! ok)
+        teardownSurface();   // the show makes them again and reports what fails
+    std::fprintf (stderr, "helper %d: warmed in %.1f ms (surface %.1f)%s\n", static_cast<int> (getpid()), nowMs() - t0, tSurface - t0, ok ? "" : ", failed");
+}
+
+void Helper::onBlank()
+{
+    dirty_ = false;
+    if (shown_ && planeOn_)
+        hidePlane();
+    pacer_->presentNextImmediately();
 }
 
 bool Helper::drain()
@@ -182,6 +241,8 @@ bool Helper::drain()
             case kMsgShow: onShow (m); break;
             case kMsgScene: dirty_ = true; break;
             case kMsgHide: onHide(); break;
+            case kMsgWarm: onWarm (m); break;
+            case kMsgBlank: onBlank(); break;
             case kMsgStride: setStride (static_cast<int> (m.a)); break;
             case kMsgPageOk: gate_.onPageOk (m.a, static_cast<int> (m.b)); gpu::guardTrace ("helper", "page_ok_recv", static_cast<long> (m.a), static_cast<long> (m.b)); break;
             case kMsgQuit: endReason_ = "quit"; return false;

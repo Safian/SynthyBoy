@@ -15,27 +15,41 @@ The touchscreen follows one finger at a time. While one finger is down, a second
 | Double-tap a dial, value field, fader or depth bar | Restore its default. This can differ from the value in your preset. |
 | Hold a modulatable dial or value field still for half a second | Open its [modulation routes](modulation.md#making-a-route). |
 
+## Cursor buttons and data dial
+
+The cursor buttons move a frame from control to control. The data dial then works on the framed control.
+
+| Control | Turn the dial | Press the dial |
+| --- | --- | --- |
+| Dial, value field or fader | Change the value | Open the number menu when there is one |
+| List | Step to the previous or next entry without opening the list | Open the list |
+| Switch | Turn it on or off | Toggle it |
+| Row of choices | Step through the choices | |
+| Action button | Nothing | Run the action |
+
+Touching a control moves the frame to it. A dimmed control has no effect in the present mode and is skipped. The on-screen keyboard, the source board of Mod and the buttons above the Note and Velo curves need a touch.
+
 ## Q-Link knobs
 
 ![Macros page with two rows of eight macro cards](../../screens/macros.jpg)
 
-**MPC Key 61.** A bank controls up to four adjacent parameters. On Tuning, touching a control puts its group in the first bank. The remaining groups follow in order and wrap around. Check the physical bank LEDs separately. Touching a control can change the assignments while the same bank LED stays lit. For example, after tapping MPE to enable it, select bank 1 and turn the second knob for MPE BEND. Bank 3 now controls the scale settings. The **Q-Link** button steps through the four banks. The MPC remembers the selection for each page. If the screen flickers, [turn off the status pop-up](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up).
+**MPC Key 61.** A bank controls up to four adjacent parameters. A yellow frame shows the active bank. The **Q-Link** button moves the frame to the next bank. Touching a control moves it to the bank of that control. Each bank keeps its place on the page. In lists of modulation routes and on detail pages the knobs follow the row or group you touched last. The MPC remembers the selected bank for each page. If the screen flickers, [turn off the status pop-up](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up).
 
-**MPC XL.** Pages with up to four groups use fixed positions across the 16 knobs. There is no bank outline or Q marker. The displays show the assigned parameter names and values. An unassigned knob shows “Q n”.
+**MPC XL.** Pages with up to four groups use fixed positions across the 16 knobs. There is no bank outline or Q marker. The displays show the assigned parameter names and values. The display of an unassigned knob stays empty.
 
-**Try it.** Load **Fat Reese**, open **Play → Macros** and select the first bank on Key 61. Hold C2 and turn Q-Link 1 slowly. Listen for the top end opening up as **Cutoff** rises. On XL, turn Q-Link 1 directly.
+**Try it.** Load **Elephant Walk**, open **Play → Macros** and select the first bank on Key 61. Hold C2 and turn Q-Link 3 slowly. Listen for the top end opening up as **Open** rises. On XL, turn Q-Link 3 directly.
 
 **Stepped controls.** A short turn moves a switch, list or stepped selector by one item. A fast turn advances up to four items at once. Fine adjustments, including semitone transposition, follow the normal dial response.
 
 ### Play Q-Link assignments
 
-The table shows [Play](../controls/play.md) with Osc A highlighted and a standard LFO. On Key 61 the highlighted group comes first and the other groups wrap around. On XL the groups stay in place.
+The table shows [Play](../controls/play.md) with Osc A and a standard LFO. On Key 61 each row of the table is one bank.
 
 | Q-Links | First | Second | Third | Fourth |
 |---|---|---|---|---|
 | 1–4 | Level | Pan | Power | Source |
 | 5–8 | Attack | Decay | Sustain | Release |
-| 9–12 | Shape | Retrigger mode | Rate or division | Rise |
+| 9–12 | Shape | Retrigger mode | Rate | Rise |
 | 13–16 | Oscillator selection | Output routing | Envelope selection | LFO selection |
 
 For **Noise**, Q-Link 2 keeps Pan. Filter moves to Q-Link 4 and replaces routing in the selector group when available. With oscillator power off, Level and Pan are unavailable. A random LFO uses style and mode and has no Rise. Key sync leaves Rate unassigned.

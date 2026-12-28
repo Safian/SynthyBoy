@@ -8,16 +8,17 @@ See the [release stage and project compatibility](VERSIONS.md) for user expectat
 
 Version lines: the main line (`develop`) carries the version that follows the last tag (`vMAJOR.MINOR.PATCH`). A side branch keeps the major.minor.patch of the tag it left; its fourth number is the id of the branch, not a counter, so a device build or a stamped screen photo names the branch it came from. A side branch writes its id into `mpc-package/version.xml` when it starts, and that change is not merged into the main line.
 
-## Host parameter index freeze
+## Parameter freeze at 1.0
 
-Automation and Q-Link assignments store indices into `shell-mpc/host_list.inc`. On the release branch before packaging, run:
+Until 1.0 parameters may be added, renamed, moved and removed without a compatibility path: engine keys, host order and native handles. The stages are in [VERSIONS](VERSIONS.md#stages). After any edit of `shell-mpc/host_list.inc` run `python3 scripts/host-list-lock.py renumber`; it moves the bindings of the skin and writes `shell-mpc/host_list.lock`.
+
+Automation and Q-Link assignments store indices into that list. On the release branch of 1.0, before packaging, run once:
 
 ```sh
-python3 scripts/host-list-lock.py update
 python3 scripts/host-list-lock.py release
 ```
 
-Commit `shell-mpc/host_list.lock`. Its `# released N` prefix freezes the first N entries. The `check` command (`synthyboy_py_host_list_lock`) rejects removal, renumbering or key changes there, including removals requested with `update --accept-removal`. Append new parameters and refresh the lock. Repeat the freeze on each release.
+The `# released N` line freezes the first N entries: `check` (`synthyboy_py_host_list_lock`) and `renumber` reject their removal, move or replacement, and new parameters are appended. Repeat the command on each later release.
 
 ## Release package for the MPC
 
@@ -35,17 +36,13 @@ The two packaging tools produce different archives:
 
 ### Packaging with the Open MPC release tool
 
-Follow the [Open MPC workflow](https://open-mpc.github.io/workflow.html). Stage each architecture separately using the single-architecture package folder from the native archive. Keep the matching GPU helper and manifest entry in each folder, and exclude the other architecture's binary and helper. Supply the catalog entry XML for that architecture with the permanent SynthyBoy plugin identity.
-
-Set `stage` to the extracted plugin folder, `open_mpc_tools` to the Open MPC tools directory, `entry` to the entry XML, and `version` to the release version. Use `binary=synthyboy-arm32.so` for armv7 or `binary=synthyboy-arm64.so` for aarch64:
+Follow the [Open MPC workflow](https://open-mpc.github.io/workflow.html). [package-open-mpc.py](../scripts/package-open-mpc.py) repacks both native archives of a candidate, one architecture at a time, with the permanent SynthyBoy plugin identity. It runs `catalog_check.py` on each result and writes `SHA256SUMS` over all four archives:
 
 ```sh
-python3 "$open_mpc_tools/release.py" --so "$stage/VST/$binary" --skin "$stage" \
-  --entry "$entry" --version "$version" --repo Safian/SynthyBoy \
-  --license AGPL-3.0-or-later --so-path "VST/$binary" -o dist/
+python3 scripts/package-open-mpc.py --zips CANDIDATE/zips --out dist --tools "$open_mpc_tools"
 ```
 
-Check each resulting ZIP with `tools/catalog_check.py ARCHIVE --catalog --expect-id synthyboy --expect-repo Safian/SynthyBoy`. Both archives and the registry entry use the same catalog ID. The portable manifest encodes the SynthyBoy FourCC as hex. The skin validator checks the portable identity against both manifests before interpreting that value as `SfSB`. Record the SHA-256 of each ZIP. Before publishing, run the installer and uninstaller on each target. Check sound, factory preset loading, page changes, Q-Link input, and saving and reopening a test project. Record the release CPU measurements in the [measurement register](measurements/README.md). Record the checked combinations of plugin version, device and firmware in `tested.json` at the public repository root.
+Both archives and the registry entry use the same catalog ID. The portable manifest encodes the SynthyBoy FourCC as hex. The skin validator checks the portable identity against both manifests before interpreting that value as `SfSB`. Before publishing, run the installer and uninstaller on each target. Run [sound-check.py](../tools/sound-check/sound-check.py) on the aarch64 package. On the devices check sound, factory preset loading, page changes, Q-Link input, and saving and reopening a test project. Record the release CPU measurements in the [measurement register](measurements/README.md). Record the checked combinations of plugin version, device and firmware in `tested.json` at the public repository root.
 
 ### Catalog warnings
 
@@ -69,7 +66,7 @@ For existing builds pass `--plugin-dir`, `--out`, `--source-url` and optionally 
 
 The packager refuses a plugin binary built with the developer log (`SYNTHYBOY_MPC_DEV_LOG=ON`); build the release with `scripts/build-mpc.sh --release`.
 
-Every candidate, including `--skip-check`, requires a frozen host list (`python3 scripts/host-list-lock.py check --require-frozen`) and fresh catalog photos (`python3 scripts/screen_freshness.py`) before building. Freeze the UI and parameter layout and finish device checks before capturing manual photos. Schedule the capture once, immediately before the final candidate check. For an authorized XL refresh follow [update-images](../.agents/skills/update-images/SKILL.md).
+Every candidate, including `--skip-check`, requires a current host list lock (`python3 scripts/host-list-lock.py check`, from 1.0 on with `--require-frozen`) and fresh catalog photos (`python3 scripts/screen_freshness.py`) before building. Freeze the UI and parameter layout and finish device checks before capturing manual photos. Schedule the capture once, immediately before the final candidate check. For an authorized XL refresh follow [update-images](../.agents/skills/update-images/SKILL.md).
 
 Each invocation prints its own `run.XXXXXXXX` directory under the output root. Use only the **zips** directory of that run after exit status 0. Both archives and checksum files move there together. A failed pack may leave partial files in the **.incomplete** directory. Previous runs remain untouched.
 
@@ -95,17 +92,16 @@ The included `INSTALL.txt` gives the [installation procedure](usermanual/INSTALL
 
 Use `scripts/export-public-repo.py --ref COMMIT --out DIR` to export the selected Git commit. The script validates the staged files, links and index before creating the destination. Use `--check` without an output directory to verify a commit. Add `--init-git` when producing a new repository with one initial commit.
 
+The export runs [check-public-links.py](../scripts/check-public-links.py): a link to the private repository, a dead external link or anchor, or a path missing from the published tree fails it (`--offline` leaves out the fetching and is for tests only). Release notes are not part of the tree: once the release tag is pushed, and before the release is published, run it on the public checkout with `python3 scripts/check-public-links.py --root PUBLIC_DIR --self Safian/SynthyBoy --extra NOTES.md`.
+
 ## MPC Plugin Program Presets (.xpl)
 
 The Akai MPC host stores instrument preset files in its proprietary Plugin Program (`.xpl`) format under the user preset directory (`MPC Documents/Plugin Presets/Instruments/Safian - VST - SynthyBoy/`) and within the plugin package folder itself (`Presets/NNN-<Category>-<Name>.xpl`).
 
-On the MPC XL, programmatically generated `.xpl` preset files placed directly in the package directory (`<package>/Presets/`) have been verified to appear in and load from the host's **Sounds** browser without manual saving on the device. The [MPC XL tile and engine check](measurements/README.md#m-822) identifies the tested package. Match its [preset manifest](measurements/README.md#m-812) separately from the plugin binary.
+The MPC **Sounds** browser loads generated `.xpl` files placed in the package directory (`<package>/Presets/`) without a manual save on the device ([tile and engine check](measurements/README.md#m-822), [preset manifest](measurements/README.md#m-812)). One shared set serves the Key 61 and the XL.
 
 ### Package integration
 
 Use the [shared Sounds browser set](MPC.md#package-layout). Restart the MPC application after replacement to refresh the browser.
-
-> [!NOTE]
-> **Checked on the Key 61:** a set written with the XL path (`/nvme/VST2 Plugins/.../synthyboy-arm64.so`) shows its list and loads its presets on the Key 61, so one shared set serves both. Not verified: the shared set on the MPC XL itself after a package install.
 
 For optional skins, follow the [theme archive workflow](ui-components/theme.md#neon-and-studio-skin-packages).

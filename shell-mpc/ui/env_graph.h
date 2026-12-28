@@ -11,7 +11,7 @@
 // everything in the zoomed state move by the distance of the finger at the scale the drag started with.
 // Handles (touch targets of at least 56 x 56): the ends of delay, attack, hold, decay (two dimensions: its time and the sustain level at once) and release, and one small curve handle on the middle of
 // attack, decay and release (not in the compact Play display: no curve handles there) (a vertical drag bends the stage: the handle follows the finger).
-// In:  State { shape (normalised times, sustain level 0 .. 1, curves -20 .. 20), defaults (a double tap on a handle), the ghost shape (envelope 1 behind another one), the dots of the voices (engine fine
+// In:  State { shape (normalised times, sustain level 0 .. 1, the bends of the curves), defaults (a double tap on a handle), the ghost shape (envelope 1 behind another one), the dots of the voices (engine fine
 //      stage 1 .. 6 and the fraction of the stage that has run), the value text of every handle (the owner formats it with the unit), the colour }.
 // Out: a Value change on every move that changed something (id = the graph's id); `edit ()` says what: { handle, t, level, curve }. A double tap on a handle is the same with the default. The owner writes
 //      the parameters and gives the new shape back with the next state. NEVER STORE THE TRUTH: the graph writes nothing to `state` (not the shape, not the selected handle, not the fill, not the zoom). The view state
@@ -31,13 +31,15 @@ enum Handle : int { None = -1, Delay = 0, Attack, Hold, Decay, Release, CurveA, 
 // The ranges of the env.* time parameters (stage 0 .. 4: delay, attack, hold, decay, release): the longest time in ms and the skew of the parameter's scale.
 inline double maxTimeMs (int stage) noexcept
 {
-    return (stage == 0 || stage == 2) ? 4000.0 : 10000.0;
+    (void) stage;
+    return 32000.0;
 }
 inline double skewOf (int stage) noexcept
 {
-    return (stage == 0 || stage == 2) ? 0.4 : 0.3;
+    (void) stage;
+    return 0.2;
 }
-/** The envelope as the graph needs it: t = the normalised time of delay, attack, hold, decay, release (0 .. 1), the sustain level (0 .. 1) and the curves of attack, decay, release (-20 .. 20: the parameters of the engine). */
+/** The envelope as the graph needs it: t = the normalised time of delay, attack, hold, decay, release (0 .. 1), the sustain level (0 .. 1) and the bends of attack, decay, release (the power of powerShape, the attack with the other sign; the owner turns the curve parameters into them). */
 struct Shape
 {
     double maxMs[5] = { maxTimeMs (0), maxTimeMs (1), maxTimeMs (2), maxTimeMs (3), maxTimeMs (4) };   // the ranges of the time parameters behind `t` (the defaults: env.*; another envelope gives its own)
@@ -45,12 +47,13 @@ struct Shape
     double t[5] = { 0.0, 0.1, 0.0, 0.38, 0.3 };
     double timeMs[5] = { 0.0, 100.0, 0.0, 400.0, 200.0 };
     double sustain = 1.0;
-    double curve[3] = { 0.0, -3.0, -3.0 };
+    double start = 0.0, end = 0.0;   // the levels the attack starts from (the delay waits on it) and the release runs to
+    double curve[3] = { 0.0, -3.45, -3.45 };
 };
 
 constexpr double kMinStageW = 14.0;   // pixels: a stage with time is at least this wide, so the 13 pixel handles at its two ends never overlap
 
-/** The longest time a stage has, in ms or in beats (the parameters env.delay / hold: 4000 ms or 8 beats, the others 10000 ms or 16 beats). */
+/** The longest time a stage has, in ms or in beats (the parameters env.delay / hold: 32000 ms or 8 beats, the others 32000 ms or 16 beats). */
 inline double maxTime (int stage, bool beats) noexcept
 {
     return beats ? ((stage == 0 || stage == 2) ? 8.0 : 16.0) : maxTimeMs (stage);
@@ -97,19 +100,19 @@ inline double levelAt (const Shape& s, int stage, double f) noexcept
     f = std::clamp (f, 0.0, 1.0);
     switch (stage)
     {
-        case 0: return 0.0;
-        case 1: return powerShape (f, -s.curve[0]);
+        case 0: return s.start;
+        case 1: return s.start + (1.0 - s.start) * powerShape (f, -s.curve[0]);
         case 2: return 1.0;
         case 3: return 1.0 - (1.0 - s.sustain) * powerShape (f, s.curve[1]);
         case 4: return s.sustain;
-        default: return s.sustain * (1.0 - powerShape (f, s.curve[2]));
+        default: return s.sustain + (s.end - s.sustain) * powerShape (f, s.curve[2]);
     }
 }
-/** The curve parameter that puts the middle of a stage at the level `level` of its range (the closed form: powerShape (0.5, p) = 1 / (1 + e^(p / 2))); `q` = how far the middle is from the start of the stage, 0 .. 1. */
+/** The bend that puts the middle of a stage at the level `level` of its range (the closed form: powerShape (0.5, p) = 1 / (1 + e^(p / 2))); `q` = how far the middle is from the start of the stage, 0 .. 1. */
 inline double curveForMiddle (double q) noexcept
 {
-    q = std::clamp (q, 1.0e-5, 1.0 - 1.0e-5);
-    return std::clamp (2.0 * std::log ((1.0 - q) / q), -20.0, 20.0);
+    q = std::clamp (q, 1.0e-12, 1.0 - 1.0e-12);   // as far as the steepest curve of the engine (55.26, env_curve.h)
+    return 2.0 * std::log ((1.0 - q) / q);
 }
 }
 
@@ -378,11 +381,11 @@ protected:
     {
         switch (h)
         {
-            case envgraph::Delay: px = g.x[1]; py = levelRow (g, 0.0); break;
+            case envgraph::Delay: px = g.x[1]; py = levelRow (g, s.start); break;
             case envgraph::Attack: px = g.x[2]; py = levelRow (g, 1.0); break;
             case envgraph::Hold: px = g.x[3]; py = levelRow (g, 1.0); break;
             case envgraph::Decay: px = g.x[4]; py = levelRow (g, s.sustain); break;
-            case envgraph::Release: px = g.x[6]; py = levelRow (g, 0.0); break;
+            case envgraph::Release: px = g.x[6]; py = levelRow (g, s.end); break;
             case envgraph::CurveA: px = 0.5 * (g.x[1] + g.x[2]); py = levelRow (g, envgraph::levelAt (s, 1, 0.5)); break;
             case envgraph::CurveD: px = 0.5 * (g.x[3] + g.x[4]); py = levelRow (g, envgraph::levelAt (s, 3, 0.5)); break;
             default: px = 0.5 * (g.x[5] + g.x[6]); py = levelRow (g, envgraph::levelAt (s, 5, 0.5)); break;
@@ -587,7 +590,7 @@ protected:
                 return Change::none();
             zoomDragging_ = true;
             // a drag to the right zooms in (the same time takes more room), to the left out: one e-fold per 160 pixels
-            const double lo = state.beats ? 0.05 : 20.0, hi = state.beats ? 400.0 : 120000.0;
+            const double lo = state.beats ? 0.05 : 20.0, hi = state.beats ? 400.0 : 5.0 * envgraph::maxTimeMs (0);
             const double z = std::clamp (zoomStart_ * std::exp (-static_cast<double> (x - zoomAtX_) / 160.0), lo, hi);
             if (std::fabs (z - zoomLast_) < 1.0e-9 * z)   // the zoom the picture shows, or the one reported last: the same again changes nothing
                 return Change::none();
@@ -648,15 +651,15 @@ protected:
             handlePointOf (g0, start_, drag_, hx, hy);
             const double lvl = 1.0 - (std::clamp (hy + dyPx, g0.yTop, g0.yBot) - g0.yTop) / std::max (1.0, g0.yBot - g0.yTop);
             const double s = start_.sustain;
-            const double range = drag_ == envgraph::CurveA ? 1.0 : (drag_ == envgraph::CurveD ? 1.0 - s : s);
-            if (range < 0.08)
-                e.curve = std::clamp (start_.curve[drag_ - envgraph::CurveA] - dyPx * 20.0 / std::max (1.0, 0.5 * (g0.yBot - g0.yTop)), -20.0, 20.0);
+            const double range = drag_ == envgraph::CurveA ? 1.0 - start_.start : drag_ == envgraph::CurveD ? 1.0 - s : s - start_.end;   // below 0: the release rises
+            if (std::fabs (range) < 0.08)
+                e.curve = start_.curve[drag_ - envgraph::CurveA] - dyPx * 20.0 / std::max (1.0, 0.5 * (g0.yBot - g0.yTop));   // the owner limits it to the range of the parameter
             else if (drag_ == envgraph::CurveA)
-                e.curve = -envgraph::curveForMiddle (lvl);
+                e.curve = -envgraph::curveForMiddle ((lvl - start_.start) / range);
             else if (drag_ == envgraph::CurveD)
                 e.curve = envgraph::curveForMiddle ((1.0 - lvl) / range);
             else
-                e.curve = envgraph::curveForMiddle (1.0 - lvl / range);
+                e.curve = envgraph::curveForMiddle ((s - lvl) / range);
         }
         if (! changed (e))
             return Change::none();

@@ -62,7 +62,7 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
                 [&] (int idx) { return synthyboy::toNormalised (info, info.min + static_cast<float> (idx)); },
                 [&] (int idx)
                 {
-                    // Spectral warps (76..98) only act on the Spectral oscillator (core/include/synthyboy/params.h:128, core/src/param_table.cpp:57).
+                    // Spectral warps (kFirstSpectralWarp and on) only act on the Spectral oscillator.
                     if (idx >= synthyboy::kFirstSpectralWarp && ! spectral)
                         return false;
                     return true;
@@ -144,7 +144,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     {
         if (cell.target < 0 || cell.source < 0)
             return false;
-        const auto& source = synthyboy::paramTable()[cell.source];
+        const auto& source = *nativeui::fxSourceInfo (cell.source);
         const float plainNow = synthyboy::fromNormalised (source, qReadNorm (cell.target));
         const int model = nativeui::fxStyleModel (cell.kind);
         if (model >= 0)
@@ -217,11 +217,11 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         if (nativeui::fxStyleModel (cell.kind) >= 0)
         {
             // the grouped list of the FX filter, as on the Filter tab: the model is the group, its styles are the rows; the chosen row writes both (the overlay decodes it)
-            const auto* modelInfo = synthyboy::findParamByKey ("fxfilter.model");
+            const auto* modelInfo = nativeui::fxSourceInfo (nativeui::fxSourceOf ("fxfilter.model"));
             if (modelInfo == nullptr || modelInfo->choices == nullptr || static_cast<int> (modelInfo->numChoices) < nativeui::filterstyles::kModels)
                 return false;
             const int model = nativeui::fxStyleModel (cell.kind);
-            const int style = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[cell.source], qReadNorm (cell.target)))),
+            const int style = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (*nativeui::fxSourceInfo (cell.source), qReadNorm (cell.target)))),
                                           0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1));
             const cl::CacheKey cacheKey { cl::CanonicalKind::FilterStyle, 0, 0 };
             if (const auto* cached = choiceListCache.find (cacheKey))
@@ -261,6 +261,41 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         return items.count > 0;
     }
 
+    // ---- + of a splitter band: the same list for the rack of the band (every type of the pool, no splitters)
+    if (nativeui::isFxBandsOffset (offset) && (offset - nativeui::kFxBandLanes) % nativeui::fxbands::kLaneHandles == nativeui::fxbands::Add)
+    {
+        namespace c = nativeui::fxchain;
+        namespace fx = synthyboy_mpc::ui::fxl;
+        if (nativeFxBands.at (offset - nativeui::kFxBandLanes).cell().target < 0)
+            return false;
+        for (int k = 1; k < fx::kKindSplitterLh; ++k)
+            items.add (fx::layoutOf (k).name, static_cast<float> (k) / c::kTypes);
+        current = -1;
+        items.hasCurrent = false;
+        title ("ADD EFFECT");
+        return true;
+    }
+
+    // ---- MORE of the ARP / SEQ page: a command list, the page offers the rows
+    if (offset == nativeui::kSeqEditor + nativeui::seqeditor::kMore)
+    {
+        namespace n = nativeui::seqeditor;
+        if (nativeSeqEditor.at (n::kMore).cell().target < 0)
+            return false;
+        const uint32_t offered = nativeSeqEditor.commands();
+        for (int c = n::kNoCommand + 1; c < n::kCommands; ++c)
+            if ((offered & (1u << c)) != 0)
+            {
+                char name[nativeui::choicelist::kNameLen];
+                n::commandName (c, nativeSeqEditor, name, sizeof name);
+                items.add (name, static_cast<float> (c) / n::kCommands);
+            }
+        current = -1;
+        items.hasCurrent = false;
+        title ("ARP / SEQ");
+        return items.count > 0;
+    }
+
     // ---- Filter chain routing (Parallel, F1 to F2, F2 to F1)
     if (nativeui::isFilterChainMenu (offset))
     {
@@ -271,7 +306,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         return true;
     }
 
-    // ---- the standalone LFO / RND page choice fields (WAVEFORM, STYLE, DIVISION, MODE, DIRECTION)
+    // ---- the standalone LFO / RND page choice fields (WAVEFORM, STYLE, MODE, DIRECTION)
     if (offset >= nativeui::kLfoBase && offset < nativeui::kFilterBase)
     {
         namespace n = nativeui::lfo;
@@ -286,60 +321,14 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         {
             const char* row = (field == n::kShape && i == n::kShapeLast) ? "Drawn" : info->choices[i];
             const float norm = synthyboy::toNormalised (*info, info->min + static_cast<float> (i));
-            if (field == n::kDivision)
-            {
-                char label[32];
-                std::snprintf (label, sizeof label, "%s%s", row, n::divisionVariantSuffix (nativeLfo.value (n::kSync), i));
-                items.add (label, norm);
-            }
-            else
-                items.add (row, norm);
+            items.add (row, norm);
         }
         const float plain = synthyboy::fromNormalised (*info, nativeLfo.value (field));
         current = std::clamp (static_cast<int> (std::lround (plain - info->min)), 0, std::max (0, items.count - 1));
         title (field == n::kShape ? "WAVEFORM"
              : field == n::kStyle ? "STYLE"
-             : field == n::kDivision ? "DIVISION"
              : field == n::kDirection ? "DIRECTION" : "MODE");
         return items.count > 0;
-    }
-
-    if (offset >= nativeui::kFilterValueBase + nativeui::FilterPoint && offset <= nativeui::kFilterValueBase + nativeui::FilterGridY)
-    {
-        const int slot = offset - nativeui::kFilterValueBase;
-        const int field = slot - nativeui::FilterPoint;
-        const auto link = nativeFilter.at (slot);
-        if (link.cell().target < 0)
-            return false;
-        const auto domain = synthyboy_mpc::ui::scurve::kNumericDomains[field];
-        const float active = nativeFilterCurve[nativeui::kFilterCurveFields + field].load (std::memory_order_relaxed);
-        const int points = static_cast<int> (nativeFilterCurve[nativeui::kFilterCurvePointCount].load (std::memory_order_relaxed));
-        float first = static_cast<float> (domain.min), last = static_cast<float> (domain.max);
-        if (slot == nativeui::FilterPoint)
-            last = static_cast<float> (points);
-        else if (slot == nativeui::FilterX)
-        {
-            first = nativeFilterCurve[nativeui::kFilterCurveXMin].load (std::memory_order_relaxed);
-            last = nativeFilterCurve[nativeui::kFilterCurveXMax].load (std::memory_order_relaxed);
-        }
-        else if (slot == nativeui::FilterCurve && link.cell().source >= points)
-            first = last = active;
-        if (points < synthyboy_mpc::ui::scurve::kMinPoints)
-            return false;
-        if (first > last)
-            first = last = active;
-
-        title (nativeui::kFilterNames[slot]);
-        items.binding = link.link;
-        current = static_cast<int> (std::lround ((active - first) / domain.step));
-        for (float value = first; value <= last; value += domain.step)
-        {
-            std::snprintf (name, sizeof name, slot == nativeui::FilterCurve ? "%.2f" : slot == nativeui::FilterY ? "%.0f%%" : "%.0f",
-                           static_cast<double> (value));
-            items.add (name, (value - domain.min) / (domain.max - domain.min));
-        }
-        current = std::clamp (current, 0, items.count - 1);
-        return true;
     }
 
     if (offset == nativeui::kFilterStyleMenu)
@@ -349,11 +338,11 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const auto modelCell = nativeFilter.at (nativeui::FilterModel).cell();
         if (menu.cell().target < 0 || modelCell.target < 0 || modelCell.source < 0 || menu.cell().source < 0)
             return false;
-        const auto& modelInfo = synthyboy::paramTable()[modelCell.source];
+        const auto& modelInfo = *nativeui::fxSourceInfo (modelCell.source);
         if (modelInfo.choices == nullptr || static_cast<int> (modelInfo.numChoices) < nativeui::filterstyles::kModels)
             return false;
         const int model = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (modelInfo, qReadNorm (modelCell.target)))), 0, nativeui::filterstyles::kModels - 1);
-        const int style = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (synthyboy::paramTable()[menu.cell().source], qReadNorm (menu.cell().target)))),
+        const int style = std::clamp (static_cast<int> (std::lround (synthyboy::fromNormalised (*nativeui::fxSourceInfo (menu.cell().source), qReadNorm (menu.cell().target)))),
                                       0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1));
         const cl::CacheKey cacheKey { cl::CanonicalKind::FilterStyle, 0, 0 };
         if (const auto* cached = choiceListCache.find (cacheKey))
@@ -374,7 +363,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         }
         return items.count > 0 && current >= 0;
     }
-    if (offset == nativeui::kFxDomainBase + nativeui::kFxModel)
+    if (offset == nativeui::kFilterModelMenu)
     {
         const auto menu = nativeFilterMenu (offset);
         items.binding = menu.link;
@@ -394,30 +383,6 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         else
             choiceNames (cl::kModDestinationGroupNames, nativeui::mod::kLastDestinationGroup + 1, nativeModDestinationGroup.load (std::memory_order_relaxed));
         title (sources ? "Source group" : "Target module");
-        return true;
-    }
-
-    // ---- the Voice page: the row list and the step of the sequence ("STEP n" as effGetParamDisplay writes it)
-    if (offset == nativeui::kVoiceSequence + nativeui::voice::kRow || offset == nativeui::kVoiceSequence + nativeui::voice::kStep)
-    {
-        namespace n = nativeui::voice;
-        if (! voiceControlEnabled()) return false;
-        const int field = offset - nativeui::kVoiceSequence;
-        const auto cell = nativeVoice.displayCell (field);
-        if (cell.target < 0)
-            return false;
-        if (field == n::kRow)
-            choiceNames (n::kRowNames, n::kRows, cell.target);
-        else
-        {
-            for (int step = 0; step < n::kSteps; ++step)
-            {
-                std::snprintf (name, sizeof name, "STEP %d", step + 1);
-                items.add (name, static_cast<float> (step) / (n::kSteps - 1));
-            }
-            current = std::clamp (cell.target, 0, n::kSteps - 1);
-        }
-        title (field == n::kRow ? "Row" : "Step");
         return true;
     }
 
@@ -446,20 +411,6 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         return true;
     }
 
-    // ---- MODULATE of a point modulation: TIME / LEVEL / CURVE (bound while points are selected)
-    if (offset == nativeui::kLfoDetail + nativeui::lfodetail::fieldHandle (nativeui::lfodetail::Target))
-    {
-        namespace n = nativeui::lfodetail;
-        if (nativeLfoDetail.at (n::Target).cell().target < 0)
-            return false;
-        const auto range = n::rangeOf (n::Target);
-        for (int i = range.min; i <= range.max; ++i)
-            items.add (n::kPointTargets[i], range.encode (i));
-        current = static_cast<int> (range.decode (nativeLfoDetail.value (n::Target))) - range.min;
-        title ("Modulate");
-        return true;
-    }
-
     // ---- the standalone Osc main-page header and settings (TYPE / WAVEFORM / KIND / SOUND / WARP): open the bound engine parameter's list while powered
     if (const int field = nativeOscSettingField (offset); field >= 0)
     {
@@ -469,22 +420,6 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const int layout = nativeOscSettings.layout();
         if (layout >= nativeui::osc::SettingsWavetable)
         {
-            if (field == nativeui::osc::kSettings + nativeui::osc::AbcUnisonCount)
-            {
-                const auto& info = synthyboy::paramTable()[cell.target];
-                const int minimum = static_cast<int> (info.min);
-                const int maximum = static_cast<int> (info.max);
-                const int active = static_cast<int> (std::lround (paramMirror[cell.target].load (std::memory_order_relaxed)));
-                for (int count = minimum; count <= maximum; ++count)
-                {
-                    char label[16] {};
-                    std::snprintf (label, sizeof (label), "%d", count);
-                    items.add (label, synthyboy::toNormalised (info, static_cast<float> (count)));
-                }
-                current = active - minimum;
-                title ("VOICES");
-                return true;
-            }
             if (isWarpTypeParam (cell.target))
                 return buildWarpItems (cell.target, items, current);
             if (field == nativeui::osc::kSettings + nativeui::osc::AbcType && cell.kind == nativeui::osc::SettingsType)
@@ -524,13 +459,11 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     if (nativeui::isOscDetailOffset (offset))
     {
         namespace n = nativeui::oscdetail;
-        const int detailHandle = nativeui::oscDetailHandle (offset);
-        if (detailHandle >= n::kMenusBase || (detailHandle >= n::kValue && detailHandle < n::kKind))
+        const int detailHandle = offset - nativeui::kOscDetail;
+        if (detailHandle >= n::kValue && detailHandle < n::kKind)
         {
             const auto cell = oscDetailListCell (detailHandle);
-            if (detailHandle < n::kMenusBase && cell.kind != n::Choice && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
-                return false;
-            if (cell.target < 0 || cell.kind == n::Action || cell.kind == n::Semitone || cell.kind == n::Snap || cell.kind == n::Phase)
+            if (cell.target < 0 || (cell.kind != n::Choice && cell.kind != n::SnapRoot))
                 return false;
             if (cell.kind == n::SnapRoot)
             {
@@ -540,16 +473,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
                 title ("ROOT");
                 return true;
             }
-            if (cell.kind == n::SnapScale)
-            {
-                for (int i = 0; i < n::snap::kScales; ++i)
-                    items.add (n::snap::kScaleNames[i], static_cast<float> (i) / static_cast<float> (n::snap::kScales - 1));
-                current = std::clamp (cell.source, 0, n::snap::kScales - 1);
-                title ("SCALE");
-                return true;
-            }
-            if (isWarpTypeParam (cell.target))
-                return buildWarpItems (cell.target, items, current);
+
             const auto& info = synthyboy::paramTable()[cell.target];
             if (info.choices == nullptr || info.numChoices < 2)
                 return false;
@@ -575,11 +499,8 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const int last = ub::lfoPickLast (field);
         const auto range = n::rangeOf (last);
         items.binding = link.link;
-        items.hasCurrent = field == n::Source && nativeLfoDetail.display().point != nativeui::lfodetail::MixedSources;
-        current = items.hasCurrent ? static_cast<int> (range.decode (nativeLfoPick.value (field))) : -1;
-        const auto snapshot = std::atomic_load (&overlayContent);
-        synthyboy_mpc::overlay::MacroNames macros;
-        macros.load (snapshot ? snapshot->state.get() : nullptr);
+        current = -1;
+        const auto macros = shownNames();
         uint64_t macroHash = 14695981039346656037ull;
         for (int m = 0; m < 16; ++m)
         {
@@ -592,26 +513,42 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         const synthyboy_mpc::overlay::NamesScope scope (macros);
         if (field != n::Target)
         {
+            // the rows stand in reading order, so the current source is the row that carries its choice value
+            const auto markSource = [&]
+            {
+                items.hasCurrent = field == n::Source && nativeLfoDetail.display().point != nativeui::lfodetail::MixedSources;
+                if (! items.hasCurrent)
+                    return;
+                const int source = static_cast<int> (range.decode (nativeLfoPick.value (field)));
+                for (int i = 0; i < items.count && current < 0; ++i)
+                    if (static_cast<int> (range.decode (items.values[i])) == source)
+                        current = i;
+            };
             const cl::CacheKey cacheKey { cl::CanonicalKind::ModSource, field == n::Source ? 1 : 0, macroHash };
             if (const auto* cached = choiceListCache.find (cacheKey))
             {
                 cl::ChoiceListCache::materialize (*cached, items, link.link);
-                items.hasCurrent = field == n::Source && nativeLfoDetail.display().point != nativeui::lfodetail::MixedSources;
+                markSource();
                 return items.count > 0;
             }
             title (field == n::Source ? "Source" : "Add source");
-            if (field == n::Source)
-                items.add ("NONE", range.encode (0));
-            for (int i = 1; i <= last; ++i)
-                items.add (synthyboy_mpc::overlay::ModUi::sourceName (i), range.encode (i));
+            if (field == n::Source && items.add ("NONE", range.encode (0)))
+                items.addRootItem (0);
+            for (int g = 1; g <= ub::kSourceGroups; ++g)
+            {
+                const int first = items.count;
+                for (const int source : ub::sourcesOfGroup (g))
+                    items.add (synthyboy_mpc::overlay::ModUi::sourceName (source), range.encode (source));
+                items.addGroupRange (ub::sourceGroupName (g), first, items.count);
+            }
             if (items.count > 0)
                 choiceListCache.put (cacheKey, items);
             items.binding = link.link;
-            items.hasCurrent = field == n::Source && nativeLfoDetail.display().point != nativeui::lfodetail::MixedSources;
+            markSource();
             return items.count > 0;
         }
 
-        const cl::CacheKey cacheKey { cl::CanonicalKind::ModDest, 0, macroHash };
+        const cl::CacheKey cacheKey { cl::CanonicalKind::ModDest, 0, macroHash ^ macros.fx().key() };
         if (const auto* cached = choiceListCache.find (cacheKey))
         {
             cl::ChoiceListCache::materialize (*cached, items, link.link);
@@ -623,7 +560,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         for (size_t group = 0; group < dest.groups.size(); ++group)
         {
             const int first = items.count;
-            for (const int choice : dest.choices[group])
+            for (const int choice : ub::shownTargets (group))
                 if (! items.add (synthyboy_mpc::overlay::ModUi::destName (choice), range.encode (choice)))
                     return false;
             if (! items.addGroupRange (dest.groups[group].c_str(), first, items.count))
@@ -702,24 +639,7 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen,
         }
         if (offset == nativeui::kFilterStyleMenu)
         {
-            // the grouped filter list: the row is a (model, style) pair, both engine parameters are written together
-            const auto modelCell = nativeFilter.at (nativeui::FilterModel).cell();
-            const auto styleCell = nativeFilter.at (nativeui::FilterStyle).cell();
-            int model = 0, style = 0;
-            if (nativeFilter.matches (stateGeneration.load (std::memory_order_acquire)) && modelCell.target >= 0 && styleCell.target >= 0
-                && nativeui::filterstyles::decode (chosen, model, style))
-            {
-                uiWrite (modelCell.target, synthyboy::toNormalised (synthyboy::paramTable()[modelCell.source], static_cast<float> (model)));
-                uiWrite (styleCell.target, synthyboy::toNormalised (synthyboy::paramTable()[styleCell.source], static_cast<float> (style)));
-            }
-            return;
-        }
-        if (offset >= nativeui::kFilterValueBase + nativeui::FilterPoint && offset <= nativeui::kFilterValueBase + nativeui::FilterGridY)
-        {
-            // The picker already rechecked the open list's binding. It can apply while the host drawer owns focus.
-            const auto link = nativeFilter.at (offset - nativeui::kFilterValueBase);
-            if (link.cell().target >= 0 && nativeFilter.matches (stateGeneration.load (std::memory_order_acquire)))
-                nativeFilter.storePendingUnreported (link, chosen);
+            writeFilterStyleRow (chosen);
             return;
         }
         if (const int field = nativeOscSettingField (offset); field >= 0)
@@ -746,17 +666,17 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen,
         if (nativeui::isOscDetailOffset (offset))
         {
             namespace n = nativeui::oscdetail;
-            const int detailHandle = nativeui::oscDetailHandle (offset);
-            if (detailHandle >= n::kMenusBase || (detailHandle >= n::kValue && detailHandle < n::kKind))
+            const int detailHandle = offset - nativeui::kOscDetail;
+            if (detailHandle >= n::kValue && detailHandle < n::kKind)
             {
                 const auto cell = oscDetailListCell (detailHandle);
-                if (cell.target >= 0 && (cell.kind == n::SnapRoot || cell.kind == n::SnapScale))
+                if (cell.target >= 0 && cell.kind == n::SnapRoot)
                 {
                     const int field = PluginInstance::oscDetailField (detailHandle);
                     nativeOscDetail.post (nativeOscDetail.at (field), chosen, stateGeneration.load (std::memory_order_acquire));
                     return;
                 }
-                if (cell.target >= 0 && (cell.kind == n::Choice || cell.kind >= n::kFirstMenuKind))
+                if (cell.target >= 0 && cell.kind == n::Choice)
                 {
                     uiWrite (cell.target, chosen);
                     preparedOscDetailDue.store (true, std::memory_order_release);

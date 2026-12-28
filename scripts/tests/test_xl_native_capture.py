@@ -14,7 +14,7 @@ TARGETS = {
     "mixer": "main.fx_bypass",
     "voice": "voicectl.rand.pan",
     "master": "master.volume",
-    "fx": "chorus.on",
+    "fx": "fxi01.on",
 }
 
 

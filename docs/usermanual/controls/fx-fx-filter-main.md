@@ -18,7 +18,7 @@ Sets the emphasis around the cutoff.
 
 ### 4. DRIVE
 
-Sets the signal gain before the nonlinear stage. Hidden when the style has no drive stage.
+Sets the signal gain before the nonlinear stage. Dimmed when the style has no drive stage.
 
 ### 5. MIX
 

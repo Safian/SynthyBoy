@@ -5,7 +5,7 @@
 //   synthyboy_param_audit [--quick | --full] [--keys REGEX] [--group PREFIX] [--shard I/N [--claims DIR]] [--part I/N] [--out DIR] [--keep-wavs DIR]
 //                         [--seed N] [--list-keys] [--list-contexts KEY] [--verbose]
 //
-// For every key of the table that the engine supports: put the key's context in place (tools/param-audit/contexts.cpp: the first state of a ladder in which the key is audible),
+// For every key of the table: put the key's context in place (tools/param-audit/contexts.cpp: the first state of a ladder in which the key is audible),
 // render the reference patch (a saw through the default filter, C3 + G3, velocity 100, deterministic) at EVERY value of the key (--full: every step of a stepped key, 65 points + default,
 // both neighbours and the edges of a continuous one; --quick: nine) and measure RMS, peak, spectral centroid, 24 bands, balance, f0, envelope, zero crossings, click and level modulation.
 // A key is ALIVE if the sound changes with it (renders are deterministic: bit identical audio for every value = DEAD). Keys flagged modulatable are swept again through a routed source
@@ -42,17 +42,17 @@ struct Options
     bool list = false, verbose = false, allInstances = false;
 };
 
-/** Instances 2 .. N of a family (osc2/3, lfo2..10, rlfo2..4, env3..6, mod02..64, fxi02..16) are the same code as instance 1: they run at the quick density unless --all-instances. */
+/** Instances 2 .. N of a family (osc2/3, lfo2..10, rlfo2..4, env3..6, mod02..64, fxi02..24) are the same code as instance 1: they run at the quick density unless --all-instances. */
 bool followerInstance (const std::string& k)
 {
-    static const std::regex rx ("^(osc[234]\\.|lfo([2-9]|10)\\.|rlfo[2-4]\\.|env[3-6]\\.|mod(0[2-9]|[1-6][0-9])\\.|fxi(0[2-9]|1[0-6])\\.)");
+    static const std::regex rx ("^(osc[234]\\.|lfo([2-9]|10)\\.|rlfo[2-4]\\.|env[3-6]\\.|mod(0[2-9]|[1-6][0-9])\\.|fxi(0[2-9]|1[0-9]|2[0-4])\\.)");
     return std::regex_search (k, rx);
 }
 
 /** The last instance of each family: the one --quick keeps next to instance 1. */
 bool lastInstance (const std::string& k)
 {
-    static const std::regex rx ("^(osc4\\.|lfo10\\.|rlfo4\\.|env6\\.|mod64\\.|fxi16\\.)");
+    static const std::regex rx ("^(osc4\\.|lfo10\\.|rlfo4\\.|env6\\.|mod64\\.|fxi24\\.)");
     return std::regex_search (k, rx);
 }
 
@@ -263,11 +263,15 @@ struct KeyResult
     sample, on its own channel, and require the same processing to stay clean on a sine. */
 bool explainedSourceSteps (Rig& rig, const std::string& key, const Context& ctx, const Script& script, const Point& point, double threshold)
 {
-    const char* bypass = nullptr;
-    if (key == "distortion.drive" && ctx.name == "distortion")
-        bypass = "distortion.on";
-    else if (key == "utility.hpf" && ctx.name == "utility")
-        bypass = "utility.on";
+    // a pool slot key is named after the effect of its context
+    const bool slot = key.rfind ("fxi", 0) == 0 && key.size() > 6;
+    const auto holds = [&] (FxInstanceType type, const char* schemaKey)
+    { return slot && key == fxKey (std::atoi (key.c_str() + 3), static_cast<int> (type), schemaKey); };
+    const bool drive = ctx.name == "distortion" && holds (kFxTypeDistortion, "distortion.drive");
+    const bool highPass = ctx.name == "utility" && holds (kFxTypeUtility, "utility.hpf");
+    std::string bypass;
+    if (drive || highPass)
+        bypass = key.substr (0, 6) + "on";
     else if (key == "master.mpe.xyz_macro" && ctx.name == "mpe-macros")
         bypass = "filter1.on";
     else
@@ -285,7 +289,7 @@ bool explainedSourceSteps (Rig& rig, const std::string& key, const Context& ctx,
         return false;
     settings.back() = { "osc1.wavetable", 0.0f };
     // Keep the sine measurable through the 20 kHz high-pass setting.
-    if (key == "utility.hpf")
+    if (highPass)
         settings.push_back ({ "master.transpose", 24.0f });
     const auto sine = analyse (rig.renderWith (settings, script), script);
     return sine.finite && sine.rmsDb > -120.0 && sine.jump < 0.3;
@@ -297,11 +301,6 @@ KeyResult auditKey (Rig& rig, size_t index, const Options& o)
     KeyResult r;
     const auto t0 = std::chrono::steady_clock::now();
     const long renders0 = Rig::renderCount();
-    if (! rig.engine().supportsParam (info.id))
-    {
-        r.verdict = "UNSUPPORTED";
-        return r;
-    }
     if (const char* why = exemptionReason (info))
     {
         r.verdict = "EXEMPT";
@@ -701,12 +700,8 @@ int main (int argc, char** argv)
     }
     if (o.list)
     {
-        Rig rig;
         for (size_t i : selected)
-        {
-            const auto& p = paramTable()[i];
-            std::printf ("%s\t%s\n", p.key, rig.engine().supportsParam (p.id) ? "supported" : "unsupported");
-        }
+            std::printf ("%s\n", paramTable()[i].key);
         return 0;
     }
     if (! o.repeatKey.empty())

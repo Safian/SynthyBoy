@@ -34,7 +34,7 @@ class TestHostParams(unittest.TestCase):
 
     def test_further_native_ui_handles_equal_the_skin(self):
         text = skin_text()
-        for name in ("kTextGate", "kPlayList", "kListCurrent"):
+        for name in ("kTextGate", "kListCurrent"):
             self.assertIn(host_params.parameter(name), text, name)
 
     def test_route_caption_handles_equal_the_skin(self):
@@ -42,12 +42,12 @@ class TestHostParams(unittest.TestCase):
         label = definitions["nativeModulationRoute"]["componentsData"][0]
         self.assertEqual(label["componentData"]["data"]["type"], "Value")
         self.assertEqual(label["componentData"]["data"]["handleName"], "Caption")
-        self.assertEqual(label["bounds"]["additionalInvalidatingHandles"], ["RowVisible"])
+        self.assertEqual(label["bounds"]["additionalInvalidatingHandles"], ["RowOn"])
         names = [f"kTargetsRowText + {i}" for i in range(6)]
         captions = host_params.parameters(*names)
         self.assertEqual(len(set(captions.values())), 6)
         rows = [r for r in definitions["nativeModulationEditor"]["componentsData"]
-                if r["componentData"]["type"] == "nativeModulationRoute"]
+                if r["componentData"]["type"].split()[-1] == "nativeModulationRoute"]
         self.assertEqual(len(rows), 6)
         for i, row in enumerate(rows):
             handles = {h["key"]: h["value"] for h in row["handle remapping"]["map"]}

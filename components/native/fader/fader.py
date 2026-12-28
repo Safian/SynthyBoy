@@ -9,10 +9,11 @@ Conforms strictly to Auto MPC SDK Section 6.1 Slider:
 - thumbImage: 'mixer_fader_cap.png'
 - Dynamic value label is placed strictly BENEATH the physical slider track travel,
   guaranteeing that the fader thumb never obscures the readout.
-- Three Calibrated Scale Contracts:
+- Four Calibrated Scale Contracts (the laws of the parameters, core/src/param_table.cpp):
   1. SCALE_PERCENT: 0% to 100% linear (Sources: SUB, A, B, C, NOISE), unity at 100%.
-  2. SCALE_LINEAR_DB: -60 dB to +12 dB linear (Filters: F1, F2), unity at 0 dB (norm ~0.8333).
-  3. SCALE_SKEW_DB: -60 dB to +6 dB with exp skew 2.5 (Bus & Master), unity at 0 dB (norm ~0.7880).
+  2. SCALE_LEVEL_DB: the gain is (2 v)^2 of the travel v (Filters: F1, F2): silence at the bottom, unity in the middle, +12.04 dB at the top.
+  3. SCALE_BUS_DB: -60 dB to +12.05 dB with exp skew 2.5 (BUS 1, BUS 2), unity at norm ~0.633.
+  4. SCALE_SKEW_DB: -60 dB to +6 dB with exp skew 2.5 (Master), unity at norm ~0.7880.
 """
 
 import copy
@@ -37,7 +38,8 @@ COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
 
 SCALE_PERCENT = "percent"
-SCALE_LINEAR_DB = "linear_db"
+SCALE_LEVEL_DB = "level_db"
+SCALE_BUS_DB = "bus_db"
 SCALE_SKEW_DB = "skew_db"
 
 FADER_CAP_ASSET = "mixer_fader_cap.png"
@@ -45,18 +47,7 @@ FADER_CAP_ASSET = "mixer_fader_cap.png"
 # Normalization & Unity reference constants
 def unity_normalized(scale_mode: str) -> float:
     """Returns the normalized position (0.0 .. 1.0) of unity / 0dB."""
-    if scale_mode == SCALE_PERCENT:
-        return 1.0
-    elif scale_mode == SCALE_LINEAR_DB:
-        # 0 dB in -60 .. +12 dB range
-        return (0.0 - (-60.0)) / (12.0 - (-60.0))  # 60 / 72 ≈ 0.8333
-    elif scale_mode == SCALE_SKEW_DB:
-        # 0 dB in -60 .. +6 dB with skew 2.5:
-        # linear fraction = (0 - (-60)) / (6 - (-60)) = 60 / 66 ≈ 0.9091
-        # with exp_skew 2.5: norm = 0.9091 ^ 2.5 ≈ 0.7880
-        lin = 60.0 / 66.0
-        return math.pow(lin, 2.5)
-    return 1.0
+    return scale_normalized(scale_mode, 100.0 if scale_mode == SCALE_PERCENT else 0.0)
 
 
 def format_fader_value(raw: float, scale_mode: str) -> str:
@@ -65,7 +56,7 @@ def format_fader_value(raw: float, scale_mode: str) -> str:
     # describe the actual parameter, including the finite -60 dB endpoint.
     if scale_mode == SCALE_PERCENT:
         return f"{raw:.1f}%"
-    elif scale_mode in (SCALE_LINEAR_DB, SCALE_SKEW_DB):
+    elif scale_mode in (SCALE_LEVEL_DB, SCALE_BUS_DB, SCALE_SKEW_DB):
         return f"{0.0 if abs(raw) < 0.05 else raw:+.1f} dB"
     return f"{raw:.1f}"
 
@@ -250,23 +241,26 @@ def render_fader_scale(
     draw_scale(draw, x + width - _style_size("gap.field"), y + first, y + last, scale_mode, font)
 
 
-# The marks of the three scales: (value in the unit of the scale, kind). "unity" is the 0 dB / 100 % mark; a "major" mark has a label when it has room; a "minor" mark is a short tick.
+# The marks of the scales: (value in the unit of the scale, kind). "unity" is the 0 dB / 100 % mark; a "major" mark has a label when it has room; a "minor" mark is a short tick.
+SILENCE = -math.inf
 SCALE_MARKS = {
     SCALE_PERCENT: ((100, "unity"), (87.5, "minor"), (75, "major"), (62.5, "minor"), (50, "major"), (37.5, "minor"), (25, "major"), (12.5, "minor"), (0, "major")),
-    SCALE_LINEAR_DB: ((12, "major"), (9, "minor"), (6, "major"), (3, "minor"), (0, "unity"), (-3, "minor"), (-6, "major"), (-12, "major"), (-18, "minor"), (-24, "major"),
-                      (-36, "major"), (-48, "minor"), (-60, "major")),
+    SCALE_LEVEL_DB: ((12, "major"), (9, "minor"), (6, "major"), (3, "minor"), (0, "unity"), (-3, "minor"), (-6, "major"), (-9, "minor"), (-12, "major"), (-18, "minor"),
+                     (-24, "major"), (-36, "minor"), (SILENCE, "major")),
+    SCALE_BUS_DB: ((12, "major"), (9, "minor"), (6, "major"), (3, "minor"), (0, "unity"), (-3, "minor"), (-6, "major"), (-12, "major"), (-18, "major"), (-24, "minor"),
+                   (-30, "major"), (-36, "minor"), (-42, "minor"), (-48, "minor"), (-60, "major")),
     SCALE_SKEW_DB: ((6, "major"), (3, "minor"), (0, "unity"), (-3, "minor"), (-6, "major"), (-12, "minor"), (-18, "major"), (-24, "minor"), (-30, "major"), (-36, "minor"),
                     (-42, "minor"), (-48, "minor"), (-60, "major")),
 }
 
 
 def scale_normalized(scale_mode: str, value: float) -> float:
-    """The normalized fader position (0.0 .. 1.0) of a scale value: percent / 100, the linear -60 .. +12 dB range, the -60 .. +6 dB range with the exp skew 2.5."""
+    """The normalized fader position (0.0 .. 1.0) of a scale value: the inverse of the law of the parameter."""
     if scale_mode == SCALE_PERCENT:
         return value / 100.0
-    if scale_mode == SCALE_LINEAR_DB:
-        return (value + 60.0) / 72.0
-    return math.pow((value + 60.0) / 66.0, 2.5)
+    if scale_mode == SCALE_LEVEL_DB:
+        return 0.0 if value == SILENCE else math.pow(10.0, (value - 12.0412) / 40.0)
+    return math.pow((value + 60.0) / (72.05 if scale_mode == SCALE_BUS_DB else 66.0), 2.5)
 
 
 def scale_label(scale_mode: str, value: float) -> str:
@@ -293,8 +287,8 @@ def draw_scale(draw: Any, right: int, top: int, bottom: int, scale_mode: str, fo
 # ---- The ground picture of a mixer strip: the strip, its header band, the solo / mute boxes, the destination box, the LEVEL panel with the scale, the meter well, the slot panels ----
 STRIP_GROUNDS = {   # strip kind -> (scale, the height token of its LEVEL fader, slot panels below the fader, the destination box is the fixed OUTPUT label)
     "source": (SCALE_PERCENT, "mixer_strip.fader.height_source", True, False),
-    "filter": (SCALE_LINEAR_DB, "mixer_strip.fader.height_source", True, False),
-    "bus": (SCALE_SKEW_DB, "mixer_strip.fader.height_bus", False, False),
+    "filter": (SCALE_LEVEL_DB, "mixer_strip.fader.height_source", True, False),
+    "bus": (SCALE_BUS_DB, "mixer_strip.fader.height_bus", False, False),
     "master": (SCALE_SKEW_DB, "mixer_strip.fader.height_bus", False, True),
 }
 
@@ -366,7 +360,6 @@ def render_strip_ground(strip: str) -> Any:
     bottom = top + fader_h
     box((left, top, fader_w, fader_h), g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
     box((g["meter_x"], top, _style_size("mixer_strip.meter.width"), fader_h), 0, "meter.idle", "field.border")
-    draw.text((left + fader_w // 2, top + g["caption_y"]), "LEVEL", font=bold(_style_size("font.section")), fill=_style_rgb("text.caption"), anchor="mm")
     well, value, scale = g["well"], g["value"], g["scale"]
     box((left + well["x"], top + well["top"], well["width"], fader_h - well["top"] - well["bottom"]), well["radius"], "surface.control", "field.border")
     box((left + value["x"], bottom - value["bottom"] - value["height"], value["width"], value["height"]), value["radius"], "surface.control", "field.border")
@@ -435,7 +428,7 @@ def render_catalog(output_path: Optional[Path] = None) -> Path:
 
     specs = (
         ("Source (0..100%)", SCALE_PERCENT, 0.75, 75.0, {"PeakL": 0.72, "PeakR": 0.68, "HoldL": 0.80, "HoldR": 0.76}),
-        ("Filter (-60..+12 dB)", SCALE_LINEAR_DB, unity_normalized(SCALE_LINEAR_DB), 0.0, {"PeakL": 0.80, "PeakR": 0.76, "HoldL": 0.88, "HoldR": 0.84}),
+        ("Filter (-inf..+12 dB)", SCALE_LEVEL_DB, unity_normalized(SCALE_LEVEL_DB), 0.0, {"PeakL": 0.80, "PeakR": 0.76, "HoldL": 0.88, "HoldR": 0.84}),
         ("Bus/Master (-60..+6 dB)", SCALE_SKEW_DB, unity_normalized(SCALE_SKEW_DB), 0.0, {"PeakL": 0.86, "PeakR": 0.82, "HoldL": 0.94, "HoldR": 0.90}),
     )
 
@@ -480,7 +473,8 @@ __all__ = [
     "COMPONENT_DIR",
     "IMG_DIR",
     "SCALE_PERCENT",
-    "SCALE_LINEAR_DB",
+    "SCALE_LEVEL_DB",
+    "SCALE_BUS_DB",
     "SCALE_SKEW_DB",
     "FADER_CAP_ASSET",
     "unity_normalized",

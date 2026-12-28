@@ -60,7 +60,7 @@ public:
             ::close (own_);
     }
 
-    /** Discovery, once (a failure is final too: the reason stays). Called from the overlay thread only. */
+    /** Discovery, once (after a failure the reason stays until retry ()). Called from the overlay thread only. */
     bool ensure (std::string& error)
     {
         if (state_ == 1)
@@ -74,6 +74,17 @@ public:
         if (state_ == 2)
             error = error_;
         return state_ == 1;
+    }
+    /** The layer is tried again (LinuxPlaneBackend is closed): a failed or lost display is looked for anew; with a known one open () takes the first free plane of all the candidates. */
+    void retry()
+    {
+        info_.current = 0;
+        if (state_ != 2)
+            return;
+        if (own_ >= 0)
+            ::close (own_);
+        own_ = fd_ = -1;
+        state_ = 0;
     }
     const std::string& error() const noexcept { return error_; }
     bool ready() const noexcept { return state_ == 1; }
@@ -130,6 +141,11 @@ public:
     /** The next spare plane that is still free. false: none. */
     bool advance (std::string& why)
     {
+        if (state_ != 1)   // the display itself is lost: no plane of it can be used
+        {
+            why = error_;
+            return false;
+        }
         while (advancePlane (info_))
         {
             if (planeFree (info_.plane()))
@@ -255,7 +271,7 @@ private:
 
     /** The borrowed descriptor is a number found once. If the host closed and reopened its display device (a display re-initialisation, a mode change) the number may be free or another file: every ioctl
         would go to the wrong object. Checked once a second with planeStillOurs: the number must still be the same file (device, inode) as when it was found, a /dev/dri/card* device, and still the master's. When it is
-        not, the module disables itself for good (state 2, the reason says why) instead of using it. */
+        not, the module disables itself (state 2, the reason says why) instead of using it; the next attempt looks for the display again. */
     bool descriptorStillTheSame (std::string& why)
     {
         struct stat st;
@@ -667,6 +683,12 @@ public:
         panelH = display_->info().panelH;
         pace_ = std::make_unique<Pacing> (*display_);
         return true;
+    }
+
+    void close() noexcept override
+    {
+        pace_.reset();   // its clock reads the display's own descriptor
+        fd_ = -1;
     }
 
     bool createBuffers (int w, int h, std::string& error) override
@@ -1168,7 +1190,8 @@ public:
             hit = slot;
         }
         hit->used = ++clock_;
-        cur_ = hit;
+        cur_ = shown_ = hit;
+        synced_ = true;
         dma_buf_sync s;
         s.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ;
         ioctl (cur_->dfd, DMA_BUF_IOCTL_SYNC, &s);
@@ -1177,9 +1200,23 @@ public:
         return true;
     }
 
+    bool peek (int slot, int& panelW, int& panelH) override
+    {
+        if (shown_ == nullptr || slot < 0 || slot >= kBuffers)
+            return false;
+        Entry& e = cache_[slot];
+        if (! e.map || e.width != shown_->width || e.height != shown_->height)
+            return false;
+        cur_ = &e;
+        panelW = static_cast<int> (e.width);
+        panelH = static_cast<int> (e.height);
+        return true;
+    }
+
+
     void release() noexcept override
     {
-        cur_ = nullptr;
+        cur_ = shown_ = nullptr;
         for (Entry& e : cache_)
             drop (e);
         if (fd_ >= 0)
@@ -1198,6 +1235,12 @@ public:
     }
 
     std::string fatalError() const override { return fatal_; }
+    void retry() override
+    {
+        release();
+        fatal_.clear();
+        display_->retry();
+    }
 
     void describe (std::string& out) const override
     {
@@ -1209,12 +1252,14 @@ public:
 
     void end() noexcept override
     {
-        if (! cur_)
-            return;
-        dma_buf_sync s;
-        s.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
-        ioctl (cur_->dfd, DMA_BUF_IOCTL_SYNC, &s);
+        if (cur_ && synced_)
+        {
+            dma_buf_sync s;
+            s.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+            ioctl (cur_->dfd, DMA_BUF_IOCTL_SYNC, &s);
+        }
         cur_ = nullptr;
+        synced_ = false;
     }
 
 private:
@@ -1229,6 +1274,7 @@ private:
         unsigned long used = 0;
     };
 
+
     static void drop (Entry& e) noexcept
     {
         if (e.map)
@@ -1241,8 +1287,10 @@ private:
     std::shared_ptr<LinuxDisplay> display_;
     std::string fatal_;
     int fd_ = -1;
-    Entry cache_[4];
+    Entry cache_[kBuffers];
     Entry* cur_ = nullptr;
+    Entry* shown_ = nullptr;   // the buffer the last begin () found on screen
+    bool synced_ = false;      // cur_ is held by begin ()
     unsigned long clock_ = 0;
 };
 

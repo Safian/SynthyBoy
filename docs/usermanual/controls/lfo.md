@@ -20,7 +20,7 @@ Shows the editor controls around the curve.
 
 ### 4. Rate
 
-Sets the LFO speed in the selected timing mode.
+Sets the LFO speed: hertz in HZ, a note value in BPM. In KEY the played note sets it.
 
 ### 5. Fade In
 
@@ -50,9 +50,9 @@ Sets the starting position or offset within the LFO cycle.
 
 Sets the time before the LFO starts affecting its targets.
 
-### 12. Host
+### 12. Song sync
 
-Ties free-run phase to the host song position while transport plays. Available only in Free-run with Hz or BPM timing. *(Not shown.)*
+Ties the phase to the song position while the song plays, so the wave starts at the same place every time. Works only in Free-run with Hz or BPM timing. *(Not shown.)*
 
 ### 13. Direction
 

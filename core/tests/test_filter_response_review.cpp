@@ -1,5 +1,5 @@
 // SynthyBoy - tests of FilterResponse for the findings of the review (the answers document of the review is not in the tree): explicit overrides, the readout of an idle
-// engine, stereo, argument validation, the response below the first bin, the level floor, the output offset of MG Dirty, state that must not leak between calls.
+// engine, stereo, argument validation, the response below the first bin, the level floor, state that must not leak between calls.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
@@ -226,14 +226,15 @@ TEST (filter_response_idle_readout_leaves_the_sound_unchanged)
 TEST (filter_response_filter_pan_shows_the_power_mean_of_the_two_channels)
 {
     FilterResponse fr (kSr);
-    ParamValues v = patch (0, 0, 1000.0f, 0.0f);
-    setv (v, "filter1.pan", 50.0f); // +-6 semitones, opposite in the two channels
+    // model 22 (Normal) takes the knob in Hz and has no gain beside the filter, so a request cutoff stands for a shifted channel
+    ParamValues v = patch (22, 0, 1000.0f, 0.0f);
+    setv (v, "filter1.pan", 50.0f); // the cubic Stereo law, 32 semitones at the end: +-4 semitones at 50 %, opposite in the two channels
     const auto shown = curve (fr, v, {}, 256);
     FilterResponse::Request lo, hi;
-    lo.cutoffHz = 1000.0f * std::exp2 (-0.5f);
-    hi.cutoffHz = 1000.0f * std::exp2 (0.5f);
-    const auto a = curve (fr, patch (0, 0, 1000.0f, 0.0f), lo, 256);
-    const auto b = curve (fr, patch (0, 0, 1000.0f, 0.0f), hi, 256);
+    lo.cutoffHz = 1000.0f * std::exp2 (-4.0f / 12.0f);
+    hi.cutoffHz = 1000.0f * std::exp2 (4.0f / 12.0f);
+    const auto a = curve (fr, patch (22, 0, 1000.0f, 0.0f), lo, 256);
+    const auto b = curve (fr, patch (22, 0, 1000.0f, 0.0f), hi, 256);
     float worst = 0.0f;
     for (size_t i = 0; i < shown.size(); ++i)
     {
@@ -243,7 +244,7 @@ TEST (filter_response_filter_pan_shows_the_power_mean_of_the_two_channels)
     }
     std::printf ("    pan 50 %%: shown curve vs the power mean of the two channel curves: worst %.4f dB\n", worst);
     CHECK (worst < 0.01f);
-    CHECK (!same (shown, curve (fr, patch (0, 0, 1000.0f, 0.0f), {}, 256))); // differs from no pan
+    CHECK (!same (shown, curve (fr, patch (22, 0, 1000.0f, 0.0f), {}, 256))); // differs from no pan
 }
 
 TEST (filter_response_a_stereo_modulation_shows_the_left_lane)
@@ -366,7 +367,7 @@ TEST (filter_response_sample_rate_is_made_usable)
         CHECK (curve (fr, patch (0, 0, 1000.0f)).size() == kPoints);
     }
     FilterResponse low (8000.0), high (384000.0);
-    CHECK (low.sampleRate() == 22050.0); // the range the filters run in (filters::Filter::prepare clamps the same way)
+    CHECK (low.sampleRate() == 22050.0); // the range the filters run in (FilterResponse clamps to it)
     CHECK (high.sampleRate() == 192000.0);
     CHECK (low.impulseLength() == 8192);
     CHECK (high.impulseLength() == 65536);
@@ -408,7 +409,7 @@ TEST (filter_response_below_the_first_bin_keeps_the_slope_of_a_high_pass)
     CHECK (std::fabs (c[0]) < 0.5f && std::fabs (c[2]) < 0.5f);
 }
 
-// ---- level floor and the output offset of MG Dirty ----------------------------------------------------------------------------------------------------------
+// ---- level floor ----------------------------------------------------------------------------------------------------------
 
 TEST (filter_response_level_is_added_after_the_floor)
 {
@@ -427,21 +428,6 @@ TEST (filter_response_level_is_added_after_the_floor)
     // monotone down the stopband of a plain low pass (no 60 dB step back up)
     for (size_t i = 150; i + 1 < b.size(); ++i)
         CHECK (b[i + 1] <= b[i] + 0.01f);
-}
-
-TEST (filter_response_output_offset_of_a_model_does_not_swamp_the_curve)
-{
-    FilterResponse fr (kSr);
-    // MG Dirty (model 26, style 2) adds 0.15 * var to its input: at the default var the output has a DC offset 75 times the measuring impulse
-    const ParamValues v = patch (26, 2, 1000.0f, 20.0f);
-    const auto c = curve (fr, v, {}, 256);
-    std::printf ("    MG Dirty var 50 %%: %.2f dB at 20 Hz, max %.2f dB, %.2f dB at 20 kHz\n", c.front(), maxOf (c), c.back());
-    CHECK (maxOf (c) < 30.0f);     // the small signal gain of the 'pain' stage (about +17 dB), not the +60 dB of the step
-    CHECK (c.front() > 5.0f);
-    CHECK (c.back() < c.front() - 60.0f); // still a low pass
-    // and a model without an offset is untouched by the baseline: bit identical to a second call
-    const ParamValues w = patch (0, 0, 1000.0f);
-    CHECK (same (curve (fr, w), curve (fr, w)));
 }
 
 // ---- state must not leak between calls ----------------------------------------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "../../bench/fx_slot.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/mixer_routing.h"
@@ -28,6 +29,8 @@ std::unique_ptr<IEngine> make()
 
 void set (IEngine& e, const char* key, float v)
 {
+    if (bench::setFx (e, key, v))
+        return;
     const ParamInfo* p = findParamByKey (key);
     CHECK (p != nullptr);
     if (p != nullptr)
@@ -44,7 +47,7 @@ float srcChoice (const char* key)
 
 float dstChoice (const char* key)
 {
-    const ParamInfo* p = findParamByKey (key);
+    const ParamInfo* p = findParamByKey (bench::fxSlotKey (key).c_str());
     return p != nullptr ? static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (p->id)))) : 0.0f;
 }
 
@@ -157,30 +160,6 @@ TEST (sub_mono_keeps_only_the_lowest_note)
     CHECK (same);
 }
 
-// supportsParam follows what the engine reads
-TEST (claims_the_keys_the_voice_reads)
-{
-    auto e = make();
-    for (const char* key : { "osc1.unison.stack", "osc2.unison.stack_repeat", "osc3.unison.blend_shape", "osc1.map.key_fold", "osc2.map.key_warp", "osc1.map.key_low", "osc3.transpose_snap",
-                             "osc1.phase_memory", "osc2.phase_legato", "osc3.fixed_pitch", "voice.phase_legato", "osc4.lowest_only", "osc4.phase", "quality.oversample_4x", "osc1.pitch_mode",
-                             "osc1.unison.law" })
-    {
-        const ParamInfo* p = findParamByKey (key);
-        CHECK (p != nullptr);
-        if (p != nullptr && !e->supportsParam (p->id))
-            std::printf ("    not supported: %s\n", key);
-        CHECK (p != nullptr && e->supportsParam (p->id));
-    }
-    // every key of the table that the engine reads is claimed (test_keys_claimed.cpp measures what each of them does)
-    for (const char* key : { "quality.no_smoothing", "curve.note.legato", "curve.velocity.legato", "fxfilter.keytrack", "fxfilter.pan", "fxfilter.clean_mode",
-                             "fxfilter.comb_offset", "fxfilter.formant.x", "hyperdim.retrig", "bode.retrig", "master.tuning.mts_note_on_only" })
-    {
-        const ParamInfo* p = findParamByKey (key);
-        CHECK (p != nullptr);
-        CHECK (p != nullptr && e->supportsParam (p->id));
-    }
-}
-
 // a voice source on an effect parameter follows the newest note; with no voice the connection keeps its last value
 TEST (global_voice_source_follows_the_newest_note)
 {
@@ -190,8 +169,9 @@ TEST (global_voice_source_follows_the_newest_note)
         sinePatch (*e);
         set (*e, "env1.release", 300);
         set (*e, "master.velocity_track", 0);
+        set (*e, "utility.on", 1);
         set (*e, "mod01.source", srcChoice ("velocity"));
-        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.destination", dstChoice ("utility.level"));
         set (*e, "mod01.amount", -20);
         const auto r = sbtest::render (*e, { sbtest::noteOn (0, 60, velA), sbtest::noteOn (static_cast<int> (0.3 * kSr), 67, velB) }, static_cast<int> (1.0 * kSr), 256);
         return rms (r.left, 0.7, 0.95);
@@ -201,7 +181,7 @@ TEST (global_voice_source_follows_the_newest_note)
     CHECK (std::fabs (db (xA1, xA2)) < 0.3); // the first note's velocity does not matter once the second one is the newest
     CHECK (std::fabs (db (xA1, y)) > 1.0);   // the second note's velocity does
 
-    // no voice left: the last value stays (an envelope that moves the master volume keeps its last value while the delay tail rings)
+    // no voice left: the last value stays (an envelope that moves the delay's level keeps its last value while the delay tail rings)
     auto tail = [] (float amount)
     {
         auto e = make();
@@ -216,7 +196,7 @@ TEST (global_voice_source_follows_the_newest_note)
         set (*e, "delay.feedback", 85);
         set (*e, "delay.mix", 100);
         set (*e, "mod01.source", srcChoice ("env2"));
-        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.destination", dstChoice ("delay.level"));
         set (*e, "mod01.amount", amount);
         const auto r = sbtest::render (*e, { sbtest::noteOn (0, 69), sbtest::noteOff (static_cast<int> (0.2 * kSr), 69) }, static_cast<int> (1.4 * kSr), 256);
         return rms (r.left, 0.7, 1.3);
@@ -237,8 +217,9 @@ TEST (global_velocity_source_falls_back_to_the_previous_held_note_on_release)
         sinePatch (*e);
         set (*e, "env1.release", 100);
         set (*e, "master.velocity_track", 0);
+        set (*e, "utility.on", 1);
         set (*e, "mod01.source", srcChoice ("velocity"));
-        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.destination", dstChoice ("utility.level"));
         set (*e, "mod01.amount", -20);
         std::vector<synthyboy::Event> ev = { sbtest::noteOn (0, 60, velA) };
         if (withB)
@@ -267,9 +248,8 @@ TEST (splitter_bands_compensate_latency_before_merge)
         set (*e, "env1.attack", 0);
         set (*e, "splitter_ms.on", 1);
         set (*e, "compressor.on", 1);
-        set (*e, "compressor.limit", 1);
-        set (*e, "compressor.bands", 3);
-        set (*e, "compressor.mid.upper_threshold", 12);
+        set (*e, "compressor.ratio", 64);       // the top: limiter with a look-ahead
+        set (*e, "compressor.threshold", 0);    // the highest ceiling: the sine stays below it
         set (*e, "compressor.mix", 100);
         set (*e, "compressor.rack", 8);
 
@@ -278,7 +258,9 @@ TEST (splitter_bands_compensate_latency_before_merge)
         const double rmsR = rms (r.right, 0.15, 0.35);
         std::printf ("    splitter_ms: rmsL=%.4f, rmsR=%.4f (ratio=%.4f)\n", rmsL, rmsR, rmsR / std::max (rmsL, 1e-9));
         CHECK (rmsL > 0.4);
-        CHECK (rmsR < 0.01 * rmsL);
+        // aligned bands cancel on the right up to the phase of the 12 Hz high pass behind the compressor (one sample of misalignment adds 0.02)
+        const double highPassPhase = std::atan (12.0 / (440.0 * std::pow (2.0, (64 - 69) / 12.0)));
+        CHECK_NEAR (rmsR / rmsL, std::tan (0.5 * highPassPhase), 0.002);
     }
 
     // 2. Splitter L/H (splitter_lh.on = 1, splitter_lh.freq = 1000, Limiter in Low rack compressor.rack = 3, High rack 4 empty)
@@ -294,9 +276,8 @@ TEST (splitter_bands_compensate_latency_before_merge)
             if (withLimiter)
             {
                 set (*e, "compressor.on", 1);
-                set (*e, "compressor.limit", 1);
-                set (*e, "compressor.bands", 3);
-                set (*e, "compressor.mid.upper_threshold", 12);
+                set (*e, "compressor.ratio", 64);       // the top: limiter with a look-ahead
+                set (*e, "compressor.threshold", 0);    // the highest ceiling: the sine stays below it
                 set (*e, "compressor.mix", 100);
                 set (*e, "compressor.rack", 3);
             }
@@ -325,9 +306,8 @@ TEST (splitter_bands_compensate_latency_before_merge)
             if (withLimiter)
             {
                 set (*e, "compressor.on", 1);
-                set (*e, "compressor.limit", 1);
-                set (*e, "compressor.bands", 3);
-                set (*e, "compressor.mid.upper_threshold", 12);
+                set (*e, "compressor.ratio", 64);       // the top: limiter with a look-ahead
+                set (*e, "compressor.threshold", 0);    // the highest ceiling: the sine stays below it
                 set (*e, "compressor.mix", 100);
                 set (*e, "compressor.rack", 7);
             }
@@ -341,41 +321,12 @@ TEST (splitter_bands_compensate_latency_before_merge)
         CHECK (refRmsLmh > 0.4);
         CHECK (rmsLmh > 0.90 * refRmsLmh);
     }
-
-    // 4. Equal/zero-latency bit-identity checksum: render Splitter L/H with zero-latency effects
-    {
-        auto e = make();
-        sinePatch (*e);
-        set (*e, "env1.attack", 0);
-        set (*e, "splitter_lh.on", 1);
-        set (*e, "splitter_lh.freq", 800);
-        set (*e, "eq.on", 0);
-        set (*e, "compressor.on", 0);
-        const auto r = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.2 * kSr), 256);
-        CHECK (sbtest::allFinite (r.left));
-        CHECK (r.left.size() >= 8);
-        double sumAbs = 0.0;
-        for (float s : r.left)
-            sumAbs += std::fabs (static_cast<double> (s));
-        CHECK (sumAbs > 0.0);
-        const size_t sz = r.left.size();
-        std::printf ("SPLITTERLAT-CHECKSUM zero_lat sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                     sumAbs,
-                     static_cast<double> (r.left[sz - 8]),
-                     static_cast<double> (r.left[sz - 7]),
-                     static_cast<double> (r.left[sz - 6]),
-                     static_cast<double> (r.left[sz - 5]),
-                     static_cast<double> (r.left[sz - 4]),
-                     static_cast<double> (r.left[sz - 3]),
-                     static_cast<double> (r.left[sz - 2]),
-                     static_cast<double> (r.left[sz - 1]));
-    }
 }
 
 
-// master.tune is a modulation destination. A slot (macro 1 at 100 %, amount +-50 % of the -100 .. +100 cent range = +-100 cents) moves the pitch of the voice;
-// before the fix the voice read the knob (g.base) and the slot did nothing. 440 Hz note: +100 cents = 466.164 Hz, -100 cents = 415.305 Hz. Goertzel lines over 0.3 .. 0.8 s, 5 Hz apart from the
-// unmodulated line (a 0.5 s Hann window resolves ~3 Hz), the wanted line must be 10x the line of the unmodulated pitch.
+// master.tune is a modulation destination. A slot on it spans 128 semitones, like the Coarse knob: macro 1 at 100 % with an amount of +-100/128 % = +-1 semitone. 440 Hz note:
+// +1 st = 466.164 Hz, -1 st = 415.305 Hz. Goertzel lines over 0.3 .. 0.8 s, 5 Hz apart from the unmodulated line (a 0.5 s Hann window resolves ~3 Hz), the wanted line must be 10x the
+// line of the unmodulated pitch.
 TEST (master_tune_is_a_modulation_destination)
 {
     auto lines = [] (float amount, double hzA, double hzB)
@@ -391,9 +342,9 @@ TEST (master_tune_is_a_modulation_destination)
     };
     CHECK (dstChoice ("master.tune") > 0.0f);
     const double up = 440.0 * std::pow (2.0, 1.0 / 12.0), down = 440.0 * std::pow (2.0, -1.0 / 12.0);
-    const auto u = lines (50.0f, up, 440.0);
+    const auto u = lines (100.0f / 128.0f, up, 440.0);
     CHECK (u.first > 10.0 * u.second);
-    const auto d = lines (-50.0f, down, 440.0);
+    const auto d = lines (-100.0f / 128.0f, down, 440.0);
     CHECK (d.first > 10.0 * d.second);
     const auto z = lines (0.0f, 440.0, up);
     CHECK (z.first > 10.0 * z.second);
@@ -439,14 +390,14 @@ TEST (distortion_drive_does_not_step)
         set (*e, "distortion.on", 1);
         set (*e, "distortion.type", 0);
         set (*e, "distortion.mix", 100);
-        set (*e, "distortion.drive", -10);
+        set (*e, "distortion.drive", 0);
         set (*e, "quality.no_smoothing", noSmoothing);
         std::vector<float> all;
         const int block = 256, jumpBlock = static_cast<int> (0.3 * kSr) / block;
         for (int b = 0; b < static_cast<int> (0.5 * kSr) / block; ++b)
         {
             if (b == jumpBlock)
-                set (*e, "distortion.drive", 20);
+                set (*e, "distortion.drive", 100);
             const auto r = sbtest::render (*e, b == 0 ? std::vector<Event> { sbtest::noteOn (0, 36, 0.8f) } : std::vector<Event> {}, block, block);
             all.insert (all.end(), r.left.begin(), r.left.end());
         }
@@ -462,7 +413,7 @@ TEST (distortion_drive_does_not_step)
     const auto smooth = render (0.0f), stepped = render (1.0f);
     const size_t j = static_cast<size_t> (smooth.second);
     const double atJump = largest (smooth.first, j - 96, j + 2400), steady = std::max (largest (smooth.first, j - 4800, j - 100), largest (smooth.first, j + 6000, j + 9600));
-    std::printf ("    drive -10 -> 20 dB: step at the jump %.5f, steady %.5f (x%.2f)\n", atJump, steady, atJump / steady);
+    std::printf ("    drive 0 -> 100 %%: step at the jump %.5f, steady %.5f (x%.2f)\n", atJump, steady, atJump / steady);
     CHECK (atJump <= 2.5 * steady + 1.0e-4);
     double d = 0.0, p = 1.0e-9;
     for (size_t i = j; i < smooth.first.size(); ++i)
@@ -550,8 +501,8 @@ TEST (osc_phase_legato_poly_context_osc1_and_osc3)
     // Phase Legato:
     // When a note starts while a previous note is still held (polyphonic overlap),
     // the new note takes the held note's running oscillator phases when phase_legato == 1.
-    // When master.legato == 1 (monophonic glide), the engine glides the existing voice
-    // without starting a new voice or resetting phases (synth_engine.cpp:837), making phase_legato inert.
+    // With one voice and master.legato (monophonic glide) the engine glides the existing voice
+    // without starting a new voice or resetting phases, so phase_legato is inert.
     auto renderLegato = [] (int oscNum, float phaseLegatoVal, float masterLegatoVal)
     {
         auto e = make();
@@ -565,8 +516,10 @@ TEST (osc_phase_legato_poly_context_osc1_and_osc3)
             set (*e, (P + ".wavetable").c_str(), 0.0f);
         }
         set (*e, (P + ".random_phase").c_str(), 0.0f);
-        set (*e, (P + ".phase_legato").c_str(), phaseLegatoVal);
+        set (*e, "master.phase_legato", phaseLegatoVal);
         set (*e, "master.legato", masterLegatoVal);
+        if (masterLegatoVal > 0.0f)
+            set (*e, "master.polyphony", 1.0f);
         set (*e, "env1.release", 2000.0f);
 
         // Note 48 at 0, Note 55 at 0.25s (while 48 is held), Note 48 off at 0.45s, render 0.5s
@@ -588,7 +541,7 @@ TEST (osc_phase_legato_poly_context_osc1_and_osc3)
 
     const size_t note2Sample = static_cast<size_t> (0.25 * kSr);
 
-    // 1. With master.legato == 1.0f (monophonic glide), phase_legato has no effect (explaining audit baseline)
+    // 1. With one voice and master.legato (monophonic glide), phase_legato has no effect (explaining audit baseline)
     const auto mono0 = renderLegato (1, 0.0f, 1.0f), mono1 = renderLegato (1, 1.0f, 1.0f);
     CHECK (diffDb (mono0, mono1, note2Sample) < -100.0);
 
@@ -617,7 +570,7 @@ TEST (lfo_host_sync_requires_playing_transport)
         set (*e, (L + ".host").c_str(), hostVal);
         set (*e, "mod01.source", srcChoice (L.c_str()));
         set (*e, "mod01.destination", dstChoice ("osc1.level"));
-        set (*e, "mod01.amount", 80.0f);
+        set (*e, "mod01.amount", -80.0f);        // downwards: the level is at its top
 
         TransportInfo tr;
         tr.bpm = 120.0;
@@ -643,12 +596,12 @@ TEST (lfo_host_sync_requires_playing_transport)
     const auto stopped0 = renderLfo (1, 0.0f, false, 0.0), stopped1 = renderLfo (1, 1.0f, false, 0.0);
     CHECK (diffDb (stopped0, stopped1) < -100.0);
 
-    // 2. Running transport (playing == true, songPosBeats = 1.0): lfo1.host produces distinct phase
-    const auto play1_0 = renderLfo (1, 0.0f, true, 1.0), play1_1 = renderLfo (1, 1.0f, true, 1.0);
+    // 2. Running transport (beat 1.25 = 2.5 cycles of the LFO): lfo1.host produces distinct phase
+    const auto play1_0 = renderLfo (1, 0.0f, true, 1.25), play1_1 = renderLfo (1, 1.0f, true, 1.25);
     CHECK (diffDb (play1_0, play1_1) > -30.0);
 
     // 3. Running transport for lfo10.host produces distinct phase
-    const auto play10_0 = renderLfo (10, 0.0f, true, 1.0), play10_1 = renderLfo (10, 1.0f, true, 1.0);
+    const auto play10_0 = renderLfo (10, 0.0f, true, 1.25), play10_1 = renderLfo (10, 1.0f, true, 1.25);
     CHECK (diffDb (play10_0, play10_1) > -30.0);
 }
 
@@ -1007,6 +960,7 @@ TEST (mixer_solo_off_osc_and_filter_bypass_semantics)
     // Solo the OFF Osc 2 (strip 1):
     // In flawed code, runBus used raw mixerSoloMask as anySolo, and because osc2 has no send to Bus 1,
     // busHasActiveSolo was false -> busSoloGain became 0, muting the normal bus return!
+    e->reset();                 // every render starts with its one voice
     e->setMixerMasks (0, 1u << 1);
     auto rSoloOffOsc = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     const double soloOffReturn = line (rSoloOffOsc.left, 0.2, 0.45, 440.0);
@@ -1025,6 +979,7 @@ TEST (mixer_solo_off_osc_and_filter_bypass_semantics)
     set (*e, "osc2.transpose", 12.0f);
     set (*e, "osc2.destination", 3.0f); // Main dry
 
+    e->reset();
     auto rBypassBase = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rBypassBase.left, 0.2, 0.45, 440.0) > 0.05);
     CHECK (line (rBypassBase.left, 0.2, 0.45, 880.0) > 0.05);
@@ -1032,6 +987,7 @@ TEST (mixer_solo_off_osc_and_filter_bypass_semantics)
     // Solo Filter 1 (strip 5) while filter1.on is 0:
     // In flawed code, effectiveSolo had "rawSoloMask & (1u << 5) && filtOn[0]", so when filtOn[0]==0,
     // effectiveSolo ignored Filter 1 solo completely!
+    e->reset();
     e->setMixerMasks (0, 1u << 5);
     auto rSoloBypassedFlt = sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.5 * kSr), 256);
     CHECK (line (rSoloBypassedFlt.left, 0.2, 0.45, 440.0) > 0.05);
@@ -1113,8 +1069,6 @@ TEST (mixer_solo_uses_modulated_send_closure)
             set (*e, "osc1.on", 1.0f);
             set (*e, "osc1.destination", filterSend ? 0.0f : 6.0f); // Filter 1 or send only
             set (*e, "filter1.destination", 2.0f); // no direct output
-            set (*e, "bus1.fx_bypass", 1.0f);
-            set (*e, "bus2.fx_bypass", 1.0f);
             set (*e, "main.fx_bypass", 1.0f);
             set (*e, "bus1.destination", firstBus == 1 ? 2.0f : 0.0f);
             set (*e, "bus2.destination", firstBus == 2 ? 2.0f : 0.0f);
@@ -1166,7 +1120,6 @@ TEST (mixer_solo_modulated_send_uses_all_voices_not_only_newest)
     set (*e, "osc1.on", 1.0f);
     set (*e, "osc1.destination", 6.0f);
     set (*e, "osc1.bus1_send", 100.0f);
-    set (*e, "bus1.fx_bypass", 1.0f);
     set (*e, "main.fx_bypass", 1.0f);
     set (*e, "mod01.source", srcChoice ("velocity"));
     set (*e, "mod01.destination", dstChoice ("osc1.bus1_send"));
@@ -1199,7 +1152,6 @@ TEST (mixer_additive_solo_keeps_unrelated_filter_branches_closed)
             set (*e, "osc2.destination", static_cast<float> (first));
             set (*e, first == 0 ? "filter1.bus1_send" : "filter2.bus1_send", 100.0f);
             set (*e, "bus1.level", -60.0f);
-            set (*e, "bus1.fx_bypass", 1.0f);
             set (*e, "main.fx_bypass", 1.0f);
             if (mode == series)
             {
@@ -1293,8 +1245,7 @@ TEST (mixer_solo_mute_preserves_bit_identical_normal_output_and_params)
     for (size_t i = 0; i < numParams; ++i)
     {
         const uint32_t id = paramTable()[i].id;
-        if (e->supportsParam (id))
-            paramsBefore[i] = e->getParam (id);
+        paramsBefore[i] = e->getParam (id);
     }
 
     // Baseline render with masks == 0
@@ -1313,8 +1264,7 @@ TEST (mixer_solo_mute_preserves_bit_identical_normal_output_and_params)
     for (size_t i = 0; i < numParams; ++i)
     {
         const uint32_t id = paramTable()[i].id;
-        if (e->supportsParam (id))
-            paramsAfter[i] = e->getParam (id);
+        paramsAfter[i] = e->getParam (id);
     }
 
     // Check all parameters are identical

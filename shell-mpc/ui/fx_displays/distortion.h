@@ -5,37 +5,21 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 #include "common.h"
+#include "synthyboy/fx_picture.h"
 
 namespace synthyboy_mpc { namespace ui { namespace fxdisp {
 
 struct DistState
 {
-    int type = 0;
-    float driveDb = 0.0f;
-    float mix = 1.0f;
-    float inLevel = -1.0f;
+    int type = 0, stages = 1;
+    float drive = 0.25f, mix = 1.0f;
+    float inLevel = -1.0f;                              // below 0: not known
+    const float* shaper[2] = { nullptr, nullptr };      // the drawn curves of the X-Shaper (null: a straight line)
+    std::shared_ptr<const void> content;                // keeps them
 };
-
-/** The waveshaper transfer function: output for input x (-1 .. +1) with drive in dB. */
-inline float distShape (int type, float driveDb, float x) noexcept
-{
-    const float d = std::pow (10.0f, driveDb / 20.0f), v = d * x;
-    switch (type)
-    {
-        case 1: return std::clamp (v, -1.0f, 1.0f);
-        case 2:
-        {
-            const float t = std::fmod (v + 1.0f, 4.0f);
-            const float u = t < 0.0f ? t + 4.0f : t;
-            return u < 2.0f ? u - 1.0f : 3.0f - u;
-        }
-        case 3: return std::sin (v * 0.5f * kPi);
-        case 4: return std::round (std::clamp (v, -1.0f, 1.0f) * 6.0f) / 6.0f;
-        default: return std::tanh (v);
-    }
-}
 
 inline float distX (const Rect& p, float value) noexcept
 {
@@ -49,9 +33,11 @@ inline float distY (const Rect& p, float value) noexcept
     return static_cast<float> (p.y) + half - (half - 4.0f) * value;
 }
 
+/** The output for a held input, 1 = full scale. The filter is not in it. */
 inline float distOutput (const DistState& s, float sample) noexcept
 {
-    return std::clamp ((1.0f - s.mix) * sample + s.mix * distShape (s.type, s.driveDb, sample), -1.0f, 1.0f);
+    const auto mix = synthyboy::fxpicture::rackMix (s.mix);
+    return std::clamp (mix.dry * sample + mix.wet * synthyboy::fxpicture::distortion (s.type, s.drive, s.stages, sample, s.shaper), -1.0f, 1.0f);
 }
 
 /** Waveshaper transfer curve in dark-glass inset frame with subtle grid, cyan gradient fill, and backGlow. */

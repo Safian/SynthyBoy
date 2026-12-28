@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// STFT resynthesis of a sample. `Analysis` (built off the audio thread, immutable afterwards) holds the magnitude, the phase and the instantaneous frequency of
-// every bin of every frame (FFT 2048, hop 512). A `SpectralVoice` reads it at a play head that moves at the scan speed, changes the spectrum (spectral filter, low /
-// high band, spectral warps, pitch shift), keeps the phases of the partials coherent (phase vocoder with optional phase locking and transient reset) and
-// overlap-adds the inverse transform. Real time safe: no allocation, no locks after construction. Standalone: no dependency on the engine.
+// STFT resynthesis of a sample (frames of 4096, hop 1024). A `SpectralVoice` cuts every frame from the sample at the exact place of its play head, which moves at the scan speed, analyses it,
+// changes the spectrum (spectral filter, low / high band, spectral warps, pitch shift), keeps the phases of the partials coherent (phase vocoder with optional phase locking and transient
+// handling) and overlap-adds the inverse transform. Real time safe: no allocation, no locks after construction. Standalone: no dependency on the engine.
 #pragma once
 
 #include <algorithm>
@@ -14,7 +13,6 @@
 #include <vector>
 
 #include "synthyboy/sampleosc/sample_types.h"
-#include "synthyboy/spectral/start_ledger.h"
 
 namespace synthyboy
 {
@@ -23,16 +21,18 @@ namespace spectral
 using sampleosc::LoopMode;
 using sampleosc::SampleView;
 
-constexpr int kFftSize = 2048;
-constexpr int kHop = 512;
+constexpr int kFftSize = 4096;
+constexpr int kHop = 1024;
 constexpr int kBins = kFftSize / 2 + 1;
-constexpr int kMaxAnalysisFrames = 1536;     // per channel: about 16.4 s at 48 kHz are analysed, a longer file is cut (Analysis::truncated)
+/** The frames that Transients makes before the first one of a note (they read the samples before the play head, silence before the file). */
+constexpr int kPreFrames = kFftSize / kHop - 1;
 constexpr int kMaxCurvePoints = 64;
-/** The start offsets of a voice inside its hop (SpectralVoice::noteOn): voices started together take different ones, so that their frames fall into different blocks. */
-constexpr int kStartSteps = 4;
+/** The points of a hop at which a voice may make its next frame (SpectralVoice::noteOn): voices started together take different ones, so that their frames fall into different blocks. */
+constexpr int kStartSteps = 8;
 constexpr int kStartStep = kHop / kStartSteps;   // 128 samples: one block of the engine
+constexpr int kLateSteps = 4;                    // a voice started `late` leaves out at most the first three steps of its first frame: the window is below 1 % there
 
-/** The spectral warp modes (the entries 76 .. 98 of the warp lists). Index 0 is the entry kFirstSpectralWarp (76) of the lists. */
+/** The spectral warp modes (the warp list entries from kFirstSpectralWarp on). Index 0 is the entry kFirstSpectralWarp of the lists. */
 enum class Warp : int
 {
     comb, addHarmonics, addSubharmonics, detune, shepardNarrow, shepardFilter, peakOctaveDown, peakOctaveUp, peakHarmonicDown, peakHarmonicUp, gate,
@@ -59,36 +59,35 @@ private:
     uint16_t bitReverse_[kFftSize];
 };
 
-/** The analysis of one sample, built on a non real-time thread. */
+struct Scratch;
+
+/** The sample a voice reads, with the frames cut from it. It holds pointers: the samples of the view given to build () must outlive it. */
 class Analysis
 {
 public:
-    /** Analyses `sample` (kFftSize / kHop). Returns false for an invalid sample. */
-    bool build (const SampleView& sample);
-    bool valid() const noexcept { return frames_ > 0; }
-    int numFrames() const noexcept { return frames_; }
+    /** Takes `sample`, which is read at its own rate. Returns false for an invalid one. */
+    bool build (const SampleView& sample) noexcept;
+    bool valid() const noexcept { return fileFrames_ > 0; }
+    int numFrames() const noexcept { return valid() ? static_cast<int> (fileFrames_ / kHop) + 1 : 0; }
     int channels() const noexcept { return channels_; }
+    /** The rate of the file. The frames are cut from the file as it is, so a file of another rate than the host is shifted even at its own pitch. */
     double fileRate() const noexcept { return fileRate_; }
-    bool truncated() const noexcept { return truncated_; }
     /** Unique per build() (0: never built): the identity of the content for the start cache, a pointer is reused after a reload. A copy keeps the id with the content. */
     uint64_t id() const noexcept { return id_; }
     int64_t fileFrames() const noexcept { return fileFrames_; }
-    const float* magnitude (int ch, int frame) const noexcept { return data_.data() + offset (ch, frame); }
-    const float* phase (int ch, int frame) const noexcept { return data_.data() + offset (ch, frame) + kBins; }
-    /** Instantaneous frequency of every bin in radians per file sample. */
-    const float* frequency (int ch, int frame) const noexcept { return data_.data() + offset (ch, frame) + 2 * kBins; }
-    bool transient (int frame) const noexcept { return frame >= 0 && frame < frames_ && transient_[static_cast<size_t> (frame)] != 0; }
-    /** The magnitude of every frame summed over the bins, for the display (0 .. 1 after normalisation). */
-    std::vector<float> frameEnergies() const;
+    /** The frame that begins at sample `at` of channel `ch`: magnitude, phase and frequency (radians per file sample, from the phases kHop samples before) of the bins. `last` (kBins phases of
+        the frame that begins at `lastAt`) saves the second transform when it lies kHop samples before, and holds this frame afterwards; nullptr: none.
+        `reversed`: the sample played backwards: the same samples in reverse order, and "before" is later in the file. */
+    void read (int ch, int64_t at, float* mag, float* phase, float* freq, Scratch& scratch, float* last = nullptr, int64_t* lastAt = nullptr, bool reversed = false) const noexcept;
+    /** Where the energy of the frame that begins at `at` lies: its centre in samples behind the middle of the window (all channels together). 0 for a steady sound. */
+    double energyCentre (int64_t at, bool reversed = false) const noexcept;
 
 private:
-    size_t offset (int ch, int frame) const noexcept { return (static_cast<size_t> (ch) * static_cast<size_t> (frames_) + static_cast<size_t> (frame)) * 3u * kBins; }
-    std::vector<float> data_;
-    std::vector<uint8_t> transient_;
-    int frames_ = 0, channels_ = 0;
+    void cut (int ch, int64_t at, float* out, bool reversed) const noexcept;
+    const float* data_[2] = { nullptr, nullptr };
+    int channels_ = 0;
     int64_t fileFrames_ = 0;
     double fileRate_ = 44100.0;
-    bool truncated_ = false;
     uint64_t id_ = 0;
 };
 
@@ -101,8 +100,6 @@ struct Scratch
     float tm[kBins], tf[kBins];
     // the block kernels of a frame (SpectralVoice::renderChannelFast): the angles (with a phase twist), the half length transform's output
     float angle[kBins];
-    float phaseTmp[kBins];       // the phases of one start frame (SpectralVoice::startFrames)
-    float olaTmp[kFftSize];      // one start frame before its part that lies in the past is dropped
     float zr[kFftSize / 2], zi[kFftSize / 2];
     // the gains of the band limit (shapeFrame): they depend on the settings only, so they are kept until the settings change
     float bandGain[kBins];
@@ -111,10 +108,8 @@ struct Scratch
     float bandLo = -1.0f, bandHi = -1.0f;
     double bandBinHz = -1.0;
     bool bandSmooth = false;
-    // the admission of the note starts over the blocks (start_ledger.h): one per engine, the oscillators ask it, it does nothing while it is disabled
-    StartLedger start;
-    // the start cache (start_cache.h): the voices of this engine use the process-wide table while this is on (Quality::spectralStartCache); off: the start of before
-    bool startCache = false;
+    // the voices of this engine start `late` (SpectralVoice::noteOn): a chord spreads its first frames over four blocks
+    bool late = false;
 };
 
 /** The per block settings of a voice. */
@@ -143,7 +138,7 @@ struct SpectralParams
     float gain = 1.0f;
 };
 
-/** Builds the kBins gains of the spectral filter: `points` (x = position on the log frequency axis 0 .. 1 between 20 Hz and 20 kHz, y = 0 .. 1 with 0.5 = unity, 2 y is the
+/** Builds the kBins gains of the spectral filter: `points` (x = position on the log frequency axis 0 .. 1 between 20 Hz and 20 kHz, y = 0 .. 1 with 0.5 = unity, (2 y)^3 is the
     gain) shifted along the axis by `shift` (-1 .. 1 = +- half the axis), mixed wet / dry. `binHz` = Hz of one bin. No points: flat. */
 void buildFilterGains (float* gains, const float* x, const float* y, int numPoints, float shift, float mix, double binHz) noexcept;
 
@@ -162,62 +157,41 @@ public:
     void reset() noexcept;
     /** Tests only: the synthesis phases of channel `ch` (kBins values) of the last frame. */
     const float* synthPhaseForTest (int ch) const noexcept { return channel_[ch].synthPhase; }
-    /** Tests only: how many of the lazily built tables (transform, overlap-add window, start gains, start schedule) exist. prepare() builds all of them. */
-    static int tablesBuiltForTest() noexcept;
-
-    /** Starts the voice on `analysis` (null: silent). `startFraction` moves the play head by that share of the region (unison start / span). The overlap buffer is primed so
-        that the note starts at full level: four frames are synthesised at once (the three before the first output hop and the first one of the hop itself).
-        `hopOffset` (0 .. kHop - 1, a multiple of kStartStep in the engine): the output starts that many samples into the first hop, so the voice's next frame is due after kHop - hopOffset
-        samples instead of kHop. Voices started in the same block with different offsets spread their frames over the four blocks of a hop instead of all landing in every fourth block.
-        The note is the same rendering shifted by the offset: sample for sample the output of offset 0 from sample `hopOffset` on, also while it scans (every frame has the position, the bins
-        and the phases it has at offset 0, only earlier in time). The play head is therefore ahead of the true time by `hopOffset` samples of the scan, less than one hop. */
-    void noteOn (const Analysis* analysis, const SpectralParams& p, float startFraction, int hopOffset = 0) noexcept;
+    /** Starts the voice on `analysis` (null: silent). `startFraction` moves the play head by that share of the region (unison start / span). The first frame begins with the note, so the
+        sound fades in with its window (about 30 ms), the next ones follow every kHop samples. `step` (0 .. kStartSteps - 1): the voice makes every later frame that many kStartStep before it is
+        needed; the sound does not depend on it, only the block that carries the work (and the moment at which the frame reads the settings). `late`: the first frame too is made up to
+        kLateSteps - 1 steps after the note start, its first samples are left out (with Transients the sound is delayed instead). */
+    void noteOn (const Analysis* analysis, const SpectralParams& p, float startFraction, int step = 0, bool late = false) noexcept;
     void releaseLoop() noexcept { released_ = true; }
     /** Measurements only (the bench's --scalar-content): synthesise the frames with the reference code (the full length transform of the mirrored spectrum, std::sin / std::cos / std::fmod per
         bin, one product per sample of the overlap add) instead of the block kernels of kernels.h. The two agree to rounding (a few 1e-7 of the largest sample, tests/test_spectral.cpp). */
     void setReferenceKernels (bool on) noexcept { reference_ = on; }
-    /** The sample of the first hop (the voice's output sample, 0 .. kHop) at which frame 1 .. 3 of the priming is made for a start offset: `join[j - 1] <= offset` means in noteOn. Every frame
-        is made before the squared window it would have in the sum exceeds 0.5 (and at the latest at kHop, the first regular frame), at a multiple of kStartStep. With the Smear warp all at once. */
-    static void startSchedule (int offset, bool smears, int join[3]) noexcept;
-    /** Tests only: startSchedule as it was (the loop of double cosines at every call). */
-    static void startScheduleReference (int offset, bool smears, int join[3]) noexcept;
-    /** The work of a note start per channel, by quad (a quad = kStartStep samples of the voice counted from the start; the strike is quad 0): the frames and the shapings the voice makes in it
-        (one shaping for the frames of one call of startFrames, a shaping per frame and one more for the frame that is never made with the Smear warp). Derived from startSchedule. */
-    static void startWork (int offset, bool smears, int frames[kStartQuads], int shapes[kStartQuads]) noexcept;
-    /** The warm us of that work in the quads (kStartFrameUs a frame, kStartShapeUs a shaping, times the channels of the sample: 1 or 2): what the start ledger books. */
-    static StartPattern startPattern (int offset, bool smears, int channels) noexcept;
-    /** Tests only: the frames and the shapings that startFrames made since noteOn (all channels). */
-    void startCountersForTest (int& frames, int& shapes) const noexcept { frames = framesMadeForTest_; shapes = shapesMadeForTest_; }
     /** Renders numFrames samples into left / right (overwritten). */
     void process (const SpectralParams& p, float* left, float* right, int numFrames) noexcept;
 
     bool isActive() const noexcept { return active_; }
     double playhead() const noexcept { return head_; }   // fraction of the file
-    /** True if process (p, .., numFrames) will make a frame (a regular one at the end of the hop it is reading, or a deferred one of the note start), and so read the warps'
-        inputs (SpectralParams::external). False means the call only reads the finished hop. Never false for a call that makes a frame. */
+    /** True if process (p, .., numFrames) will make a frame, and so read the warps' inputs (SpectralParams::external). */
     bool frameDueWithin (int numFrames) const noexcept
     {
         if (! active_ || numFrames <= 0)
             return false;
-        int next = kHop;
-        if (startActive_)
-            for (int j = 0; j < 3; ++j)
-                if (startJoin_[j] >= 0)
-                    next = std::min (next, startJoin_[j]);
-        return next - outPos_ < numFrames;
+        const int next = made_ ? 2 * kHop - lead_ - outPos_ : std::max (0, kHop - lead_ - outPos_);
+        return wait_ + next < numFrames;
     }
 
 private:
-    void synthesizeHop (const SpectralParams& p, bool advance) noexcept;
+    // Transients: a new sound that has only reached the end of the window waits (hold) until it lies near the middle, then it enters at once
+    enum class Entry : uint8_t { none, hold, enter };
+    void makeFrame (const SpectralParams& p) noexcept;
+    bool takeHop() noexcept;
     void advanceHead (const SpectralParams& p) noexcept;
-    void renderChannel (const SpectralParams& p, int ch, double frame, bool transientHit) noexcept;
-    /** `reuseShape`: the shaped bins (scratch.om / of / oth) and `twist` are those of the previous call for this channel, nothing has touched them since (the priming of a note). */
-    void renderChannelFast (const SpectralParams& p, int ch, double frame, bool transientHit, bool reuseShape = false, float* twistState = nullptr) noexcept;
-    // the start with deferred frames: frames 1 .. 3 of the priming (frame 0 is never made), the first of them in noteOn, the others when their weight in the first hop asks for them
-    void startFrames (const SpectralParams& p, int mask, bool phantom) noexcept;
-    void startPhases (const SpectralParams& p, int ch, int j, float* out) noexcept;
-    void refreshFirstHop (int from) noexcept;
-    void endFirstHop (const SpectralParams& p) noexcept;
+    Entry nextEntry (const SpectralParams& p, double frame) const noexcept;
+    /** Transients: the output magnitudes of a frame while a new sound waits, and when it enters. */
+    void applyEntry (const SpectralParams& p, int ch, float* om) noexcept;
+    /** One frame into the overlap buffer; its first `past` samples are over. */
+    void renderChannel (const SpectralParams& p, int ch, double frame, int past) noexcept;
+    void renderChannelFast (const SpectralParams& p, int ch, double frame, int past) noexcept;
 
     const Analysis* analysis_ = nullptr;
     double hostRate_ = 48000.0;
@@ -225,23 +199,26 @@ private:
     bool active_ = false, released_ = false, headDone_ = false;
     double head_ = 0.0;
     int headDirection_ = 1;
+    bool backwards_ = false;     // the last frame was read backwards
     int outPos_ = kHop;          // next unread sample of the finished hop
     int ola_ = 0;                // write position of the overlap buffer (start of the hop to write)
-    bool startActive_ = false;   // the first hop (the output samples 0 .. kHop - startSkip_) is being read from the ring, normalised by the windows of the frames made so far
-    int startMask_ = 0;          // bit j - 1: frame j (1 .. 3) of the priming has been made
-    int startJoin_[3] = { -1, -1, -1 };   // the sample of the first hop at which frame 1 .. 3 is made (-1: made)
-    double startFrame_ = 0.0;    // the analysis frame (position) of the priming
-    int phaseFrame_[2] = { 0, 0 };   // per channel: the frame whose phases synthPhase holds (0: none yet)
-    int startSkip_ = 0;          // the output starts this many samples into the first hop (noteOn's hopOffset)
-    int lastTransientFrame_ = -1, drain_ = 0;
+    bool made_ = false;          // the frame that starts with the next hop is in the overlap buffer
+    int lead_ = 0;               // a frame is made this many samples before the hop it starts with
+    int wait_ = 0, firstSkip_ = 0;   // the samples until the first frame is made, and the ones of it that are left out
+    bool firstFrame_ = false;
+    Entry entry_ = Entry::none;
+    bool entryArmed_ = true;     // the sound was steady since the last entry
+    int endAt_ = -1;             // the sample of the last hop where the play head runs out
     bool phaseInit_[2] = { false, false };
-    int framesMadeForTest_ = 0, shapesMadeForTest_ = 0;   // startFrames' work since noteOn (the cost model's check)
 
     // state per channel (the phases of the output partials, the overlap-add buffer, the smear memory)
     struct Channel
     {
         float synthPhase[kBins] = {};
         float smear[kBins] = {};
+        float lastPhase[kBins] = {};   // the analysis phases of the last frame, which began at lastAt
+        int64_t lastAt = INT64_MIN;
+        float before[kBins] = {};      // Transients: the output magnitudes before a new sound
         float ring[kFftSize] = {};
         float finished[kHop] = {};
     } channel_[2];

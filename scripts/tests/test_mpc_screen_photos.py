@@ -108,9 +108,9 @@ class Command(unittest.TestCase):
         reference = freshness.ROOT / "docs/usermanual/controls"
         frame = Image.new("RGB", (1280, 800))
         panels = {
-            "play-oscillator.jpg": ((429, 623), (128, 32, 32), (11, 21)),
-            "play-envelope.jpg": ((407, 623), (32, 128, 32), (378, 24)),
-            "play-lfo.jpg": ((417, 623), (32, 32, 128), (391, 24)),
+            "play-oscillator.jpg": ((424, 628), (128, 32, 32), (11, 21)),
+            "play-envelope.jpg": ((424, 628), (32, 128, 32), (378, 24)),
+            "play-lfo.jpg": ((424, 628), (32, 32, 128), (391, 24)),
         }
         draw = ImageDraw.Draw(frame)
         for index, (_, colour, _) in enumerate(panels.values()):

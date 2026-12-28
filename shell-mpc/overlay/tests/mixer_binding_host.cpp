@@ -1,7 +1,8 @@
-// SynthyBoy - MPC overlay Mixer tests: actual strip touches select Key 61 Q banks, XL levels stay fixed, powered-off generators remove their Q targets, and filter bypass retains them.
+// SynthyBoy - MPC overlay Mixer tests: the LEVEL Q banks are fixed on both devices whatever strip is touched; powered-off generators and bypassed filters have no Q target.
 // The native binding test covers the skin cells; mixer_stereo_host covers actual VST writes.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -41,21 +42,17 @@ void testQ()
     for (const char* key : { "osc1.on", "osc2.on", "osc3.on", "osc4.on", "noise.on", "filter1.on", "filter2.on" })
         r.inst.set (key, 1.0f);
     ui::QGroup::setWideDevice (false);
-    const char* const key61[3][4] = { { "osc1.level", "osc2.level", "osc3.level", "osc4.level" }, { "noise.level", "filter1.level", "filter2.level", "master.volume" }, { "bus1.level", "bus2.level", "", "" } };
+    // bank n is on Q 4n-3 .. 4n: the strips under the host's frame of that bank; Q 13 .. 16 have no target
+    const char* const banks[QRouter::kCount] = { "osc1.level", "osc2.level", "osc3.level", "osc4.level", "noise.level", "filter1.level", "filter2.level", "bus1.level",
+                                                 "bus2.level", "master.volume", "", "", "", "", "", "" };
+    const int strips[] = { 0, 4, 9 };   // one strip of every bank
     for (int g = 0; g < 3; ++g)
     {
-        const int strips[] = { 0, 4, 7 };
         touchStrip (r, strips[g]);
-        bool ok = r.inst.qN == 16;
-        for (int k = 0; k < 4; ++k)
-            ok = ok && keyOf (r.inst.q[k]) == key61[g][k];
-        check (ok, "Mixer, Key 61: group " + std::to_string (g) + " active: Q 1 .. 4 are its levels, sixteen slots published");
-        // the next group follows on 5 .. 8 (wrapping)
-        const int next = (g + 1) % 3;
-        bool follows = true;
-        for (int k = 0; k < 4; ++k)
-            follows = follows && keyOf (r.inst.q[4 + k]) == key61[next][k];
-        check (follows, "Mixer, Key 61: the next group (wrapping) is on Q 5 .. 8");
+        bool ok = r.inst.qN == QRouter::kCount;
+        for (int q = 0; q < QRouter::kCount; ++q)
+            ok = ok && keyOf (r.inst.q[q]) == banks[q];
+        check (ok, "Mixer, Key 61: the three banks stay in place after a touch in bank " + std::to_string (g + 1));
     }
     ui::QGroup::setWideDevice (true);
     touchStrip (r, 6);
@@ -68,7 +65,7 @@ void testQ()
     check (keyOf (r.inst.q[9]) == "master.volume", "Mixer, XL: MAIN remains fixed on Q10 after touch");
     ui::QGroup::setWideDevice (false);
     r.refresh();
-    check (keyOf (r.inst.q[3]) == "master.volume", "Mixer, Key 61: MAIN is in the second bank again after the device rule changed");
+    check (keyOf (r.inst.q[9]) == "master.volume", "Mixer, Key 61: MAIN stays on Q10 after the device rule changed");
     bool noPanOrSend = true;
     for (int i = 0; i < 16; ++i)
     {
@@ -106,21 +103,32 @@ void testFilterBypassAndGeometry()
     r.inst.set ("filter2.on", 0.0f);
     r.inst.set ("filter1.level", 0.0f);
     r.inst.set ("filter2.level", 0.0f);
-    ui::QGroup::setWideDevice (false);
-    touchStrip (r, 5);
-    check (keyOf (r.inst.q[1]) == "filter1.level" && keyOf (r.inst.q[2]) == "filter2.level",
-           "Mixer, Key 61: bypassed filters retain their level Q targets");
-    ui::QGroup::setWideDevice (true);
-    r.refresh();
-    check (keyOf (r.inst.q[5]) == "filter1.level" && keyOf (r.inst.q[6]) == "filter2.level",
-           "Mixer, XL: bypassed filters retain their fixed Q 6 and Q 7 slots");
+    // the engine does not use the level of a filter that is off: no knob for it; the bank keeps its places
+    r.inst.set ("noise.on", 1.0f);
+    for (const bool wide : { false, true })
+    {
+        const std::string device = wide ? "XL" : "Key 61";
+        ui::QGroup::setWideDevice (wide);
+        r.inst.set ("filter1.on", 0.0f);
+        r.inst.set ("filter2.on", 0.0f);
+        touchStrip (r, 5);
+        check (r.inst.q[5] < 0 && r.inst.q[6] < 0 && keyOf (r.inst.q[4]) == "noise.level" && keyOf (r.inst.q[7]) == "bus1.level",
+               "Mixer, " + device + ": bypassed filters have no level Q target on Q 6 and Q 7");
+        r.inst.set ("filter1.on", 1.0f);
+        r.inst.set ("filter2.on", 1.0f);
+        r.refresh();
+        check (keyOf (r.inst.q[5]) == "filter1.level" && keyOf (r.inst.q[6]) == "filter2.level",
+               "Mixer, " + device + ": filters that are on have their levels on Q 6 and Q 7");
+    }
     ui::QGroup::setWideDevice (false);
 
     bool exact = true;
     for (int i = 0; i < MixerUi::kStrips; ++i)
     {
         const ui::Rect rect = r.ui.stripRect (i);
-        exact = exact && rect == ui::Rect { 10 + i * 127, 120, 115, 606 };
+        // ten equal strips, spread evenly (whole pixels) with the same margin of kStripX on both sides
+        const double x = MixerUi::kStripX + i * (MixerUi::kCanvasW - 2.0 * MixerUi::kStripX - MixerUi::kStripW) / (MixerUi::kStrips - 1);
+        exact = exact && std::abs (rect.x - x) <= 0.5 && rect.y == MixerUi::kTabY + MixerUi::kStripY && rect.w == MixerUi::kStripW && rect.h == MixerUi::kStripH;
         exact = exact && r.ui.tabRect().contains (rect);
         if (i > 0) exact = exact && ! rect.overlaps (r.ui.stripRect (i - 1));
     }

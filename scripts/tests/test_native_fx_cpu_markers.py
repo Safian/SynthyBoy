@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""FX CPU markers: the two pictures are the renderers' output, each chain tile carries the marker under its select Button gated by the exact 0/1 flag of its tile, the effect panel carries the pill in the
-strip under the display (clear of the plugin's plane), and the handles are the nine contiguous `kFxCpu` flags."""
+"""FX CPU markers: the two pictures are the renderers' output, each chain tile carries the marker under its select Button gated by the exact 0/1 flag of its tile, the page header carries the pill at its
+free end (clear of the header's controls), and the handles are the nine contiguous `kFxCpu` flags."""
 import json
 import re
 import sys
@@ -43,11 +43,11 @@ class FxCpuMarkerTests(unittest.TestCase):
             with Image.open(ROOT / "skin" / name) as image:
                 self.assertEqual(image.size, tuple(style.size(token)))
 
-    def test_the_handles_are_nine_flags_followed_by_the_panel_flag(self):
+    def test_the_handles_are_eight_tile_flags_and_the_panel_flag(self):
         numbers = host_params.parameter_numbers(*FLAGS)
         values = [numbers[name] for name in FLAGS]
         self.assertEqual(values, list(range(values[0], values[0] + 9)))
-        self.assertEqual(values[-1] + 1, host_params.parameter_numbers("kFxCpu + 9")["kFxCpu + 9"])
+        self.assertEqual(values[-1], host_params.parameter_numbers("kFxCpu + fxcpu::kDisplay")["kFxCpu + fxcpu::kDisplay"])
         self.assertLess(values[-1], 4096)   # the host `Parameter N` limit
 
     def test_tile_marker_lies_under_the_select_button_and_is_gated_by_its_flag(self):
@@ -63,27 +63,28 @@ class FxCpuMarkerTests(unittest.TestCase):
             remap = {item["key"]: item["value"] for item in tile["handle remapping"]["map"]}
             self.assertEqual(remap["CpuOn"], f"IndexedEnabling/1/2/{numbers[f'kFxCpu + {i}']}")
 
-    def test_panel_pill_stands_in_the_strip_under_the_display_and_below_the_controls(self):
-        parts = definition("fxEffectPanel")["componentsData"]
-        names = [part["componentData"]["name"] for part in parts]
-        pill = parts[names.index("Cpu limit")]
+    def test_pill_stands_at_the_free_end_of_the_page_header(self):
+        pill, = definition("fxCpuLimit")["componentsData"]
         flag = host_params.parameters("kFxCpu + fxcpu::kDisplay")["kFxCpu + fxcpu::kDisplay"]
         self.assertEqual(pill["bounds"]["additionalInvalidatingHandles"], [f"IndexedEnabling/1/2/{flag}"])
-        self.assertLess(names.index("Cpu limit"), names.index("Controls"))
-        px, py, pw, ph = (int(v) for v in pill["bounds"]["bounds"].split())
+        self.assertEqual(pill["bounds"]["acceptsHWFocus"], "No")   # no touch
+        surface = {part["componentData"]["name"]: part for part in definition("fxNativeEditorSurface")["componentsData"]}
+        px, py, pw, ph = (int(v) for v in surface["Cpu limit"]["bounds"]["bounds"].split())
+        self.assertEqual([px, py, pw, ph], style.size("fx_panel.cpu_pill_rect"))
         self.assertEqual((pw, ph), tuple(style.size("fx_chain.cpu_pill")))
-        # the display window of the plugin (fx_editor_model.h, tab coordinates) in panel coordinates: the pill must not lie under the plugin's plane
+        _, _, _, header_h = (int(v) for v in surface["Header"]["bounds"]["bounds"].split())
+        self.assertLessEqual(py + ph, header_h)
+        self.assertLessEqual(px + pw, 1280)
+        for part in definition("fxHeader")["componentsData"]:
+            if part["componentData"]["type"] != "Label":
+                x, y, w, h = (int(v) for v in part["bounds"]["bounds"].split())
+                self.assertFalse(px < x + w and x < px + pw and py < y + h and y < py + ph, part["componentData"]["name"])
+
+    def test_display_token_follows_the_plugin(self):
         model = (ROOT / "shell-mpc/overlay/fx_editor_model.h").read_text(encoding="utf-8")
-        dx, dy, dw, dh = (int(v) for v in re.search(r"hasDisplay\(\) \? ui::Rect \{ (\d+), (\d+), (\d+), (\d+) \}", model).groups())
-        panel_x, panel_y = style.size("fx_panel.rect")[:2]
-        tab_y = 110   # kTabY of the overlay canvas
-        self.assertEqual(dy - tab_y - panel_y + dh, py - 4)   # the strip starts 4 px under the display
-        self.assertGreaterEqual(py, dy - tab_y - panel_y + dh)
-        self.assertLessEqual(px + pw, dx - panel_x + dw)   # inside the display's width
-        self.assertEqual(style.size("fx_panel.display_rect")[3], dh)   # the token follows the plugin's rectangle
-        _, _, panel_w, panel_h = style.size("fx_panel.rect")
-        self.assertLessEqual(py + ph, panel_h)
-        self.assertLess(px + pw, style.size("fx_dial_pill.grid_x"))   # clear of the dial grid
+        top, height = map(int, re.search(r"hasDisplay\(\) \? ui::Rect \{ x, kTabY \+ (\d+), \d+ - x, (\d+) \}", model).groups())
+        _, y, _, h = style.size("fx_panel.display_rect")   # panel coordinates
+        self.assertEqual((y, h), (top - style.size("fx_panel.rect")[1], height))
 
 
 if __name__ == "__main__":

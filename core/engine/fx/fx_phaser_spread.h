@@ -11,8 +11,7 @@ namespace synthyboy
 namespace synth
 {
 inline constexpr int kPhaserMaxPoles = 18;
-inline constexpr float kPhaserStageHz0 = 1129.2f;   // the stage frequency of Depth 2 = 0 at Freq 600 (Hz, tan domain at 48 kHz)
-inline constexpr float kPhaserStageScale = 1.55157f;   // that stage in units of the centre cutoff of the classic phaser (tan (pi Hz0 / 48000) / (pi 600 / 48000 1.21518))
+inline constexpr float kPhaserStageScale = 1.55157f;   // the stage of Depth 2 = 0 (1129.2 Hz at Freq 600, tan domain at 48 kHz) in units of the centre cutoff of the classic phaser (tan (pi Hz0 / 48000) / (pi 600 / 48000 1.21518))
 inline constexpr float kPhaserSpread[kPhaserMaxPoles][2 * kPhaserMaxPoles] = {
     { 2.8590f, 3.1263f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },   // 1
     { 0.8975f, 1.1243f, 2.7190f, 3.2441f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },   // 2

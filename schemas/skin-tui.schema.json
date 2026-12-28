@@ -1401,7 +1401,8 @@
     "version": {
      "enum": [
       2,
-      3
+      3,
+      4
      ]
     },
     "actions": {
@@ -1452,7 +1453,21 @@
      "then": {
       "properties": {
        "version": {
-        "const": 3
+        "minimum": 3
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "hideQLinkBounds"
+      ]
+     },
+     "then": {
+      "properties": {
+       "version": {
+        "const": 4
        }
       }
      }

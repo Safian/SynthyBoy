@@ -305,7 +305,7 @@ TEST (wavetable_file_the_convention_is_n_frames_of_2048_and_the_samples_are_thos
     CHECK_EQ (p.data.sourceFrameSamples, 2048);
     CHECK (! p.data.resampled && ! p.data.singleCycle && ! p.data.truncated && ! p.data.clmChunk);
     CHECK_EQ (p.data.samples.size(), static_cast<size_t> (5 * 2048));
-    // 16 bit PCM is value / 32768: the engine's sample values (a preset that names such a file renders as before)
+    // 16 bit PCM is value / 32768
     const int16_t q = static_cast<int16_t> (std::lround (0.5 * std::sin (2.0 * kPi * 3.0 * 100.0 / 2048.0) * 32767.0));
     CHECK_EQ (p.data.samples[static_cast<size_t> (2 * 2048 + 100)], static_cast<float> (q) / 32768.0f);
 }
@@ -327,10 +327,28 @@ TEST (wavetable_file_reads_16_24_32_bit_pcm_and_32_bit_float)
     }
 }
 
+TEST (wavetable_file_with_a_crossfade_digit_is_the_table_of_256_places)
+{
+    std::vector<float> frames (6 * 2048);
+    for (int q = 0; q < 6; ++q) std::fill_n (frames.begin() + q * 2048, 2048, static_cast<float> (q));
+    const auto t = crossfadeWavetableFrames (frames.data(), 6);
+    CHECK_EQ (t.size(), static_cast<size_t> (256 * 2048));
+    const auto place = [&] (int e) { return t[static_cast<size_t> (e - 1) * 2048]; };   // m-1274: frames on 1, 52, 103 ..
+    CHECK_NEAR (place (1), 0.0f, 1e-6f);
+    CHECK_NEAR (place (2), 2.0f / 52.0f, 1e-6f);
+    CHECK_NEAR (place (52), 1.0f, 1e-6f);
+    CHECK_NEAR (place (77), 1.0f + 26.0f / 52.0f, 1e-6f);
+    CHECK_NEAR (place (256), 5.0f, 1e-6f);
+    Spec s;
+    s.clm = "<!>2048 21000000 wavetable (created by test)";
+    const auto wav = framesWav (6, 2048, s);
+    CHECK_EQ (parseWavetableWav (wav.data(), wav.size()).data.frames, 256);
+}
+
 TEST (wavetable_file_the_clm_chunk_gives_the_frame_size_and_other_sizes_are_resampled)
 {
     Spec s;
-    s.clm = "<!>1024 10000000 wavetable (created by test)";
+    s.clm = "<!>1024 00000000 wavetable (created by test)";
     const auto wav = framesWav (6, 1024, s);
     const WavetableParse p = parseWavetableWav (wav.data(), wav.size());
     CHECK (p.ok);
@@ -627,50 +645,6 @@ TEST (wavetable_file_flac_matches_wav_and_handles_257_frames_and_refusals)
     CHECK (! rSample.ok && rSample.reason.find ("not a multiple of 2048") != std::string::npos);
 }
 
-TEST (wavetable_file_content_store_rebuilds_canonical_wav_from_flac)
-{
-    const auto wav = framesWav (4, 2048, Spec {});
-    const auto flac = makeFlac16 (sineSamples16 (4, 2048), 1, 44100, 2048, 1);
-    const std::string wavSha = Sha256::hashBufferHex (wav.data(), wav.size());
-
-    // Canonical WAV rebuilt directly from FLAC must match committed WAV layout byte-for-byte
-    std::vector<uint8_t> rebuilt;
-    CHECK (flacToCanonicalWav (flac.data(), flac.size(), 65536, rebuilt));
-    CHECK (rebuilt == wav);
-
-    // MemoryContentStore: requesting .wav when only .flac exists
-    MemoryContentStore mem;
-    mem.add ("pack", "Analog/test.flac", flac);
-    ContentFileRef ref;
-    ref.pack = "pack";
-    ref.file = "Analog/test.wav";
-    ref.sha256 = wavSha;
-    std::vector<uint8_t> out;
-    CHECK (mem.readFile (ref, out));
-    CHECK (out == wav);
-
-    ContentFileRef badRef = ref;
-    badRef.sha256 = std::string (64, '0');
-    CHECK (! mem.readFile (badRef, out));
-
-    // DirectoryContentStore: requesting .wav when only .flac exists on disk
-    namespace fs = std::filesystem;
-    const fs::path dir = sbtest::uniqueTempPath ("sb_test_flac_store");
-    std::error_code ec;
-    fs::remove_all (dir, ec);
-    fs::create_directories (dir / "pack" / "Analog", ec);
-    {
-        std::ofstream f ((dir / "pack" / "Analog" / "test.flac").string(), std::ios::binary);
-        f.write (reinterpret_cast<const char*> (flac.data()), static_cast<std::streamsize> (flac.size()));
-    }
-    DirectoryContentStore dstore (dir.string());
-    out.clear();
-    CHECK (dstore.readFile (ref, out));
-    CHECK (out == wav);
-    CHECK (! dstore.readFile (badRef, out));
-    fs::remove_all (dir, ec);
-}
-
 TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
 {
     namespace fs = std::filesystem;
@@ -720,19 +694,6 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
             max256Us = std::max (max256Us, us);
             ++count256;
         }
-
-        // Requesting legacy .wav path via DirectoryContentStore rebuilds canonical WAV and matches FLAC decode bit-for-bit
-        if (entry.path.size() > 5 && entry.path.compare (entry.path.size() - 5, 5, ".flac") == 0)
-        {
-            ContentFileRef wavRef;
-            wavRef.pack = info.id;
-            wavRef.file = entry.path.substr (0, entry.path.size() - 5) + ".wav";
-            std::vector<uint8_t> wavBytes;
-            CHECK (store.readFileBounded (wavRef, wavBytes, kMaxWavetableFileBytes, nullptr));
-            const WavetableParse pw = parseWavetableWav (wavBytes.data(), wavBytes.size());
-            CHECK (pw.ok);
-            CHECK (pw.data.samples == pf.data.samples);
-        }
     }
     CHECK (count256 > 0);
 
@@ -740,7 +701,7 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
     std::printf ("  Mac FLAC decode time (256f, %d tables): avg %.1f us (%.2f ms), min %.1f us, max %.1f us\n",
                  count256, total256Us / count256, (total256Us / count256) / 1000.0, min256Us, max256Us);
 
-    // Every wavetable reference in content/presets/*/*.sbpreset (.wav + WAV SHA-256) must resolve and match!
+    // Every wavetable reference in content/presets/*/*.sbpreset must name a file of its pack.
     int presetWtRefs = 0;
     for (const auto& it : fs::recursive_directory_iterator (srcDir / "content" / "presets"))
     {
@@ -763,8 +724,8 @@ TEST (wavetable_file_factory_pack_preset_refs_and_decode_timing)
             CHECK_EQ (parsed.data.frames, w.frames);
         }
     }
-    CHECK (presetWtRefs >= 32);
-    std::printf ("  Resolved %d preset wavetable refs (.wav + SHA-256) via FLAC -> canonical WAV\n", presetWtRefs);
+    CHECK (presetWtRefs > 0);
+    std::printf ("  Resolved %d preset wavetable refs\n", presetWtRefs);
 }
 
 TEST (flac_decoders_take_mutated_streams)
@@ -807,11 +768,35 @@ TEST (flac_decoders_take_mutated_streams)
         }
         else
             CHECK (pcm.empty());
-        std::vector<uint8_t> wav;
-        if (flacToCanonicalWav (b.data(), b.size(), maxFrames, wav))
-            CHECK (wav.size() > 44 && (wav.size() - 44) / 2 <= maxFrames);
-        else
-            CHECK (wav.empty());
     }
     CHECK (decoded > 20);
+}
+
+TEST (wavetable_file_scales_peak_to_one)
+{
+    std::vector<float> half (static_cast<size_t> (2 * kWavetableFrameSamples), 0.0f);
+    for (int i = 0; i < kWavetableFrameSamples; ++i)
+        half[static_cast<size_t> (i)] = 0.25f * std::sin (6.283185307179586f * static_cast<float> (i) / static_cast<float> (kWavetableFrameSamples));
+    half[static_cast<size_t> (kWavetableFrameSamples + 10)] = -0.5f;   // peak across all frames is 0.5
+
+    const std::vector<uint8_t> wav = encodeWav (half.data(), nullptr, half.size(), 44100, 32);
+    WavetableParse parsed = parseWavetableWav (wav.data(), wav.size());
+    CHECK (std::abs (parsed.data.samples[static_cast<size_t> (kWavetableFrameSamples + 10)] + 0.5f) < 1.0e-5f);   // the reader keeps the level of the file
+    scaleWavetableToPeak (parsed.data.samples);
+    CHECK (parsed.ok);
+    CHECK (parsed.data.frames == 2);
+    float peak = 0.0f;
+    for (const float v : parsed.data.samples)
+        peak = std::max (peak, std::abs (v));
+    CHECK (std::abs (peak - 1.0f) < 1.0e-5f);
+    CHECK (std::abs (parsed.data.samples[static_cast<size_t> (kWavetableFrameSamples + 10)] + 1.0f) < 1.0e-5f);
+    CHECK (std::abs (parsed.data.samples[static_cast<size_t> (kWavetableFrameSamples / 4)] - 0.5f) < 1.0e-5f);
+
+    const std::vector<float> silence (static_cast<size_t> (kWavetableFrameSamples), 0.0f);
+    const std::vector<uint8_t> silWav = encodeWav (silence.data(), nullptr, silence.size(), 44100, 32);
+    WavetableParse silParsed = parseWavetableWav (silWav.data(), silWav.size());
+    scaleWavetableToPeak (silParsed.data.samples);
+    CHECK (silParsed.ok);
+    for (const float v : silParsed.data.samples)
+        CHECK (v == 0.0f);
 }

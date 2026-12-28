@@ -49,7 +49,10 @@ static bool inChild (const char* what, F&& body)
     if (pid == 0)
     {
         alarm (120);
-#if !defined(__SANITIZE_ADDRESS__) && !(defined(__has_feature) && __has_feature(address_sanitizer))
+#ifndef __has_feature   // GCC before 14 has no such macro, and a call of it in #if does not compile
+#define __has_feature(x) 0
+#endif
+#if !defined(__SANITIZE_ADDRESS__) && !__has_feature(address_sanitizer)
         rlimit rl { 2ull << 30, 2ull << 30 };   // (not under AddressSanitizer: its shadow memory needs the whole address space)
         setrlimit (RLIMIT_AS, &rl);
 #endif

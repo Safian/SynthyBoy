@@ -12,7 +12,7 @@ Turns the selected filter on or off.
 
 ### 2. Chain
 
-Chooses parallel routing, Filter 1 into Filter 2, or Filter 2 into Filter 1. See the [filter status indicators](../../ui-components/selector.md#states).
+Shows and chooses the order of the two filters: parallel, Filter 1 into Filter 2, or Filter 2 into Filter 1. One setting for both filters.
 
 ### 3. F1+F2
 
@@ -40,7 +40,7 @@ Changes the emphasis around the cutoff.
 
 ### 9. Drive
 
-Sets the gain feeding the filter model. N/A means this style does not use Drive.
+Sets the gain feeding the filter model. Shown for the styles that use it.
 
 ### 10. Mix
 
@@ -56,7 +56,7 @@ Lets Envelope 1 shape this filter path.
 
 ### 13. Var
 
-Sets the variation for styles that support it. N/A means the style has no variation control.
+Sets the variation of the style. Shown for the styles that have one.
 
 ### 14. Blend
 

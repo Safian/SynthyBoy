@@ -156,10 +156,13 @@ struct WavetableRegistry::Impl
     std::condition_variable cv;
     std::unordered_map<std::string, Entry> entries;
 
+    // Guards the five values below and nothing else: it is never held during a file operation, so a reader never waits for the disk of a writer.
     mutable std::mutex cacheMutex;
     std::string cacheDir;
- bool diskBytesKnown = false;
- uint64_t cachedDiskBytes = 0;
+    bool diskBytesKnown = false;
+    uint64_t cachedDiskBytes = 0;
+    uint64_t diskChanges = 0;   // counts the files written and removed outside a sweep: a sweep during which it moved does not know the total
+    std::mutex sweepMutex;      // one sweep of the directory at a time; taken before cacheMutex, never by a reader
     std::atomic<uint64_t> maxCacheBytes { 0 };
 
  std::atomic<bool> asyncWrites { false };
@@ -266,11 +269,32 @@ struct WavetableRegistry::Impl
  writeDoneCv.wait (lk, [this] { return writeQueue.empty() && ! writingNow; });
  }
 
+    // The tables used last (front: the newest). Never touched under `mutex`: the deleter of a table takes that one.
+    mutable std::mutex retainMutex;
+    std::deque<std::shared_ptr<const Wavetable>> retained;
+    size_t maxRetainedBytes = 0;
+
+    void retain (const std::shared_ptr<const Wavetable>& table)
+    {
+        std::vector<std::shared_ptr<const Wavetable>> released;   // freed after the lock
+        std::lock_guard<std::mutex> lock (retainMutex);
+        if (table && maxRetainedBytes > 0)
+        {
+            retained.erase (std::remove (retained.begin(), retained.end(), table), retained.end());
+            retained.push_front (table);
+        }
+        size_t total = 0, keep = 0;
+        while (keep < retained.size() && (total += retained[keep]->memoryBytes()) <= maxRetainedBytes)
+            ++keep;
+        released.assign (retained.begin() + static_cast<std::ptrdiff_t> (keep), retained.end());
+        retained.resize (keep);
+    }
+
     std::unique_ptr<Wavetable> tryReadCache (const std::string& keyHex) noexcept;
     void tryWriteCache (const std::string& keyHex, const Wavetable& wt) noexcept;
-    void sweepOrphanTmpFilesLocked (const std::string& dir) noexcept;
-    void evictIfOverCapLocked (const std::string& dir, uint64_t cap, const std::string& keepPath) noexcept;
-    void pruneCacheLocked() noexcept;
+    void forgetDiskBytes() noexcept;
+    void sweepOrphanTmpFiles (const std::string& dir) noexcept;
+    void evictIfOverCap (const std::string& dir, uint64_t cap, const std::string& keepPath) noexcept;
     void pruneCache() noexcept;
 };
 
@@ -319,7 +343,8 @@ std::string WavetableRegistry::keyForContentRef (const std::string& sha256Hex)
         return {};
     const std::string lower = lowerHex64 (sha256Hex);
     Sha256 sha;
-    static constexpr char kTag[12] = { 'S', 'B', 'W', 'T', '-', 'R', 'E', 'F', '-', 'V', '0', '1' };
+    // the version of the file decode (parseWavetableFile): raised when the same file gives other samples; 02 = cycles of another length resampled by their harmonics
+    static constexpr char kTag[12] = { 'S', 'B', 'W', 'T', '-', 'R', 'E', 'F', '-', 'V', '0', '2' };
     sha.update (kTag, sizeof kTag);
     uint8_t ver[4];
     putU32LE (ver, kFormatVersion);
@@ -336,22 +361,18 @@ void WavetableRegistry::setCacheDirectory (const std::string& dir)
             return;
     }
     impl_->flushCacheWrites();
-    bool runAsyncPrune = false;
     {
         std::lock_guard<std::mutex> lock (impl_->cacheMutex);
         impl_->cacheDir = dir;
         impl_->diskBytesKnown = false;
         impl_->cachedDiskBytes = 0;
-        if (! dir.empty())
-        {
-            if (impl_->asyncWrites.load (std::memory_order_relaxed))
-                runAsyncPrune = true;
-            else
-                impl_->pruneCacheLocked();
-        }
     }
-    if (runAsyncPrune)
+    if (dir.empty())
+        return;
+    if (impl_->asyncWrites.load (std::memory_order_relaxed))
         impl_->enqueueCachePrune();
+    else
+        impl_->pruneCache();
 }
 
 std::string WavetableRegistry::cacheDirectory() const
@@ -404,11 +425,8 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
     auto removeAndFail = [&]() noexcept -> std::unique_ptr<Wavetable>
     {
         std::error_code ec;
- if (std::filesystem::remove (path, ec))
- {
- std::lock_guard<std::mutex> lock (cacheMutex);
- diskBytesKnown = false;
- }
+        if (std::filesystem::remove (path, ec))
+            forgetDiskBytes();
         return nullptr;
     };
 
@@ -416,7 +434,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
 #if (defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__))
     cachefile::Reader file;
     const cachefile::Reader::Open opened = file.open (path, kCacheHeaderBytes, kMaxCacheFileBytes);
-    if (opened == cachefile::Reader::Open::missing)
+    if (opened == cachefile::Reader::Open::missing || opened == cachefile::Reader::Open::unavailable)
         return nullptr;
     if (opened == cachefile::Reader::Open::refused)
         return removeAndFail();
@@ -425,18 +443,13 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
  if (! file.readExact (hdr, kCacheHeaderBytes))
  {
  file.close();
- return removeAndFail();
+ return file.readFailed() ? nullptr : removeAndFail();
  }
  const uint8_t* p = hdr;
 #else
  std::vector<uint8_t> buf;
- if (! cachefile::readWhole (path, kCacheHeaderBytes, kMaxCacheFileBytes, buf))
- {
- std::error_code ec;
- if (std::filesystem::exists (path, ec))
- return removeAndFail();
- return nullptr;
- }
+    if (const auto opened = cachefile::readWhole (path, kCacheHeaderBytes, kMaxCacheFileBytes, buf); opened != cachefile::Reader::Open::ok)
+        return opened == cachefile::Reader::Open::refused ? removeAndFail() : nullptr;
  const uint64_t fileSize = static_cast<uint64_t> (buf.size());
     const uint8_t* p = buf.data();
 #endif
@@ -516,7 +529,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
  || (spectrumBytes > 0u && ! file.readExact (reinterpret_cast<uint8_t*> (wt->spec.data()), static_cast<size_t> (spectrumBytes))))
  {
  file.close();
- return removeAndFail();
+ return file.readFailed() ? nullptr : removeAndFail();
  }
  file.close();
  uint8_t actualSha[32];
@@ -599,7 +612,14 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
     }
 }
 
-void WavetableRegistry::Impl::sweepOrphanTmpFilesLocked (const std::string& dir) noexcept
+void WavetableRegistry::Impl::forgetDiskBytes() noexcept
+{
+    std::lock_guard<std::mutex> lock (cacheMutex);
+    diskBytesKnown = false;
+    ++diskChanges;
+}
+
+void WavetableRegistry::Impl::sweepOrphanTmpFiles (const std::string& dir) noexcept
 {
     if (dir.empty())
         return;
@@ -624,29 +644,42 @@ void WavetableRegistry::Impl::sweepOrphanTmpFilesLocked (const std::string& dir)
     }
 }
 
-void WavetableRegistry::Impl::pruneCacheLocked() noexcept
+void WavetableRegistry::Impl::pruneCache() noexcept
 {
-    if (cacheDir.empty())
+    std::string dir;
+    try
+    {
+        std::lock_guard<std::mutex> lock (cacheMutex);
+        dir = cacheDir;
+    }
+    catch (...) { return; }
+    if (dir.empty())
         return;
     const uint64_t cap = maxCacheBytes.load (std::memory_order_relaxed);
     if (cap > 0u)
-        evictIfOverCapLocked (cacheDir, cap, std::string());
+        evictIfOverCap (dir, cap, std::string());
     else
-        sweepOrphanTmpFilesLocked (cacheDir);
+        sweepOrphanTmpFiles (dir);
 }
 
-void WavetableRegistry::Impl::pruneCache() noexcept
-{
-    std::lock_guard<std::mutex> lock (cacheMutex);
-    pruneCacheLocked();
-}
-
-void WavetableRegistry::Impl::evictIfOverCapLocked (const std::string& dir, uint64_t cap, const std::string& keepPath) noexcept
+void WavetableRegistry::Impl::evictIfOverCap (const std::string& dir, uint64_t cap, const std::string& keepPath) noexcept
 {
     if (cap == 0u || dir.empty())
         return;
     try
     {
+        std::lock_guard<std::mutex> sweep (sweepMutex);
+        uint64_t changesBefore = 0;
+        {
+            std::lock_guard<std::mutex> lock (cacheMutex);
+            changesBefore = diskChanges;
+        }
+        auto publishTotal = [&] (uint64_t bytes)
+        {
+            std::lock_guard<std::mutex> lock (cacheMutex);
+            cachedDiskBytes = bytes;
+            diskBytesKnown = diskChanges == changesBefore && cacheDir == dir;
+        };
         struct FileEntry
         {
             std::filesystem::path path;
@@ -686,8 +719,7 @@ void WavetableRegistry::Impl::evictIfOverCapLocked (const std::string& dir, uint
         }
         if (total <= cap)
         {
-            cachedDiskBytes = total;
-            diskBytesKnown = true;
+            publishTotal (total);
             return;
         }
         std::sort (files.begin(), files.end(), [] (const FileEntry& a, const FileEntry& b)
@@ -706,8 +738,7 @@ void WavetableRegistry::Impl::evictIfOverCapLocked (const std::string& dir, uint
             if (std::filesystem::remove (f.path, rmEc) && ! rmEc)
                 total = total >= f.bytes ? total - f.bytes : 0u;
         }
- cachedDiskBytes = total;
- diskBytesKnown = true;
+        publishTotal (total);
     }
     catch (...)
     {
@@ -720,8 +751,12 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
         return;
     try
     {
-        std::lock_guard<std::mutex> lock (cacheMutex);
-        if (cacheDir.empty())
+        std::string dir;
+        {
+            std::lock_guard<std::mutex> lock (cacheMutex);
+            dir = cacheDir;
+        }
+        if (dir.empty())
             return;
 
         const uint64_t cap = maxCacheBytes.load (std::memory_order_relaxed);
@@ -740,7 +775,7 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
             return;
 
         std::error_code ec;
-        std::filesystem::create_directories (cacheDir, ec);
+        std::filesystem::create_directories (dir, ec);
         if (ec)
             return;
 
@@ -808,19 +843,22 @@ void WavetableRegistry::Impl::tryWriteCache (const std::string& keyHex, const Wa
             sha.finalize (hdr + 112);
         }
 
-        const std::string path = (std::filesystem::path (cacheDir) / (keyHex + ".sbwt")).string();
+        const std::string path = (std::filesystem::path (dir) / (keyHex + ".sbwt")).string();
  if (cachefile::writeAtomic (path, hdr, kCacheHeaderBytes, meta.data(), meta.size(), dataBytesPtr, dataBytesLen, spectrumBytesPtr, spectrumBytes))
         {
             cacheWrites.fetch_add (1u, std::memory_order_relaxed);
- if (cap > 0u)
- {
- if (diskBytesKnown)
- cachedDiskBytes += totalBytes;
- if (! diskBytesKnown || cachedDiskBytes > cap)
-            evictIfOverCapLocked (cacheDir, cap, path);
+            bool evict = false;
+            {
+                std::lock_guard<std::mutex> lock (cacheMutex);
+                ++diskChanges;
+                if (diskBytesKnown)
+                    cachedDiskBytes += totalBytes;
+                evict = cap > 0u && (! diskBytesKnown || cachedDiskBytes > cap);
+            }
+            if (evict)
+                evictIfOverCap (dir, cap, path);
         }
     }
- }
     catch (...)
     {
     }
@@ -857,7 +895,11 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildWith (const std::s
             if (it != impl_->entries.end())
             {
                 if (auto live = it->second.table.lock())
+                {
+                    lock.unlock();
+                    impl_->retain (live);
                     return live;
+                }
                 if (it->second.building)
                 {
                     impl_->cv.wait (lock);
@@ -962,6 +1004,7 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildWith (const std::s
             *createdNew = true;
         if (loadedFromCache != nullptr)
             *loadedFromCache = fromCache;
+        impl_->retain (result);
     }
     return result;
 }
@@ -977,6 +1020,24 @@ std::shared_ptr<const Wavetable> WavetableRegistry::getOrBuildFromSamples (const
     }
     const std::string key = keyForSamples (samples, numFrames, retainSourceSpectrum);
     return getOrBuildWith (key, [samples, numFrames, retainSourceSpectrum] { return makeWavetableFromSamples (samples, numFrames, retainSourceSpectrum); }, createdNew, loadedFromCache);
+}
+
+void WavetableRegistry::setRetainedBytes (size_t maxBytes)
+{
+    {
+        std::lock_guard<std::mutex> lock (impl_->retainMutex);
+        impl_->maxRetainedBytes = maxBytes;
+    }
+    impl_->retain (nullptr);
+}
+
+size_t WavetableRegistry::retainedBytes() const
+{
+    std::lock_guard<std::mutex> lock (impl_->retainMutex);
+    size_t total = 0;
+    for (const auto& table : impl_->retained)
+        total += table->memoryBytes();
+    return total;
 }
 
 std::shared_ptr<const Wavetable> WavetableRegistry::find (const std::string& keyHex) const
@@ -1064,6 +1125,7 @@ uint64_t WavetableRegistry::cacheBytesOnDisk() const
 void WavetableRegistry::clearForTests()
 {
  impl_->flushCacheWrites();
+    setRetainedBytes (0);
     {
         std::lock_guard<std::mutex> lock (impl_->mutex);
         impl_->entries.clear();

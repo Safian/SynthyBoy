@@ -17,10 +17,7 @@ namespace synthyboy
 struct StateContent;
 namespace synth { struct ContentSet; }
 class IContentStore;
-namespace tuning
-{
-class ITuningSource;
-}
+
 } // namespace synthyboy
 
 namespace synthyboy
@@ -50,14 +47,14 @@ struct VoiceStats
 };
 
 /** The FX cost budget of the quality (Quality::fxBudgetPct) as of the last process(): the costs are in hundredths of a percent of a 128 frame block at 44.1 kHz on the Key 61 (the cost table of
-    core/engine/fx/fx_budget.h). `overModules` bit m: the module m (0 .. 12, the fx.order choices) of instance 0 is bypassed by the budget; `overSlots` bit s: the effect instance of slot s is. The bits
+    core/engine/fx/fx_budget.h). `overSlots` bit s: the effect of pool slot s is bypassed by the budget. The bits
     are read only (for the UI and the status line); they change only when the effect configuration (type, config, on / off, rack, order) or the quality changes. */
 struct FxBudgetStatus
 {
     int budgetCenti = 0;     // the budget, 0 = unlimited
     int admittedCenti = 0;   // the summed cost of what runs (an instance the mask switches off is not counted)
     int requestedCenti = 0;  // the summed cost of what would run without the budget
-    uint32_t overModules = 0, overSlots = 0;
+    uint32_t overSlots = 0;
 };
 
 class IEngine
@@ -117,9 +114,6 @@ public:
     /** Runs the free-run LFO clocks ahead by `frames` samples without rendering: the phase of a free-run LFO at the first rendered sample of a host that has rendered before. */
     virtual void advanceFreeRunLfos (int frames) noexcept { (void) frames; }
 
-    /** Measurement only: forces the rank 0 start draw (Q0.16 turns) of the oscillators of the notes with the given serials (`count` pairs, at most 8; 0 clears). An engine without start draws ignores it. */
-    virtual void setForcedStartDrawsForTest (const uint32_t* serials, const uint16_t* draws, int count) noexcept { (void) serials; (void) draws; (void) count; }
-
     /** The `content` section of the state (custom LFO shapes, velocity / note curves, the tuning file; content_state.h). NOT real-time:
         call it from the message thread (it may allocate), it is handed to the audio thread at the start of its next block without a lock.
         It is kept across prepare() and reset(); an engine ignores the parts it does not read. */
@@ -135,14 +129,6 @@ public:
     virtual std::shared_ptr<const synth::ContentSet> preparedOscContent() { return {}; }
     virtual void setContentStore (const IContentStore*) {}
 
-    /** The MTS-ESP seam: an external dynamic tuning source that master.tuning.mts_esp uses while it
-        reports itself connected. The pointer is not owned and must stay valid until it is replaced by nullptr; the shell links the
-        MTS-ESP client library (the core never does) and wraps it in a tuning::ITuningSource. Any thread, lock free. */
-    virtual void setTuningSource (const tuning::ITuningSource*) noexcept {}
-
-    /** True if the engine acts on this parameter. The value of every parameter of the table is stored and read back by every
-        engine, the others are simply ignored (the engine implements a subset: core/engine/README.md). */
-    virtual bool supportsParam (uint32_t id) const noexcept = 0;
 
     /**
      * Renders numFrames of audio, overwriting left and right (right may be null for a mono output; before prepare()
@@ -260,9 +246,9 @@ enum Saving : uint32_t { kSavingFxMute = 1u << 0, kSavingVectorFilters = 1u << 1
                             kSavingOscSimple = 1u << 9, kSavingZeroVoice = 1u << 10, kSavingFxSilentRack = 1u << 11 };
 void setSavingsOff (IEngine& engine, uint32_t off) noexcept;
 
-constexpr float kVoiceCountAlphaDefault = 0.5f;
+constexpr float kVoiceCountAlphaDefault = 0.0f;
 
-/** SynthEngine only: scales the voice sum by n_eff ^ -alpha. Clamped to 0 .. 1; default 0.5. Any thread, lock free. */
+/** SynthEngine only: scales the voice sum by n_eff ^ -alpha. Clamped to 0 .. 1; default 0: the voices add up. Any thread, lock free. */
 void setVoiceCountAlpha (IEngine& engine, float alpha) noexcept;
 
 /** SynthEngine only: the smoothed voice-count gain of the last control period. Any thread, lock free. */

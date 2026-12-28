@@ -21,6 +21,13 @@
        "handler": "Show Overlay",
        "handleName": "Data",
        "additionalData": "fx editor number menu hbar"
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
       }
      ],
      "ignoreMousePresses": false,
@@ -63,7 +70,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 0 114 168"
+        "bounds": "0 0 98 168"
        }
       },
       {
@@ -87,7 +94,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "9 36 96 96"
+        "bounds": "1 36 96 96"
        }
       },
       {
@@ -124,7 +131,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 114 28"
+        "bounds": "0 0 98 28"
        }
       },
       {
@@ -161,7 +168,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 140 114 28"
+        "bounds": "0 140 98 28"
        }
       }
      ]
@@ -185,6 +192,13 @@
        "handler": "Show Overlay",
        "handleName": "Data",
        "additionalData": "fx editor number menu hbar bipolar"
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
       }
      ],
      "ignoreMousePresses": false,
@@ -227,7 +241,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
         "boundsType": "Absolute",
-        "bounds": "0 0 114 168"
+        "bounds": "0 0 106 168"
        }
       },
       {
@@ -251,7 +265,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "9 36 96 96"
+        "bounds": "5 36 96 96"
        }
       },
       {
@@ -288,7 +302,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 114 28"
+        "bounds": "0 0 106 28"
        }
       },
       {
@@ -325,7 +339,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 140 114 28"
+        "bounds": "0 140 106 28"
        }
       }
      ]
@@ -382,7 +396,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 513"
+          "value": "Parameter 506"
          }
         ]
        },
@@ -392,9 +406,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "18 402 76 28",
+        "bounds": "3 408 81 28",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -419,9 +433,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "18 432 464 1",
+        "bounds": "8 438 392 1",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -441,11 +455,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 514"
+          "value": "Parameter 507"
          },
          {
           "key": "Caption",
-          "value": "WithName[Attack]/Parameter 514"
+          "value": "WithName[Attack]/Parameter 507"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 52"
          }
         ]
        },
@@ -455,9 +473,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "14 446 114 168",
+        "bounds": "8 443 98 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -477,11 +495,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 515"
+          "value": "Parameter 508"
          },
          {
           "key": "Caption",
-          "value": "WithName[Decay]/Parameter 515"
+          "value": "WithName[Decay]/Parameter 508"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 52"
          }
         ]
        },
@@ -491,9 +513,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "132 446 114 168",
+        "bounds": "106 443 98 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -513,11 +535,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 516"
+          "value": "Parameter 509"
          },
          {
           "key": "Caption",
-          "value": "WithName[Sustain]/Parameter 516"
+          "value": "WithName[Sustain]/Parameter 509"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 52"
          }
         ]
        },
@@ -527,9 +553,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "250 446 114 168",
+        "bounds": "204 443 98 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -549,11 +575,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 517"
+          "value": "Parameter 510"
          },
          {
           "key": "Caption",
-          "value": "WithName[Release]/Parameter 517"
+          "value": "WithName[Release]/Parameter 510"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 52"
          }
         ]
        },
@@ -563,9 +593,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "368 446 114 168",
+        "bounds": "302 443 98 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -599,7 +629,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 513"
+          "value": "Parameter 506"
          }
         ]
        },
@@ -609,9 +639,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "530 402 100 28",
+        "bounds": "419 408 105 28",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -636,9 +666,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "530 432 344 1",
+        "bounds": "424 438 318 1",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -658,11 +688,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 518"
+          "value": "Parameter 511"
          },
          {
           "key": "Caption",
-          "value": "WithName[A CURVE]/Parameter 518"
+          "value": "WithName[A CURVE]/Parameter 511"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 56"
          }
         ]
        },
@@ -672,9 +706,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "526 446 113 168",
+        "bounds": "424 443 106 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -694,11 +728,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 519"
+          "value": "Parameter 512"
          },
          {
           "key": "Caption",
-          "value": "WithName[D CURVE]/Parameter 519"
+          "value": "WithName[D CURVE]/Parameter 512"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 56"
          }
         ]
        },
@@ -708,9 +746,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "643 446 113 168",
+        "bounds": "530 443 106 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -730,11 +768,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 520"
+          "value": "Parameter 513"
          },
          {
           "key": "Caption",
-          "value": "WithName[R CURVE]/Parameter 520"
+          "value": "WithName[R CURVE]/Parameter 513"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 56"
          }
         ]
        },
@@ -744,9 +786,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "760 446 114 168",
+        "bounds": "636 443 106 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -772,7 +814,7 @@
          },
          "type": "Text",
          "handleName": "Data",
-         "text": "TIME"
+         "text": "LEVEL"
         }
        },
        "handle remapping": {
@@ -780,7 +822,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 513"
+          "value": "Parameter 506"
          }
         ]
        },
@@ -790,9 +832,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "922 402 70 28",
+        "bounds": "761 408 89 28",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -817,9 +859,162 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "922 432 341 1",
+        "bounds": "766 438 196 1",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Env Native Start",
+        "type": "envNativeDial",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 521"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[Start]/Parameter 521"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 60"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "766 443 98 168",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 506"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Env Native End",
+        "type": "envNativeDial",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 522"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[End]/Parameter 522"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 60"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "864 443 98 168",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 506"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Env Native Caption 4",
+        "type": "Label",
+        "data": {
+         "version": 1,
+         "textStyle": {
+          "version": 1,
+          "font": {
+           "version": 1,
+           "name": "Titillium Web",
+           "style": "Bold",
+           "height": 36.5
+          },
+          "colour": "ff829bc4",
+          "justification": "left verticallyCentred",
+          "case": "Original"
+         },
+         "type": "Text",
+         "handleName": "Data",
+         "text": "TIME"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 506"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "981 408 75 28",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 506"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Env Native Rule 4",
+        "type": "nativePanelKeyline",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "986 438 286 1",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -839,11 +1034,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 521"
+          "value": "Parameter 514"
          },
          {
           "key": "Caption",
-          "value": "WithName[Delay]/Parameter 521"
+          "value": "WithName[Delay]/Parameter 514"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 64"
          }
         ]
        },
@@ -853,9 +1052,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "918 446 113 168",
+        "bounds": "986 443 98 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -875,11 +1074,15 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 522"
+          "value": "Parameter 515"
          },
          {
           "key": "Caption",
-          "value": "WithName[Hold]/Parameter 522"
+          "value": "WithName[Hold]/Parameter 515"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 64"
          }
         ]
        },
@@ -889,9 +1092,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1035 446 113 168",
+        "bounds": "1084 443 98 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -900,7 +1103,7 @@
        "componentData": {
         "version": 1,
         "name": "Env Native Beats",
-        "type": "envNativeActiveText_BEATS_108x56",
+        "type": "envNativeActiveText_BEATS_84x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -911,7 +1114,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 523"
+          "value": "Parameter 516"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 64"
          }
         ]
        },
@@ -921,9 +1128,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1155 468 108 56",
+        "bounds": "1188 471 84 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -932,7 +1139,7 @@
        "componentData": {
         "version": 1,
         "name": "Env Native Retrig",
-        "type": "envNativeActiveText_RETRIG_108x56",
+        "type": "envNativeActiveText_RETRIG_84x56",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -943,7 +1150,11 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 524"
+          "value": "Parameter 517"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 64"
          }
         ]
        },
@@ -953,9 +1164,80 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1155 536 108 56",
+        "bounds": "1188 527 84 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506",
+         "IndexedEnabling/0/2/Parameter 1050"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Env Native Retrig without effect",
+        "type": "envNativeActiveText_RETRIG_84x56",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 517"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 64"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1188 527 84 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 506",
+         "IndexedEnabling/1/2/Parameter 1050"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Env Native Retrig without effect veil",
+        "type": "ignoredVeil",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 517"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1188 527 84 56",
+        "additionalInvalidatingHandles": [
+         "IndexedEnabling/1/2/Parameter 506",
+         "IndexedEnabling/1/2/Parameter 1050"
         ]
        }
       }
@@ -999,7 +1281,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 693"
+          "value": "Parameter 675"
          }
         ]
        },
@@ -1011,7 +1293,7 @@
         "boundsType": "Absolute",
         "bounds": "0 0 1280 628",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/2/8/Parameter 693"
+         "IndexedEnabling/2/8/Parameter 675"
         ]
        }
       },
@@ -1031,7 +1313,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 513"
+          "value": "Parameter 506"
          }
         ]
        },
@@ -1093,7 +1375,7 @@
         "boundsType": "Absolute",
         "bounds": "126 37 6 6",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/3/4/Parameter 525"
+         "RangedEnabling/1/3/4/Parameter 518"
         ]
        }
       },
@@ -1126,7 +1408,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1134"
+          "value": "Parameter 240"
          }
         ]
        },
@@ -1138,7 +1420,7 @@
         "boundsType": "Absolute",
         "bounds": "138 12 270 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -1167,7 +1449,7 @@
         "boundsType": "Absolute",
         "bounds": "422 37 6 6",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/2/3/4/Parameter 525"
+         "RangedEnabling/2/3/4/Parameter 518"
         ]
        }
       },
@@ -1200,7 +1482,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1135"
+          "value": "Parameter 241"
          }
         ]
        },
@@ -1212,7 +1494,7 @@
         "boundsType": "Absolute",
         "bounds": "434 12 270 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -1241,7 +1523,7 @@
         "boundsType": "Absolute",
         "bounds": "718 37 6 6",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/3/4/Parameter 525"
+         "IndexedEnabling/3/4/Parameter 518"
         ]
        }
       },
@@ -1274,7 +1556,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1136"
+          "value": "Parameter 242"
          }
         ]
        },
@@ -1286,7 +1568,7 @@
         "boundsType": "Absolute",
         "bounds": "730 12 270 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -1319,7 +1601,7 @@
         "map": [
          {
           "key": "Data",
-          "value": "Parameter 1137"
+          "value": "Parameter 243"
          }
         ]
        },
@@ -1331,7 +1613,7 @@
         "boundsType": "Absolute",
         "bounds": "1016 12 44 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       }
@@ -1398,7 +1680,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "8 8 68 40",
+        "bounds": "3 8 73 40",
         "additionalInvalidatingHandles": [
          "HdrTitleGate"
         ]
@@ -1432,7 +1714,7 @@
         "boundsType": "Absolute",
         "bounds": "1188 8 84 40",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       },
@@ -1464,7 +1746,7 @@
         "boundsType": "Absolute",
         "bounds": "1140 8 40 40",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/1/2/Parameter 513"
+         "IndexedEnabling/1/2/Parameter 506"
         ]
        }
       }
@@ -1472,7 +1754,7 @@
     }
    },
    {
-    "key": "envNativeActiveText_BEATS_108x56",
+    "key": "envNativeActiveText_BEATS_84x56",
     "value": {
      "version": 2,
      "actions": [
@@ -1481,6 +1763,13 @@
        "onAction": "Enter Pressed",
        "handler": "Toggle Switch",
        "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
        "additionalData": ""
       }
      ],
@@ -1504,12 +1793,39 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "button",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "envNativeActiveText_BEATS_108x56_on.png",
-         "offImage": "envNativeActiveText_BEATS_108x56_off.png",
+         "onImage": "envNativeActiveText_BEATS_84x56_on.png",
+         "offImage": "envNativeActiveText_BEATS_84x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -1526,14 +1842,14 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 108 56"
+        "bounds": "0 0 84 56"
        }
       }
      ]
     }
    },
    {
-    "key": "envNativeActiveText_RETRIG_108x56",
+    "key": "envNativeActiveText_RETRIG_84x56",
     "value": {
      "version": 2,
      "actions": [
@@ -1542,6 +1858,13 @@
        "onAction": "Enter Pressed",
        "handler": "Toggle Switch",
        "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
        "additionalData": ""
       }
      ],
@@ -1565,12 +1888,39 @@
        "version": 2,
        "componentData": {
         "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
         "name": "button",
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "envNativeActiveText_RETRIG_108x56_on.png",
-         "offImage": "envNativeActiveText_RETRIG_108x56_off.png",
+         "onImage": "envNativeActiveText_RETRIG_84x56_on.png",
+         "offImage": "envNativeActiveText_RETRIG_84x56_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 1,
          "handleName": "Data",
@@ -1587,7 +1937,7 @@
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 108 56"
+        "bounds": "0 0 84 56"
        }
       }
      ]

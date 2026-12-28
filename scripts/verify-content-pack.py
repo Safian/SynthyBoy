@@ -205,6 +205,36 @@ def verify_directory(directory, manifest=None):
     return errors
 
 
+def preset_reference_errors(packs):
+    """Every file a preset names must be listed, under that path and checksum, in one of the given packs with that id."""
+    files = {}
+    for pack in packs:
+        manifest = read_manifest(pack)
+        files[manifest["id"]] = {entry["path"]: entry["sha256"] for entry in manifest["files"]}
+    errors = []
+
+    def walk(value, label):
+        if isinstance(value, list):
+            for item in value:
+                walk(item, label)
+        elif isinstance(value, dict):
+            if value.get("pack") and value.get("file"):
+                known = files.get(value["pack"])
+                if known is None:
+                    errors.append("%s: pack %s is not part of the content" % (label, value["pack"]))
+                elif value["file"] not in known:
+                    errors.append("%s: %s is not a file of %s" % (label, value["file"], value["pack"]))
+                elif value.get("sha256") != known[value["file"]]:
+                    errors.append("%s: the checksum of %s differs from the file in %s" % (label, value["file"], value["pack"]))
+            for item in value.values():
+                walk(item, label)
+
+    for pack in packs:
+        for preset in sorted(Path(pack).rglob("*.sbpreset")):
+            walk(json.loads(preset.read_text(encoding="utf-8")).get("state", {}).get("content", {}), preset.name)
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packs", type=Path, nargs="+")
@@ -215,6 +245,8 @@ def main():
             errors.extend(verify_directory(pack))
         except (OSError, ValueError, PackError) as exc:
             errors.append(str(exc))
+    if not errors:
+        errors = preset_reference_errors(args.packs)
     for error in errors:
         print(error, file=sys.stderr)
     return int(bool(errors))

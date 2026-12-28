@@ -4,7 +4,7 @@
 
 ![Numbered LFO Shape Editor controls](images/lfo-shape-editor.jpg)
 
-With no point selected, TRIGGER and GRID sit side by side to the right of the curve. Some actions depend on the selected tool or point.
+With no point selected, MODE and GRID sit side by side to the right of the curve. Some actions depend on the selected tool or point.
 
 ### 1. Play
 

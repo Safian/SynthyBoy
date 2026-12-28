@@ -272,6 +272,7 @@ bool scanWavLayout (const void* data, size_t size, WavLayout& layout, size_t max
                 layout.minClmFrameSamples = layout.clmFrameSamples < 0 ? width : std::min (layout.minClmFrameSamples, width);
                 layout.maxClmFrameSamples = std::max (layout.maxClmFrameSamples, width);
                 layout.clmFrameSamples = width;
+                layout.clmInterpolation = i + 1 < chunkSize && chunk[i] == ' ' && chunk[i + 1] >= '0' && chunk[i + 1] <= '9' ? chunk[i + 1] - '0' : 0;
             }
         }
 

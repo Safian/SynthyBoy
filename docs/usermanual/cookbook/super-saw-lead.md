@@ -12,7 +12,7 @@ Start with **PRESET → Init**. Route Osc A to **F1**. Turn Filter 1 on, choose 
 
 1. Choose **Osc A → WAVE → Saw**. Play a single note around middle C with **VOICES** at 1.
 2. In **UNISON**, tap **VOICES** and choose 3. Set **BLEND** to 75%. Move **DETUNE** from 0% to 18% while holding the note.
-3. Set **Filter 1** cutoff to 6.5 kHz. In **Env 1**, set **ATTACK** 8 ms, **DECAY** 300 ms, **SUSTAIN** 85% and **RELEASE** 180 ms.
+3. Set **Filter 1** cutoff to 6.5 kHz. In **Env 1**, set **ATTACK** 8 ms, **DECAY** 300 ms, **SUSTAIN** -3 dB and **RELEASE** 180 ms.
 4. Play a rising melody, then sustain its highest note. Compare with one voice and switch back to three.
 
 ## What you should hear

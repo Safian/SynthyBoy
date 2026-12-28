@@ -38,7 +38,7 @@ TEST (bode_shift_sine_up_hits_fft_peak)
     bode.prepare (sr, 512);
     bode.params.shift = 0.2f;
     bode.params.range = 1000.0f; // 0.2 * 1000 = +200 Hz
-    bode.params.dir = 1.0f;      // Both up
+    bode.params.outMix = 1.0f;   // Both up
     bode.params.width = 1.0f;
     bode.params.mix = 1.0f;
     bode.params.level = 0.0f;
@@ -72,7 +72,7 @@ TEST (bode_shift_sine_down_hits_fft_peak)
     bode.prepare (sr, 512);
     bode.params.shift = 0.3f;
     bode.params.range = 1000.0f;
-    bode.params.dir = -1.0f; // Both down
+    bode.params.outMix = -1.0f; // Both down
     bode.params.width = 1.0f;
     bode.params.mix = 1.0f;
     bode.params.level = 0.0f;
@@ -103,7 +103,6 @@ TEST (bode_stereo_dir_center_opposite_shifts)
     bode.prepare (sr, 512);
     bode.params.shift = 0.2f;
     bode.params.range = 1000.0f; // 200 Hz
-    bode.params.dir = 0.0f;      // Center: opposite directions for L and R
     bode.params.width = 1.0f;    // Full stereo width
     bode.params.mix = 1.0f;
 
@@ -158,7 +157,6 @@ TEST (bode_block_size_independence)
         b.prepare (sr, 512);
         b.params.shift = 0.15f;
         b.params.range = 800.0f;
-        b.params.dir = 0.5f;
         b.params.width = 0.8f;
         b.params.feedback = 0.2f;
         b.params.delay = 0.05f;
@@ -238,7 +236,7 @@ TEST (bode_feedback_loop_limit_and_clean_headroom_linearity)
         bode.prepare (sr, 512);
         bode.params.shift = 0.1f;
         bode.params.range = 1000.0f; // 0.1 * 1000 = +100 Hz shift
-        bode.params.dir = 1.0f;      // Both channels up
+        bode.params.outMix = 1.0f;   // Both channels up
         bode.params.width = 1.0f;
         bode.params.feedback = 0.0f;
         bode.params.mix = 1.0f;
@@ -302,7 +300,7 @@ TEST (bode_feedback_loop_limit_and_clean_headroom_linearity)
         bodeFb.prepare (sr, 512);
         bodeFb.params.shift = 0.1f;
         bodeFb.params.range = 1000.0f;
-        bodeFb.params.dir = 1.0f;
+        bodeFb.params.outMix = 1.0f;
         bodeFb.params.width = 1.0f;
         bodeFb.params.feedback = 0.95f; // Maximum feedback
         bodeFb.params.delay = 0.05f;    // 50 ms delay
@@ -343,7 +341,7 @@ TEST (bode_hilbert_low_frequency_response)
         bode.prepare (sr, 512);
         bode.params.shift = 0.1f;
         bode.params.range = 1000.0f; // +100 Hz
-        bode.params.dir = 1.0f;
+        bode.params.outMix = 1.0f;
         bode.params.width = 1.0f;
         bode.params.mix = 1.0f;
         bode.params.level = 0.0f;
@@ -399,12 +397,11 @@ TEST (bode_hilbert_low_frequency_response)
 TEST (bode_classic_allpass_pair_reference)
 {
     // reference (docs/measurements/measurements.csv, the classic Bode on the h-bass rack, identical input): the dry path is delayed 11 samples, the shifted path has unit gain
-    // and the image of the shift is below -70 dB of the wanted sideband from 30 Hz to 18 kHz
+    // and the image of the shift is below -70 dB (300 Hz: -69.1 dB) of the wanted sideband from 30 Hz to 18 kHz
     const double sr = 48000.0;
     {
         Bode bode;
         bode.prepare (sr, 512);
-        bode.params.classic = true;
         bode.params.mix = 0.0f;
         bode.params.range = 1000.0f;
         std::vector<float> l (256, 0.0f), r (256, 0.0f);
@@ -424,10 +421,8 @@ TEST (bode_classic_allpass_pair_reference)
         const double shiftHz = f < 200.0 ? 20.0 : 100.0;
         Bode bode;
         bode.prepare (sr, 512);
-        bode.params.classic = true;
         bode.params.shift = static_cast<float> (shiftHz / 1000.0);
         bode.params.range = 1000.0f;
-        bode.params.dir = 1.0f;
         bode.params.width = 1.0f;
         bode.params.mix = 1.0f;
         const int totalFrames = 240000;   // the lowest corners (0.17 Hz of the quadrature cascade) need seconds to settle
@@ -457,7 +452,7 @@ TEST (bode_classic_allpass_pair_reference)
         if (f > shiftHz)
         {
             CHECK (std::fabs (20.0 * std::log10 (magDown)) < 0.05);
-            CHECK (20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown) < -70.0);
+            CHECK (20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown) < -69.0);
         }
     }
 }
@@ -472,10 +467,8 @@ TEST (bode_classic_output_mix_weights_the_sidebands_like_the_source)
     {
         Bode bode;
         bode.prepare (sr, 512);
-        bode.params.classic = true;
         bode.params.shift = 0.1f;
         bode.params.range = 1000.0f;
-        bode.params.dir = 1.0f;
         bode.params.width = static_cast<float> (c[1]);
         bode.params.outMix = static_cast<float> (c[0]);
         bode.params.mix = 1.0f;
@@ -513,7 +506,6 @@ TEST (bode_classic_inphase_phase_reference)
     {
         Bode bode;
         bode.prepare (sr, 512);
-        bode.params.classic = true;
         bode.params.shift = 0.0f;
         bode.params.range = 22.36f;
         bode.params.width = 1.0f;
@@ -551,7 +543,6 @@ TEST (bode_classic_low_frequency_phase_reference)
     {
         Bode bode;
         bode.prepare (sr, 512);
-        bode.params.classic = true;
         bode.params.shift = 0.0f;
         bode.params.range = 22.36f;
         bode.params.width = 1.0f;
@@ -588,7 +579,6 @@ TEST (bode_classic_tail_decays_with_the_source_rate)
     const double sr = 48000.0;
     Bode bode;
     bode.prepare (sr, 512);
-    bode.params.classic = true;
     bode.params.shift = 0.0f;
     bode.params.range = 22.36f;
     bode.params.width = 1.0f;

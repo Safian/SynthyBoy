@@ -29,67 +29,46 @@ static constexpr int kMaxDelayEchoes = 48;
 
 inline void delayLines (const DelayState& d, float& left, float& right) noexcept
 {
-    left = d.timeMs1 * d.offsetL;
-    right = (d.style == 0 ? d.timeMs1 : d.timeMs2) * d.offsetR;
-    if (d.style == 3)
-        left += right;
-    left = std::clamp (left, 0.0625f, 4000.0f);
-    right = std::clamp (right, 0.0625f, 4000.0f);
+    left = std::clamp (d.timeMs1 * d.offsetL, 0.0625f, 4000.0f);
+    right = std::clamp ((d.style == 0 ? d.timeMs1 : d.timeMs2) * d.offsetR, 0.0625f, 4000.0f);
 }
 
+/** The echoes of a click on both inputs (core/engine/fx/fx_effects.h Delay::process), without the band filter of the loop. */
 inline int delayEchoes (const DelayState& d, float spanMs, DelayEcho* out) noexcept
 {
     float tl = 0.0f, tr = 0.0f;
     delayLines (d, tl, tr);
-    const float fb = std::clamp (d.feedback, -1.0f, 1.0f), len[2] = { tl, tr };
-    struct Ev { float t; int line; float a; };
-    Ev q[kMaxDelayEchoes * 2];
-    int nq = 0, n = 0;
-    auto push = [&] (float t, int line, float a)
+    const float fb = std::clamp (d.feedback, 0.0f, 1.0f);
+    int n = 0;
+    // one row of echoes: the first at `first`, each next one `step` later and `gain` times as loud; bounded per row so that no row takes the places of another
+    const auto row = [&] (int side, float first, float step, float gain, float amp)
     {
-        if (std::fabs (a) < 0.02f || t > spanMs || nq >= kMaxDelayEchoes * 2)
-            return;
-        q[nq++] = { t, line, a };
+        for (int k = 0; k < kMaxDelayEchoes / 4 && first <= spanMs && amp >= 0.02f; ++k, first += step, amp *= gain)
+            out[n++] = { first, side, amp };
     };
-    auto emit = [&] (float t, int side, float a)
-    {
-        for (int i = 0; i < n; ++i)
-            if (out[i].side == side && std::fabs (out[i].ms - t) < 0.01f)
-            {
-                out[i].amp += a;
-                return;
-            }
-        if (n < kMaxDelayEchoes)
-            out[n++] = { t, side, a };
-    };
-    const float mono = 1.41421356f;
+    // Stereo: the longer side has as much less feedback as it repeats more seldom; Ping pong: the loop, when the left time is the longer one
+    const float slowL = tl > tr ? std::pow (fb, tl / tr) : fb, slowR = tr > tl ? std::pow (fb, tr / tl) : fb;
     switch (d.style)
     {
-        case 2: push (len[0], 0, 1.0f); push (len[1], 1, 1.0f); break;
-        case 3: push (len[1], 1, mono); break;
-        case 4: push (len[0], 0, mono); break;
-        default: push (len[0], 0, 1.0f); push (len[1], 1, 1.0f); break;
-    }
-    for (int guard = 0; nq > 0 && guard < 4 * kMaxDelayEchoes; ++guard)
-    {
-        int k = 0;
-        for (int i = 1; i < nq; ++i)
-            if (q[i].t < q[k].t)
-                k = i;
-        const Ev e = q[k];
-        q[k] = q[--nq];
-        if (d.style == 4)
-        {
-            emit (e.t, 0, e.a);
-            emit (e.t, 1, e.a);
-            push (e.t + len[1], 1, e.line == 0 ? e.a : fb * e.a);
-            continue;
-        }
-        emit (e.t, e.line, e.a);
-        if (d.style == 2 || d.style == 3)
-            push (e.t + len[1 - e.line], 1 - e.line, e.line == 0 ? fb * e.a : e.a);
-        else
-            push (e.t + len[e.line], e.line, fb * e.a);
+        case 2: // the mean of the input goes left, then right, and from there back to the left
+            row (0, tl, tl + tr, slowL, 1.0f);
+            row (1, tl + tr, tl + tr, slowL, 1.0f);
+            break;
+        case 3: // the sum through the left time into the loop of the right time; only the loop is heard, in the middle
+            row (0, tl + tr, tr, fb, 2.0f);
+            row (1, tl + tr, tr, fb, 2.0f);
+            break;
+        case 4: // one tap at the left time, which also feeds the loop of the right time, both in the middle
+            for (int side = 0; side < 2; ++side)
+            {
+                row (side, tl, 0.0f, 0.0f, 1.41421356f);
+                row (side, tl + tr, tr, fb, 1.41421356f);
+            }
+            break;
+        default:
+            row (0, tl, tl, d.style == 1 ? slowL : fb, 1.0f);
+            row (1, tr, tr, d.style == 1 ? slowR : fb, 1.0f);
+            break;
     }
     return n;
 }

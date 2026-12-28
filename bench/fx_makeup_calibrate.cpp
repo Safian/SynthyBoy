@@ -24,6 +24,7 @@
 
 #include "../core/fx-extra-b/fft.h"
 #include "fx/fx_module.h"
+#include "synthyboy/fx_types.h"
 #include "fx/fx_makeup.h"
 #include "synthyboy/params.h"
 
@@ -153,9 +154,10 @@ int main()
         float inScale = 1.0f; // `scale=G`: the input is multiplied by G (the effects are not all linear)
         std::vector<float> inputData; // a stereo render (interleaved) played instead of a synthetic program, looped
         float corr = 0.7f;
-        std::vector<float> base (paramCount()), delta (paramCount(), 0.0f);
-        for (size_t i = 0; i < paramCount(); ++i)
-            base[i] = paramTable()[i].def;
+        const int type = module + 1;
+        float values[kFxInstanceParams] = {};   // plain values by the schema row of the type
+        for (int i = 0; i < fxTypeDescriptor (type).count; ++i)
+            values[i] = fxInstanceSource (type, i)->def;
         std::string kv;
         bool bad = false;
         while (is >> kv)
@@ -184,9 +186,9 @@ int main()
             if (kv.rfind ("scale=", 0) == 0) { inScale = static_cast<float> (std::atof (kv.c_str() + 6)); continue; }
             if (kv.rfind ("dump=", 0) == 0) { dump = kv.substr (5); continue; }
             const size_t eq = kv.find ('=');
-            const ParamInfo* info = eq == std::string::npos ? nullptr : findParamByKey (kv.substr (0, eq).c_str());
-            if (info == nullptr) { std::printf ("%s bad key %s\n", name.c_str(), kv.c_str()); bad = true; break; }
-            base[static_cast<size_t> (findParamIndex (info->id))] = static_cast<float> (std::atof (kv.c_str() + eq + 1));
+            const int number = eq == std::string::npos ? -1 : fxSchemaNumber (type, kv.substr (0, eq).c_str());
+            if (number < 0) { std::printf ("%s bad key %s\n", name.c_str(), kv.c_str()); bad = true; break; }
+            values[number] = static_cast<float> (std::atof (kv.c_str() + eq + 1));
         }
         if (bad)
             continue;
@@ -245,12 +247,12 @@ int main()
                 for (int i = 0; i < kControlPeriod; ++i) { il[i] *= inScale; ir[i] *= inScale; l[i] = il[i]; r[i] = ir[i]; }
             meter.accumulate (il, ir, kControlPeriod);
             meter.endPeriod (kControlPeriod);
-            fx->update (frame, base.data(), delta.data());
+            fx->update (frame, values);
             if (fx->hasMakeup() && p >= skip)
             {
                 double e = 0;
                 for (int i = 0; i < kControlPeriod; ++i) e += 0.5 * (il[i] * il[i] + ir[i] * ir[i]);
-                predNum += e * fx->makeupPower (frame, base.data(), delta.data(), meter.desc());
+                predNum += e * fx->makeupPower (frame, values, meter.desc());
                 predDen += e;
                 steadySum += e * meter.desc().steady;
                 wideSum += e * meter.desc().wide;

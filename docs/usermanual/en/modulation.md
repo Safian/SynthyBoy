@@ -30,7 +30,7 @@ Choose the module first, then the parameter you want to move. For instance, **Fi
 
 Pick one way to create a route. Each method edits the same matrix.
 
-- **From a control.** Long-press a knob or number field (0.5 s). The control's modulation page shows its existing routes and their depth, UNI/BI, ON/OFF and remove controls. Tap **ADD SOURCE** to choose a modulator.
+- **From a control.** Long-press a knob or number field (0.5 s). The control's modulation page shows its existing routes and their depth, UNI/BI, ON/OFF and remove controls. Tap **ADD SOURCE** (top right) to choose a modulator. A route that is switched off is dimmed; only ON and × work on it.
 - **From an envelope or an LFO.** Press **TARGETS** on its page, then **ADD TARGET**, and pick a group and a parameter. The target rows have depth, UNI/BI, ON/OFF and remove.
 - **From a macro.** Tap the targets area of the macro card on the Macros page, then ADD TARGET.
 - **From the Mod page.** Tap a source chip on the source board, or press **+ ADD**, and set SOURCE and TARGET on the row (see [Mod matrix](mod-matrix.md)).
@@ -55,7 +55,7 @@ Choose **one** of the following methods. Each creates the same pair of routes. C
 
 ![LFO page with the TARGETS button](../../screens/lfo.jpg)
 
-1. Open **LFO 1**, tap **TARGETS**, then tap **ADD TARGET**. Select **Osc A → Osc 1 Level**.
+1. Open **LFO 1**, tap **TARGETS**, then tap **ADD TARGET**. Select **Osc A → Osc A Level**.
 2. Tap **ADD TARGET** again and select **Filter 1 → Filter 1 Cutoff**.
 3. Leave the oscillator at **+50% UNI**. Drag the cutoff depth to about **+25%**, then tap **UNI** on that row to switch to **BI**.
 
@@ -63,11 +63,11 @@ Choose **one** of the following methods. Each creates the same pair of routes. C
 
 ![MOD Matrix with source, target, amount, polarity and state columns](../../screens/mod.jpg)
 
-1. Open **MOD** and tap **ADD**. In the slot editor, select **LFOS → LFO 1** and **Osc A → Osc 1 Level**. Set **+50% UNI**.
+1. Open **MOD** and tap **ADD**. In the slot editor, select **LFOS → LFO 1** and **Osc A → Osc A Level**. Set **+50% UNI**.
 2. Tap **BACK**, add another slot, and select **LFOS → LFO 1** and **Filter 1 → Filter 1 Cutoff**.
 3. Set the cutoff route to **+25% BI**, then tap **BACK**.
 
-After each method, check **MOD → ALL**. Both rows should show **LFO 1** and **ON**, with **Osc 1 Level** and **Filter 1 Cutoff** as their targets. To compare the effect while playing, switch one row **OFF** and back **ON**.
+After each method, check **MOD → ALL**. Both rows should show **LFO 1** and **ON**, with **Osc A Level** and **Filter 1 Cutoff** as their targets. To compare the effect while playing, switch one row **OFF** and back **ON**.
 
 **What you should hear** — The sound swells and brightens twice a second. With the level route off, listen for tone changes alone. If the cutoff movement is hard to hear, lower the base cutoff or check that Osc A feeds Filter 1.
 
@@ -81,8 +81,8 @@ In MOD → TARGET choose **EXTERNAL MPC**, select a track, choose PLUGIN, PROGRA
 
 **Use a test project and keep the track layout fixed.** External modulation runs at control rate and has not been verified on hardware. Switching a route off leaves the last value in place.
 
-- **Source** — Choose a macro, LFO, random LFO or envelope. The newest voice drives the route. Set AMOUNT and UNI / BI polarity. AUX supports the same sources, inversion, scaling and a power curve.
-- **Timing** — RISE and FALL smooth the change. DELAY counts from the newest note in milliseconds or synced beats. With DELAY above zero, modulation waits for a sounding note and the end of the delay. Stereo and drawn slot curves are unavailable.
+- **Source** — Choose a macro, LFO, random LFO or envelope. The newest voice drives the route. Set AMOUNT and UNI / BI polarity. AUX supports the same sources, inversion and a power curve.
+- **Timing** — RISE and FALL smooth the change. DELAY counts from the newest note in milliseconds. With DELAY above zero, modulation waits for a sounding note and the end of the delay. Stereo and drawn slot curves are unavailable.
 - **Multiple routes** — Routes from one instance add their offsets to the original parameter value, within its range. **EXT BUSY** means another instance owns the target. Disarm its routes first. **EXT CYCLE** means the route feeds back into its source.
 - **EXT OFF** — After recalling a project or changing a source or target preset, choose **RE-ARM SAVED TARGET** in the EXTERNAL MPC track list. If the instrument is missing or ambiguous, select it again. A project change or lost bridge connection also disarms the route.
 

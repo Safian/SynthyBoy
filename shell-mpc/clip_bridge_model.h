@@ -29,6 +29,7 @@ struct ClipShapeResult
     ClipWritePlan plan;
     std::string status;
     synthyboy::ContentLfoShape shape;
+    std::vector<synthyboy::ContentClipNote> notes;   // Import: every note that can sound, also when the shape was refused
     double beats = 0;
     bool ok = false;
 };

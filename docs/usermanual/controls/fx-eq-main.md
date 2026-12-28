@@ -4,34 +4,30 @@
 
 ![Numbered FX · EQ · Main controls](images/fx-eq-main.jpg)
 
-### 1. BAND SHAPE
-
-Chooses the EQ band calculation law.
-
-### 2. LOW FREQ
+### 1. LOW FREQ
 
 Sets the frequency of the low EQ band.
 
-### 3. LOW GAIN
+### 2. LOW GAIN
 
 Boosts or cuts the low EQ band.
 
-### 4. MID FREQ
+### 3. MID FREQ
 
 Sets the frequency of the mid EQ band.
 
-### 5. MID GAIN
+### 4. MID GAIN
 
 Boosts or cuts the mid EQ band.
 
-### 6. HIGH FREQ
+### 5. HIGH FREQ
 
 Sets the frequency of the high EQ band.
 
-### 7. HIGH GAIN
+### 6. HIGH GAIN
 
 Boosts or cuts the high EQ band.
 
-### 8. LEVEL
+### 7. LEVEL
 
 Sets the output gain of the effect.

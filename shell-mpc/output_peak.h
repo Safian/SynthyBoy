@@ -70,9 +70,10 @@ struct OutputPeak
     }
 
     /** The audio thread: the largest absolute sample of the block (both channels; r may be null). */
-    void note (const float* l, const float* r, int n) noexcept
+    void note (const float* l, const float* r, int n) noexcept { note (peakOf (l, r, n)); }
+    /** The same with the peak of the block already known. */
+    void note (float p) noexcept
     {
-        const float p = peakOf (l, r, n);
         if (p > window.load (std::memory_order_relaxed))
             window.store (p, std::memory_order_relaxed);
         if (p > total.load (std::memory_order_relaxed))

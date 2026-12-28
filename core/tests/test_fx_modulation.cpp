@@ -11,8 +11,8 @@ TEST (fx_imported_delay_loop_band_follows_the_measured_width_at_bw_3_28)
     const double sr = 48000.0;
     const auto gainDb = [&] (float f)
     {
-        synthyboy::synth::LoopBand band;
-        band.setImported (685.6655f, 3.2816f);
+        synthyboy::synth::Biquad band;
+        synthyboy::synth::designLoopBand (band, 685.6655f, 3.2816f);
         double peak = 0.0;
         for (int i = 0; i < 48000; ++i)
         {
@@ -32,8 +32,8 @@ TEST (fx_imported_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
     const double sr = 48000.0;
     const auto gainDb = [&] (float bw, float f)
     {
-        synthyboy::synth::LoopBand band;
-        band.setImported (685.6655f, bw);
+        synthyboy::synth::Biquad band;
+        synthyboy::synth::designLoopBand (band, 685.6655f, bw);
         double peak = 0.0;
         for (int i = 0; i < 48000; ++i)
         {
@@ -51,65 +51,6 @@ TEST (fx_imported_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
     CHECK_NEAR (gainDb (8.25f, 14370.0f) - gainDb (8.25f, 1430.0f), -0.17, 0.2);
 }
 
-// ------------------------------------------------------------------------------------------------------------------------------------
-// phaser depth 2 (P2)
-
-namespace
-{
-std::vector<double> notchesOf (const KV& fx, double lo, double hi, int count)
-{
-    oracle::Overrides ov = noiseBase (fx);
-    oracle::Overrides ref = noiseBase ({});
-    oracle::Note n;
-    n.length = 3.5;
-    const auto a = oracle::render (ov, { n }, 3.6, kSr), b = oracle::render (ref, { n }, 3.6, kSr);
-    const size_t N = 8192;
-    std::vector<double> pa (N / 2, 0.0), pb (N / 2, 0.0);
-    for (size_t pos = static_cast<size_t> (0.3 * kSr); pos + N <= a.l.size(); pos += N / 2)
-    {
-        const auto x = oracle::powerSpectrum (a.l, pos, N), y = oracle::powerSpectrum (b.l, pos, N);
-        for (size_t i = 0; i < N / 2; ++i)
-        {
-            pa[i] += x[i];
-            pb[i] += y[i];
-        }
-    }
-    std::vector<double> g (N / 2, 0.0);
-    for (size_t i = 3; i + 3 < N / 2; ++i)
-    {
-        double u = 0, v = 0;
-        for (size_t k = i - 2; k <= i + 2; ++k)
-        {
-            u += pa[k];
-            v += pb[k];
-        }
-        g[i] = 10.0 * std::log10 (u / v);
-    }
-    struct N1 { double hz, db; };
-    std::vector<N1> found;
-    const double binHz = kSr / static_cast<double>(N);
-    for (size_t i = 4; i + 4 < N / 2; ++i)
-        if (g[i] < -12.0 && g[i] <= g[i - 1] && g[i] <= g[i + 1] && i * binHz >= lo && i * binHz <= hi)
-            found.push_back ({ i * binHz, g[i] });
-    // merge neighbours closer than 4 % keeping the deepest
-    std::vector<N1> merged;
-    for (const auto& f : found)
-    {
-        if (!merged.empty() && f.hz < merged.back().hz * 1.04)
-        {
-            if (f.db < merged.back().db)
-                merged.back() = f;
-        }
-        else
-            merged.push_back (f);
-    }
-    std::vector<double> out;
-    for (const auto& m : merged)
-        out.push_back (m.hz);
-    (void) count;
-    return out;
-}
-} // namespace
 
 TEST (fx_imported_fixed_phaser_matches_the_measured_complex_response)
 {
@@ -126,9 +67,8 @@ TEST (fx_imported_fixed_phaser_matches_the_measured_complex_response)
         params.mix = 1.0f;
         params.feedback = 0.8f;
         params.rate = 0.0f;
-        params.depthSemis = 0.0f;
+        params.depth = 0.0f;
         params.centerHz = 600.0f;
-        params.classicResponse = true;
         phaser.set (params);
         float left[frames], right[frames];
         for (int period = 0; period < 8; ++period)
@@ -170,11 +110,10 @@ TEST (fx_imported_phaser_pole_count_and_spread_match_the_measured_chain)
             params.mix = 1.0f;
             params.feedback = 0.0f;
             params.rate = 0.0f;
-            params.depthSemis = 0.0f;
+            params.depth = 0.0f;
             params.centerHz = 600.0f;
-            params.classicResponse = true;
-            params.classicPoles = c.poles;
-            params.classicSpread = c.spread;
+            params.poles = c.poles;
+            params.spread = c.spread;
             phaser.set (params);
             float left[frames], right[frames];
             for (int period = 0; period < 8; ++period)
@@ -207,9 +146,8 @@ TEST (fx_imported_phaser_mix_matches_the_measured_dry_and_wet_gains)
         params.mix = mix;
         params.feedback = 0.8f;
         params.rate = 0.0f;
-        params.depthSemis = 0.0f;
+        params.depth = 0.0f;
         params.centerHz = 600.0f;
-        params.classicResponse = true;
         phaser.set (params);
         left[0] = right[0] = 1.0f;
         phaser.process (left, right, frames);
@@ -227,32 +165,6 @@ TEST (fx_imported_phaser_mix_matches_the_measured_dry_and_wet_gains)
     }
 }
 
-TEST (fx_phaser_depth2_notches_p2)
-{
-    const KV base = { { "phaser.on", 1 }, { "phaser.mix", 100 }, { "phaser.depth", 0 }, { "phaser.center", 1000 }, { "phaser.feedback", 0 }, { "phaser.blend", 100 }, { "phaser.rate", 0.04f } };
-    struct Row { float d2; std::vector<double> hz; };
-    const Row rows[] = { { 0, { 135, 416, 768, 1301, 2414, 7447 } }, { 12, { 129, 410, 762, 1312, 2455, 7617 } }, { -12, { 129, 410, 762, 1312, 2455, 7617 } },
-                         { 24, { 123, 387, 750, 1336, 2572, 8121 } } };
-    for (const Row& row : rows)
-    {
-        KV k = base;
-        k.push_back ({ "phaser.depth2", row.d2 });
-        const auto got = notchesOf (k, 60, 12000, 6);
-        if (verbose())
-        {
-            std::printf ("    depth2 %g: ", row.d2);
-            for (double f : got)
-                std::printf ("%.0f ", f);
-            std::printf ("\n");
-        }
-        CHECK_EQ (got.size(), row.hz.size());
-        if (got.size() == row.hz.size())
-            for (size_t i = 0; i < got.size(); ++i)
-                // spec 8.1 (P2): +-3 % (+-8 Hz for the lowest); above 7 kHz the spec states the engine at the host rate is 5 .. 6 % low (the bilinear transform cramps the top octave): 6.5 %
-                CHECK (std::fabs (got[i] - row.hz[i]) < (row.hz[i] > 7000 ? row.hz[i] * 0.065 : std::max (row.hz[i] * 0.03, i == 0 ? 8.0 : 0.0)));
-    }
-}
-
 TEST (fx_envelope_delay_quantised_to_the_chunk)
 {
     struct Row { float delayMs; double onset; };
@@ -265,9 +177,9 @@ TEST (fx_envelope_delay_quantised_to_the_chunk)
         CHECK (std::fabs (ms - r.onset) <= 1.6); // the spec's onsets are the earlier engine's; this one quantises to the chunk and is at most 1.36 ms off them (m-142)
         CHECK (ms >= r.delayMs - 0.1); // the stage lasts at least its time
     }
-    // a macro as the source of the delay: 25 % of the range -> 15.6 ms, 50 % -> 250 ms (the target is read at the note start)
+    // a macro as the source of the delay: the route adds to the knob position (0 .. 32 s, fifth power): 25 % -> 31.25 ms, 50 % -> 1 s (the target is read at the note start)
     const KV macro = { { "mod01.source", srcChoiceFx ("macro1") }, { "mod01.destination", dstChoiceFx ("env1.delay") }, { "macro.1", 100 } };
-    for (auto [amount, want] : { std::pair<float, double> { 25, 17.35 }, { 50, 252.02 } })
+    for (auto [amount, want] : { std::pair<float, double> { 25, 31.25 }, { 50, 1000.0 } })
     {
         KV k = macro;
         k.push_back ({ "mod01.amount", amount });
@@ -275,6 +187,7 @@ TEST (fx_envelope_delay_quantised_to_the_chunk)
         if (verbose())
             std::printf ("    macro -> delay %g %%: onset %.2f ms (spec %.2f)\n", amount, ms, want);
         CHECK (std::fabs (ms - want) <= 1.6); // as the static delays (m-142)
+        CHECK (ms >= want - 0.1);
     }
     // a control rate modulator that is still at its start value when the note begins: the stage lasts one chunk, not the target time
     {
@@ -284,201 +197,6 @@ TEST (fx_envelope_delay_quantised_to_the_chunk)
             std::printf ("    env2 (attack 500 ms) -> delay: onset %.2f ms (spec 2.69)\n", ms);
         CHECK (std::fabs (ms - 2.69) <= 1.6); // the spec's 2.69 ms, as the static delays (m-142)
     }
-}
-
-// Reusing test patterns, types and checks from fx_distortion_reset_clears_dc_blocker_and_downsample_phase (line 1159)
-TEST (fx_flanger_delay_cap_and_phaser_denormal_flush)
-{
-    // (1) Flanger 0.1 s delay cap and maximum valid delay verification
-    {
-        synth::Flanger fl;
-        fl.prepare (kSr);
-        synth::Flanger::Params p;
-        p.mix = 1.0f;
-        p.feedback = 0.0f;
-        p.rate = 0.0f;
-        p.phaseOffset = 0.5f;
-        p.centerHz = 20.0f;
-        p.depth = 5.0f;
-        fl.set (p);
-
-        const int n1 = 16000;
-        std::vector<float> l1 (n1, 0.0f), r1 (n1, 0.0f);
-        r1[0] = 1.0f;
-        fl.process (l1.data(), r1.data(), n1);
-
-        // Because readCubic is evaluated before push at sample 0, an impulse fed at index 0 echoes at index period + 1.
-        // Before fix (0.85 * sr clamp): delay echoes at sample 14281 (r1[4801] == 0.0f, r1[14281] ≈ 0.7071f).
-        // After fix (0.10 * sr clamp): delay clamped to 4800 samples (r1[4801] ≈ 0.7071f, r1[14281] == 0.0f).
-        std::printf ("FLANGER: echo at sample 4801=%.4f (unclamped 14281=%.4f)\n", r1[4801], r1[14281]);
-        CHECK (std::fabs (r1[4801]) > 0.5f);
-        CHECK (std::fabs (r1[14281]) < 1.0e-5f);
-
-        // Maximum valid delay: depth = 1.0, centerHz = 20.0 Hz -> delay = 0.0995 s = 4776 samples.
-        // Echo appears at sample 4776 + 1 = 4777.
-        fl.reset();
-        p.depth = 1.0f;
-        fl.set (p);
-
-        const int n2 = 6000;
-        std::vector<float> l2 (n2, 0.0f), r2 (n2, 0.0f);
-        r2[0] = 1.0f;
-        fl.process (l2.data(), r2.data(), n2);
-
-        // Fits within the 0.105 s buffer (8192 floats) without wrap-around:
-        CHECK (std::fabs (r2[4777]) > 0.5f);
-    }
-
-    // (2) Phaser bpA / bpB feedback denormal flush
-    {
-        synth::Phaser ph;
-        ph.prepare (kSr);
-        ph.fast = false;
-        synth::Phaser::Params p;
-        p.mix = 1.0f;
-        p.feedback = 0.5f;
-        p.rate = 0.0f;
-        p.depthSemis = 0.0f;
-        p.centerHz = 2000.0f;
-        p.blend = 0.0f;
-        p.phaseOffset = 0.0f;
-        p.depth2 = 0.0f;
-        ph.set (p);
-
-        const int n = 501;
-        std::vector<float> l (n, 0.0f), r (n, 0.0f);
-        l[0] = 1.0e-15f;
-        r[0] = 1.0e-15f;
-
-        ph.process (l.data(), r.data(), n);
-
-        float maxTail = 0.0f;
-        for (int i = 400; i <= 500; ++i)
-        {
-            maxTail = std::max (maxTail, std::fabs (l[i]));
-            maxTail = std::max (maxTail, std::fabs (r[i]));
-        }
-        // Fails on unfixed code: maxTail ≈ 2.3e-21 > 0.0f due to unflushed recursive bpA/bpB states.
-        // In fixed code: bpB is flushed below 1.0e-18f, silencing tails to exact 0.0f.
-        CHECK_EQ (maxTail, 0.0f);
-    }
-
-    // (3) Bit-identity reference checksums across commits 1 and 2
-    {
-        struct Lcg
-        {
-            uint32_t state;
-            explicit Lcg (uint32_t seed) : state (seed) {}
-            uint32_t next() noexcept { state = state * 1664525u + 1013904223u; return state; }
-            float sample() noexcept { return static_cast<float> (next()) * (1.0f / 4294967296.0f) - 0.5f; } // [-0.5, 0.5]
-        };
-
-        const int n = 512;
-        // Two valid Flanger configs:
-        const synth::Flanger::Params flConfigs[2] = {
-            [] () { synth::Flanger::Params p; p.centerHz = 330.0f; p.depth = 0.5f; p.rate = 0.25f; p.feedback = 0.5f; return p; } (),
-            [] () { synth::Flanger::Params p; p.centerHz = 20.0f; p.depth = 1.0f; p.rate = 1.7f; p.feedback = -0.6f; return p; } ()
-        };
-
-        for (int cfg = 0; cfg < 2; ++cfg)
-        {
-            synth::Flanger fl;
-            fl.prepare (kSr);
-            fl.set (flConfigs[cfg]);
-
-            std::vector<float> bufL (n), bufR (n);
-            Lcg rng (123456789u + static_cast<uint32_t> (cfg * 100));
-            for (int i = 0; i < n; ++i)
-            {
-                bufL[i] = rng.sample();
-                bufR[i] = rng.sample();
-            }
-
-            fl.process (bufL.data(), bufR.data(), n);
-
-            double sumAbs = 0.0;
-            for (int i = 0; i < n; ++i)
-                sumAbs += static_cast<double> (std::fabs (bufL[i])) + static_cast<double> (std::fabs (bufR[i]));
-
-            std::printf ("FLANGER-CHECKSUM cfg=%d sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                         cfg, sumAbs,
-                         static_cast<double> (bufL[n - 8]), static_cast<double> (bufL[n - 7]),
-                         static_cast<double> (bufL[n - 6]), static_cast<double> (bufL[n - 5]),
-                         static_cast<double> (bufL[n - 4]), static_cast<double> (bufL[n - 3]),
-                         static_cast<double> (bufL[n - 2]), static_cast<double> (bufL[n - 1]));
-        }
-
-        // One normal-level Phaser config:
-        {
-            synth::Phaser ph;
-            ph.prepare (kSr);
-            ph.fast = false;
-            synth::Phaser::Params p;
-            p.centerHz = 1200.0f;
-            p.depthSemis = 18.0f;
-            p.rate = 0.7f;
-            p.feedback = 0.6f;
-            p.blend = 0.5f;
-            p.mix = 0.7f;
-            ph.set (p);
-
-            std::vector<float> bufL (n), bufR (n);
-            Lcg rng (987654321u);
-            for (int i = 0; i < n; ++i)
-            {
-                bufL[i] = rng.sample();
-                bufR[i] = rng.sample();
-            }
-
-            ph.process (bufL.data(), bufR.data(), n);
-
-            double sumAbs = 0.0;
-            for (int i = 0; i < n; ++i)
-                sumAbs += static_cast<double> (std::fabs (bufL[i])) + static_cast<double> (std::fabs (bufR[i]));
-
-            std::printf ("PHASER-CHECKSUM sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                         sumAbs,
-                         static_cast<double> (bufL[n - 8]), static_cast<double> (bufL[n - 7]),
-                         static_cast<double> (bufL[n - 6]), static_cast<double> (bufL[n - 5]),
-                         static_cast<double> (bufL[n - 4]), static_cast<double> (bufL[n - 3]),
-                         static_cast<double> (bufL[n - 2]), static_cast<double> (bufL[n - 1]));
-        }
-    }
-}
-
-TEST (fx_t013_chorus_wet_gain_scaling_across_voices)
-{
-    auto rmsForVoices = [] (int voices)
-    {
-        synth::Chorus ch;
-        ch.prepare (kSr);
-        synth::Chorus::Params p;
-        p.mix = 1.0f;
-        p.depth = 0.4f;
-        p.feedback = 0.0f;
-        p.voices = voices;
-        ch.set (p);
-        ch.set (p);
-        constexpr int n = 4096;
-        std::vector<float> l (n), r (n);
-        uint32_t rng = 0x12345678u;
-        for (int i = 0; i < n; ++i)
-        {
-            rng = rng * 1664525u + 1013904223u;
-            const float v = (static_cast<float> (rng >> 8) / 8388608.0f - 1.0f) * 0.5f;
-            l[i] = r[i] = v;
-        }
-        ch.process (l.data(), r.data(), n);
-        double sum = 0.0;
-        for (int i = 2048; i < n; ++i)
-            sum += static_cast<double> (l[i]) * l[i];
-        return std::sqrt (sum / 2048.0);
-    };
-    const double r1 = rmsForVoices (1);
-    const double r4 = rmsForVoices (4);
-    // an unscaled sum of 4 voices is 2x (uncorrelated) to 4x (coherent) the rms of one voice, a sum scaled by 1/4 is 0.5x (uncorrelated): a wet gain that keeps the level lies between
-    CHECK (r4 < r1 * 1.5);
-    CHECK (r4 > r1 * 0.5);
 }
 
 TEST (fx_t013_int_delay_over_255_samples_does_not_clip)
@@ -494,6 +212,30 @@ TEST (fx_t013_int_delay_over_255_samples_does_not_clip)
     CHECK_EQ (l[1000], 1.0f);
     CHECK_EQ (r[1000], -1.0f);
     CHECK_EQ (l[255], 0.0f);
+}
+
+// A tail below 1e-18 is flushed to exact zero in the recursive states.
+TEST (fx_phaser_denormal_flush)
+{
+    synth::Phaser ph;
+    ph.prepare (kSr);
+    synth::Phaser::Params p;
+    p.mix = 1.0f;
+    p.feedback = 0.5f;
+    p.rate = 0.0f;
+    p.depth = 0.0f;
+    p.centerHz = 2000.0f;
+    p.phaseOffset = 0.0f;
+    p.spread = 0.0f;
+    ph.set (p);
+    const int n = 501;
+    std::vector<float> l (n, 0.0f), r (n, 0.0f);
+    l[0] = r[0] = 1.0e-15f;
+    ph.process (l.data(), r.data(), n);
+    float maxTail = 0.0f;
+    for (int i = 400; i < n; ++i)
+        maxTail = std::max ({ maxTail, std::fabs (l[i]), std::fabs (r[i]) });
+    CHECK_EQ (maxTail, 0.0f);
 }
 
 TEST (fx_t013_phaser_feedback_flushes_denormals)
@@ -530,7 +272,6 @@ TEST (fx_t040_chorus_deterministic_reset)
     p.rate = 0.8f;
     p.depth = 0.6f;
     p.feedback = 0.35f;
-    p.voices = 4;
     ch.set (p);
 
     constexpr int kN = 2048;
@@ -600,17 +341,16 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
         return std::pair<std::vector<float>, std::vector<float>> (std::move (l), std::move (r));
     };
 
-    // Classic Ping-Pong: mono sum 0.5*(xl+xr) -> L (tL) -> R (tL+tR) with feedback on R->L only.
+    // Ping-Pong: mono sum 0.5*(xl+xr) -> L (tL) -> R (tL+tR) with feedback on R->L only.
     {
         synth::Delay::Params p;
-        p.classicMix = true;
         p.style = 2;
         p.mix = 1.0f;
         p.feedback = 0.4f;
         p.timeL = 0.25f;
         p.timeR = 0.50f;
         p.cutoff = 685.67f;
-        p.spread = 0.50f;
+        p.bandwidth = 4.125f;
 
         auto runClassic = [&] (float gL, float gR) {
             synth::Delay d;
@@ -641,32 +381,20 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
         // Mono sum: L-only burst gives exact half amplitude of center burst.
         CHECK_NEAR (rmsWindow (lL, t250, w) / l1, 0.5, 1e-5);
         CHECK (rmsWindow (rL, t250, w) < 1e-6);
-
-        // Native Ping-Pong (classicMix = false) retains its original un-summed cross-feed behaviour.
-        p.classicMix = false;
-        synth::Delay dNat;
-        dNat.prepare (kSr);
-        dNat.set (p);
-        auto [lN, rN] = makeBurst (1.0f, 0.0f);
-        for (int pos = 0; pos < n; pos += 128)
-            dNat.process (lN.data() + pos, rN.data() + pos, std::min (128, n - pos));
-        CHECK (rmsWindow (lN, t250, w) < 1e-6);
-        CHECK (rmsWindow (rN, t500, w) > 0.1);
     }
 
-    // Classic Normal stereo mode scales slower channel feedback to match faster channel dB/s rate.
+    // Normal stereo mode scales slower channel feedback to match faster channel dB/s rate.
     {
         synth::Delay d;
         d.prepare (kSr);
         synth::Delay::Params p;
-        p.classicMix = true;
         p.style = 1;
         p.mix = 1.0f;
         p.feedback = 0.4f;
         p.timeL = 0.25f;
         p.timeR = 0.50f;
         p.cutoff = 685.67f;
-        p.spread = 0.50f;
+        p.bandwidth = 4.125f;
         d.set (p);
         auto [l, r] = makeBurst (1.0f, 1.0f);
         for (int pos = 0; pos < n; pos += 128)
@@ -682,7 +410,7 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
     }
 }
 
-// Classic Ping-Pong loop gain with unequal times: a click through the source Ping-Pong with Offset L 1.0039 and Offset R 0.96875 (120 BPM) steps by -14.81 / -4.92 dB per loop at Feedback 20 / 60,
+// Ping-Pong loop gain with unequal times: a click through the source Ping-Pong with Offset L 1.0039 and Offset R 0.96875 (120 BPM) steps by -14.81 / -4.92 dB per loop at Feedback 20 / 60,
 // with the times swapped or equal by -14.30 / -4.76 dB: the loop carries F^(tL / tR) when the left time is the longer one, as the Normal mode does for its longer lane.
 TEST (fx_imported_delay_ping_pong_scales_the_feedback_of_a_longer_left_time)
 {
@@ -692,14 +420,13 @@ TEST (fx_imported_delay_ping_pong_scales_the_feedback_of_a_longer_left_time)
         synth::Delay d;
         d.prepare (kSr);
         synth::Delay::Params p;
-        p.classicMix = true;
         p.style = 2;
         p.mix = 1.0f;
         p.feedback = feedback;
         p.timeL = tL;
         p.timeR = tR;
         p.cutoff = 685.67f;
-        p.spread = 0.50f;
+        p.bandwidth = 4.125f;
         d.set (p);
         std::vector<float> l (static_cast<size_t> (n), 0.0f), r (static_cast<size_t> (n), 0.0f);
         const int len = static_cast<int> (kSr * 0.05);
@@ -742,14 +469,13 @@ TEST (fx_imported_delay_first_echo_follows_the_measured_band)
         synth::Delay d;
         d.prepare (kSr);
         synth::Delay::Params p;
-        p.classicMix = true;
         p.style = 2;
         p.mix = 1.0f;
         p.feedback = 0.0f;
         p.timeL = 0.2f;
         p.timeR = 0.2f;
         p.cutoff = 696.75f;
-        p.spread = probe.bwKnob / 8.25f;
+        p.bandwidth = probe.bwKnob;
         d.set (p);
         const int n = static_cast<int> (kSr * 0.6);
         std::vector<float> l (n), r (n);
@@ -781,13 +507,12 @@ TEST (fx_imported_normal_delay_separates_first_tap_and_feedback_timing)
             synth::Delay delay;
             delay.prepare (rate);
             synth::Delay::Params p;
-            p.classicMix = true;
             p.hq = hq;
             p.timeL = p.timeR = 0.5f;
             p.mix = 1.0f;
             p.feedback = 0.4f;
             p.cutoff = 1462.8268f;
-            p.spread = 1.4510711f / 8.25f;
+            p.bandwidth = 1.4510711f;
             delay.set (p);
             const int first = rate / 2 - (hq ? 2 : 1);
             const int second = first + rate / 2 - (hq ? 1 : 0);
@@ -802,7 +527,7 @@ TEST (fx_imported_normal_delay_separates_first_tap_and_feedback_timing)
             CHECK (std::all_of (right.begin(), right.end(), [] (float v) { return v == 0.0f; }));
 
             delay.reset();
-            p.classicFreeTime = true;
+            p.freeTime = true;
             p.timeL = p.timeR = 0.001f;
             delay.set (p);
             float pulse[16] = { 1.0f }, silent[16] = {};
@@ -813,23 +538,22 @@ TEST (fx_imported_normal_delay_separates_first_tap_and_feedback_timing)
         }
 }
 
-// Imported Delay with BeatSync off (classicFreeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),
-// flat passband is 0.00 dB on settled notes, BeatSync keeps full time, and native Delay is bit-identical.
+// Delay with BeatSync off (freeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),
+// flat passband is 0.00 dB on settled notes, and BeatSync keeps full time.
 TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
 {
-    const auto peakIdx = [] (bool classicFree, float timeL, float timeR, int n) {
+    const auto peakIdx = [] (bool freeTime, float timeL, float timeR, int n) {
         synth::Delay d;
         d.prepare (kSr);
         synth::Delay::Params p;
-        p.classicMix = true;
-        p.classicFreeTime = classicFree;
+        p.freeTime = freeTime;
         p.style = 1;
         p.mix = 1.0f;
         p.feedback = 0.0f;
         p.timeL = timeL;
         p.timeR = timeR;
         p.cutoff = 696.75f;
-        p.spread = 1.0f;
+        p.bandwidth = 8.25f;
         d.set (p);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
         l[0] = r[0] = 1.0f;
@@ -852,21 +576,20 @@ TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
     CHECK (std::abs (syncL - 12000) <= 2);
     CHECK (std::abs (syncR - 12000) <= 2);
 
-    // Settled flat passband gain is 0.00 dB (kImportedEchoGain = 1.0f) and native mode keeps 0.00 dB untouched.
-    for (bool classic : { true, false })
+    // Settled flat passband gain is 0.00 dB with and without BeatSync.
+    for (bool freeTime : { true, false })
     {
         synth::Delay d;
         d.prepare (kSr);
         synth::Delay::Params p;
-        p.classicMix = classic;
-        p.classicFreeTime = classic;
+        p.freeTime = freeTime;
         p.style = 1;
         p.mix = 1.0f;
         p.feedback = 0.0f;
         p.timeL = 0.04201f;
         p.timeR = 0.07731f;
         p.cutoff = 696.75f;
-        p.spread = 1.0f;
+        p.bandwidth = 8.25f;
         d.set (p);
         const int n = static_cast<int> (kSr * 0.4);
         std::vector<float> l (n), r (n);
@@ -911,20 +634,19 @@ TEST (fx_imported_delay_tap_delay_topology)
         return std::pair<std::vector<float>, std::vector<float>> { std::move (l), std::move (r) };
     };
 
-    // Classic Tap->Delay (style=3, classicMix=true): first echo at tL + tR on both L & R equal,
+    // Tap->Delay (style=3): first echo at tL + tR on both L & R equal,
     // zero output at tL alone, subsequent echoes every tR with feedback^k decay.
     {
         synth::Delay d;
         d.prepare (kSr);
         synth::Delay::Params p;
-        p.classicMix = true;
         p.style = 3;
         p.mix = 1.0f;
         p.feedback = 0.4f;
         p.timeL = 0.20f;
         p.timeR = 0.30f;
         p.cutoff = 1000.0f;
-        p.spread = 0.50f;
+        p.bandwidth = 4.125f;
         d.set (p);
         auto [l, r] = makeBurst (0.8f, 0.4f);
         for (int pos = 0; pos < n; pos += 128)
@@ -941,29 +663,6 @@ TEST (fx_imported_delay_tap_delay_topology)
         const double l800 = rmsWindow (l, static_cast<int> (kSr * 0.80), w);
         CHECK_NEAR (l800 / l500, 0.4, 0.06);
     }
-
-    // Native style=3 (classicMix=false): mid ping pong keeps distinct asymmetric L/R behavior.
-    {
-        synth::Delay d;
-        d.prepare (kSr);
-        synth::Delay::Params p;
-        p.classicMix = false;
-        p.style = 3;
-        p.mix = 1.0f;
-        p.feedback = 0.4f;
-        p.timeL = 0.20f;
-        p.timeR = 0.30f;
-        p.cutoff = 1000.0f;
-        p.spread = 0.50f;
-        d.set (p);
-        auto [l, r] = makeBurst (0.8f, 0.4f);
-        for (int pos = 0; pos < n; pos += 128)
-            d.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
-        const double r300 = rmsWindow (r, static_cast<int> (kSr * 0.30), w);
-        const double l300 = rmsWindow (l, static_cast<int> (kSr * 0.30), w);
-        CHECK (r300 > 0.3);
-        CHECK (l300 < 1e-5);
-    }
 }
 
 // The imported chorus: the first and second tap delay of an impulse train follow the source sweep. The reference positions are the
@@ -979,24 +678,22 @@ TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
     };
     for (const auto& c : cases)
     {
-        // The imported mapping of the source knobs: depth 3.125 x knob, delays 0.95 x knob + 1 ms, sweep phase 0 degrees.
-        ParamValues values = ParamValues::defaults();
-        const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
-        values.plain[key ("chorus.mix")] = 100.0f;
-        values.plain[key ("chorus.rate")] = 0.5f;
-        values.plain[key ("chorus.sync")] = 0.0f;
-        values.plain[key ("chorus.depth")] = 3.125f * c.depthKnob;
-        values.plain[key ("chorus.feedback")] = 0.0f;
-        values.plain[key ("chorus.delay1")] = 0.95f * 5.0f + 1.0f;
-        values.plain[key ("chorus.delay2")] = 0.95f * 12.0f + 1.0f;
-        values.plain[key ("chorus.voices")] = 1.0f;
-        values.plain[key ("chorus.filter_cutoff")] = 6000.0f;
-        values.plain[key ("chorus.classic_phase")] = 0.0f;
+        // The keys carry the source knobs: depth (0 .. 26), Delay 1 and 2 in ms, sweep phase 0 degrees.
+        ModuleValues values (1);
+        values["chorus.mix"] = 100.0f;
+        values["chorus.rate"] = 0.5f;
+        values["chorus.sync"] = 0.0f;
+        values["chorus.depth"] = c.depthKnob;
+        values["chorus.feedback"] = 0.0f;
+        values["chorus.delay1"] = 5.0f;
+        values["chorus.delay2"] = 12.0f;
+        values["chorus.filter_cutoff"] = 6000.0f;
+        values["chorus.start_phase"] = 0.0f;
         auto module = synth::makeFxModule (0);
         module->prepare (kSr);
         synth::FxFrame frame;
         frame.sampleRate = kSr;
-        module->update (frame, values.plain, nullptr);
+        module->update (frame, values.v);
         const int n = static_cast<int> (kSr * 0.9);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
         for (int k = 0; k < 7; ++k)
@@ -1031,23 +728,21 @@ TEST (fx_imported_chorus_sweep_follows_the_measured_always_active_rate)
 {
     const float tap1[7] = { 27.90f, 25.50f, 23.06f, 20.60f, 18.17f, 15.73f, 13.29f };
     const float tap2[6] = { 40.75f, 43.33f, 45.90f, 48.46f, 51.02f, 53.58f };
-    ParamValues values = ParamValues::defaults();
-    const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
-    values.plain[key ("chorus.mix")] = 71.93f;
-    values.plain[key ("chorus.rate")] = 0.2f;
-    values.plain[key ("chorus.sync")] = 0.0f;
-    values.plain[key ("chorus.depth")] = 3.125f * 26.458f;
-    values.plain[key ("chorus.feedback")] = 13.39f;
-    values.plain[key ("chorus.delay1")] = 0.95f * 4.543f + 1.0f;
-    values.plain[key ("chorus.delay2")] = 0.95f * 0.9364f + 1.0f;
-    values.plain[key ("chorus.voices")] = 1.0f;
-    values.plain[key ("chorus.filter_cutoff")] = 2963.0f;
-    values.plain[key ("chorus.classic_phase")] = 0.0f;
+    ModuleValues values (1);
+    values["chorus.mix"] = 71.93f;
+    values["chorus.rate"] = 0.2f;
+    values["chorus.sync"] = 0.0f;
+    values["chorus.depth"] = 26.458f;
+    values["chorus.feedback"] = 13.39f;
+    values["chorus.delay1"] = 4.543f;
+    values["chorus.delay2"] = 0.9364f;
+    values["chorus.filter_cutoff"] = 2963.0f;
+    values["chorus.start_phase"] = 0.0f;
     auto module = synth::makeFxModule (0);
     module->prepare (kSr);
     synth::FxFrame frame;
     frame.sampleRate = kSr;
-    module->update (frame, values.plain, nullptr);
+    module->update (frame, values.v);
     const int n = static_cast<int> (kSr * 1.0);
     std::vector<float> l (n, 0.0f), r (n, 0.0f);
     for (int k = 0; k < 9; ++k)
@@ -1087,23 +782,21 @@ TEST (fx_imported_chorus_sweep_follows_the_measured_always_active_rate)
 // 31.56 / 2.92, 27.98 / 5.33, 23.08 / 10.44). The click is a 12 ms damped burst of the peak level 0.134 of the source oscillator.
 TEST (fx_imported_chorus_sweep_after_clicks_follows_the_source_stop_rule_and_first_burst)
 {
-    ParamValues values = ParamValues::defaults();
-    const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
-    values.plain[key ("chorus.mix")] = 71.93f;
-    values.plain[key ("chorus.rate")] = 0.8f;
-    values.plain[key ("chorus.sync")] = 0.0f;
-    values.plain[key ("chorus.depth")] = 3.125f * 6.0f;
-    values.plain[key ("chorus.feedback")] = 13.4f;
-    values.plain[key ("chorus.delay1")] = 0.95f * 18.0f + 1.0f;
-    values.plain[key ("chorus.delay2")] = 0.95f * 1.0f + 1.0f;
-    values.plain[key ("chorus.voices")] = 1.0f;
-    values.plain[key ("chorus.filter_cutoff")] = 2963.0f;
-    values.plain[key ("chorus.classic_phase")] = 94.9685f;
+    ModuleValues values (1);
+    values["chorus.mix"] = 71.93f;
+    values["chorus.rate"] = 0.8f;
+    values["chorus.sync"] = 0.0f;
+    values["chorus.depth"] = 6.0f;
+    values["chorus.feedback"] = 13.4f;
+    values["chorus.delay1"] = 18.0f;
+    values["chorus.delay2"] = 1.0f;
+    values["chorus.filter_cutoff"] = 2963.0f;
+    values["chorus.start_phase"] = 94.9685f;
     auto module = synth::makeFxModule (0);
     module->prepare (kSr);
     synth::FxFrame frame;
     frame.sampleRate = kSr;
-    module->update (frame, values.plain, nullptr);
+    module->update (frame, values.v);
     const int n = static_cast<int> (kSr * 12.0);
     std::vector<float> l (n, 0.0f), r (n, 0.0f);
     const double clicks[4] = { 0.5, 6.0, 6.3, 11.0 };
@@ -1155,23 +848,21 @@ TEST (fx_imported_chorus_sweep_after_clicks_follows_the_source_stop_rule_and_fir
 // 21.0 s: 39.58 / 7.17, 35.92 / 11.19, 29.04 / 18.73. Without the lead the taps are 1.1 to 1.2 ms away (the matched filter of the test reads the taps to about 0.5 ms).
 TEST (fx_imported_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
 {
-    ParamValues values = ParamValues::defaults();
-    const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
-    values.plain[key ("chorus.mix")] = 100.0f;
-    values.plain[key ("chorus.rate")] = 0.8f;
-    values.plain[key ("chorus.sync")] = 0.0f;
-    values.plain[key ("chorus.depth")] = 3.125f * 12.0f;
-    values.plain[key ("chorus.feedback")] = 0.0f;
-    values.plain[key ("chorus.delay1")] = 0.95f * 18.0f + 1.0f;
-    values.plain[key ("chorus.delay2")] = 0.95f * 1.0f + 1.0f;
-    values.plain[key ("chorus.voices")] = 1.0f;
-    values.plain[key ("chorus.filter_cutoff")] = 2963.0f;
-    values.plain[key ("chorus.classic_phase")] = 94.9685f;
+    ModuleValues values (1);
+    values["chorus.mix"] = 100.0f;
+    values["chorus.rate"] = 0.8f;
+    values["chorus.sync"] = 0.0f;
+    values["chorus.depth"] = 12.0f;
+    values["chorus.feedback"] = 0.0f;
+    values["chorus.delay1"] = 18.0f;
+    values["chorus.delay2"] = 1.0f;
+    values["chorus.filter_cutoff"] = 2963.0f;
+    values["chorus.start_phase"] = 94.9685f;
     auto module = synth::makeFxModule (0);
     module->prepare (kSr);
     synth::FxFrame frame;
     frame.sampleRate = kSr;
-    module->update (frame, values.plain, nullptr);
+    module->update (frame, values.v);
     const int n = static_cast<int> (kSr * 21.2);
     std::vector<float> l (n, 0.0f), r (n, 0.0f);
     const auto burst = [] (int j) { return 0.15f * std::sin (6.2831853f * static_cast<float> (j) / 220.0f) * std::exp (-static_cast<float> (j) / 150.0f); };
@@ -1220,25 +911,23 @@ TEST (fx_imported_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
 // taps of the left channel 28.29 / 40.17 ms (shorter / longer) in both series. A stop level that keeps the sweep awake for the decaying tail of a click moves the taps after the pause.
 TEST (fx_imported_chorus_sweep_stands_still_through_a_pause_of_three_seconds)
 {
-    ParamValues values = ParamValues::defaults();
-    const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
-    values.plain[key ("chorus.mix")] = 71.93f;
-    values.plain[key ("chorus.rate")] = 0.0613916f;
-    values.plain[key ("chorus.sync")] = 0.0f;
-    values.plain[key ("chorus.depth")] = 81.25f;
-    values.plain[key ("chorus.feedback")] = 13.3889f;
-    values.plain[key ("chorus.delay1")] = 0.95f * 4.5431f + 1.0f;
-    values.plain[key ("chorus.delay2")] = 0.95f * 0.93636f + 1.0f;
-    values.plain[key ("chorus.voices")] = 1.0f;
-    values.plain[key ("chorus.filter_cutoff")] = 2962.9f;
-    values.plain[key ("chorus.classic_phase")] = 94.9685f;
+    ModuleValues values (1);
+    values["chorus.mix"] = 71.93f;
+    values["chorus.rate"] = 0.0613916f;
+    values["chorus.sync"] = 0.0f;
+    values["chorus.depth"] = 26.0f;
+    values["chorus.feedback"] = 13.3889f;
+    values["chorus.delay1"] = 4.5431f;
+    values["chorus.delay2"] = 0.93636f;
+    values["chorus.filter_cutoff"] = 2962.9f;
+    values["chorus.start_phase"] = 94.9685f;
     const auto burst = [] (int j) { return 0.15f * std::sin (6.2831853f * static_cast<float> (j) / 220.0f) * std::exp (-static_cast<float> (j) / 150.0f); };
     const auto render = [&] (const std::vector<double>& clicks) {
         auto module = synth::makeFxModule (0);
         module->prepare (kSr);
         synth::FxFrame frame;
         frame.sampleRate = kSr;
-        module->update (frame, values.plain, nullptr);
+        module->update (frame, values.v);
         const int n = static_cast<int> (kSr * 5.0);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
         for (double c : clicks)
@@ -1300,18 +989,11 @@ TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_r
     constexpr int sr = 48000;
     const auto render = [&] (bool reportAwake)
     {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value)
-        {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("fxfilter.classic_mix", 1.0f);
-        setKey ("fxfilter.model", static_cast<float> (model));
-        setKey ("fxfilter.style", static_cast<float> (style));
-        setKey ("fxfilter.cutoff", 8.17579937f);
-        setKey ("fxfilter.mix", 100.0f);
+        ModuleValues values (6);
+        values["fxfilter.model"] = static_cast<float> (model);
+        values["fxfilter.style"] = static_cast<float> (style);
+        values["fxfilter.cutoff"] = 8.17579937f;
+        values["fxfilter.mix"] = 100.0f;
         auto module = makeFxModule (5);
         module->prepare (static_cast<double> (sr));
         FxFrame f;
@@ -1328,7 +1010,7 @@ TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_r
         {
             const double t = static_cast<double> (pos) / sr;
             module->rackAwakeSamples = (reportAwake && t >= 0.1 && t < 0.45) ? kControlPeriod : 0;
-            module->update (f, values.plain, nullptr);
+            module->update (f, values.v);
             module->process (left.data() + pos, right.data() + pos, kControlPeriod, 0, kControlPeriod);
         }
         // the carrier peak over the first 0.125 s of the second tone: the gain of the output against the input over 8 ms windows
@@ -1350,24 +1032,21 @@ TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_r
     CHECK (render (false) < 0.07);
 }
 
-// Imported Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 62.6 ms max extent, equal on L and R),
-// sweeps at the Rate knob in Hz while the stage is active and pauses on silence, and leaves native Chorus untouched.
+// The Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 62.6 ms max extent, equal on L and R),
+// sweeps at the Rate knob in Hz while the stage is active and pauses on silence.
 TEST (fx_imported_chorus_depth_clamp_and_rate_law)
 {
-    auto renderImpulse = [] (bool classic, float depthPct, float delay2Ms, float rateHz) {
+    auto renderImpulse = [] (float depthPct, float delay2Ms, float rateHz) {
         synth::Chorus ch;
         ch.prepare (kSr);
         synth::Chorus::Params p;
-        p.classic = classic;
         p.mix = 1.0f;
         p.rate = rateHz;
         p.depth = depthPct * 0.01f;
         p.feedback = 0.0f;
-        p.delay1 = classic ? (0.95f * 5.0f + 1.0f) * 0.001f : 0.005f;
-        p.delay2 = classic ? (0.95f * delay2Ms + 1.0f) * 0.001f : delay2Ms * 0.001f;
-        p.voices = 1;
+        p.delay1 = (0.95f * 5.0f + 1.0f) * 0.001f;
+        p.delay2 = (0.95f * delay2Ms + 1.0f) * 0.001f;
         p.cutoff = 6000.0f;
-        p.spread = 1.0f;
         ch.set (p);
         ch.setPhase (0.0f);
         const int n = static_cast<int> (kSr * 2.2);
@@ -1383,37 +1062,27 @@ TEST (fx_imported_chorus_depth_clamp_and_rate_law)
         return std::pair<std::vector<float>, std::vector<float>> (std::move (l), std::move (r));
     };
 
-    // Depth 81.25% (knob 26.0) and 100.0% (knob 32.0) produce identical classic output, whereas native Chorus differs.
-    const auto [c26L, c26R] = renderImpulse (true, 81.25f, 12.0f, 0.5f);
-    const auto [c32L, c32R] = renderImpulse (true, 100.0f, 12.0f, 0.5f);
+    // Depth 81.25% (knob 26.0) and 100.0% (knob 32.0) produce identical output.
+    const auto [c26L, c26R] = renderImpulse (81.25f, 12.0f, 0.5f);
+    const auto [c32L, c32R] = renderImpulse (100.0f, 12.0f, 0.5f);
     double maxDiffClassic = 0.0;
     for (size_t i = 0; i < c26L.size(); ++i)
         maxDiffClassic = std::max (maxDiffClassic, static_cast<double> (std::max (std::abs (c26L[i] - c32L[i]), std::abs (c26R[i] - c32R[i]))));
     CHECK (maxDiffClassic < 1e-6);
 
-    const auto [n81L, n81R] = renderImpulse (false, 81.25f, 12.0f, 0.5f);
-    const auto [n100L, n100R] = renderImpulse (false, 100.0f, 12.0f, 0.5f);
-    double maxDiffNative = 0.0;
-    for (size_t i = 0; i < n81L.size(); ++i)
-        maxDiffNative = std::max (maxDiffNative, static_cast<double> (std::abs (n81L[i] - n100L[i])));
-    CHECK (maxDiffNative > 0.05);
-
-    // The imported sweep pauses on silence: the position of the first tap at the second click does not depend on the gap between the clicks
+    // The sweep pauses on silence: the position of the first tap at the second click does not depend on the gap between the clicks
     // (0.5 s or 1.5 s of silence, no feedback), whereas the same gap with clicks in between would move it.
     const auto gapRender = [&] (double gapSec) {
         synth::Chorus ch;
         ch.prepare (kSr);
         synth::Chorus::Params p;
-        p.classic = true;
         p.mix = 1.0f;
         p.rate = 0.5f;
         p.depth = 0.375f;
         p.feedback = 0.0f;
         p.delay1 = (0.95f * 5.0f + 1.0f) * 0.001f;
         p.delay2 = (0.95f * 12.0f + 1.0f) * 0.001f;
-        p.voices = 1;
         p.cutoff = 6000.0f;
-        p.spread = 1.0f;
         ch.set (p);
         ch.setPhase (0.0f);
         const int n = static_cast<int> (kSr * (0.2 + gapSec));
@@ -1446,16 +1115,13 @@ TEST (fx_imported_chorus_taps_share_one_base_delay)
         synth::Chorus ch;
         ch.prepare (kSr);
         synth::Chorus::Params p;
-        p.classic = true;
         p.mix = 1.0f;
         p.rate = 0.078125f;
         p.depth = 0.0f;
         p.feedback = 0.0f;
         p.delay1 = delay1Ms * 0.001f;
         p.delay2 = delay2Ms * 0.001f;
-        p.voices = 1;
         p.cutoff = 2318.0f;
-        p.spread = 1.0f;
         ch.set (p);
         ch.setPhase (0.0f);
         const int n = static_cast<int> (kSr * 3.0);
@@ -1705,31 +1371,23 @@ TEST (fx_classic_hyper_voices_after_continuous_excitation_match_the_source_taps)
 }
 
 // Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise,
-// plus hyperdim.classic_rate allowing rates below 0.05 Hz while keeping native HyperDimension bit-identical.
+// The Rate knob moves the triangles at x^2 Hz, so rates far below 0.05 Hz are reachable.
 TEST (fx_classic_hyper_unison_phases_and_classic_rate)
 {
     using namespace synthyboy::synth;
     const auto tapAt = [] (int channel, int unisonCount, float rateHz, double clickSec) {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value) {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("hyperdim.on", 1.0f);
-        setKey ("hyperdim.classic_mode", 1.0f);
-        setKey ("hyperdim.unison", static_cast<float> (unisonCount));
-        setKey ("hyperdim.detune", 60.0f);
-        setKey ("hyperdim.rate", std::max (0.05f, rateHz));
-        setKey ("hyperdim.classic_rate", rateHz < 0.05f ? rateHz : -1.0f);
-        setKey ("hyperdim.mix", 100.0f);
-        setKey ("hyperdim.dim_mix", 0.0f);
+        ModuleValues values (10);
+        values["hyperdim.unison"] = static_cast<float> (unisonCount);
+        values["hyperdim.detune"] = 60.0f;
+        values["hyperdim.rate"] = 100.0f * std::sqrt (rateHz);
+        values["hyperdim.mix"] = 100.0f;
+        values["hyperdim.dim_mix"] = 0.0f;
         auto module = makeFxModule (9); // HyperModule
         module->prepare (kSr);
         FxFrame f;
         f.sampleRate = kSr;
         f.noSmoothing = true;
-        module->update (f, values.plain, nullptr);
+        module->update (f, values.v);
         const int clickAt = static_cast<int> (clickSec * kSr);
         const int n = clickAt + static_cast<int> (0.015 * kSr);
         std::vector<float> l (n, 0.0f), r (n, 0.0f);
@@ -1759,33 +1417,10 @@ TEST (fx_classic_hyper_unison_phases_and_classic_rate)
     const double v1R0 = addedTapMs (1, 2, 0.0225f, 0.0);
     const double v1R2 = addedTapMs (1, 2, 0.0225f, 2.0);
     CHECK_NEAR (v1R0, 5.21, 0.12);
-    CHECK_NEAR (v1R2 - v1R0, +1.03, 0.12); // classic_rate = 0.0225 Hz (if clamped to 0.05 Hz this would be +2.29 ms)
+    CHECK_NEAR (v1R2 - v1R0, +1.03, 0.12); // 0.0225 Hz (at 0.05 Hz this would be +2.29 ms)
     CHECK_NEAR (addedTapMs (1, 4, 0.0225f, 0.0), 2.84, 0.12);
     CHECK_NEAR (addedTapMs (0, 6, 0.0225f, 0.0), 9.17, 0.12);
     CHECK_NEAR (addedTapMs (0, 7, 0.0225f, 0.0), 4.29, 0.12);
-
-    // Native HyperDimension (classic_mode = 0) ignores classic_rate and stays bit-identical across runs.
-    auto runNative = [] (float classicRate) {
-        ParamValues values = ParamValues::defaults();
-        values.plain[findParamIndex (hashKey ("hyperdim.on"))] = 1.0f;
-        values.plain[findParamIndex (hashKey ("hyperdim.classic_mode"))] = 0.0f;
-        values.plain[findParamIndex (hashKey ("hyperdim.classic_rate"))] = classicRate;
-        values.plain[findParamIndex (hashKey ("hyperdim.mix"))] = 60.0f;
-        auto m = makeFxModule (9);
-        m->prepare (kSr);
-        FxFrame f;
-        f.sampleRate = kSr;
-        f.noSmoothing = true;
-        m->update (f, values.plain, nullptr);
-        std::vector<float> l (1024, 0.0f), r (1024, 0.0f);
-        for (int i = 0; i < 1024; ++i) l[i] = r[i] = 0.25f * std::sin (2.0f * kPif * 220.0f * i / static_cast<float> (kSr));
-        m->process (l.data(), r.data(), 1024, 0, 1024);
-        return l;
-    };
-    const auto natA = runNative (-1.0f);
-    const auto natB = runNative (0.0225f);
-    for (size_t i = 0; i < natA.size(); ++i)
-        CHECK_EQ (natA[i], natB[i]);
 }
 
 TEST (fx_classic_flanger_r_offset_and_delay_sweep)
@@ -1794,7 +1429,6 @@ TEST (fx_classic_flanger_r_offset_and_delay_sweep)
         synth::Flanger fl;
         fl.prepare (kSr);
         synth::Flanger::Params p;
-        p.classicMode = true;
         p.mix = mix;
         p.feedback = feedback;
         p.rate = 0.07f;
@@ -1825,7 +1459,6 @@ TEST (fx_classic_flanger_r_offset_and_delay_sweep)
         synth::Flanger fl;
         fl.prepare (kSr);
         synth::Flanger::Params p;
-        p.classicMode = true;
         p.mix = 1.0f;
         p.feedback = 0.5f;
         p.rate = 0.0707f;
@@ -1859,10 +1492,9 @@ TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
         synth::Flanger fl;
         fl.prepare (kSr);
         synth::Flanger::Params p;
-        p.classicMode = true;
         p.mix = 1.0f;
         p.feedback = 0.0f;
-        p.rate = 0.0f;
+        p.rate = 1.0e-4f;   // at a rate of 0 the depth is the phase
         p.depth = depth;
         p.phaseOffset = 0.5f;
         fl.set (p);
@@ -1886,7 +1518,6 @@ TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
     flA.prepare (kSr);
     flB.prepare (kSr);
     synth::Flanger::Params p;
-    p.classicMode = true;
     p.mix = 1.0f;
     p.feedback = 0.5921f;
     p.rate = 0.5f;
@@ -1911,28 +1542,9 @@ TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
     for (int i = 0; i < n; ++i)
         maxDiff = std::max (maxDiff, static_cast<double> (std::max (std::fabs (lA[i] - lB[i]), std::fabs (rA[i] - rB[i]))));
     CHECK_NEAR (maxDiff, 0.0, 1e-6);
-
-    // Native mode (classicMode=false, classicPhase=-1) stays unaffected and sample-identical across runs.
-    synth::Flanger nat1, nat2;
-    nat1.prepare (kSr);
-    nat2.prepare (kSr);
-    synth::Flanger::Params np;
-    np.classicMode = false;
-    np.mix = 0.5f;
-    np.feedback = 0.4f;
-    np.rate = 0.5f;
-    np.depth = 0.6f;
-    np.centerHz = 500.0f;
-    nat1.set (np);
-    nat2.set (np);
-    std::vector<float> nl1 (n, 0.2f), nr1 (n, 0.2f), nl2 (n, 0.2f), nr2 (n, 0.2f);
-    nat1.process (nl1.data(), nr1.data(), n);
-    nat2.process (nl2.data(), nr2.data(), n);
-    for (int i = 0; i < n; ++i)
-        CHECK_EQ (nl1[i], nl2[i]);
 }
 
-// Imported Allpasses FX filter (fxfilter.classic_mix = 1): a pure delay that follows the Freq knob with a second order low cut behind it, not a dispersive allpass chain
+// Allpasses FX filter: a pure delay that follows the Freq knob with a second order low cut behind it, not a dispersive allpass chain
 // (source impulse response of the Lead R0-4 filter at Wet 100 %, one tap of +0.946 at 373 samples for 141 Hz, -3.5 dB at 159 Hz, -0.5 dB at 400 Hz).
 TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
 {
@@ -1947,37 +1559,31 @@ TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
                 break;
             }
     CHECK (model >= 0);
-    const auto render = [&] (bool classicMix, float cutoffHz, const std::vector<float>& input)
+    const auto render = [&] (float cutoffHz, const std::vector<float>& input)
     {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value)
-        {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
-        setKey ("fxfilter.model", static_cast<float> (model));
-        setKey ("fxfilter.style", static_cast<float> (style));
-        setKey ("fxfilter.cutoff", cutoffHz);
-        setKey ("fxfilter.mix", 100.0f);
+        ModuleValues values (6);
+        values["fxfilter.model"] = static_cast<float> (model);
+        values["fxfilter.style"] = static_cast<float> (style);
+        values["fxfilter.cutoff"] = cutoffHz;
+        values["fxfilter.resonance"] = 0.0f; // the sections feed nothing back: four delays with a low cut each
+        values["fxfilter.mix"] = 100.0f;
         auto module = makeFxModule (5);
         module->prepare (48000.0);
         FxFrame f;
         f.sampleRate = 48000.0;
         f.noSmoothing = true;
-        module->update (f, values.plain, nullptr);
+        module->update (f, values.v);
         std::vector<float> l = input, r = input;
         module->process (l.data(), r.data(), static_cast<int> (l.size()), 0, static_cast<int> (l.size()));
         CHECK_EQ (l[100], r[100]);
         return l;
     };
-    // the delay: 373 samples at 141.061 Hz, 129 at 403.5 Hz, 3022 at 17.83 Hz, one tap (the second order low cut leaves 0.985 of it)
+    // the delay of the four sections together, one tap; a sine through it has the waveform of the reference (correlation 0.9996, m-1211)
     const auto tapOf = [&] (float hz, int frames)
     {
         std::vector<float> impulse (static_cast<size_t> (frames), 0.0f);
         impulse[0] = 1.0f;
-        const auto out = render (true, hz, impulse);
+        const auto out = render (hz, impulse);
         int best = 0;
         for (int i = 1; i < frames; ++i)
             if (std::fabs (out[static_cast<size_t> (i)]) > std::fabs (out[static_cast<size_t> (best)]))
@@ -1985,10 +1591,10 @@ TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
         return std::make_pair (best, out[static_cast<size_t> (best)]);
     };
     const auto t141 = tapOf (141.061f, 1024);
-    CHECK_EQ (t141.first, 373);
-    CHECK_NEAR (t141.second, 0.985f, 0.02f); // the source tap is +0.946 with a second tap of -0.021 half a millisecond later, which are not modelled
-    CHECK_EQ (tapOf (403.497f, 1024).first, 129);
-    CHECK_EQ (tapOf (17.832f, 4096).first, 3022);
+    CHECK_EQ (t141.first, 387);
+    CHECK_NEAR (t141.second, 0.946f, 0.005f); // the tap of the source
+    CHECK_EQ (tapOf (403.497f, 1024).first, 136);
+    CHECK_EQ (tapOf (17.832f, 4096).first, 3054);
     // the low cut: sine RMS relative to the input, -7.7 dB at 100 Hz, -3.5 at 159, -0.5 at 400, flat at 2 kHz
     const auto gainDb = [&] (float freqHz)
     {
@@ -1996,7 +1602,7 @@ TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
         std::vector<float> in (frames);
         for (int i = 0; i < frames; ++i)
             in[static_cast<size_t> (i)] = 0.45f * std::sin (2.0f * 3.14159265f * freqHz * static_cast<float> (i) / 48000.0f);
-        const auto out = render (true, 9130.0f, in);
+        const auto out = render (9130.0f, in);
         double a = 0.0, b = 0.0;
         for (int i = 8192; i < frames; ++i)
         {
@@ -2009,14 +1615,9 @@ TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
     CHECK_NEAR (gainDb (159.0f), -3.5, 0.6);
     CHECK_NEAR (gainDb (400.0f), -0.5, 0.4);
     CHECK_NEAR (gainDb (2000.0f), 0.0, 0.3);
-    // the native path keeps its own dispersive chain: its impulse response is not one tap at the delay
-    std::vector<float> impulse (1024, 0.0f);
-    impulse[0] = 1.0f;
-    const auto native = render (false, 141.061f, impulse);
-    CHECK (std::fabs (native[373]) < 0.5f);
 }
 
-// Imported Ring Mod FX filter (fxfilter.classic_mix = 1): the carrier amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2), y = 0.02663 exp (phase / 20), stands still while the
+// Ring Mod FX filter: the carrier amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2), y = 0.02663 exp (phase / 20), stands still while the
 // input is silent, and the drive scales it with 0.345 d - 0.00145 d^2 dB (d in percent). Reference values: the source carrier peaks after a note at the knob 0 (8.176 Hz), 0.100 at 0.506 s,
 // 0.385 at 1.056 s, 0.794 at 1.486 s, 1.004 at 1.974 s, 1.030 settled; the drive peaks of a settled carrier 1.082 / 1.534 / 4.80 times the unity peak at 2 / 11.4 / 50 percent.
 TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
@@ -2034,21 +1635,14 @@ TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
     CHECK (model >= 0);
     constexpr int sr = 48000;
     constexpr int seconds = 6;
-    const auto render = [&] (float driveDb, const std::vector<float>& input)
+    const auto render = [&] (float drivePercent, const std::vector<float>& input)
     {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value)
-        {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("fxfilter.classic_mix", 1.0f);
-        setKey ("fxfilter.model", static_cast<float> (model));
-        setKey ("fxfilter.style", static_cast<float> (style));
-        setKey ("fxfilter.cutoff", 8.17579937f);
-        setKey ("fxfilter.drive", driveDb);
-        setKey ("fxfilter.mix", 100.0f);
+        ModuleValues values (6);
+        values["fxfilter.model"] = static_cast<float> (model);
+        values["fxfilter.style"] = static_cast<float> (style);
+        values["fxfilter.cutoff"] = 8.17579937f;
+        values["fxfilter.drive"] = drivePercent;
+        values["fxfilter.mix"] = 100.0f;
         auto module = makeFxModule (5);
         module->prepare (static_cast<double> (sr));
         FxFrame f;
@@ -2056,7 +1650,7 @@ TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
         std::vector<float> left (input), right (input);
         for (int pos = 0; pos < static_cast<int> (input.size()); pos += kControlPeriod)
         {
-            module->update (f, values.plain, nullptr);
+            module->update (f, values.v);
             module->process (left.data() + pos, right.data() + pos, kControlPeriod, 0, kControlPeriod);
         }
         return left;
@@ -2087,10 +1681,10 @@ TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
     CHECK_NEAR (peak (input, out, 1.43), 0.794, 0.05);
     CHECK_NEAR (peak (input, out, 1.92), 1.004, 0.04);
     CHECK_NEAR (peak (input, out, 4.5), 1.030, 0.02);
-    // the drive: percent = 5 x dB
-    CHECK_NEAR (peak (input, render (0.4f, input), 4.5), 1.030 * 1.082, 0.03);
-    CHECK_NEAR (peak (input, render (2.28f, input), 4.5), 1.030 * 1.534, 0.04);
-    CHECK_NEAR (peak (input, render (10.0f, input), 4.5), 1.030 * 4.80, 0.15);
+    // the drive in percent
+    CHECK_NEAR (peak (input, render (2.0f, input), 4.5), 1.030 * 1.082, 0.03);
+    CHECK_NEAR (peak (input, render (11.4f, input), 4.5), 1.030 * 1.534, 0.04);
+    CHECK_NEAR (peak (input, render (50.0f, input), 4.5), 1.030 * 4.80, 0.15);
     // silence stops the carrier: 0.6 s of tone, 1.5 s of rest, 0.6 s of tone continues the growth (the source after a gap of 0.55 .. 1.5 s is at the amplitude of its summed active time)
     std::vector<float> gapped (sr * seconds, 0.0f);
     for (size_t i = 0; i < gapped.size(); ++i)
@@ -2120,21 +1714,14 @@ TEST (fx_imported_ring_mod_carrier_ignores_pan)
             }
     CHECK (model >= 0);
     constexpr int sr = 48000;
-    const auto render = [&] (float pan, bool classic)
+    const auto render = [&] (float pan)
     {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value)
-        {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("fxfilter.classic_mix", classic ? 1.0f : 0.0f);
-        setKey ("fxfilter.model", static_cast<float> (model));
-        setKey ("fxfilter.style", static_cast<float> (style));
-        setKey ("fxfilter.cutoff", 8.17579937f);
-        setKey ("fxfilter.pan", pan);
-        setKey ("fxfilter.mix", 100.0f);
+        ModuleValues values (6);
+        values["fxfilter.model"] = static_cast<float> (model);
+        values["fxfilter.style"] = static_cast<float> (style);
+        values["fxfilter.cutoff"] = 8.17579937f;
+        values["fxfilter.pan"] = pan;
+        values["fxfilter.mix"] = 100.0f;
         auto module = makeFxModule (5);
         module->prepare (static_cast<double> (sr));
         FxFrame f;
@@ -2144,13 +1731,13 @@ TEST (fx_imported_ring_mod_carrier_ignores_pan)
             left[i] = right[i] = 0.3f * std::sin (static_cast<float> (i) * 0.034239f);
         for (size_t pos = 0; pos < left.size(); pos += kControlPeriod)
         {
-            module->update (f, values.plain, nullptr);
+            module->update (f, values.v);
             module->process (left.data() + pos, right.data() + pos, kControlPeriod, 0, kControlPeriod);
         }
         return left;
     };
-    const auto centre = render (0.0f, true);
-    const auto panned = render (1.8f, true);
+    const auto centre = render (0.0f);
+    const auto panned = render (1.8f);
     double worst = 0.0;
     for (size_t i = 0; i < centre.size(); ++i)
         worst = std::max (worst, static_cast<double> (std::fabs (centre[i] - panned[i])));

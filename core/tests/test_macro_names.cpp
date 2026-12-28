@@ -176,10 +176,6 @@ TEST (a_document_without_names_loads_with_the_default_names_and_a_load_replaces_
     const std::string bad = withContentText ("{\"macro_names\":[\"Keep\"],\"lfo_shapes\":\"nope\"}");
     CHECK (loadStateWithContent (bad.data(), bad.size(), v, c).content == ContentStatus::rejected);
     CHECK (c.noMacroNames());
-    // a document of an older version is refused as a whole
-    const std::string v2 = withContentText ("{\"macro_names\":[\"Stray\"]}", 2);
-    CHECK (loadStateWithContent (v2.data(), v2.size(), v, c).status == LoadStatus::invalid);
-    CHECK (c.noMacroNames());
     // loadState () (no content wanted) skips the section and says so
     const std::string named = withContentText ("{\"macro_names\":[\"Cutoff\"]}");
     CHECK (loadState (named.data(), named.size(), v).content == ContentStatus::ignored);
@@ -304,6 +300,7 @@ TEST (the_factory_presets_carry_clean_names_and_load_as_before)
         }
     }
     CHECK_EQ (static_cast<size_t> (presets), sbtest::factoryPresetCount (fs::path (SYNTHYBOY_TEST_SOURCE_DIR) / "content" / "presets")); // the walk above found every preset file
-    CHECK (named >= 100 && names >= 300);
+    CHECK_EQ (named, presets);   // every factory sound names its macros
+    CHECK (names >= presets);
 }
 #endif

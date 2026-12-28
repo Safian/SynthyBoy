@@ -6,7 +6,7 @@
 
 ### 1. DAMP
 
-Sets the damping used to shape the impulse response.
+Darkens the impulse response toward its end.
 
 ### 2. IR GAIN
 

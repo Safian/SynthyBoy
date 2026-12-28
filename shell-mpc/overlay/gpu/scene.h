@@ -25,7 +25,7 @@
 
 namespace synthyboy_mpc { namespace overlay { namespace gpu {
 
-constexpr uint32_t kProtocolVersion = 11;   // 11: kOpCursor. 10: the Text op carries the face of the font (f[4] = bytes + 65536 * face, sdf::Face; the atlases of all faces are one stacked texture). 9: kMsgGuard / kMsgPageOk (the page guard: the helper stays hidden after a guard plane-off until the plugin confirms a page, gpu/guard_state.h); a pair of another version refuses the hello, so a helper never waits for a confirmation that its plugin cannot send. 8: kOpCellBegin / kOpCellEnd (cached cells: the helper keeps what the static parts of a scene drew in layers and redraws only what changed). 7: the shared block carries the helper's render statistics (RenderBlock: the time of every picture in a histogram and the sums of its parts). 6: the frame (kMaxOps 2048, kMaxVertices 65536 for the polylines of a scene together, kMaxCurve 2048 per polyline, a text pool of kMaxText bytes); only the used part of the scene is copied; kOpStyle (feather, round caps), kOpPaint (a gradient of four colours along x, y or an arc), kOpRRect, kOpBand, kOpFeedback, kOpGlowBegin / kOpGlowEnd; kOpText is a string from the pool in the proportional signed distance field font (sdf_font.h), any size; kOpStroke / kOpLine / kOpArc / kOpDisc / kOpVLine take their feather and caps from the style, their colour from the paint. 5: kMaxOps 640, kOpLine, kOpArc, kOpFrame. 4: kMaxOps 96, kMaxCurve 1088, kOpCurve (a polyline with its own span), kOpText, kKindPlay. 2: SceneOp::rgba2 (was f[0] .. f[5], now f[0] .. f[4]), kOpFillGradient, kKindSpectrum. 3: the hello carries the vblank pipe, the pace stride and the measured period (flag kFlagVblank), the shared block carries the helper's presentation statistics (PaceBlock), the display may be rotated 0 / 90 / 180 / 270. The plugin and the helper are shipped together; a helper of another version refuses the hello (kMsgError) and the plugin draws with the CPU.
+constexpr uint32_t kProtocolVersion = 12;   // 12: kMsgWarm, kMsgBlank. 11: kOpCursor. 10: the Text op carries the face of the font (f[4] = bytes + 65536 * face, sdf::Face; the atlases of all faces are one stacked texture). 9: kMsgGuard / kMsgPageOk (the page guard: the helper stays hidden after a guard plane-off until the plugin confirms a page, gpu/guard_state.h); a pair of another version refuses the hello, so a helper never waits for a confirmation that its plugin cannot send. 8: kOpCellBegin / kOpCellEnd (cached cells: the helper keeps what the static parts of a scene drew in layers and redraws only what changed). 7: the shared block carries the helper's render statistics (RenderBlock: the time of every picture in a histogram and the sums of its parts). 6: the frame (kMaxOps 2048, kMaxVertices 65536 for the polylines of a scene together, kMaxCurve 2048 per polyline, a text pool of kMaxText bytes); only the used part of the scene is copied; kOpStyle (feather, round caps), kOpPaint (a gradient of four colours along x, y or an arc), kOpRRect, kOpBand, kOpFeedback, kOpGlowBegin / kOpGlowEnd; kOpText is a string from the pool in the proportional signed distance field font (sdf_font.h), any size; kOpStroke / kOpLine / kOpArc / kOpDisc / kOpVLine take their feather and caps from the style, their colour from the paint. 5: kMaxOps 640, kOpLine, kOpArc, kOpFrame. 4: kMaxOps 96, kMaxCurve 1088, kOpCurve (a polyline with its own span), kOpText, kKindPlay. 2: SceneOp::rgba2 (was f[0] .. f[5], now f[0] .. f[4]), kOpFillGradient, kKindSpectrum. 3: the hello carries the vblank pipe, the pace stride and the measured period (flag kFlagVblank), the shared block carries the helper's presentation statistics (PaceBlock), the display may be rotated 0 / 90 / 180 / 270. The plugin and the helper are shipped together; a helper of another version refuses the hello (kMsgError) and the plugin draws with the CPU.
 constexpr uint32_t kBlockMagic = 0x53424f56u;   // 'SBOV'
 constexpr uint32_t kMsgMagic = 0x4d534f56u;     // 'MSOV' ... the first word of every message
 constexpr int kMaxVertices = 65536;              // vertices of all polylines of a scene together (a pool of floats: the rows of the curves)
@@ -139,6 +139,12 @@ inline float bitsFloat (uint32_t b) noexcept { float v; std::memcpy (&v, &b, 4);
 struct SceneBuilder
 {
     explicit SceneBuilder (SceneData& s) : s_ (s) { std::memset (&s_, 0, offsetof (SceneData, ops)); }
+    /** Goes on with a finished scene after its first `ops` ops and `text` bytes: what an earlier builder added behind them is dropped. */
+    SceneBuilder (SceneData& s, uint32_t ops, uint32_t text) : s_ (s)
+    {
+        s_.numOps = std::min (s_.numOps, ops);
+        s_.numText = std::min (s_.numText, text);
+    }
     void begin (SceneKind kind, uint32_t viewIndex, int w, int h) { s_.kind = kind; s_.viewIndex = viewIndex; s_.w = w; s_.h = h; }
     /** Copies only the used header, ops, vertices, and text bytes from a pre-built SceneData, stamping `viewIndex`. */
     void copyFrom (const SceneData& src, uint32_t viewIndex) noexcept
@@ -806,6 +812,8 @@ enum MsgType : uint32_t
     kMsgScene = 3,    // a = sequence number of the scene just written (a kick: the helper reads the latest)
     kMsgHide = 4,     // the plane goes off, the buffers go
     kMsgQuit = 5,
+    kMsgWarm = 8,     // a .. e as kMsgShow: the buffers of the region are made and every program draws once, with the plane off
+    kMsgBlank = 9,    // the plane goes off, the buffers stay; a scene that was not presented is dropped, the next one is presented at once
     kMsgPageOk = 7,   // a = the guard epoch of the helper's last kMsgGuard, b = the view index a page detection made AFTER that guard found on the current host framebuffer (gpu/guard_state.h)
     kMsgStride = 6,   // a = the vblanks per picture (1 .. 4): 1 = a picture per vblank (60 a second on a 60 Hz panel), the plane update at once after the render with no slot wait; 2 = the pace grid of the hello
     // helper -> plugin

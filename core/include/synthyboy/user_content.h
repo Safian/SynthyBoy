@@ -41,7 +41,7 @@ enum class MissingReason : uint8_t { notFound, hashMismatch };
 struct MissingContent
 {
     ContentKind kind = ContentKind::wavetable;
-    int osc = 0; // 1..3 for a wavetable / sample, 0 for the impulse response
+    int osc = 0; // 1..3 for a wavetable / sample, the index in content.impulses for an impulse response
     ContentFileRef ref;
     MissingReason reason = MissingReason::notFound;
 };
@@ -92,10 +92,12 @@ private:
 /** Sets content.wavetables[osc] (replacing the entry of the oscillator). `frames` is the frame count of the file. */
 void attachWavetable (StateContent& content, int osc, const ContentFileRef& ref, const std::string& author, int frames);
 void attachSample (StateContent& content, int osc, const ContentFileRef& ref, int sampleRate, int frames, int channels, std::vector<float> slices = {});
-void attachImpulse (StateContent& content, const ContentFileRef& ref);
+/** Sets content.impulses[slot] (convolve.ir = Preset IR slot + 1), 0 .. kMaxContentImpulses - 1; a place in front of it that holds nothing stays empty. */
+void attachImpulse (StateContent& content, const ContentFileRef& ref, int slot = 0);
 void detachWavetable (StateContent& content, int osc);
 void detachSample (StateContent& content, int osc);
-void detachImpulse (StateContent& content);
+/** Empties one place; the others keep their numbers. */
+void detachImpulse (StateContent& content, int slot = 0);
 void attachInstrument (StateContent& content, int osc, const ContentFileRef& ref, int zones);
 void detachInstrument (StateContent& content, int osc);
 

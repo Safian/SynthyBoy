@@ -101,6 +101,8 @@ public:
         lfo::PointSet marks;                 // the selection when it has points of its own (the SELECT tool, a group): when it is empty the selection is the point `selected`
         float markerX = -1.0f;               // the position of the marker 0 .. 1 (< 0: none), from the owner
         int markerKind = MarkerNone;
+        const char* info = "";          // the texts over the lower corners of the canvas (the owner's buffers): the point count at the right,
+        const char* status = "";        // the result of a save, a load or a copy at the left
     };
     State state;
     static constexpr int kHitR = 28, kMidR = 22, kMarkerR = 28, kMarkerZone = 56, kSoftRadiusPercent = 25;
@@ -231,12 +233,12 @@ public:
             const float px = xOf (m.p[i].x), py = yOf (m.p[i].y);
             if (m.p[i].my.on())
             {
-                const float y1 = yOf (std::clamp (m.p[i].y + m.p[i].my.amount, 0.0f, 1.0f));
+                const float y1 = yOf (std::clamp (m.p[i].y + m.p[i].my.amount + m.p[i].my.offset, 0.0f, 1.0f));
                 pen.rect (static_cast<int> (px) - 3, static_cast<int> (std::min (py, y1)), static_cast<int> (px) + 3, static_cast<int> (std::max (py, y1)), pen.c (T.flow[1], 90));
             }
             if (m.p[i].mx.on())
             {
-                const float x1 = xOf (std::clamp (m.p[i].x + m.p[i].mx.amount, 0.0f, 1.0f));
+                const float x1 = xOf (std::clamp (m.p[i].x + m.p[i].mx.amount + m.p[i].mx.offset, 0.0f, 1.0f));
                 pen.rect (static_cast<int> (std::min (px, x1)), static_cast<int> (py) - 3, static_cast<int> (std::max (px, x1)), static_cast<int> (py) + 3, pen.c (T.flow[1], 90));
             }
         }
@@ -273,6 +275,8 @@ public:
             else if (markerHint (state.markerKind)[0] != '\0')
                 pen.textLeft ({ pl.x + 10, pl.bottom() - 30, std::min (460, pl.w - 20), 24 }, markerHint (state.markerKind), T.fLabel - 3.0f, pen.c (T.textDim, 255), T.fMin, T.faceLabel);
         }
+        pen.textRight ({ rect_.right() - 252, rect_.bottom() - 26, 232, 22 }, state.info, T.fLabel - 3.0f, pen.c (T.textDim, 255), T.fMin, T.faceLabel);
+        pen.textLeft ({ pl.x + 10, rect_.bottom() - 26, 620, 22 }, state.status, T.fLabel - 3.0f, pen.c (T.text, 255), T.fMin, T.faceLabel);
         const lfo::PointSet sel = selection();
         const bool soft = mode_ == Mode::Soft;
         pen.style (1.0f, true);
@@ -752,15 +756,15 @@ struct EditorField
 };
 
 /** ShapeEditorModel: the data of the full page of the shape editor (opened from the LFO full screen for every shape; the owner has made the shape a drawn one first). Each control has a rectangle and
-    an EditorField. Below the canvas the fixed-height compact Selected Point row = EDIT [POINT (which point is selected, or how many), X (its time), Y (its level), CURVE of the segment after it] (several points selected:
-    [N SEL, the centre of the selection in time, in level, SCALE = its height]); at the right GRID = [GRID X (columns), GRID Y (rows), SNAP]; TRIGGER = [MODE (the trigger of the LFO), PHASE (the start / loop position:
-    the marker of the canvas), BEND ALL (the mean curve)]; under them LOOP, SMOOTH, CYCLE LINK and LOOP LINK. The Q groups are 0 EDIT, 1 GRID, 2 TRIGGER. */
+    an EditorField. Above the canvas the toolbar; below it SELECTED POINT = EDIT [POINT (which point is selected, or how many), TIME, LEVEL, CURVE of the segment after it] (several points selected:
+    [N SEL, the centre of the selection in time, in level, SCALE = its height]); the right column of the page is TRIGGER = [MODE (the trigger of the LFO), PHASE (the start / loop position: the marker of the
+    canvas), BEND (the mean curve)]; the outer column GRID = [X (columns), Y (rows), SNAP] and CURVE = [SMOOTH, LOOP HERE]; under both KEEP LEVELS EQUAL = [ENDS, LOOP]. The Q groups are 0 EDIT, 1 GRID,
+    2 TRIGGER. */
 class ShapeEditorModel
 {
 public:
     enum Field : int { kBack, kTool, kShapes, kMore, kUndo, kRedo, kDelete, kMod, kSnap, kLoop, kSmooth, kCycleLink, kLoopLink, kPoint, kX, kY, kCurve, kGridX, kGridY, kPhase, kBend, kMode, kFields };
     static constexpr int kGroups = 3;
-    static constexpr int kBarH = 72, kColW = 300, kMargin = 8, kGap = 4;
 
     lfo::ShapeModel model;
     lfo::Undo undo;
@@ -781,55 +785,45 @@ public:
     }
 
     // ---- the geometry of the page ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-    /** Lays the page out in the rectangle `r` (the tab): the rectangles of the native controls and of the canvas. */
+    /** Lays the page out in the rectangle `r` (the tab): the rectangles of the native controls and of the canvas. The skin cells of `lfoNativeFullEditor` stand on the same rectangles. */
     void place (const Rect& r)
     {
-        rect_ = r;
-        const int m = kMargin;
-        const Rect top { r.x + m, r.y + m, r.w - 2 * m, kBarH - m };
-        int x = top.x;
-        auto put = [&] (int f, int w) { rects_[f] = { x, top.y, w, 56 }; x += w + m; };
-        put (kBack, 96);
-        put (kTool, ShapeTool::kTools * 80);
-        put (kShapes, 100);
-        put (kMore, 84);
-        put (kUndo, 84);
-        put (kRedo, 84);
-        put (kDelete, 96);
+        const auto at = [&r] (int x, int y, int w, int h) { return Rect { r.x + x, r.y + y, w, h }; };
+        rects_[kBack] = at (8, 3, 92, 56);
+        rects_[kTool] = at (112, 3, (ShapeTool::kTools - 1) * 86 + 80, 56);
+        rects_[kShapes] = at (730, 3, 96, 56);
+        rects_[kMore] = at (832, 3, 84, 56);
+        rects_[kUndo] = at (938, 3, 90, 56);
+        rects_[kRedo] = at (1034, 3, 90, 56);
+        rects_[kDelete] = at (1224, 3, 56, 56);   // the trash: its 40 px face ends at 1272
         // kMod is reserved: the MODULATION column follows the selection, there is no MOD button
-        const int cy = r.y + kBarH + m;
-        const int titleH = 22, lane = kQLane;
-        const int pointBarH = titleH + lane + 56;
-        // The shared PLAY/EDIT frame leaves room for the vertical dial row. In EDIT the extra strip holds status and hint labels.
-        canvas.place ({ r.x + m, cy, r.w - 3 * m - kColW, std::max (0, r.bottom() - 184 - cy) });
-        pointBar_ = { canvas.rect().x, r.bottom() - m - pointBarH, canvas.rect().w, pointBarH };
-        titles_[0] = { pointBar_.x, pointBar_.y, pointBar_.w, titleH };
-        const int pointW = (pointBar_.w - 3 * kGap) / 4;
-        const int pointY = pointBar_.y + titleH + lane;
-        rects_[kPoint] = { pointBar_.x, pointY, pointW, 56 };
-        rects_[kX] = { pointBar_.x + pointW + kGap, pointY, pointW, 56 };
-        rects_[kY] = { pointBar_.x + 2 * (pointW + kGap), pointY, pointW, 56 };
-        rects_[kCurve] = { pointBar_.x + 3 * (pointW + kGap), pointY, pointBar_.w - 3 * (pointW + kGap), 56 };
-        // the column at the right (kColW wide, from the top of the canvas) holds two columns: on the left TRIGGER (the MODE radio column, PHASE, BEND ALL); on the right GRID (GRID X, GRID Y, SNAP) and under it LOOP, SMOOTH, CYCLE LINK,
-        // LOOP LINK. The skin cells of `lfoNativeFullEditor` stand on the same rectangles.
-        const int colX = r.right() - m - kColW;
-        const int gridW = 132, triggerW = 164, gridX = colX + kColW - gridW;
-        titles_[1] = { gridX, cy, gridW, titleH };
-        rects_[kGridX] = { gridX, cy + 20, gridW, 56 };
-        rects_[kGridY] = { gridX, cy + 80, gridW, 56 };
-        rects_[kSnap] = { gridX, cy + 140, gridW, 56 };
-        titles_[2] = { colX, cy, triggerW, titleH };
-        rects_[kMode] = { colX, cy + 20, triggerW, 174 };   // six LED rows
-        rects_[kPhase] = { colX, cy + 202, triggerW, 56 };
-        rects_[kBend] = { colX, cy + 262, triggerW, 56 };
-        rects_[kLoop] = { gridX, cy + 204, gridW, 56 };
-        rects_[kSmooth] = { gridX, cy + 264, gridW, 56 };
-        rects_[kCycleLink] = { gridX, cy + 324, gridW, 56 };
-        rects_[kLoopLink] = { gridX, cy + 384, gridW, 56 };
+        rect_ = r;
+        showEdit (edit_);
+        pointBar_ = at (142, 520, 688, r.h - 520);   // SELECTED POINT: one group in the middle under the canvas
+        rects_[kPoint] = at (142, 559, 160, 56);
+        rects_[kX] = at (318, 559, 160, 56);
+        rects_[kY] = at (494, 559, 160, 56);
+        rects_[kCurve] = at (670, 559, 160, 56);
+        rects_[kMode] = at (976, 100, 146, 174);   // six LED rows
+        rects_[kPhase] = at (976, 282, 146, 56);
+        rects_[kBend] = at (976, 338, 146, 56);
+        rects_[kGridX] = at (1132, 98, 140, 56);
+        rects_[kGridY] = at (1132, 154, 140, 56);
+        rects_[kSnap] = at (1137, 210, 130, 56);
+        rects_[kSmooth] = at (1137, 306, 130, 56);
+        rects_[kLoop] = at (1137, 362, 130, 56);
+        rects_[kCycleLink] = at (976, 559, 140, 56);   // KEEP LEVELS EQUAL stands in the row of SELECTED POINT
+        rects_[kLoopLink] = at (1132, 559, 140, 56);
+    }
+    /** The canvas of the state shown: PLAY leaves it the picture of the LFO page (the controls of the page stand under it), EDIT makes it the window of the editor with its texts. */
+    void showEdit (bool edit)
+    {
+        edit_ = edit;
+        canvas.place (edit ? Rect { rect_.x + 8, rect_.y + 60, 956, 452 } : Rect { rect_.x + 8, rect_.y + 60, 956, 384 });
+        canvas.state.info = edit ? info_ : "";
+        canvas.state.status = edit ? status_ : "";
     }
     Rect rect (int field) const noexcept { return field >= 0 && field < kFields ? rects_[field] : Rect {}; }
-    /** The caption rectangles over the three groups: 0 SELECTED POINT (EDIT), 1 GRID, 2 TRIGGER. */
-    Rect titleRect (int g) const noexcept { return titles_[std::clamp (g, 0, kGroups - 1)]; }
     /** The rectangle of a Q group: the union of its members. */
     Rect groupRect (int g) const noexcept
     {
@@ -956,7 +950,8 @@ public:
     }
 
 private:
-    Rect rect_, pointBar_, rects_[kFields], titles_[kGroups];
+    Rect rect_, pointBar_, rects_[kFields];
+    bool edit_ = false;
     int active_ = -1;
     bool enabled_ = true;
     char info_[32] = {}, status_[64] = {};
@@ -966,28 +961,28 @@ private:
 /** How the modulation of the selected points stands: the same source and amount (Common), the same source with different amounts, different sources. */
 enum class PointSelectionMod { Common, MixedAmount, MixedSource };
 
-/** PointModModel: the data of the modulation of the time (TIME), the level (LEVEL) or the curve (CURVE) of the selected point(s): the page above the editor. BACK, MODULATE (TIME, LEVEL, CURVE), AMOUNT (-100 .. 100 percent)
-    and REMOVE are native controls; the model holds their rectangles, their availability, the value of AMOUNT and the summary line ("POINT 3: LEVEL BY LFO 2, +45 PERCENT"). One Q group, [MODULATE, AMOUNT]: the owner
-    publishes the two knobs (Q 1 and Q 2 of the page) and handles their turns (virtual targets); AMOUNT is off while the chosen value has no modulation. */
+/** PointModModel: the data of the modulation of the time (TIME), the level (LEVEL) or the curve (CURVE) of the selected point(s): the column that replaces TRIGGER. MODULATE (TIME, LEVEL, CURVE), SOURCE, AMOUNT
+    (-100 .. 100 percent), OFFSET (-150 .. 150 percent) and REMOVE are native controls; the model holds their rectangles, their availability and the value of AMOUNT. One Q group, [MODULATE, AMOUNT]: the owner publishes the two knobs and handles their
+    turns (virtual targets); AMOUNT is off while the chosen value has no modulation. */
 class PointModModel
 {
 public:
-    enum Field : int { kBack, kTarget, kAmount, kRemove, kFields };
+    enum Field : int { kBack, kTarget, kAmount, kRemove, kOffset, kFields };   // from kTarget on in the order of nativeui::lfodetail::Field
     static constexpr int kMargin = 8;
 
     EditorField fields[kFields];
     int target = 1;           // 0 time, 1 level, 2 curve
 
-    static const char* targetName (int i) noexcept { static const char* const n[3] = { "TIME", "LEVEL", "CURVE" }; return n[std::clamp (i, 0, 2)]; }
-    /** The four cells stand one under the other in the column of the editor's trigger controls (`column` = the rectangle of the MODE cell): MODULATE, SOURCE, AMOUNT, REMOVE. */
+    /** The controls stand in the column of the editor's trigger controls (`column` = the rectangle of the MODE cell): MODULATE (three LED rows), SOURCE, AMOUNT with the trash (REMOVE) at its right, OFFSET. */
     void place (const Rect& column) noexcept
     {
-        const int pitch = 60;
+        const int w = column.w + 2;
         rects_[kBack] = {};
-        rects_[kTarget] = { column.x, column.y, column.w, 56 };
-        source_ = { column.x, column.y + pitch, column.w, 56 };   // the separate native SOURCE selector (lfopick)
-        rects_[kAmount] = { column.x, column.y + 2 * pitch, column.w, 56 };
-        rects_[kRemove] = { column.x, column.y + 3 * pitch, column.w, 56 };
+        rects_[kTarget] = { column.x, column.y, column.w, 84 };
+        source_ = { column.x, column.y + 126, w, 56 };   // the separate native SOURCE selector (lfopick)
+        rects_[kAmount] = { column.x, column.y + 232, w - 50, 56 };
+        rects_[kRemove] = { column.x + w - 50, column.y + 232, 56, 56 };   // the trash beside AMOUNT: its 40 px face ends on the right edge of the column
+        rects_[kOffset] = { column.x, column.y + 330, column.w, 56 };
     }
     Rect sourceRect() const noexcept { return source_; }
     bool nativeHit (int x, int y) const noexcept
@@ -1001,11 +996,9 @@ public:
     }
     Rect rect (int field) const noexcept { return field >= 0 && field < kFields ? rects_[field] : Rect {}; }
     /** The value being edited (0 time, 1 level, 2 curve) and how it stands: the source (its name; "" = none), the amount -1 .. 1 and the number of points the edit goes to. */
-    void load (int which, const char* sourceName, double amountPercent, int points, int firstPoint, PointSelectionMod mix = PointSelectionMod::Common)
+    void load (int which, const char* sourceName, double amountPercent, int points, PointSelectionMod mix = PointSelectionMod::Common)
     {
         target = std::clamp (which, 0, 2);
-        points_ = points;
-        first_ = firstPoint;
         fields[kTarget].index = target;
         fields[kAmount].value = std::clamp (amountPercent, -100.0, 100.0);
         const bool selected = enabled_ && points > 0;
@@ -1014,25 +1007,8 @@ public:
         fields[kTarget].enabled = selected;
         fields[kAmount].enabled = selected && commonSource;
         fields[kAmount].notSet = ! commonSource || mix == PointSelectionMod::MixedAmount;
+        fields[kOffset].enabled = fields[kAmount].enabled;
         fields[kRemove].enabled = selected && (commonSource || mix == PointSelectionMod::MixedSource);
-        if (points <= 0)
-            setText (summary_, sizeof summary_, "NO POINT SELECTED");
-        else if (mix == PointSelectionMod::MixedSource)
-            std::snprintf (summary_, sizeof summary_, "%d POINTS: %s MIXED SOURCES", points, targetName (which));
-        else if (mix == PointSelectionMod::MixedAmount)
-            std::snprintf (summary_, sizeof summary_, "%d POINTS: %s %s (MIXED AMOUNTS)", points, targetName (which), sourceName);
-        else if (points > 1)
-            std::snprintf (summary_, sizeof summary_, "%d POINTS: %s %s", points, targetName (which), commonSource ? sourceName : "NOT MODULATED");
-        else
-            std::snprintf (summary_, sizeof summary_, "POINT %d: %s %s", firstPoint + 1, targetName (which), commonSource ? sourceName : "NOT MODULATED");
-    }
-    const char* summary() const noexcept { return summary_; }
-    /** The title of the MODULATION column: it names the selected point (or the number of selected points). */
-    std::string title() const
-    {
-        if (points_ == 1) return "MODULATION: POINT " + std::to_string (first_ + 1);
-        if (points_ > 1) return "MODULATION: " + std::to_string (points_) + " POINTS";
-        return "MODULATION";
     }
     void setEnabled (bool e) { enabled_ = e; }
     bool enabled() const noexcept { return enabled_; }
@@ -1040,8 +1016,6 @@ public:
 private:
     Rect rects_[kFields], source_;
     bool enabled_ = true;
-    char summary_[64] = {};
-    int points_ = 0, first_ = 0;
 };
 
 }} // namespace synthyboy_mpc::ui

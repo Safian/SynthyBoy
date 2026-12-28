@@ -195,6 +195,9 @@ inline void PopupSurface::pumpPopupList (Controller& c, double nowMs)
     in.ui = &c.ui_[popupSlot_];
     view.update (in);
     v->clearNativeScreenListRequested();
+    // A page can take its opener after it published its list: the second pass publishes the rows before the list counts as closed.
+    if (! v->nativeScreenListOpen() && ! v->screenListClosePending())
+        view.update (in);
     if (! v->nativeScreenListOpen() && ! v->screenListClosePending())
         closePopupListLocked (c);
 }

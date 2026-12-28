@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 add_library(synthyboy_filters_extra STATIC
-    src/filter.cpp
     src/filter_types.cpp
+    src/loop_filter.cpp
+    src/pole_zero.cpp
+    src/space_filter.cpp
+    src/stage_filter.cpp
 )
 
 target_include_directories(synthyboy_filters_extra

@@ -74,7 +74,8 @@ inline constexpr float kPlainHalfband[2][5] = {
 };
 inline constexpr int kHalfbandState = 12;
 
-inline float halfbandSample (float first, float midpoint, float* state) noexcept
+// One host sample from the two carrier samples of it (the second half a sample later), without the two delays.
+inline float halfbandNow (float first, float midpoint, float* state) noexcept
 {
     for (int i = 0; i < 5; ++i)
     {
@@ -85,9 +86,15 @@ inline float halfbandSample (float first, float midpoint, float* state) noexcept
         state[5 + i] = midpoint - kPlainHalfband[1][i] * odd;
         midpoint = odd;
     }
+    return 0.5f * (first + midpoint);
+}
+
+inline float halfbandSample (float first, float midpoint, float* state) noexcept
+{
+    const float now = halfbandNow (first, midpoint, state);
     const float out = state[10];
     state[10] = state[11];
-    state[11] = 0.5f * (first + midpoint);
+    state[11] = now;
     return out;
 }
 

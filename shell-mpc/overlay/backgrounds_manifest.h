@@ -20,14 +20,15 @@ struct BackgroundTab
 // The tabs that have a host background; the last entry is a terminator that keeps the array non-empty.
 inline constexpr BackgroundTab kBackgroundTabs[] = {
     { "macros", "Macros", "", 900, 2, 0x0b1c5fu },
-    { "play1", "Play", "", 900, 2, 0x2a3a50u },
+    { "play1", "Play", "", 850, 2, 0x2a3a50u },
+    { "arpseq", "Arp", "", 1093, 2, 0x101a24u },
     { "mixer", "Mixer", "", 900, 2, 0x0f1a4bu },
     { "fx", "FX", "", 900, 2, 0x0c1038u },
-    { "master", "Master", "", 900, 2, 0x24142du },
+    { "master", "Master", "", 400, 2, 0x24142du },
     { "tuning", "Tuning", "", 900, 2, 0x24142du },
     { "voice", "Voice", "", 900, 2, 0x1a1010u },
-    { "filter1", "Filter", "", 900, 2, 0x171c35u },
-    { "filter2", "Filter 2", "", 900, 2, 0x171c35u },
+    { "filter1", "Filter", "", 1274, 2, 0x171c35u },
+    { "filter2", "Filter 2", "", 1274, 2, 0x171c35u },
     { "filternote", "Note", "", 900, 2, 0x171c35u },
     { "filtervelo", "Velo", "", 900, 2, 0x171c35u },
     { "osca", "Osc A", "", 1274, 2, 0x0f253fu },
@@ -59,7 +60,7 @@ inline constexpr BackgroundTab kBackgroundTabs[] = {
     { nullptr, nullptr, nullptr, 0, 0, 0u },
 };
 
-inline constexpr int kNumBackgroundTabs = 37;
+inline constexpr int kNumBackgroundTabs = 38;
 
 inline const BackgroundTab* backgroundOf (const char* viewName) noexcept
 {

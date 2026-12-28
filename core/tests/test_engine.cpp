@@ -69,7 +69,7 @@ TEST (engine_factory)
 }
 
 // A version 2 state loads into the engine and sounds (the state format names no engine, the parameter table is shared).
-TEST (state_version_2_loads_and_sounds)
+TEST (state_loads_and_sounds)
 {
     auto engine = createEngine();
     CHECK (engine != nullptr);
@@ -77,7 +77,7 @@ TEST (state_version_2_loads_and_sounds)
         return;
     setVoiceCountAlpha (*engine, 0.5f);
 
-    static const char kState[] = "{\"format\":\"synthyboy-state\",\"version\":6,\"params\":{\"master.volume\":-6,\"osc1.wavetable\":0,\"filter1.cutoff\":8000}}";
+    static const char kState[] = "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{\"master.volume\":-6,\"osc1.wavetable\":0,\"filter1.cutoff\":8000}}";
     ParamValues values = ParamValues::defaults();
     const LoadResult loaded = loadState (kState, sizeof (kState) - 1, values);
     CHECK (loaded.status == LoadStatus::ok);
@@ -302,6 +302,7 @@ TEST (engine_pitch)
         {
             auto e = sbtest::makeEngine();
             e->setParam (hashKey ("osc1.wavetable"), k.waveform);
+            e->setParam (hashKey ("filter1.on"), 1.0f);
             e->setParam (hashKey ("filter1.cutoff"), 12000.0f);
             std::vector<Event> ev = { sbtest::pitchBend (0, k.bend), noteOn (0, k.key) };
             const auto out = sbtest::render (*e, ev, 48000, 512);
@@ -351,6 +352,8 @@ TEST (engine_cutoff_and_gain_have_effect)
     {
         auto dark = sbtest::makeEngine();
         auto bright = sbtest::makeEngine();
+        dark->setParam (hashKey ("filter1.on"), 1.0f);
+        bright->setParam (hashKey ("filter1.on"), 1.0f);
         dark->setParam (hashKey ("filter1.cutoff"), 100.0f);
         bright->setParam (hashKey ("filter1.cutoff"), 18000.0f);
         const auto d = sbtest::render (*dark, { noteOn (0, 69) }, 24000, 512);
@@ -374,14 +377,14 @@ TEST (engine_gain_changes_are_smoothed)
         auto e = sbtest::makeEngine();
         e->setParam (hashKey ("osc1.wavetable"), 0.0f);
         e->setParam (kParamMasterVolume, -60.0f);
-        sbtest::render (*e, { noteOn (0, 69) }, 4800, 512);
+        sbtest::render (*e, { noteOn (0, 69) }, 48000, 512);   // long enough for the master gain to reach -60 dB
         e->setParam (kParamMasterVolume, 6.0f);
         const auto out = sbtest::render (*e, {}, 4800, 4800);
         // a ramp, not a jump: the first sample is far below the final level, the end of the block is at full level
         const float final = sbtest::peak (out.left, 2000, 4800);
         CHECK (final > 0.1f);
         CHECK (std::fabs (out.left[0]) < 0.05f * final);
-        if (c.gainRampFrames >= 512) // the engine's 20 ms ramp is slow enough to see in the first samples
+        if (c.gainRampFrames >= 512) // the ramp is slow enough to see in the first samples
             CHECK (sbtest::peak (out.left, 0, 20) < 0.02f);
         CHECK (sbtest::allFinite (out.left));
     }
@@ -392,11 +395,11 @@ TEST (engine_params)
     FOR_EACH_ENGINE (c)
     {
         auto e = createEngine();
-        CHECK_EQ (e->getParam (kParamMasterVolume), -12.0f);
+        CHECK_EQ (e->getParam (kParamMasterVolume), -9.0f);
         CHECK_EQ (e->getParam (hashKey ("osc1.wavetable")), 1.0f);
-        CHECK_EQ (e->getParam (hashKey ("filter1.cutoff")), 12000.0f);
+        CHECK_EQ (e->getParam (hashKey ("filter1.cutoff")), 425.01f);
         e->setParam (hashKey ("filter1.cutoff"), 1.0e9f);
-        CHECK_EQ (e->getParam (hashKey ("filter1.cutoff")), 20000.0f);
+        CHECK_EQ (e->getParam (hashKey ("filter1.cutoff")), 22094.6f);
         e->setParam (hashKey ("osc1.wavetable"), 0.2f);
         CHECK_EQ (e->getParam (hashKey ("osc1.wavetable")), 0.0f);
         e->setParam (kParamMasterVolume, std::nanf (""));
@@ -443,7 +446,7 @@ TEST (engine_params)
             CHECK (same);
             const int cutoff = findParamIndex (hashKey ("filter1.cutoff"));
             byIndex->setParamAt (cutoff, 1.0e9f);
-            CHECK_EQ (byIndex->getParam (hashKey ("filter1.cutoff")), 20000.0f);
+            CHECK_EQ (byIndex->getParam (hashKey ("filter1.cutoff")), 22094.6f);
             byIndex->setParamAt (-1, 1.0f);
             byIndex->setParamAt (count, 1.0f);
             byIndex->setParamAt (count + 100000, 1.0f);

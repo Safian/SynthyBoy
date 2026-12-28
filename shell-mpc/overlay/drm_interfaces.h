@@ -29,6 +29,8 @@ public:
     virtual ~IPlaneBackend() = default;
     /** Finds the descriptor, checks that the plane is free; reports the panel size. false: `error` says why (the module then disables itself). */
     virtual bool open (int& panelW, int& panelH, std::string& error) = 0;
+    /** Forgets the descriptor (after disablePlane () and destroyBuffers ()): the next open () finds it again. */
+    virtual void close() noexcept {}
     /** Two zeroed buffers of w x h pixels (ARGB8888, premultiplied alpha) with framebuffers. */
     virtual bool createBuffers (int w, int h, std::string& error) = 0;
     /** The pixels of buffer 0 or 1 and the row pitch in bytes; nullptr before createBuffers. */
@@ -107,11 +109,17 @@ public:
     /** The 0xRRGGBB value of the panel pixel (px, py) of the framebuffer taken by begin (). false outside of it. */
     virtual bool pixel (int px, int py, uint32_t& rgb) noexcept = 0;
     virtual void end() noexcept = 0;
+    /** begin () for a framebuffer of the host that was on screen at some time, whether it is now or not: the host may be painting it. `slot` (0 .. kBuffers - 1) stays the buffer's own while it is mapped.
+        Asks the display nothing and waits for nothing, so it is cheap enough for every step. false: no such buffer. */
+    static constexpr int kBuffers = 4;
+    virtual bool peek (int /*slot*/, int& /*panelW*/, int& /*panelH*/) { return false; }
     /** Lets go of everything the source keeps between two reads (cached mappings of the host's framebuffers, descriptors): the overlay is shutting down (the last instance closed) and must
         not hold the host's buffers any longer. Not in the middle of a read. The next begin () starts again. */
     virtual void release() noexcept {}
-    /** Non-empty: the source can never work (the display was not found, ...): the module disables itself at once with this reason. */
+    /** Non-empty: the source cannot work (the display was not found, ...): the module disables itself at once with this reason. */
     virtual std::string fatalError() const { return {}; }
+    /** The layer is tried again after it was disabled: the display is looked for anew. */
+    virtual void retry() {}
     /** Appends status details for host buffer mappings. */
     virtual void describe (std::string& /*out*/) const {}
 };

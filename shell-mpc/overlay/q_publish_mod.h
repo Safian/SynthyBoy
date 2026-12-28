@@ -10,18 +10,22 @@
 
 namespace synthyboy_mpc { namespace overlay {
 
-/** The three knobs of a modulation row (the rows of the modulation lists and of the targets lists are groups of their own): amount, polarity, on / off of the slot; a row without a slot has none. `t` has four entries, all set. */
-inline void modRowTargets (int slot, int* t) noexcept
+/** The three knobs of a modulation row (the rows of the modulation lists and of the targets lists are groups of their own): amount, polarity, on / off of the slot; a route that is off (`on` false) keeps only its switch, a row without a slot has none. `t` has four entries, all set. */
+inline void modRowTargets (int slot, bool on, int* t) noexcept
 {
     t[0] = t[1] = t[2] = t[3] = -1;
     if (slot >= 0)
     {
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
-        t[0] = sp.amount; t[1] = sp.bipolar; t[2] = sp.bypass;
+        t[2] = sp.bypass;
+        if (on)
+        {
+            t[0] = sp.amount; t[1] = sp.bipolar;
+        }
     }
 }
 
-/** The matrix page, four groups in reading order: [ROW (the virtual target `virtualRow`), SOURCE, TARGET, AMOUNT] of the selected slot, [UNI / BI, ON / OFF, AUX SOURCE, AUX SCALE] of the same slot, then the two next visible rows as
+/** The matrix page, four groups in reading order: [ROW (the virtual target `virtualRow`), SOURCE, TARGET, AMOUNT] of the selected slot, [UNI / BI, ON / OFF, AUX SOURCE] of the same slot, then the two next visible rows as
     [SOURCE, TARGET, AMOUNT, UNI / BI]; `slot1`, `slot2` the slots of those rows (-1: no such row, the group is empty). `t` has four entries per call. */
 inline void matrixGroupTargets (int group, int selected, int slot1, int slot2, int virtualRow, int* t) noexcept
 {
@@ -37,7 +41,7 @@ inline void matrixGroupTargets (int group, int selected, int slot1, int slot2, i
         }
         else
         {
-            t[0] = sp.bipolar; t[1] = sp.bypass; t[2] = sp.auxSource; t[3] = sp.auxOutput;
+            t[0] = sp.bipolar; t[1] = sp.bypass; t[2] = sp.auxSource;
         }
         return;
     }

@@ -53,8 +53,13 @@ static void nativeWriteIgnored (PluginInstance*, VstInt32, int, float)
 /** The FX parameter, kind and domain handles and the Filter style menus. */
 static void nativeWriteFxValue (PluginInstance* inst, VstInt32, int offset, float parameter)
 {
-    if (offset == nativeui::kFilterStyleMode || (offset == nativeui::kFilterStyleMenu && ! applyingListChoice))
+    if (offset == nativeui::kFilterStyleMode)
         return;
+    if (offset == nativeui::kFilterStyleMenu)
+    {
+        inst->writeFilterStyleRow (parameter);
+        return;
+    }
     const auto menu = inst->nativeFilterMenu (offset);
     if (menu.slot >= 0)
     {
@@ -74,11 +79,6 @@ static void nativeWriteFxValue (PluginInstance* inst, VstInt32, int offset, floa
 /** The values of the LFO tab. */
 static void nativeWriteLfoBase (PluginInstance* inst, VstInt32, int offset, float parameter)
 {
-    if (offset == nativeui::kRndTiming)
-    {
-        inst->nativeLfo.postRndTiming (parameter);
-        return;
-    }
     const int field = offset - nativeui::kLfoBase;
     const auto active = inst->nativeLfo.publication();
     if (active && std::fabs (parameter - inst->nativeLfo.value (field)) > 1.0e-6f)
@@ -150,20 +150,16 @@ static void nativeWriteModNavigation (PluginInstance* inst, VstInt32, int offset
     const int field = offset - nativeui::kModNavigation;
     if (inst->nativeModNavigation.suspended())
         return;   // a left tab: a stale event must not request a list
+    if (const int opener = nativeui::stepperOf (offset); opener >= 0)
+    {
+        if (inst->nativeModNavigation.at (field).cell().target >= 0)
+            inst->stepNativeList (opener, parameter);
+        return;
+    }
     const bool changed = field >= n::Add ? parameter >= 0.5f
         : std::fabs (parameter - inst->nativeModNavigationValue (field)) > 1.0e-6f;
     if (changed)
-    {
-        if (field >= n::kHeaderNavigation)
-        {
-            const int rowAction = (field - n::kHeaderNavigation) % n::kRowNavigation;
-            if (rowAction == n::OpenSource || rowAction == n::OpenDestination)
-                if (! inst->tryRequestScreenList())
-                    return;
-        }
         inst->nativeModNavigation.post (inst->nativeModNavigation.at (field), parameter);
-    }
-    return;
 }
 
 /** A shown cell of the Voice sequence: the engine parameter it stands for, written as an edit of the page (the host learns it on the engine parameter). */
@@ -179,11 +175,6 @@ static void nativeWriteVoiceShown (PluginInstance* inst, VstInt32, int offset, f
 static void nativeWriteVoiceSequence (PluginInstance* inst, VstInt32, int offset, float parameter)
 {
     if (! inst->voiceControlEnabled()) return;
-    if (applyingListChoice)
-    {
-        inst->nativeVoice.postListChoice (offset - nativeui::kVoiceSequence, parameter, inst->choiceListPreset);
-        return;
-    }
     const auto cell = inst->nativeVoice.at (offset - nativeui::kVoiceSequence);
     if (inst->nativeVoice.hasPending (cell.slot) || std::fabs (parameter - inst->nativeVoiceValue (cell.slot, cell.cell())) > 1.0e-6f)
         inst->nativeVoice.postForPreset (cell, parameter, inst->stateGeneration.load (std::memory_order_acquire));
@@ -210,7 +201,7 @@ static void nativeWriteMasterOutput (PluginInstance* inst, VstInt32, int offset,
         else if (field == m::Clip)
         {
             // The meter owns the light. A tap while dark must not latch it or clear a future peak.
-            const bool lit = inst->nativeMasterValues[m::Clip].load (std::memory_order_relaxed) >= 0.5f;
+            const bool lit = inst->nativeMasterClip.load (std::memory_order_relaxed);
             if ((parameter >= 0.5f) == lit)
                 return;
             if (lit)
@@ -230,8 +221,8 @@ static void nativeWriteOscSettings (PluginInstance* inst, VstInt32, int offset, 
     if (inst->nativeOsc.snapshot().powered() && cell.kind == nativeui::osc::SettingsSource
         && field == nativeui::osc::kSettings + nativeui::osc::AbcSource)
     {
-        if (! inst->listIsUp() && inst->nativeOscSettings.postSourceOpener (snapshot, parameter))
-            inst->requestScreenList();
+        if (! inst->nativeOscSettings.suspended())
+            inst->stepNativeList (nativeui::screenlist::OscSource, parameter);
         return;
     }
     if (inst->nativeOsc.snapshot().powered() && cell.target >= 0
@@ -266,8 +257,8 @@ static void nativeWriteFxHeader (PluginInstance* inst, VstInt32, int offset, flo
         // identifies a grouped filter style without indexing the parameter table.
         if (nativeui::fxStyleModel (link.cell().kind) >= 0)
         {
-            // the grouped list row is a (model, style) pair: only the list writes it, and a row that keeps the style number still changes the model
-            if (applyingListChoice && inst->nativeFxHeader.state().on())
+            // a row of the grouped list is a (model, style) pair, from the list and from the wheel alike: a row that keeps the style number still changes the model
+            if (inst->nativeFxHeader.state().on() && std::fabs (parameter - inst->nativeFxChoiceValue (field)) > 1.0e-6f)
                 inst->nativeFxChoices.postList (link, parameter);
             return;
         }
@@ -299,8 +290,26 @@ static void nativeWriteLfoEditor (PluginInstance* inst, VstInt32, int offset, fl
     const int field = offset - nativeui::kLfoEditor - n::kValues;
     if (field >= 0 && field < n::kCount
         && std::fabs (parameter - inst->nativeLfoEditor.value (field)) > 1.0e-6f)
+    {
+        // SHAPES and MORE open the host list popup of the screen.
+        if ((field == n::kShapes || field == n::kMore) && (parameter < 0.5f || ! inst->tryRequestScreenList()))
+            return;
         inst->nativeLfoEditor.post (inst->nativeLfoEditor.at (field), parameter);
+    }
     return;
+}
+
+/** The step editor of the ARP / SEQ page. A row of MORE arrives while the list hides the page. */
+static void nativeWriteSeqEditor (PluginInstance* inst, VstInt32, int offset, float parameter)
+{
+    const int field = offset - nativeui::kSeqEditor;
+    auto& bank = inst->nativeSeqEditor;
+    if (field < 0 || field >= nativeui::seqeditor::kHandles || nativeui::seqeditor::isReadout (field) || std::fabs (parameter - bank.value (field)) <= 1.0e-6f)
+        return;
+    if (! applyingListChoice)
+        bank.postForPreset (bank.at (field), parameter, inst->stateGeneration.load (std::memory_order_acquire));
+    else if (bank.matches (inst->stateGeneration.load (std::memory_order_acquire)))
+        bank.postList (bank.at (field), parameter);
 }
 
 /** The tiles of the FX chain. */
@@ -366,22 +375,25 @@ static void nativeWritePlayOsc (PluginInstance* inst, VstInt32, int offset, floa
 static void nativeWriteOscDetail (PluginInstance* inst, VstInt32, int offset, float parameter)
 {
     namespace n = nativeui::oscdetail;
-    const int handle = nativeui::oscDetailHandle (offset);
+    const int handle = offset - nativeui::kOscDetail;
     const uint64_t preset = inst->stateGeneration.load (std::memory_order_acquire);
-    if (handle >= n::kMenusBase)
-    {
-        if (std::fabs (parameter - inst->nativeUiValue (offset)) > 1.0e-6f)
-            inst->nativeOscDetail.postMenu (handle - n::kMenusBase, parameter, preset);
-    }
-    else if (handle != n::kView && (handle < n::kKind || handle >= n::kNavigation))
+    if (handle != n::kView && (handle < n::kKind || handle >= n::kNavigation))
     {
         const int detField = PluginInstance::oscDetailField (handle);
         const auto snapshot = inst->nativeOscDetail.at (detField);
         const auto cell = snapshot.cell();
-        const bool readOnly = handle < n::kKind && (cell.kind == n::Choice || cell.kind == n::SnapRoot || cell.kind >= n::kFirstMenuKind);   // the Scale radio writes its Data handle
-        const bool legacyPitch = cell.target >= 0 && cell.kind == n::RadioPitchMode
-            && inst->paramMirror[cell.target].load (std::memory_order_relaxed) > 2.0f;
-        if (! readOnly && (legacyPitch || std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f))
+        const bool readOnly = handle < n::kKind && cell.kind == n::Gate;
+        if (handle < n::kKind && cell.kind == n::Choice)
+        {
+            // a list field: the wheel writes the parameter as a row of the list does
+            if (cell.target >= 0 && std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f)
+            {
+                inst->uiWrite (cell.target, parameter);
+                inst->preparedOscDetailDue.store (true, std::memory_order_release);
+            }
+            return;
+        }
+        if (! readOnly && std::fabs (parameter - inst->oscDetailValue (handle, cell)) > 1.0e-6f)
         {
             if (cell.kind == n::Action && detField == n::kLoad && parameter >= 0.5f)
                 if (! inst->tryRequestScreenList())
@@ -424,18 +436,28 @@ static void openNativeChoice (PluginInstance* inst, int offset, int slot)
     const int handle = nativeui::choicelist::slotHandle (slot);
     if (handle < 0)
         return;
+    // the IMPULSE field of Convolve: its list goes on into the folders a file can be loaded from, so the page owns it (overlay/impulse_list.h)
+    namespace h = nativeui::fxheader;
+    if (const int field = handle - inst->nativeUiBase() - nativeui::kFxHeader; field >= 0 && field < h::kFields && h::State::isChoiceField (field)
+        && inst->nativeFxHeader.state().on() && inst->nativeFxChoices.at ((field - h::Choice0) / 4).cell().kind == nativeui::kFxFirstDomain + nativeui::kFxConvolveIr)
+    {
+        if (! inst->listIsUp())
+        {
+            inst->impulseBrowseDue.store (true, std::memory_order_release);   // before the request: the page may take it at once
+            inst->tryRequestScreenList();
+        }
+        return;
+    }
     // Ignore repeated opener writes for the already-open slot (e.g. Data Dial turns on a focused dropdown).
     if (inst->choiceListOpen.load (std::memory_order_acquire)
         && inst->choiceDiagSlot.load (std::memory_order_relaxed) == slot)
         return;
     inst->choiceDiagWrites.fetch_add (1, std::memory_order_relaxed);
     inst->choiceDiagWriteSlot.store (slot, std::memory_order_relaxed);
-    const bool setup = offset >= nativeui::kChoiceListSetup
-        && offset < nativeui::kChoiceListSetup + nativeui::kChoiceListSetupSlots;
-    // The point target and source both need the live selection under the popup.
+    // The point source needs the live selection under the popup.
     const int choice = handle - inst->nativeUiBase();
-    const bool keepsEditor = setup || offset >= nativeui::kChoiceListFilterCurve || nativeui::isLfoPickOffset (choice)
-        || choice == nativeui::kLfoDetail + nativeui::lfodetail::fieldHandle (nativeui::lfodetail::Target);
+    const bool keepsEditor = nativeui::isOscDetailOffset (choice) || (choice >= nativeui::kFilterValueBase && choice < nativeui::kFilterIndicatorBase)
+        || nativeui::isSeqEditorOffset (choice) || nativeui::isLfoPickOffset (choice);
     inst->overlayView.cancelScreenListClose();
     inst->choiceListKeepsEditor.store (keepsEditor, std::memory_order_release);
     const nativeui::choicelist::ChoiceList::Origin origin {
@@ -450,7 +472,7 @@ static void nativeWriteModTargets (PluginInstance* inst, VstInt32, int offset, f
     const int field = offset - nativeui::kModTargets;
     if (field == n::kPrevPage)
     {
-        // Previous: the skin button writes 1 here; the Page cell takes it as a step down (0), Next writes 1 on the Page handle
+        // Previous: the skin button writes 1 here; the Page cell takes it as a step down (0), Next (actionbutton::NextTargetPage) as a step up (1)
         if (parameter >= 0.5f && inst->nativeModTargets.at (n::Page).cell().target >= 0)
             inst->nativeModTargets.post (inst->nativeModTargets.at (n::Page), 0.0f, inst->stateGeneration.load (std::memory_order_acquire));
         return;
@@ -527,16 +549,15 @@ static void nativeWriteModDetailControl (PluginInstance* inst, VstInt32, int off
             inst->nativeModDetailNavigation.post (link, 1.0f);
         return;
     }
-    if (parameter >= 0.5f)
+    const auto link = inst->nativeModDetailNavigation.at (field);
+    if (const int opener = nativeui::stepperOf (offset); opener >= 0)
     {
-        if (field == nativeui::moddetail::Source || field == nativeui::moddetail::Target
-            || field == nativeui::moddetail::AuxSource)
-            if (! inst->tryRequestScreenList())
-                return;
-        const auto link = inst->nativeModDetailNavigation.at (field);
-        inst->nativeModDetailNavigation.post (link, parameter);
+        if (link.cell().target >= 0)
+            inst->stepNativeList (opener, parameter);
+        return;
     }
-    return;
+    if (parameter >= 0.5f)
+        inst->nativeModDetailNavigation.post (link, parameter);
 }
 
 /** The cells of a list page (the logical fields of modboard). */
@@ -596,7 +617,13 @@ static void nativeWriteLfoTargetsAction (PluginInstance* inst, VstInt32, int, fl
 static void nativeWriteFxBands (PluginInstance* inst, VstInt32, int offset, float parameter)
 {
     if (std::fabs (parameter - inst->nativeUiValue (offset)) > 1.0e-6f)
-        inst->nativeFxBands.post (offset - nativeui::kFxBandLanes, parameter, inst->stateGeneration.load (std::memory_order_acquire));
+    {
+        const auto generation = inst->stateGeneration.load (std::memory_order_acquire);
+        if (applyingListChoice)
+            inst->nativeFxBands.postList (offset - nativeui::kFxBandLanes, parameter, generation);   // the list hid the page, as in the chain row
+        else
+            inst->nativeFxBands.post (offset - nativeui::kFxBandLanes, parameter, generation);
+    }
     return;
 }
 
@@ -627,17 +654,68 @@ static void nativeWriteTextKey (PluginInstance* inst, VstInt32, int, float param
     return;
 }
 
-/** A radio Button of the Play page opens one of its lists: the codes of one tap come twice, ChoiceList debounces them; never stored. */
-static void nativeWritePlayList (PluginInstance* inst, VstInt32, int, float parameter)
+/** The buttons that open a list and have no value: they open it by their own handle, which always reads 0. */
+static constexpr bool isMenuOpener (int offset) noexcept
 {
-    const int code = synthyboy_mpc::nativeui::choicelist::ChoiceList::playCodeOfValue (parameter);
-    if (code != 0)
+    using namespace nativeui;
+    return offset == kLfoEditor + lfoeditor::kValues + lfoeditor::kShapes || offset == kLfoEditor + lfoeditor::kValues + lfoeditor::kMore || offset == kModTargets + targets::Add
+        || offset == kOscDetail + oscdetail::kNavigation + 1 || offset == kOscRootLoad || modBoardField (offset) == modboard::Group;
+}
+
+/** An opener of a list a page owns (nativeui::screenlist): one tap comes as 1.0 (twice) and 0.0 at the end of the gesture, a press of the wheel as 1.0; never stored. */
+static void nativeWriteScreenOpener (PluginInstance* inst, VstInt32, int offset, float parameter)
+{
+    namespace s = nativeui::screenlist;
+    if (! (parameter > 0.5f))
+        return;
+    inst->choiceOpenerRearm.store (offset, std::memory_order_release);
+    const int opener = offset - nativeui::kScreenOpener;
+    if (opener < s::OscSource)
     {
-        if (! inst->tryRequestScreenList())
-            return;
+        if (inst->tryRequestScreenList())
+            inst->playListPort.postPlay (opener - s::Play + 1);
     }
-    inst->playListPort.postPlay (code);
-    return;
+    else if (opener == s::OscSource)
+    {
+        const auto snapshot = inst->nativeOscSettings.at (nativeui::osc::kSettings + nativeui::osc::AbcSource);
+        if (inst->nativeOsc.snapshot().powered() && ! inst->listIsUp() && inst->nativeOscSettings.postSourceOpener (snapshot, parameter))
+            inst->requestScreenList();
+    }
+    else if (opener <= s::DetailAux)
+    {
+        if (inst->tryRequestScreenList())
+            inst->nativeModDetailNavigation.post (inst->nativeModDetailNavigation.at (nativeui::stepperOffset (opener) - nativeui::kModDetailControl), 1.0f);
+    }
+    else if (! inst->nativeModNavigation.suspended() && inst->tryRequestScreenList())
+        inst->nativeModNavigation.post (inst->nativeModNavigation.at (nativeui::stepperOffset (opener) - nativeui::kModNavigation), 1.0f);
+}
+
+/** A button with a handle of its own that writes one fixed value of a shared handle (nativeui::actionbutton); never stored. */
+static void nativeWriteActionButton (PluginInstance* inst, VstInt32, int offset, float parameter)
+{
+    namespace a = nativeui::actionbutton;
+    if (! (parameter > 0.5f))
+        return;
+    inst->choiceOpenerRearm.store (offset, std::memory_order_release);   // a press of the wheel toggles it: the host's copy goes back to 0
+    const uint32_t generation = inst->stateGeneration.load (std::memory_order_acquire);
+    const int button = offset - nativeui::kActionButton;
+    if (button < a::NextTargetPage)
+    {
+        static constexpr int kActions[] = { nativeui::FilterInit, nativeui::FilterUndo, nativeui::FilterDelete, nativeui::FilterTargets, nativeui::FilterBoth, nativeui::FilterEditPz };
+        static_assert (std::size (kActions) == a::NextTargetPage);
+        const auto binding = inst->nativeFilter.at (nativeui::FilterAction);
+        if (binding.cell().target >= 0)
+            inst->nativeFilter.postForPreset (binding, static_cast<float> (kActions[button]) / static_cast<float> (nativeui::FilterLastAction), generation);
+    }
+    else if (button == a::NextTargetPage)
+    {
+        const auto page = inst->nativeModTargets.at (nativeui::targets::Page);
+        if (page.cell().target >= 0)
+            inst->nativeModTargets.post (page, 1.0f, generation);
+    }
+    else
+        inst->nativeModBoard.post (inst->nativeModBoard.at (nativeui::modboard::Source),
+                                   static_cast<float> (a::kSources[button - a::FirstSource]) / static_cast<float> (synthyboy::modSourceCount()));
 }
 
 /** An opener of a choice list: one tap comes as 1.0 (twice, ChoiceList debounces it) and 0.0 at the end of the gesture; never stored. */
@@ -668,11 +746,6 @@ static void nativeWriteOscWaveView (PluginInstance* inst, VstInt32, int, float p
     if (std::isfinite (parameter))
         inst->tabViewState[synthyboy_mpc::overlay::IInstanceView::kTabViewWaveView].store (parameter > 0.5f ? 1 : 0, std::memory_order_relaxed);
     return;
-}
-
-/** Retired frozen host parameter slot (formerly the in-page panel scrim close button). */
-static void nativeWriteListClose (PluginInstance*, VstInt32, int, float)
-{
 }
 
 using NativeWriteFn = void (*) (PluginInstance* inst, VstInt32 index, int offset, float parameter);
@@ -718,12 +791,13 @@ static constexpr NativeWriter kNativeWriters[] =
     { nativeui::Writer::LfoPick, nativeWriteLfoPick },
     { nativeui::Writer::NoteMask, nativeWriteNoteMask },
     { nativeui::Writer::TextKey, nativeWriteTextKey },
-    { nativeui::Writer::PlayList, nativeWritePlayList },
     { nativeui::Writer::ChoiceListOpener, nativeWriteChoiceListOpener },
     { nativeui::Writer::ContentUndoRev, nativeWriteContentUndoRev },
     { nativeui::Writer::OscWaveView, nativeWriteOscWaveView },
-    { nativeui::Writer::ListClose, nativeWriteListClose },
     { nativeui::Writer::VoiceShown, nativeWriteVoiceShown },
+    { nativeui::Writer::SeqEditor, nativeWriteSeqEditor },
+    { nativeui::Writer::ScreenOpener, nativeWriteScreenOpener },
+    { nativeui::Writer::ActionButton, nativeWriteActionButton },
 };
 static constexpr bool nativeWritersInEnumOrder() noexcept
 {
@@ -772,6 +846,8 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
             const int offset = index - PluginInstance::nativeUiBase();
             if (! restoring || inst->restoreTouchOffset.load (std::memory_order_acquire) == offset)
             {
+                if (parameter > 0.5f && isMenuOpener (offset))
+                    inst->choiceOpenerRearm.store (offset, std::memory_order_release);   // a press of the wheel toggles it: the host's copy goes back to 0
                 kNativeWriters[static_cast<size_t> (nativeui::writerOf (offset))].write (inst, index, offset, parameter);   // the range the offset falls in (native_ui_params.h kWriteRanges)
             }
             return;
@@ -780,7 +856,8 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
         {
             const int q = index - PluginInstance::qBase();
             inst->qBank.hostWrite (q, parameter, restoring || ! inst->qBindingsReady(),
-                                   [inst] (int t, float v) { inst->qWrite (t, v); });
+                                   [inst] (int t, float v) { inst->qWrite (t, v); },
+                                   [inst] (int t) noexcept { return stepCountOf (inst->shownInfo (t)); });
             return;
         }
         if (PluginInstance::isPlayParam (index))

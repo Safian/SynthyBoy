@@ -34,6 +34,28 @@ std::string two (int n)
 }
 } // namespace
 
+std::string fxKey (int slot, int type, const char* schemaKey)
+{
+    return "fxi" + two (slot) + ".p" + two (fxSchemaNumber (type, schemaKey) + 1);
+}
+
+Ovs fxSlot (int slot, int type, const FxValues& values)
+{
+    const std::string P = "fxi" + two (slot) + ".";
+    Ovs ov { { P + "type", static_cast<float> (type) }, { P + "on", 1.0f } };
+    float defaults[kFxInstanceParams];
+    fxInstanceDefaults (type, defaults);
+    for (int q = 0; q < fxTypeDescriptor (type).count; ++q)
+        ov.push_back ({ P + "p" + two (q + 1), defaults[q] });
+    for (const auto& [key, plain] : values)
+    {
+        const int number = fxSchemaNumber (type, key);
+        if (number >= 0)
+            ov[static_cast<size_t> (number) + 2].value = fxInstanceNormalise (type, number, plain);
+    }
+    return ov;
+}
+
 std::vector<float> sweepValues (const ParamInfo& info, Density density, std::vector<float>* outside)
 {
     std::vector<float> v;
@@ -121,6 +143,112 @@ Ovs cat (Ovs a, const Ovs& b)
 }
 } // namespace
 
+/** The states in which the parameters of effect `type` in pool slot `slot` can be heard. */
+static std::vector<Context> effectContexts (int slot, int type)
+{
+    const auto t = static_cast<FxInstanceType> (type);
+    const std::string G = fxTypeDescriptor (type).prefix;
+    std::vector<Context> out;
+    const bool longTail = t == kFxTypeDelay || t == kFxTypeReverb || t == kFxTypeConvolve || t == kFxTypeBode;
+    const char* script = longTail ? "long" : "default";
+
+    FxValues on;
+    if (t == kFxTypeReverb)
+        on = { { "reverb.mix", 50.0f } };
+    if (t == kFxTypeConvolve)
+        on = { { "convolve.ir", 1.0f }, { "convolve.mix", 60.0f } };
+    if (t == kFxTypeDistortion)
+        on = { { "distortion.drive", 12.0f } };
+    if (t == kFxTypeEq)
+        on = { { "eq.low.gain", 9.0f } };
+
+    auto with = [&] (const FxValues& extra)
+    {
+        FxValues v = on;
+        v.insert (v.end(), extra.begin(), extra.end());
+        return fxSlot (slot, type, v);
+    };
+    auto add = [&] (const std::string& name, const FxValues& extra, const Ovs& more = {}, const char* play = nullptr)
+    { out.push_back ({ name, cat (with (extra), more), play != nullptr ? play : script }); };
+    auto ladder = [&] (const std::string& label, const char* key, int lo, int hi)
+    {
+        for (int v = lo; v <= hi; ++v)
+            add (label + std::to_string (v), { { key, static_cast<float> (v) } });
+    };
+
+    const std::string syncKey = G + ".sync", mixKey = G + ".mix";
+    const bool synced = fxSchemaNumber (type, syncKey.c_str()) >= 0;
+    if (synced)   // some effects default to the tempo: the time / rate keys act only when the sync is Free
+        add (G + "+free", { { syncKey.c_str(), 0.0f } });
+    add (G, {});
+    const Ovs stereoSaw = { { "osc1.unison.voices", 5.0f }, { "osc1.unison.spread", 100.0f }, { "osc1.unison.detune", 40.0f } };
+    switch (t)
+    {
+        case kFxTypeCompressor:
+            ladder ("multiband", "compressor.multiband", 0, 1);
+            add ("compressor-quiet", { { "compressor.upward", 100.0f }, { "compressor.mix", 100.0f } }, { { "osc1.level", 5.0f } });
+            add ("compressor-limit", { { "compressor.ratio", 64.0f }, { "compressor.mix", 100.0f } }, { { "osc1.level", 100.0f } });
+            // the upward share of a band counts within the common Upward, the crossovers of the dry part only where it is mixed in
+            add ("compressor-bands-upward", { { "compressor.multiband", 1.0f }, { "compressor.upward", 100.0f }, { "compressor.threshold", 20.0f } }, { { "osc1.level", 20.0f } });
+            for (float threshold : { 40.0f, 60.0f, 80.0f })
+                add ("compressor-bands-bright" + std::to_string (static_cast<int> (threshold)), { { "compressor.multiband", 1.0f }, { "compressor.upward", 100.0f }, { "compressor.threshold", threshold } }, { { "filter1.on", 0.0f } });
+            add ("compressor-bands-dry", { { "compressor.multiband", 1.0f }, { "compressor.mix", 40.0f }, { "compressor.ratio", 8.0f } });
+            add ("compressor-bands", { { "compressor.multiband", 1.0f }, { "compressor.low.upward", 100.0f }, { "compressor.mid.upward", 100.0f }, { "compressor.high.upward", 100.0f } }, { { "osc1.level", 5.0f } });
+            break;
+        case kFxTypeDistortion:
+            ladder ("type", "distortion.type", 0, 18);
+            ladder ("filter", "distortion.filter_order", 1, 2);
+            break;
+        case kFxTypeReverb:
+            ladder ("type", "reverb.type", 0, 4);
+            add ("reverb-shelves", { { "reverb.mix", 60.0f }, { "reverb.low_cut", 30.0f }, { "reverb.high_cut", 60.0f } });
+            break;
+        case kFxTypeDelay:
+            ladder ("style", "delay.style", 0, 4);
+            add ("delay-modulated", { { "delay.sync", 0.0f }, { "delay.mix", 100.0f }, { "delay.feedback", 50.0f } },
+                 cat (routeOverrides (1, sourceChoice ("lfo1"), fxKey (slot, type, "delay.time"), 30.0f), { { "lfo1.rate", 5.0f } }));
+            break;
+        case kFxTypeFlanger:
+            add ("flanger-wet", { { "flanger.sync", 0.0f }, { "flanger.mix", 100.0f }, { "flanger.depth", 20.0f } }, {}, "long");
+            add ("flanger-sine", { { "flanger.sync", 0.0f }, { "flanger.mix", 100.0f }, { "flanger.depth", 0.0f } }, { { "osc1.wavetable", 0.0f }, { "filter1.on", 0.0f } }, "single");
+            break;
+        case kFxTypePhaser:
+            add ("phaser-sweep", { { "phaser.mix", 100.0f }, { "phaser.depth", 24.0f } });
+            break;
+        case kFxTypeEq:
+            add ("eq+modes", { { "eq.low.mode", 1.0f }, { "eq.mid.mode", 1.0f }, { "eq.high.mode", 1.0f }, { "eq.mid.gain", 9.0f }, { "eq.high.gain", 9.0f } });
+            add ("eq+band2", { { "eq.mid2.mode", 1.0f }, { "eq.mid2.gain", 12.0f } });   // the second band acts when its mode is not Off
+            break;
+        case kFxTypeHyperDimension:
+            add ("hyperdim+retrig", { { "hyperdim.retrig", 1.0f }, { "hyperdim.mix", 100.0f } });
+            add ("hyperdim-all", { { "hyperdim.mix", 100.0f }, { "hyperdim.dim_mix", 100.0f }, { "hyperdim.dim_size", 70.0f }, { "hyperdim.retrig", 1.0f }, { "hyperdim.unison", 6.0f } }, {}, "fast");
+            break;
+        case kFxTypeBode:
+            add ("bode+shift", { { "bode.shift", 40.0f }, { "bode.mono_input", 1.0f } });
+            add ("bode+feed", { { "bode.feed", 60.0f }, { "bode.delay", 250.0f }, { "bode.mix", 100.0f } });
+            add ("bode+feed-synced", { { "bode.feed", 60.0f }, { "bode.mix", 100.0f }, { "bode.sync", 1.0f } });
+            for (const char* play : { "default", "fast", "long" })
+                add (std::string ("bode+all-") + play, { { "bode.shift", 40.0f }, { "bode.mix", 100.0f }, { "bode.feed", 50.0f }, { "bode.delay", 80.0f }, { "bode.sync", 0.0f }, { "bode.width", 100.0f }, { "bode.balance", 30.0f }, { "bode.blur", 20.0f } }, {}, play);
+            add ("bode-stereo", { { "bode.shift", 40.0f }, { "bode.mix", 100.0f }, { "bode.retrig", 1.0f }, { "bode.mono_input", 0.0f } }, stereoSaw, "fast");
+            break;
+        case kFxTypeUtility:
+            add ("utility+mono", { { "utility.mono_bass", 1.0f } });
+            add ("utility-mono-stereo", { { "utility.mono_bass", 1.0f } }, stereoSaw);
+            add ("utility-stereo", {}, stereoSaw);
+            break;
+        default:
+            break;
+    }
+    if (synced)
+        for (int s = 1; s <= 3; ++s)
+            add (G + "+sync" + std::to_string (s), { { syncKey.c_str(), static_cast<float> (s) } });
+    const std::string slotKey = "fxi" + two (slot) + ".";
+    add (G + "+rack", {}, { { slotKey + "rack", 1.0f } });
+    add (G + "+mix", { { mixKey.c_str(), 100.0f } });
+    add (G + "+loud", {}, { { "master.volume", 0.0f }, { "osc1.level", 100.0f } });
+    return out;
+}
+
 static std::vector<Context> contextsForBase (const ParamInfo& info)
 {
     const std::string k = info.key;
@@ -135,30 +263,6 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
     const int macro1 = sourceChoice ("macro1"), lfo1 = sourceChoice ("lfo1");
     const Ovs lowCut = { { "filter1.cutoff", 700.0f } };
 
-    // osc4.classic_sub acts only on a Sub oscillator (voice.cpp: type == kOscTypeSub, osc 4); tested in test_voice (voice_classic_sub_*) and test_osc_types.
-    if (k == "osc4.classic_sub")
-    {
-        add ("sub-osc4", { { "osc4.on", 1.0f }, { "osc4.type", 5.0f }, { "osc4.level", 80.0f } });
-        return out;
-    }
-    // reverb.vintage_bandwidth acts only in the imported Vintage network (type Vintage with classic_mix on: fx_modules.cpp sets classicWetGain, fx_reverb.h importedVintage).
-    if (k == "reverb.vintage_bandwidth")
-    {
-        add ("reverb-imported-vintage", { { "reverb.on", 1.0f }, { "reverb.mix", 50.0f }, { "reverb.type", 3.0f }, { "reverb.classic_mix", 1.0f } }, "long");
-        return out;
-    }
-    // The key clip player (clip.*, SynthEngine::handleEvent) acts through the rig: a played key sounds the clip notes transposed to it (test_synth_engine key_clip_player_*).
-    // The clip is off and empty by default: switch it on with a full 16-note clip; the launch grid (quantize) acts only with a grid set, its phase only with a quantize.
-    if (starts (k, "clip."))
-    {
-        const Ovs clipOn = { { "clip.on", 1.0f }, { "clip.count", 16.0f } };
-        if (k == "clip.quantize_phase")
-            add ("clip+grid", cat (clipOn, { { "clip.quantize", 0.3f } }), "offgrid"); // a key struck off the grid: the phase moves its launch (0.3 beat is 150 ms at 120 BPM, not a divisor of every phase step)
-        else
-            add ("clip", clipOn);
-        return out;
-    }
-
     // ---- oscillators ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     if (k[0] == 'o' && starts (k, "osc") && k.size() > 5 && k[3] >= '1' && k[3] <= '4' && k[4] == '.')
     {
@@ -167,39 +271,46 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         Ovs pre;
         if (P != "osc1")
             pre.push_back ({ P + ".on", 1.0f });
-        if (starts (sub, "sample."))
+        if (sub == "sample.manual" || sub == "sample.position" || sub == "sample.scan_keytrack") // the play head of granular and spectral
+        {
+            for (int type = 2; type <= 3; ++type)
+            {
+                const Ovs t = cat (pre, { { P + ".type", static_cast<float> (type) }, { P + ".sample.manual", 1.0f }, { P + ".sample.position", 40.0f } });
+                add ("playhead" + std::to_string (type), t);
+                add ("playhead-running" + std::to_string (type), cat (t, { { P + ".sample.manual", 0.0f } }), "chord8");
+            }
+        }
+        else if (starts (sub, "sample."))
         {
             const Ovs t = cat (pre, { { P + ".type", 1.0f } });
             add ("sample", t);
             add ("sample+loop", cat (t, { { P + ".sample.loop_mode", 1.0f } }));
             for (int sm = 1; sm <= 2; ++sm)
                 add ("sample+slices" + std::to_string (sm), cat (t, { { P + ".sample.slice_mode", static_cast<float> (sm) }, { P + ".sample.loop_mode", 1.0f } }));
-            add ("sample+scan", cat (t, { { P + ".sample.keytrack", 0.0f }, { P + ".sample.loop_mode", 1.0f } }), "long");
+            add ("sample+scan", cat (t, { { P + ".pitch_track", 0.0f }, { P + ".sample.loop_mode", 1.0f } }), "long");
             add ("sample+unison", cat (t, { { P + ".unison.voices", 5.0f }, { P + ".sample.loop_mode", 1.0f } }));
             add ("sample+fade", cat (t, { { P + ".sample.loop_mode", 4.0f }, { P + ".sample.fade_edges", 4.0f } }));
         }
         else if (starts (sub, "gran."))
         {
-            const Ovs t = cat (pre, { { P + ".type", 2.0f }, { P + ".gran.manual", 0.0f } });
+            const Ovs t = cat (pre, { { P + ".type", 2.0f }, { P + ".sample.manual", 0.0f } });
             add ("gran", t);
-            add ("gran+manual", cat (t, { { P + ".gran.manual", 1.0f }, { P + ".gran.position", 40.0f } }));
+            add ("gran+manual", cat (t, { { P + ".sample.manual", 1.0f }, { P + ".sample.position", 40.0f } }));
             for (int m = 1; m <= 2; ++m)
                 add ("gran+density" + std::to_string (m), cat (t, { { P + ".gran.density_mode", static_cast<float> (m) } }));
             for (int m = 1; m <= 2; ++m)
                 add ("gran+length" + std::to_string (m), cat (t, { { P + ".gran.length_mode", static_cast<float> (m) } }));
             add ("gran+rand", cat (t, { { P + ".gran.rand_offset", 50.0f }, { P + ".gran.rand_pitch", 7.0f }, { P + ".gran.rand_dir", 50.0f }, { P + ".gran.rand_length", 50.0f }, { P + ".gran.rand_pan", 50.0f } }));
             add ("gran+warp", cat (t, { { P + ".warp.type", 1.0f }, { P + ".gran.rand_warp", 50.0f }, { P + ".gran.rand_warp2", 50.0f }, { P + ".warp2.type", 1.0f } }));
-            add ("gran+yaxis", cat (t, { { P + ".gran.y_axis", 1.0f } }));
-            add ("gran+loop", cat (t, { { P + ".gran.loop_grains", 1.0f }, { P + ".gran.reverse_grains", 1.0f }, { P + ".gran.scan_keytrack", 1.0f }, { P + ".gran.jump_start", 0.0f } }));
+            add ("gran+loop", cat (t, { { P + ".gran.loop_grains", 1.0f }, { P + ".gran.rand_dir", 100.0f }, { P + ".sample.scan_keytrack", 1.0f }, { P + ".gran.jump_start", 0.0f } }));
         }
         else if (starts (sub, "spec."))
         {
             const Ovs t = cat (pre, { { P + ".type", 3.0f } });
             add ("spec", t);
-            add ("spec+manual", cat (t, { { P + ".spec.manual", 1.0f }, { P + ".spec.position", 30.0f } }));
+            add ("spec+manual", cat (t, { { P + ".sample.manual", 1.0f }, { P + ".sample.position", 30.0f } }));
             add ("spec+lohi", cat (t, { { P + ".spec.freq_lo", 300.0f }, { P + ".spec.freq_hi", 3000.0f } }));
             add ("spec+cut", cat (t, { { P + ".spec.cut", 60.0f } }));
-            add ("spec+yaxis", cat (t, { { P + ".spec.y_axis", 1.0f } }));
             add ("spec+table", cat (t, { { P + ".spec.flt_use", 1.0f }, { P + ".spec.flt_table", 13.0f }, { P + ".spec.flt_frame", 30.0f } }));
             add ("spec+warp", cat (t, { { P + ".warp.type", 1.0f }, { P + ".warp2.type", 1.0f } }));
         }
@@ -219,11 +330,11 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
                 add ("base", pre);
             else
             {
-                const std::set<int> first = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+                const std::set<int> first = { 1, 2, 3, 4, 5, 6, 7 };
                 for (int t : first)
                     add ("warp" + std::to_string (t), cat (pre, { { typeKey, static_cast<float> (t) } }));
                 add ("warp+unison", cat (pre, { { typeKey, 1.0f }, { amtKey, 30.0f }, { P + ".unison.voices", 5.0f } }));
-                for (int t : { 12, 14, 17, 20, 25, 27, 30, 34, 38, 41, 44, 47, 50, 52, 60, 76, 80 })
+                for (int t : { 9, 11, 14, 17, 22, 24, 27, 31, 35, 38, 41, 44, 47, 49, 57, 73, 77 })
                     add ("warp" + std::to_string (t), cat (pre, { { typeKey, static_cast<float> (t) } }));
             }
         }
@@ -272,13 +383,12 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
             add ("transposed", cat (pre, { { P + ".transpose", 7.0f }, { P + ".tune", 20.0f }, { P + ".pitch_coarse", 7.0f }, { P + ".pitch_mode", 0.0f } }));
             add ("untracked", cat (pre, { { P + ".pitch_track", 0.0f } }));
             add ("base", pre);
-            ladder ("pitchmode", P + ".pitch_mode", 1, 3, pre);
+            ladder ("pitchmode", P + ".pitch_mode", 1, 1, pre);
             add ("snap", cat (pre, { { P + ".transpose_snap", 100.0f } }));
             if (sub == "ratio_src")
                 for (int src = 1; src <= 4; ++src)
                     // the sources sound at different pitches, so that the oscillator following one of them changes with the source
-                    add ("ratio" + std::to_string (src), cat (pre, { { P + ".pitch_mode", 2.0f }, { P + ".ratio_src", static_cast<float> (src) }, { "osc1.on", 1.0f }, { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "osc4.on", 1.0f }, { "osc1.transpose", 3.0f }, { "osc2.transpose", 7.0f }, { "osc3.transpose", 12.0f }, { "osc4.transpose", -5.0f } }));
-            add ("fixed", cat (pre, { { P + ".pitch_mode", 3.0f } }));
+                    add ("ratio" + std::to_string (src), cat (pre, { { P + ".pitch_mode", 1.0f }, { P + ".ratio_src", static_cast<float> (src) }, { "osc1.on", 1.0f }, { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "osc4.on", 1.0f }, { "osc1.transpose", 3.0f }, { "osc2.transpose", 7.0f }, { "osc3.transpose", 12.0f }, { "osc4.transpose", -5.0f } }));
         }
         else if (sub == "bus1_send" || sub == "bus2_send" || sub == "filter_blend")
         {
@@ -321,9 +431,12 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         const Ovs on = { { "noise.on", 1.0f }, { "noise.level", 60.0f } };
         if (k == "noise.sample" || k == "noise.type" || k == "noise.on" || k == "noise.level" || k == "noise.pan")
             add ("noise", on);
+        if (k == "noise.env") // the envelopes differ only while Env 1 is not at its full level
+            add ("noise+slow-attack", { { "env1.attack", 400.0f }, { "filter1.on", 0.0f }, { "osc1.on", 0.0f }, { "noise.on", 1.0f }, { "noise.level", 60.0f }, { "noise.destination", 3.0f } });
         add ("noise", on);
         add ("noise-sample", cat (on, { { "noise.type", 1.0f } }));
         add ("noise-colour", cat (on, { { "noise.sample", 3.0f } }));
+        add ("noise-long", cat (on, { { "noise.type", 1.0f } }), "long");
         add ("noise-keytrack", cat (on, { { "noise.keytrack", 1.0f } }));
         add ("noise-bus", cat (on, { { "noise.destination", 5.0f }, { "filter1.blend", 50.0f } }));
         return out;
@@ -335,134 +448,13 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
-    if (k == "matrix.classic_transfer")
-    {
-        add ("matrix-output-without-aux", { { "mod01.source", static_cast<float> (sourceChoice ("velocity")) },
-                                          { "mod01.destination", static_cast<float> (destinationChoice ("osc1.level")) },
-                                          { "mod01.amount", -100.0f }, { "mod01.aux_output", 25.0f } });
-        return out;
-    }
-
-    if (k == "hyperdim.classic_mode" || k == "hyperdim.classic_rate")
-    {
-        add ("classic-hyper-stereo", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 60.0f }, { "hyperdim.dim_mix", 50.0f }, { "hyperdim.detune", 50.0f }, { "hyperdim.classic_mode", 1.0f }, { "hyperdim.classic_rate", 0.0225f } });
-        return out;
-    }
-
-    if (k == "compressor.classic_limit")
-    {
-        add ("classic-compressor-limiter", { { "master.volume", -18.0f }, { "osc1.wavetable", 1.0f }, { "filter1.on", 0.0f },
-                                             { "fx.order.1", 10.0f }, { "fx.order.2", 1.0f }, { "utility.on", 1.0f }, { "utility.level", 12.0f },
-                                             { "compressor.on", 1.0f }, { "compressor.bands", 3.0f }, { "compressor.limit", 1.0f },
-                                             { "compressor.mid.upper_threshold", -10.0f }, { "compressor.mid.gain", 36.0f } });
-        return out;
-    }
-
-    if (k == "flanger.classic_mode" || k == "flanger.classic_phase")
-    {
-        add ("classic-flanger", { { "flanger.on", 1.0f }, { "flanger.mix", 75.0f }, { "flanger.depth", 55.0f }, { "flanger.feedback", 50.0f } });
-        return out;
-    }
-
-    if (k == "utility.classic_mode" || k == "utility.classic_width")
-    {
-        add ("classic-utility-wide", { { "utility.on", 1.0f }, { "utility.classic_mode", 1.0f }, { "utility.classic_width", 350.0f }, { "utility.pan", 25.0f }, { "utility.hpf", 250.0f } });
-        return out;
-    }
-
-    if (k == "distortion.classic_mix" || k == "distortion.classic_wet_trim")
-    {
-        add ("classic-distortion", { { "distortion.on", 1.0f }, { "distortion.type", 5.0f }, { "distortion.drive", 4.1f }, { "distortion.mix", 62.0f }, { "distortion.classic_mix", 1.0f }, { "distortion.classic_wet_trim", 0.1f } });
-        return out;
-    }
-
-    if (k == "utility.classic_hpf")
-    {
-        add ("classic-utility-low-hpf", { { "utility.on", 1.0f }, { "utility.classic_mode", 1.0f }, { "utility.classic_hpf", 5.0f } });
-        return out;
-    }
-
-    if (k == "bode.classic")
-    {
-        add ("classic-bode", { { "bode.on", 1.0f }, { "bode.classic", 1.0f }, { "bode.mix", 100.0f }, { "bode.shift", 30.0f }, { "bode.range", 40.0f } });
-        return out;
-    }
-
-    if (k == "convolve.classic_mix")
-    {
-        add ("classic-convolve-mix", { { "convolve.on", 1.0f }, { "convolve.ir", 1.0f }, { "convolve.mix", 40.0f }, { "convolve.classic_mix", 1.0f } });
-        return out;
-    }
-
-    if (k == "warp.classic_transfer")
-    {
-        add ("stacked-wavetable-warps", { { "osc1.warp.type", 27.0f }, { "osc1.warp.amount", 45.0f }, { "osc1.warp2.type", 37.0f }, { "osc1.warp2.amount", 30.0f } });
-        return out;
-    }
-
-    if (k == "filter1.source_drive" || k == "filter2.source_drive")
-    {
-        const bool second = k == "filter2.source_drive";
-        const char* filter = second ? "filter2.on" : "filter1.on";
-        const char* drive = second ? "filter2.drive" : "filter1.drive";
-        add ("imported-drive-matrix", { { "osc1.destination", second ? 1.0f : 0.0f }, { filter, 1.0f },
-                                       { "mod01.source", static_cast<float> (sourceChoice ("fixed")) },
-                                       { "mod01.destination", static_cast<float> (destinationChoice (drive)) },
-                                       { "mod01.amount", 55.0f } });
-        return out;
-    }
-
-    if (k == "filter1.source_wet_trim" || k == "filter2.source_wet_trim")
-    {
-        const bool second = k == "filter2.source_wet_trim";
-        const char* filter = second ? "filter2.on" : "filter1.on";
-        const char* mix = second ? "filter2.mix" : "filter1.mix";
-        const char* drive = second ? "filter2.source_drive" : "filter1.source_drive";
-        add ("imported-dry-filter", { { "osc1.destination", second ? 1.0f : 0.0f }, { filter, 1.0f },
-                                      { mix, 0.0f }, { drive, 32.5f } });
-        return out;
-    }
-
-    if (k == "filter1.source_gain_law" || k == "filter2.source_gain_law")
-    {
-        const bool second = k == "filter2.source_gain_law";
-        const char* filter = second ? "filter2.on" : "filter1.on";
-        const char* cutoff = second ? "filter2.cutoff" : "filter1.cutoff";
-        add ("imported-cutoff-makeup", { { "osc1.destination", second ? 1.0f : 0.0f }, { filter, 1.0f }, { cutoff, 1800.0f },
-                                        { "mod01.source", static_cast<float> (sourceChoice ("fixed")) },
-                                        { "mod01.destination", static_cast<float> (destinationChoice (cutoff)) }, { "mod01.amount", -28.0f } });
-        return out;
-    }
-
-    if (k == "phaser.start_phase")
-    {
-        add ("phaser-sweep", { { "phaser.on", 1.0f }, { "phaser.mix", 100.0f }, { "phaser.depth", 24.0f } });
-        return out;
-    }
-
-    if (k == "filter.classic_cutoff_depth")
-    {
-        add ("voice-cutoff-matrix", { { "osc1.destination", 0.0f }, { "filter1.on", 1.0f }, { "filter1.cutoff", 2400.0f },
-                                     { "mod01.source", static_cast<float> (sourceChoice ("macro1")) }, { "mod01.destination", static_cast<float> (destinationChoice ("filter1.cutoff")) },
-                                     { "mod01.amount", -40.0f }, { "macro.1", 50.0f } });
-        return out;
-    }
-
-    if (k == "filter.linear_blend")
-    {
-        add ("parallel-filter-blend", { { "filter1.on", 0.0f }, { "filter2.on", 0.0f }, { "osc1.destination", 5.0f }, { "osc1.filter_blend", 50.0f } });
-        return out;
-    }
-
     // ---- filters ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-    if (starts (k, "filter1.") || starts (k, "filter2.") || starts (k, "fxfilter."))
+    if (starts (k, "filter1.") || starts (k, "filter2."))
     {
         const std::string F = k.substr (0, k.find ('.'));
         Ovs on;
         if (F == "filter2")
             on = { { "filter2.on", 1.0f }, { "filter2.cutoff", 1200.0f }, { "filter1.on", 0.0f }, { "osc1.destination", 1.0f } };
-        else if (F == "fxfilter")
-            on = { { "fxfilter.on", 1.0f }, { "fxfilter.cutoff", 1200.0f } };
         else
             on = { { "filter1.cutoff", 1200.0f } };
         if (F == "filter2" && (k.find ("destination") != std::string::npos || k.find ("send") != std::string::npos))
@@ -487,12 +479,14 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         Ovs pre;
         if (ends (sub, "_beats"))
             pre.push_back ({ k.substr (0, 4) + ".units", 1.0f });
+        if (sub == "start") // read by the delay and the attack only
+            pre.push_back ({ k.substr (0, 4) + ".attack", 300.0f });
         const Ovs shaped = cat (pre, { { k.substr (0, 4) + ".sustain", 30.0f }, { k.substr (0, 4) + ".decay", 300.0f }, { k.substr (0, 4) + ".decay_beats", 0.5f } }); // decay and hold act only below a full sustain
         if (n == 1)
         {
             add ("amp+sustain", shaped);
             add ("amp", pre);
-            if (sub == "legato_inverted")
+            if (sub == "retrig")
                 add ("legato", cat (pre, { { "master.legato", 1.0f } }), "legato");
             add ("amp+retrig", cat (pre, { { "master.legato", 1.0f } }), "legato");
         }
@@ -559,90 +553,38 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         {
             Ovs o = routed (lfo1, "filter1.cutoff", 80.0f);
             for (int auxSrc : { macro1, lfo1, sourceChoice ("velocity") })
-                add ("aux" + std::to_string (auxSrc), cat (cat (o, { { "macro.2", 50.0f } }), { { P + "aux_source", static_cast<float> (auxSrc) }, { P + "aux_output", 100.0f } }));
+                add ("aux" + std::to_string (auxSrc), cat (cat (o, { { "macro.2", 50.0f } }), { { P + "aux_source", static_cast<float> (auxSrc) } }));
         }
         add ("env->cutoff", routed (sourceChoice ("env2"), "filter1.cutoff", 80.0f), "legato");
         add ("velocity->level", routed (sourceChoice ("velocity"), "osc1.level", 80.0f));
         return out;
     }
 
-    // reverb.force_enable acts only where the FX budget of the low tier (auditTier) bypasses the reverb: three Choruses of the pool before it use the budget up (the setup of
-    // reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget). It sits before the effect groups: the group branch below owns every other "reverb." key and returns.
+    // reverb.force_enable acts only where the FX budget of the low tier (auditTier) bypasses the reverb: three Choruses of the pool before it use the budget up
     if (k == "reverb.force_enable")
     {
-        add ("budget-low-tier", { { "fxi01.type", 1.0f }, { "fxi01.on", 1.0f }, { "fxi01.order", 100.0f }, { "fxi02.type", 1.0f }, { "fxi02.on", 1.0f }, { "fxi02.order", 110.0f },
-                                  { "fxi03.type", 1.0f }, { "fxi03.on", 1.0f }, { "fxi03.order", 120.0f }, { "reverb.on", 1.0f }, { "reverb.mix", 100.0f }, { "reverb.decay", 3000.0f } }, "long");
+        Ovs ov;
+        for (int s = 1; s <= 3; ++s)
+            ov = cat (ov, fxSlot (s, static_cast<int> (kFxTypeChorus)));
+        add ("budget-low-tier", cat (ov, fxSlot (4, static_cast<int> (kFxTypeReverb), { { "reverb.mix", 100.0f }, { "reverb.decay", 100.0f } })), "long");
         return out;
     }
 
-    // ---- effects ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    // ---- splitters ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    if (starts (k, "splitter_"))
     {
-        static const char* const fxGroups[] = { "chorus", "compressor", "delay", "distortion", "eq", "flanger", "phaser", "reverb", "hyperdim", "utility", "bode", "convolve", "splitter_lh", "splitter_lmh", "splitter_ms" };
         const std::string G = k.substr (0, k.find ('.'));
-        for (const char* g : fxGroups)
-            if (G == g)
-            {
-                const bool longTail = G == "delay" || G == "reverb" || G == "convolve" || G == "bode";
-                const char* script = longTail ? "long" : "default";
-                Ovs on = { { G + ".on", 1.0f } };
-                if (G == "reverb")
-                    on.push_back ({ "reverb.mix", 50.0f });
-                if (G == "convolve")
-                {
-                    on.push_back ({ "convolve.ir", 1.0f });
-                    on.push_back ({ "convolve.mix", 60.0f });
-                }
-                if (G == "distortion")
-                    on.push_back ({ "distortion.drive", 12.0f });
-                if (G == "eq")
-                    on.push_back ({ "eq.low.gain", 9.0f });
-                if (G == "chorus" || G == "flanger" || G == "phaser" || G == "delay" || G == "bode" || G == "convolve")
-                    add (G + "+free", cat (on, { { G + ".sync", 0.0f } }), script); // the default of some effects is synced to the tempo: the time / rate keys act only when it is Free
-                add (G, on, script);
-                if (G == "compressor")
-                    ladder ("bands", "compressor.bands", 1, 3, on);
-                if (G == "distortion")
-                {
-                    ladder ("type", "distortion.type", 1, 13, on);
-                    ladder ("filter", "distortion.filter_order", 1, 2, on);
-                }
-                if (G == "reverb")
-                {
-                    ladder ("type", "reverb.type", 1, 5, on, "long");
-                    ladder ("room", "reverb.room", 0, 4, on, "long");
-                }
-                if (G == "delay")
-                    ladder ("style", "delay.style", 0, 4, on, "long");
-                if (G == "eq")
-                    add ("eq+modes", cat (on, { { "eq.low.mode", 1.0f }, { "eq.mid.mode", 1.0f }, { "eq.high.mode", 1.0f }, { "eq.mid.gain", 9.0f }, { "eq.high.gain", 9.0f } }));
-                if (G == "eq")
-                    add ("eq+band2", cat (on, { { "eq.mid2.mode", 1.0f }, { "eq.mid2.gain", 12.0f } }));   // block B34: the second band acts when its mode is not Off
-                if (G == "chorus" || G == "flanger" || G == "phaser" || G == "delay" || G == "bode" || G == "convolve")
-                    for (int s = 1; s <= 3; ++s)
-                        add ("sync" + std::to_string(s), cat (on, { { G + ".sync", static_cast<float> (s) } }), script);
-                if (G == "hyperdim")
-                    add ("hyperdim+retrig", cat (on, { { "hyperdim.retrig", 1.0f }, { "hyperdim.mix", 100.0f } }), script);
-                if (G == "bode")
-                {
-                    add ("bode+shift", cat (on, { { "bode.shift", 40.0f }, { "bode.mono_input", 1.0f } }), script);
-                    add ("bode+feed", cat (on, { { "bode.feed", 60.0f }, { "bode.delay", 250.0f }, { "bode.mix", 100.0f } }), script);
-                    add ("bode+feed-synced", cat (on, { { "bode.feed", 60.0f }, { "bode.mix", 100.0f }, { "bode.sync", 1.0f } }), script);
-                }
-                if (G == "utility")
-                    add ("utility+mono", cat (on, { { "utility.mono_bass", 1.0f } }));
-                if (starts (G, "splitter"))
-                    add ("splitter+bypass", cat (on, { { G + ".low_bypass", 1.0f } }));
-                add (G + "+rack", cat (on, { { G + ".rack", 1.0f } }), script);
-                add (G + "+mix", cat (on, { { G + ".mix", 100.0f } }), script);
-                add (G + "+loud", cat (on, { { "master.volume", 0.0f }, { "osc1.level", 100.0f } }), script);
-                return out;
-            }
-    }
-    if (starts (k, "fx.order."))
-    {
-        add ("chain", { { "distortion.on", 1.0f }, { "distortion.drive", 14.0f }, { "chorus.on", 1.0f }, { "eq.on", 1.0f }, { "eq.low.gain", 12.0f }, { "phaser.on", 1.0f }, { "flanger.on", 1.0f }, { "delay.on", 1.0f }, { "reverb.on", 1.0f }, { "compressor.on", 1.0f }, { "fxfilter.on", 1.0f }, { "fxfilter.cutoff", 900.0f } }, "long");
+        const Ovs on = { { G + ".on", 1.0f } };
+        const Ovs effect = fxSlot (1, static_cast<int> (kFxTypeDistortion), { { "distortion.drive", 20.0f } });
+        add (G, on);
+        add ("splitter+bypass", cat (on, { { G + ".low_bypass", 1.0f } }));
+        add (G + "+rack", cat (cat (on, effect), { { G + ".rack", 1.0f } }));
+        add (G + "+order", cat (cat (on, effect), { { "fxi01.order", 500.0f } }));
+        add (G + "+loud", cat (on, { { "master.volume", 0.0f }, { "osc1.level", 100.0f } }));
         return out;
     }
+
+    // ---- effect pool ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     if (starts (k, "fxi") && k.size() > 6 && k[5] == '.')
     {
         const int n = std::atoi (k.c_str() + 3);
@@ -663,38 +605,32 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         const int number = std::atoi (sub.c_str() + 1) - 1; // p01 -> 0
         for (int t = 1; t < kNumFxInstanceTypes; ++t)
             if (fxTypeDescriptor (t).count > number)   // only the effect types that map this parameter
-            {
-                // a slot whose type is set through its key holds the zero values of the pool; the UI (and fxInstanceDefaults) sets the defaults of the type, with the module level at 0 dB (the level
-                // minimum of a module mutes since REFCOMPARE round 3): the audit starts from the defaults
-                Ovs ov { { P + "on", 1.0f }, { P + "type", static_cast<float> (t) } };
-                float defaults[kFxInstanceParams];
-                fxInstanceDefaults (t, defaults);
-                for (int q = 0; q < fxTypeDescriptor (t).count; ++q)
-                    ov.push_back ({ P + "p" + two (q + 1), defaults[q] });
-                add ("fxi-type" + std::to_string (t), std::move (ov), "long");
-            }
+                for (auto& context : effectContexts (n, t))
+                    out.push_back (std::move (context));
         return out;
     }
 
     // ---- mixer ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     if (starts (k, "bus1.") || starts (k, "bus2.") || starts (k, "direct.") || starts (k, "main.") || starts (k, "filter1.destination") || starts (k, "filter2.destination"))
     {
-        const std::string b = k.substr (0, 4);
+        const Ovs chorus = fxSlot (1, static_cast<int> (kFxTypeChorus), { { "chorus.mix", 100.0f } });
         for (int d = 0; d <= 6; ++d)
-            add ("osc->dest" + std::to_string (d), { { "osc1.destination", static_cast<float> (d) }, { "osc1.bus1_send", 100.0f }, { "osc1.bus2_send", 100.0f }, { "chorus.on", 1.0f }, { "chorus.mix", 100.0f }, { "bus1.destination", 0.0f } });
-        add ("bus1", { { "osc1.bus1_send", 100.0f }, { "osc1.destination", 3.0f }, { "chorus.on", 1.0f } });
-        add ("bus2", { { "osc1.bus2_send", 100.0f }, { "osc1.destination", 3.0f }, { "chorus.on", 1.0f } });
-        add ("bus-chain", { { "osc1.bus1_send", 100.0f }, { "osc1.destination", 6.0f }, { "bus1.destination", 2.0f }, { "chorus.on", 1.0f } });
-        add ("bus2-chain", { { "osc1.bus2_send", 100.0f }, { "osc1.destination", 6.0f }, { "bus2.destination", 2.0f }, { "chorus.on", 1.0f } });
+            add ("osc->dest" + std::to_string (d), cat (chorus, { { "osc1.destination", static_cast<float> (d) }, { "osc1.bus1_send", 100.0f }, { "osc1.bus2_send", 100.0f }, { "bus1.destination", 0.0f } }));
+        add ("bus1", cat (chorus, { { "osc1.bus1_send", 100.0f }, { "osc1.destination", 3.0f } }));
+        add ("bus2", cat (chorus, { { "osc1.bus2_send", 100.0f }, { "osc1.destination", 3.0f } }));
+        add ("bus-chain", cat (chorus, { { "osc1.bus1_send", 100.0f }, { "osc1.destination", 6.0f }, { "bus1.destination", 2.0f } }));
+        add ("bus2-chain", cat (chorus, { { "osc1.bus2_send", 100.0f }, { "osc1.destination", 6.0f }, { "bus2.destination", 2.0f } }));
         add ("bus-direct", { { "osc1.bus1_send", 100.0f }, { "osc1.bus2_send", 100.0f }, { "osc1.destination", 6.0f }, { "bus1.destination", 1.0f }, { "bus2.destination", 1.0f } });
         add ("filter-dest", { { "filter1.destination", 1.0f }, { "filter2.on", 1.0f }, { "filter2.destination", 1.0f }, { "osc1.destination", 2.0f } });
-        add ("filter-dest-fx", { { "filter1.bus1_send", 100.0f }, { "filter2.on", 1.0f }, { "filter2.bus2_send", 100.0f }, { "osc1.destination", 2.0f }, { "chorus.on", 1.0f }, { "filter1.destination", 2.0f }, { "filter2.destination", 2.0f } });
-        (void) b;
+        add ("filter-dest-fx", { { "filter1.bus1_send", 100.0f }, { "filter2.on", 1.0f }, { "filter2.bus2_send", 100.0f }, { "osc1.destination", 2.0f }, { "filter1.destination", 2.0f }, { "filter2.destination", 2.0f } });
+        out.back().ov = cat (out.back().ov, chorus);
         return out;
     }
 
     // ---- voice control ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-    if (k == "voicectl.osc.sub")
+    if (k == "voicectl.osc.noise")
+        add ("voicectl-noise-alone", { { "osc1.on", 0.0f }, { "filter1.on", 0.0f }, { "noise.on", 1.0f }, { "noise.level", 80.0f }, { "voicectl.s1.pan", 100.0f }, { "voicectl.s2.pan", -40.0f } });
+    if (k == "voicectl.osc.d")
         add ("voicectl-osc-d", { { "osc1.on", 0.0f }, { "osc4.on", 1.0f }, { "osc4.type", 5.0f }, { "osc4.level", 80.0f }, { "osc4.destination", 3.0f }, { "voicectl.s1.pan", 100.0f }, { "voicectl.s1.detune", 100.0f } });
     if (starts (k, "voicectl."))
     {
@@ -719,7 +655,7 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         add ("seq-porta", { { "master.portamento.time", 400.0f } }, "seq");
         add ("porta-always", { { "master.portamento.time", 400.0f }, { "master.portamento.always", 1.0f } }, "seq");
         add ("same", {}, "same");
-        add ("same-stack", { { "master.voice.same_note", 1.0f } }, "same");
+        add ("same-stack", { { "master.same_note", 1.0f } }, "same");
         add ("steal", { { "master.polyphony", 2.0f } }, "chord8");
         add ("bend", {}, "bend");
         add ("mpe", { { "master.mpe.on", 1.0f }, { "master.mpe.bend_range", 12.0f } }, "mpe");
@@ -749,19 +685,30 @@ std::vector<Context> contextsFor (const ParamInfo& info)
     auto both = [&] (Ovs a, const Ovs& b) { return cat (std::move (a), b); };
     const Ovs stereoSaw = { { "osc1.unison.voices", 5.0f }, { "osc1.unison.spread", 100.0f }, { "osc1.unison.detune", 40.0f } };
 
-    if (starts (k, "bode."))
-        for (const char* script : { "default", "fast", "long" })
-            add (std::string ("bode+all-") + script, { { "bode.on", 1.0f }, { "bode.shift", 40.0f }, { "bode.mix", 100.0f }, { "bode.feed", 50.0f }, { "bode.delay", 80.0f }, { "bode.sync", 0.0f }, { "bode.dir", 100.0f }, { "bode.width", 100.0f }, { "bode.balance", 30.0f }, { "bode.blur", 20.0f } }, script);
-    if (ends (k, ".fx_bypass") || k == "main.fx_bypass")
-        for (int rack = 0; rack <= 2; ++rack)
-            add ("bypass-rack" + std::to_string (rack), { { "chorus.on", 1.0f }, { "chorus.mix", 100.0f }, { "chorus.rack", static_cast<float> (rack) }, { "osc1.bus1_send", 100.0f }, { "osc1.bus2_send", 100.0f }, { "osc1.destination", 6.0f }, { "filter1.destination", 2.0f } });
-    if (starts (k, "compressor."))
+    if (starts (k, "seq.") || starts (k, "master.swing"))
     {
-        add ("compressor-quiet", { { "compressor.on", 1.0f }, { "master.volume", -40.0f }, { "compressor.low.lower_ratio", 60.0f }, { "compressor.mid.lower_ratio", 60.0f }, { "compressor.high.lower_ratio", 60.0f }, { "compressor.mix", 100.0f } });
-        add ("compressor-limit", { { "compressor.on", 1.0f }, { "compressor.limit", 1.0f }, { "compressor.mix", 100.0f }, { "osc1.level", 100.0f }, { "master.volume", 0.0f } });
-        add ("compressor-bands", { { "compressor.on", 1.0f }, { "compressor.bands", 3.0f }, { "compressor.limit", 1.0f }, { "master.volume", -40.0f }, { "compressor.low.lower_ratio", 80.0f }, { "compressor.mid.lower_ratio", 80.0f }, { "compressor.high.lower_ratio", 80.0f } });
+        const Ovs arp = { { "seq.on", 1.0f }, { "seq.division", 6.0f }, { "seq.gate", 60.0f } };
+        const Ovs pattern = both (arp, { { "seq.mode", 7.0f }, { "seq.steps", 8.0f } }), steps = both (arp, { { "seq.engine", 1.0f }, { "seq.steps", 8.0f } });
+        if (starts (k, "master.swing"))
+            add ("arp+swing", both (arp, { { "master.swing", 70.0f } }), "chord8");
+        add ("arp", arp, "chord8");
+        add ("arp-range", both (arp, { { "seq.range", 3.0f } }));
+        add ("arp-free", both (arp, { { "seq.timing", 0.0f }, { "seq.rate", 12.0f } }));
+        add ("pattern", pattern, "chord8");
+        add ("pattern-few-keys", pattern);
+        add ("pattern-fold", both (pattern, { { "seq.fold", 1.0f } }));
+        add ("pattern-chord", both (pattern, { { "seq.step_action", 1.0f } }));
+        add ("pattern-second-key", pattern, "legato");
+        add ("steps", steps);
+        add ("steps-second-key", steps, "legato");
+        add ("steps-host", both (steps, { { "seq.start", 1.0f } }), "host");
+        add ("velocity-ramp", both (arp, { { "seq.vel_ramp", 1.0f }, { "seq.vel_time", 400.0f } }));
     }
-    if (starts (k, "env") && ends (k, "legato_inverted"))
+    if (k == "main.fx_bypass")
+        for (int rack = 0; rack <= 2; ++rack)
+            add ("bypass-rack" + std::to_string (rack), cat (fxSlot (1, static_cast<int> (kFxTypeChorus), { { "chorus.mix", 100.0f } }),
+                 { { "fxi01.rack", static_cast<float> (rack) }, { "osc1.bus1_send", 100.0f }, { "osc1.bus2_send", 100.0f }, { "osc1.destination", 6.0f }, { "filter1.destination", 2.0f } }));
+    if (starts (k, "env") && ends (k, "retrig"))
         for (int n = 1; n <= 6; ++n)
             if (k.compare (3, 1, std::to_string (n)) == 0)
             {
@@ -771,28 +718,18 @@ std::vector<Context> contextsFor (const ParamInfo& info)
                     add ("legato-env-mono", both (n == 1 ? Ovs {} : both (lowCut, routeOverrides (1, n, "osc1.level", 80.0f)), { { "master.legato", 1.0f }, { "master.polyphony", 1.0f }, { E + ".attack", 150.0f }, { E + ".release", 400.0f }, { E + ".sustain", 60.0f } }), "legato");
                 }
             }
+    if (starts (k, "env") && ends (k, "retrig"))
+        add ("legato-env-cutoff", both (lowCut, both (routeOverrides (1, sourceChoice (k.substr (0, 4).c_str()), "filter1.cutoff", 40.0f), { { "master.legato", 1.0f }, { "master.polyphony", 1.0f },
+             { k.substr (0, 4) + ".attack", 100.0f }, { k.substr (0, 4) + ".decay", 100.0f }, { k.substr (0, 4) + ".sustain", 30.0f } })), "legato");
     if (starts (k, "curve."))
         for (const char* dest : { "osc1.level", "filter1.cutoff" })
             add (std::string ("curve-legato->") + dest, both (both (lowCut, routeOverrides (1, sourceChoice (starts (k, "curve.velocity") ? "velocity" : "note"), dest, 80.0f)), { { "master.legato", 1.0f }, { "master.polyphony", 1.0f }, { "master.portamento.time", 600.0f }, { k, 1.0f } }), "legatoVel");
-    if (starts (k, "reverb."))
-        add ("reverb-shelves", { { "reverb.on", 1.0f }, { "reverb.mix", 60.0f }, { "reverb.low_shelf_gain", -6.0f }, { "reverb.high_shelf_gain", -6.0f }, { "reverb.pre_low_cut", 200.0f } }, "long");
-    if (k == "delay.hq")
-        add ("delay-modulated", both (routeOverrides (1, lfo1, "delay.time", 30.0f), { { "delay.on", 1.0f }, { "delay.sync", 0.0f }, { "delay.mix", 100.0f }, { "delay.feedback", 50.0f }, { "lfo1.rate", 5.0f } }), "long");
-    if (k == "flanger.feedback")
-    {
-        add ("flanger-wet", { { "flanger.on", 1.0f }, { "flanger.sync", 0.0f }, { "flanger.mix", 100.0f }, { "flanger.depth", 20.0f }, { "flanger.center", 600.0f } }, "long");
-        add ("flanger-sine", { { "flanger.on", 1.0f }, { "flanger.sync", 0.0f }, { "flanger.mix", 100.0f }, { "osc1.wavetable", 0.0f }, { "filter1.on", 0.0f }, { "flanger.depth", 0.0f } }, "single");
-    }
     if (starts (k, "fxi") && k.size() > 6 && k[5] == '.' && (k.compare (6, 2, "on") == 0 || k.compare (6, 4, "rack") == 0 || k.compare (6, 5, "order") == 0))
     {
         const std::string P = k.substr (0, 6);
         for (int t : { 1, 2, 3, 5, 8 })
         {
-            Ovs ov { { P + "type", static_cast<float> (t) }, { P + "on", 1.0f } };
-            float defaults[kFxInstanceParams];
-            fxInstanceDefaults (t, defaults);
-            for (int q = 0; q < fxTypeDescriptor (t).count; ++q)
-                ov.push_back ({ P + "p" + two (q + 1), defaults[q] });
+            Ovs ov = fxSlot (std::atoi (k.c_str() + 3), t);
             ov.push_back ({ P + "p03", 0.9f });
             ov.push_back ({ P + "p01", 0.8f });
             ov.push_back ({ P + "p02", 0.8f });
@@ -847,19 +784,20 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         }
         add ("fxi-order-dist-filter", o, "long");
     }
-    if (k == "bode.width" || k == "bode.retrig")
-        add ("bode-stereo", both (stereoSaw, { { "bode.on", 1.0f }, { "bode.shift", 40.0f }, { "bode.mix", 100.0f }, { "bode.dir", 0.0f }, { "bode.retrig", 1.0f }, { "bode.mono_input", 0.0f } }), "fast");
-    if (k == "compressor.limit_latency_comp")
-        add ("compressor-limit-half", { { "compressor.on", 1.0f }, { "compressor.limit", 1.0f }, { "compressor.mix", 50.0f } });
-    if (starts (k, "splitter_ms.") || starts (k, "splitter_lh.") || starts (k, "splitter_lmh.") || starts (k, "fx.order."))
+    if (starts (k, "splitter_"))
+    {
         for (int rack = 3; rack <= 9; ++rack)
-            add ("band-rack" + std::to_string (rack), both (stereoSaw, { { "splitter_ms.on", 1.0f }, { "splitter_lh.on", 1.0f }, { "splitter_lmh.on", 1.0f }, { "distortion.on", 1.0f }, { "distortion.drive", 20.0f }, { "distortion.rack", static_cast<float> (rack) }, { "chorus.on", 1.0f }, { "chorus.rack", static_cast<float> (rack) }, { "chorus.sync", 0.0f } }));
-    if (starts (k, "hyperdim."))
-        add ("hyperdim-all", { { "hyperdim.on", 1.0f }, { "hyperdim.mix", 100.0f }, { "hyperdim.dim_mix", 100.0f }, { "hyperdim.dim_size", 70.0f }, { "hyperdim.retrig", 1.0f }, { "hyperdim.unison", 6.0f } }, "fast");
+        {
+            const Ovs effects = cat (fxSlot (1, static_cast<int> (kFxTypeDistortion), { { "distortion.drive", 20.0f } }), fxSlot (2, static_cast<int> (kFxTypeChorus), { { "chorus.sync", 0.0f } }));
+            add ("band-rack" + std::to_string (rack), cat (both (stereoSaw, { { "splitter_ms.on", 1.0f }, { "splitter_lh.on", 1.0f }, { "splitter_lmh.on", 1.0f } }),
+                 cat (effects, { { "fxi01.rack", static_cast<float> (rack) }, { "fxi02.rack", static_cast<float> (rack) } })));
+        }
+        if (starts (k, "splitter_ms."))
+            add ("splitter-ms-stereo", both (stereoSaw, { { "splitter_ms.on", 1.0f }, { "splitter_ms.level", 0.0f } }));
+    }
     if (starts (k, "master.bend_down"))
     {
-        add ("bend-down", { { "master.bend_range", 12.0f }, { "master.bend_down_link", 0.0f }, { "master.bend_down_range", 5.0f } }, "bendDown");
-        add ("bend-down-linked", { { "master.bend_range", 12.0f }, { "master.bend_down_link", 1.0f }, { "master.bend_down_range", 5.0f } }, "bendDown");
+        add ("bend-down", { { "master.bend_range", 12.0f }, { "master.bend_down_range", 5.0f } }, "bendDown");
     }
     if (starts (k, "master.mpe."))
     {
@@ -870,12 +808,8 @@ std::vector<Context> contextsFor (const ParamInfo& info)
     }
     if (k == "master.voice_override")
         add ("override", { { "master.polyphony", 2.0f }, { "env1.release", 600.0f } }, "chord8");
-    if (starts (k, "mod") && k.size() > 6 && k[5] == '.' && (ends (k, "delay_beats") || ends (k, "delay_sync")))
-    {
-        const std::string P = k.substr (0, 6);
-        add ("delay-synced", both (both ({ { "macro.1", 60.0f } }, lowCut), both (routeOverrides (std::atoi (k.c_str() + 3), macro1, "filter1.cutoff", 80.0f), { { P + "delay_sync", 1.0f }, { P + "delay_beats", 1.0f } })), "long");
-        add ("delay-free", both (both ({ { "macro.1", 60.0f } }, lowCut), both (routeOverrides (std::atoi (k.c_str() + 3), macro1, "filter1.cutoff", 80.0f), { { P + "delay_sync", 0.0f }, { P + "delay", 300.0f } })), "long");
-    }
+    if (starts (k, "mod") && k.size() > 6 && k[5] == '.' && ends (k, ".delay"))
+        add ("delay-free", both (both ({ { "macro.1", 60.0f } }, lowCut), both (routeOverrides (std::atoi (k.c_str() + 3), macro1, "filter1.cutoff", 80.0f), { { k.substr (0, 6) + "delay", 300.0f } })), "long");
     if (k.size() > 5 && starts (k, "osc") && k[4] == '.' && k[3] >= '1' && k[3] <= '4')
     {
         const std::string P = k.substr (0, 4), sub = k.substr (5);
@@ -885,21 +819,21 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         if (sub == "map.key_warp")
             for (int target = 1; target <= 3; ++target)
                 if (std::string ("osc") + std::to_string (target) != P)
-                    for (int wt : { 7, 8, 9, 10, 53 })
+                    for (int wt : { 6, 7, 50 })
                         add ("keywarp-source-" + P + "-target" + std::to_string (target) + "-warp" + std::to_string (wt), both (pre, { { P + ".map.key_low", 100.0f }, { "osc" + std::to_string (target) + ".on", 1.0f }, { "osc" + std::to_string (target) + ".warp.type", static_cast<float> (wt) }, { "osc" + std::to_string (target) + ".warp.amount", 100.0f } }));
         if (starts (sub, "map.key_"))
             add ("mapped-range", both (pre, { { P + ".map.key_low", 52.0f }, { P + ".map.key_high", 64.0f } }), "scale");
         if (sub == "gran.rand_warp" || sub == "gran.rand_warp2")
-            for (int wt : { 3, 27, 33 }) // the pointwise warps (Quantize and the distortion group) are the ones a grain applies (granular.h)
+            for (int wt : { 3, 24, 30 }) // the pointwise warps (Quantize and the distortion group) are the ones a grain applies (granular.h)
                 add ("gran-warp" + std::to_string (wt), both (pre, { { P + ".type", 2.0f }, { P + ".warp.type", static_cast<float> (wt) }, { P + ".warp.amount", 50.0f }, { P + ".warp2.type", static_cast<float> (wt) }, { P + ".warp2.amount", 50.0f }, { P + ".gran.rand_warp", 70.0f }, { P + ".gran.rand_warp2", 70.0f } }));
         if (sub == "multi.vel_override")
             add ("multi-velocity", both (pre, { { P + ".type", 4.0f }, { P + ".multi.override", 1.0f }, { P + ".multi.vel_track", 0.0f } }), "legatoVel");
         if (sub == "pitch_bend_track")
             add ("sample-untracked-bend", both (pre, { { P + ".type", 1.0f }, { P + ".sample.loop_mode", 1.0f }, { P + ".pitch_track", 0.0f }, { "master.bend_range", 12.0f } }), "bend");
-        if (sub == "sample.scan_lock_tempo")
+        if (sub == "sample.scan_to_bpm" || sub == "sample.length_beats")
         {
-            add ("sample-bpm87", both (pre, { { P + ".type", 1.0f }, { P + ".sample.keytrack", 0.0f }, { P + ".sample.loop_mode", 1.0f }, { P + ".sample.length_beats", 2.0f }, { P + ".sample.scan_to_bpm", 1.0f } }), "long87");
-            add ("sample-bpm87-b", both (pre, { { P + ".type", 1.0f }, { P + ".sample.keytrack", 1.0f }, { P + ".sample.loop_mode", 1.0f }, { P + ".sample.length_beats", 1.0f } }), "long87");
+            add ("sample-bpm87", both (pre, { { P + ".type", 1.0f }, { P + ".pitch_track", 0.0f }, { P + ".sample.loop_mode", 1.0f }, { P + ".sample.length_beats", 2.0f }, { P + ".sample.scan_to_bpm", 1.0f } }), "long87");
+            add ("sample-bpm87-b", both (pre, { { P + ".type", 1.0f }, { P + ".sample.loop_mode", 1.0f }, { P + ".sample.length_beats", 1.0f }, { P + ".sample.scan_to_bpm", 1.0f } }), "long87");
         }
         if (sub == "sample.slice_play")
             add ("sample-slice-oneshot", both (pre, { { P + ".type", 1.0f }, { P + ".sample.loop_mode", 0.0f }, { P + ".sample.slice_mode", 2.0f }, { P + ".sample.slice", 40.0f }, { P + ".sample.slice_root", 48.0f } }), "long");
@@ -907,26 +841,33 @@ std::vector<Context> contextsFor (const ParamInfo& info)
             add ("multi-env", both (pre, { { P + ".type", 4.0f }, { P + ".multi.override", 1.0f }, { P + ".multi.sustain", 30.0f }, { P + ".multi.decay", 200.0f }, { P + ".multi.hold", 100.0f }, { P + ".multi.vel_override", 1.0f }, { P + ".multi.vel_track", 100.0f } }), "scale");
         if (sub == "phase_memory" || sub == "pitch_bend_track")
         {
-            add ("phase-legato", both (pre, { { P + ".phase_legato", 1.0f }, { P + ".random_phase", 100.0f }, { P + ".unison.voices", 3.0f } }), "legato");
+            add ("phase-legato", both (pre, { { "master.phase_legato", 1.0f }, { P + ".random_phase", 100.0f }, { P + ".unison.voices", 3.0f } }), "legato");
             add ("bend-tracking", both (pre, { { P + ".pitch_track", 1.0f }, { "master.bend_range", 12.0f } }), "bend");
         }
+        if (sub == "gran.density")
+            add ("gran-density-free", both (pre, { { P + ".type", 2.0f }, { P + ".gran.density_mode", 0.0f } }));
+        if (sub == "remap.on")
+            add ("remap-curve1", both (pre, { { P + ".wavetable", 13.0f }, { P + ".frame", 60.0f }, { P + ".remap.on", 1.0f }, { P + ".remap.slot", 0.0f } }));
         if (starts (sub, "remap.r") || sub == "remap.fall")
             add ("remap-modulated", both (both (pre, { { P + ".wavetable", 13.0f }, { P + ".remap.on", 1.0f }, { P + ".remap.slot", 1.0f }, { "lfo1.rate", 5.0f } }), routeOverrides (1, lfo1, P + ".frame", 90.0f)));
         if (starts (sub, "sample."))
         {
             const Ovs t = both (pre, { { P + ".type", 1.0f }, { P + ".sample.loop_mode", 1.0f }, { P + ".sample.loop_start", 20.0f }, { P + ".sample.loop_end", 80.0f }, { P + ".sample.start", 10.0f }, { P + ".sample.end", 90.0f } });
             add ("sample-looped", t, "long");
-            add ("sample-synced", both (t, { { P + ".sample.keytrack", 0.0f }, { P + ".sample.scan_lock_tempo", 1.0f }, { P + ".sample.length_beats", 4.0f }, { P + ".sample.scan", 100.0f }, { P + ".sample.scan_to_bpm", 1.0f } }), "long");
+            add ("sample-synced", both (t, { { P + ".pitch_track", 0.0f }, { P + ".sample.length_beats", 4.0f }, { P + ".sample.scan", 100.0f }, { P + ".sample.scan_to_bpm", 1.0f } }), "long");
             add ("sample-sliced", both (t, { { P + ".sample.slice_mode", 2.0f }, { P + ".sample.slice_play", 0.0f }, { P + ".sample.slice", 60.0f } }), "long");
             add ("sample-sliced-single", both (t, { { P + ".sample.slice_mode", 1.0f }, { P + ".sample.slice_play", 1.0f }, { P + ".sample.slice", 60.0f } }), "long");
             // the key picks slice (key - slice_root) and sample.slice only shifts that index: with the default root 36 every audited key lands on the last slice, so the root must sit at the lowest played key (48 in the "long" script)
             // and the slices must be the four manual ones (the number of onsets the detector finds depends on the pitch of the sample)
             add ("sample-sliced-single-root", both (t, { { P + ".sample.slice_mode", 2.0f }, { P + ".sample.slice_play", 1.0f }, { P + ".sample.slice_root", 48.0f }, { P + ".sample.slice", 60.0f } }), "long");
-            add ("sample-loop-exit", both (t, { { P + ".sample.loop_exit", 1.0f }, { P + ".sample.loop_relative", 1.0f }, { P + ".sample.start", 40.0f } }), "scale");
+            add ("sample-loop-exit-release", both (t, { { P + ".sample.loop_exit", 1.0f }, { P + ".sample.loop_start", 0.0f }, { P + ".sample.loop_end", 20.0f }, { P + ".sample.start", 0.0f }, { "env1.release", 1500.0f } }), "long");
+            for (int root : { 40, 46, 47, 48, 52 })
+                add ("sample-auto-slices-root" + std::to_string (root), both (t, { { P + ".sample.slice_mode", 1.0f }, { P + ".sample.slice_play", 1.0f }, { P + ".sample.slice_root", static_cast<float> (root) }, { P + ".sample.slice", 60.0f } }), "long");
+            add ("sample-loop-exit", both (t, { { P + ".sample.loop_exit", 1.0f }, { P + ".sample.start", 40.0f } }), "scale");
         }
         if (starts (sub, "spec."))
         {
-            add ("spec-table", both (pre, { { P + ".type", 3.0f }, { P + ".spec.flt_use", 1.0f }, { P + ".spec.flt_table", 13.0f }, { P + ".spec.flt_frame", 30.0f }, { P + ".spec.cut", 50.0f }, { P + ".spec.manual", 1.0f }, { P + ".spec.position", 40.0f } }));
+            add ("spec-table", both (pre, { { P + ".type", 3.0f }, { P + ".spec.flt_use", 1.0f }, { P + ".spec.flt_table", 13.0f }, { P + ".spec.flt_frame", 30.0f }, { P + ".spec.cut", 50.0f }, { P + ".sample.manual", 1.0f }, { P + ".sample.position", 40.0f } }));
             add ("spec-transients", both (pre, { { P + ".type", 3.0f }, { P + ".spec.transients", 1.0f } }), "fast");
         }
         if (sub == "unison.stack_repeat")
@@ -937,29 +878,44 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         const std::string L = k.substr (0, k.find ('.'));
         const int src = sourceChoice (L.c_str());
         for (int sync = 0; sync <= 4; ++sync)
-            add ("rlfo-sync" + std::to_string (sync), both (both ({ { L + ".rate", 6.0f }, { L + ".sync", static_cast<float> (sync) }, { L + ".stereo", 1.0f } }, lowCut), routeOverrides (1, src, "osc1.pan", 80.0f)));
+            add ("rlfo-sync" + std::to_string (sync), both (both ({ { L + ".rate", 6.0f }, { L + ".sync", static_cast<float> (sync) }, { L + ".voices", 1.0f } }, lowCut), routeOverrides (1, src, "osc1.pan", 80.0f)));
     }
-    if (starts (k, "splitter_ms."))
-        add ("splitter-ms-stereo", both (stereoSaw, { { "splitter_ms.on", 1.0f }, { "splitter_ms.level", 0.0f } }));
-    if (k == "utility.width" || k == "utility.pan")
-        add ("utility-stereo", both (stereoSaw, { { "utility.on", 1.0f } }));
+    if (starts (k, "rlfo") && ends (k, ".smooth")) // the glide belongs to Sample and hold
+        add ("rlfo-hold", both (both ({ { k.substr (0, 5) + ".rate", 6.0f }, { k.substr (0, 5) + ".style", 1.0f } }, lowCut), routeOverrides (1, sourceChoice (k.substr (0, 5).c_str()), "filter1.cutoff", 60.0f)));
     if (starts (k, "voicectl."))
     {
         add ("voicectl-osc-all", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "osc2.transpose", 7.0f }, { "osc3.transpose", 12.0f }, { "noise.level", 40.0f } }, "chord8");
         add ("voicectl-rand", { { "voicectl.rand.detune", 40.0f }, { "voicectl.rand.pan", 50.0f }, { "voicectl.rand.cutoff", 50.0f }, { "voicectl.rand.env", 50.0f } }, "chord8");
-        add ("voicectl-lfo-scale", both (both (lowCut, routeOverrides (1, lfo1, "osc1.level", 80.0f)), { { "lfo1.rate", 5.0f }, { "voicectl.scale.lfo", 200.0f }, { "voicectl.s1.mod1", 50.0f } }), "chord8");
+        add ("voicectl-lfo-scale", both (both (lowCut, routeOverrides (1, lfo1, "osc1.level", 80.0f)), { { "lfo1.rate", 5.0f }, { "voicectl.scale.lfo", 170.0f }, { "voicectl.s1.mod1", 50.0f } }), "chord8");
     }
     if (k == "osc1.unison.stack_repeat")
         add ("stack-repeat", both (stereoSaw, { { "osc1.unison.voices", 8.0f }, { "osc1.unison.stack", 5.0f } }));
 
     // the two busy states that close every ladder: nearly everything on, a chord / legato notes (no reverb: a random state would raise the noise floor of the context)
-    const Ovs busy = { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "noise.level", 30.0f }, { "osc1.unison.voices", 3.0f }, { "osc1.destination", 2.0f }, { "filter2.on", 1.0f },
-                       { "filter1.cutoff", 3000.0f }, { "filter2.cutoff", 2000.0f }, { "delay.on", 1.0f }, { "delay.sync", 0.0f }, { "delay.time", 120.0f }, { "delay.mix", 40.0f }, { "distortion.on", 1.0f }, { "distortion.drive", 6.0f },
-                       { "eq.on", 1.0f }, { "eq.low.gain", 6.0f }, { "compressor.on", 1.0f }, { "hyperdim.on", 1.0f }, { "utility.on", 1.0f }, { "bode.on", 1.0f }, { "bode.shift", 20.0f }, { "bode.mix", 50.0f },
-                       { "convolve.on", 1.0f }, { "convolve.ir", 1.0f }, { "convolve.mix", 20.0f }, { "flanger.on", 1.0f }, { "flanger.sync", 0.0f }, { "phaser.on", 1.0f }, { "phaser.sync", 0.0f }, { "chorus.on", 1.0f }, { "chorus.sync", 0.0f },
-                       { "splitter_lh.on", 1.0f }, { "splitter_lmh.on", 1.0f }, { "splitter_ms.on", 1.0f } };
+    Ovs busy = { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "noise.level", 30.0f }, { "osc1.unison.voices", 3.0f }, { "osc1.destination", 2.0f }, { "filter2.on", 1.0f },
+                 { "filter1.cutoff", 3000.0f }, { "filter2.cutoff", 2000.0f }, { "splitter_lh.on", 1.0f }, { "splitter_lmh.on", 1.0f }, { "splitter_ms.on", 1.0f } };
+    const std::pair<FxInstanceType, FxValues> chain[] = {
+        { kFxTypeDelay, { { "delay.sync", 0.0f }, { "delay.time", 120.0f }, { "delay.mix", 40.0f } } },
+        { kFxTypeDistortion, { { "distortion.drive", 6.0f } } },
+        { kFxTypeEq, { { "eq.low.gain", 6.0f } } },
+        { kFxTypeCompressor, {} },
+        { kFxTypeHyperDimension, {} },
+        { kFxTypeUtility, {} },
+        { kFxTypeBode, { { "bode.shift", 20.0f }, { "bode.mix", 50.0f } } },
+        { kFxTypeConvolve, { { "convolve.ir", 1.0f }, { "convolve.mix", 20.0f } } },
+        { kFxTypeFlanger, { { "flanger.sync", 0.0f } } },
+        { kFxTypePhaser, { { "phaser.sync", 0.0f } } },
+        { kFxTypeChorus, { { "chorus.sync", 0.0f } } },
+    };
+    int slot = 1;
+    for (const auto& [type, values] : chain)
+        busy = cat (busy, fxSlot (slot++, static_cast<int> (type), values));
     add ("busy-chord", busy, "chord8");
     add ("busy-legato", both (busy, { { "master.legato", 1.0f }, { "master.portamento.time", 200.0f }, { "master.mpe.on", 1.0f } }), "legato");
+    // Filter 1 is off in the Init sound; every context that does not say otherwise hears through it
+    for (Context& c : out)
+        if (std::none_of (c.ov.begin(), c.ov.end(), [] (const Ov& o) { return o.key == "filter1.on"; }))
+            c.ov.insert (c.ov.begin(), { "filter1.on", 1.0f });
     return out;
 }
 
@@ -980,23 +936,12 @@ const char* exemptionReason (const ParamInfo& info)
         if (! used)
             return "parameter slot beyond the parameter count of every effect type of the pool (fx_types.h descriptors): unused by design";
     }
-    if (k == "master.tuning.mts_esp" || k == "master.tuning.mts_note_on_only")
-        return "needs an MTS-ESP master connected (the shell links the client library, the core has only the seam); tested with a fake tuning source in test_param_semantics";
-    // Keys that no context of the ladder can make audible, each with the reason.
-    struct Exempt { const char* pattern; const char* why; };
-    static const Exempt exempt[] = {
-        { "^fx\\.order\\.16$", "the sixteenth position of a permutation: fx.order is repaired to a permutation, so the last position is always the one module left and its key cannot change the sound" },
-        { "^compressor\\.limit_latency_comp$|^fxi(0[1-9]|1[0-6])\\.p22$", "reports the look-ahead of the limiter as chain latency, the audio is the same; tested in synthyboy_test_param_semantics (compressor_limit_latency_comp_reports_the_look_ahead)" },
-    };
-    for (const auto& e : exempt)
-        if (std::regex_search (k, std::regex (e.pattern)))
-            return e.why;
     return nullptr;
 }
 
 bool abruptByDesign (const ParamInfo& info)
 {
     const std::string k = info.key;
-    return contains (k, "distortion.type") || contains (k, "warp") || contains (k, ".wavetable") || contains (k, "bitcrush") || ends (k, ".model") || ends (k, ".style") || ends (k, ".type") || contains (k, "waveform");
+    return contains (k, "warp") || contains (k, ".wavetable") || ends (k, ".model") || ends (k, ".style") || ends (k, ".type") || contains (k, "waveform");
 }
 } // namespace paudit

@@ -46,6 +46,9 @@ class RealIfft
 public:
     static const RealIfft& instance() noexcept;
     void inverse (const float* xr, const float* xi, float* zr, float* zi, bool neon) const noexcept;
+    /** The forward transform X[k] = sum_n x[n] w[n] e^(-2 pi i k n / kFftSize) of kFftSize real samples as magnitude and phase (-pi .. pi) of the bins 0 .. kFftSize / 2 (kBins values each).
+        `mag` may be nullptr. zr, zi: work arrays of kFftSize / 2 values. The phase is within 1e-6 of std::atan2 (the arc tangent is a polynomial). */
+    void analyse (const float* x, const float* window, float* mag, float* phase, float* zr, float* zi, bool neon) const noexcept;
 
 private:
     RealIfft();
@@ -64,6 +67,8 @@ void sincosPoly (float a, float& s, float& c) noexcept;
 /** s[k], c[k] = sin, cos of a[k], k < n. `neon`: four at a time (n need not be a multiple of 4), the same bits as sincosPoly. */
 void sincosBlock (const float* a, float* s, float* c, int n, bool neon) noexcept;
 
+/** The frequency (radians per sample) of every bin of an analysis from its phases now and kHop samples before: the one nearest to the centre of the bin. */
+void binFrequencies (const float* phase, const float* before, float* freq, int n, bool neon) noexcept;
 /** What the voice has always done to a bin phase that left +-100 radians: wrapPi (fmodf (x, 2 pi)), bit for bit, without the library's slow fmodf (the remainder in double precision, where
     n * 2 pi is exact for any phase the voice can reach; the result is the exact remainder fmodf returns). */
 float wrapPhase (float x) noexcept;
@@ -74,7 +79,7 @@ void spectrumFromAngles (const float* angle, const float* mag, float* re, float*
 void advanceToSpectrum (float* phase, const float* step, const float* mag, float* re, float* im, int n, bool neon) noexcept;
 /** wrapPhase () in single precision: the remainder by two part constants of 2 pi (x - n W1 is exact, n W2 is exact for n < 256): the very value of wrapPhase () for |x| below 1600, and
     within 1e-6 of it above (the rounded product; the float spacing of x there is 1.2e-4 and more). For |x| below 1e5; beyond that (and for a NaN) wrapPhase () runs. The vector form of advancePhases () does exactly these operations below 1e5 (no phase of the voice goes beyond
-    5.2e4: the step is at most pi * 32 * kHop and the sum is wrapped every hop); above that it returns some finite value. */
+    4e3: a bin that is placed runs at most a little over pi per sample and the sum is wrapped every hop); above that it returns some finite value. */
 float wrapPhaseFloat (float x) noexcept;
 /** phase[k] = wrapped (phase[k] + step[k] * kHop) where the sum is beyond +-100, else the sum: the phase update of the voice. Wrapped by wrapPhaseFloat () (`neon`: four at a time, the same bits). */
 void advancePhases (float* phase, const float* step, int n, bool neon) noexcept;
@@ -113,9 +118,10 @@ inline double peakTarget (int centre, float frequency, double r, double shiftBin
 }
 
 /** The placing of every peak region of a frame (the loop of shapeFrame () over the peaks): region i runs from the middle between the previous peak and this one to the middle between this one and
-    the next (the first from bin 1, the last to bin n - 1) and moves by lround (peakTarget) - peak bins (placeRegion ()). Zero binsPerRadian uses integer peak centres. */
+    the next (the first from bin 1, the last to bin n - 1) and moves by lround (peakTarget) - peak bins (placeRegion ()). Zero binsPerRadian uses integer peak centres.
+    `partials`: the frequencies that the peaks are read from, when `freq` holds others (nullptr: `freq`). */
 void placeAll (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, const int* peaks, int numPeaks, double r, double shiftBins, float shiftRad, int n,
-               bool neon, double binsPerRadian = 0.0) noexcept;
+               bool neon, double binsPerRadian = 0.0, const float* partials = nullptr) noexcept;
 } // namespace kernels
 } // namespace spectral
 } // namespace synthyboy

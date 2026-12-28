@@ -66,7 +66,7 @@ int main()
 
     const auto engOf = [] (const char* k) { return synthyboy::findParamIndex (synthyboy::hashKey (k)); };
 
-    // 5. The host list (host_list.inc): the order and the total are guarded by host_list.lock (scripts/host-list-lock.py; a new parameter is appended at the end of the file). Every line resolved, no parameter twice, both directions agree.
+    // 5. The host list (host_list.inc): the order and the total are guarded by host_list.lock (scripts/host-list-lock.py; a new parameter goes into its group). Every line resolved, no parameter twice, both directions agree.
     {
         check (hm::dense().unresolved == 0, "every line of host_list.inc names a parameter (and none twice)");
         {   // the presence gates of the text lines: every gate is on the host list, and each reads its own text line
@@ -78,9 +78,8 @@ int main()
                 lines.insert (nu::textGateLine (gate));
                 listed = listed && hm::internalToHost (hm::kNativeUiBase + nu::kTextGate + gate) >= 0;
             }
-            check (listed && lines.size() == static_cast<size_t> (nu::kTextGates) && nu::textGateLine (2) == nu::nativetext::ModTitle && nu::textGateLine (3) == nu::nativetext::OscDetailGraph
-                       && nu::textGateLine (4) == nu::nativetext::CurveUsed0 && nu::textGateLine (7) == nu::nativetext::CurveUsed3 && nu::textGateLine (8) == nu::nativetext::CurveUsedAmount0
-                       && nu::textGateLine (11) == nu::nativetext::CurveUsedAmount3,
+            check (listed && lines.size() == static_cast<size_t> (nu::kTextGates) && nu::textGateLine (2) == nu::nativetext::ModTitle && nu::textGateLine (3) == nu::nativetext::CurveUsed0 && nu::textGateLine (6) == nu::nativetext::CurveUsed3
+                       && nu::textGateLine (7) == nu::nativetext::CurveUsedAmount0 && nu::textGateLine (10) == nu::nativetext::CurveUsedAmount3,
                    "the text presence gates are on the host list and each names its own text line");
         }
         check (hm::hostParamCount() == hm::kHostCount, "the tables hold every line");

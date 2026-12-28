@@ -23,6 +23,9 @@ static void check (bool ok, const char* what)
     }
 }
 
+/** The parameter of pool slot 1 that holds the effect parameter `key` while the slot has this type. */
+static int slotParam (int type, const char* key) { return synthyboy::fxInstanceKeys (0).p[synthyboy::fxSchemaNumber (type, key)]; }
+
 static int headerIndex (int field) { return PluginInstance::nativeUiBase() + nu::kFxHeader + field; }
 
 static bool properties (AEffect* effect, int field, VstParameterProperties& out)
@@ -48,21 +51,21 @@ static std::string name (AEffect* effect, int field)
 static h::State reverbState (int tab, bool on = true)
 {
     h::State state;
-    state.item = 0;
+    state.item = nu::fxheader::kPoolItem;
     state.kind = synthyboy::kFxTypeReverb;
     state.layout = h::EffectPanel;
     state.rack = 0;
     state.activeRack = 1;
     state.tab = tab;
-    state.panelCount = 3;
+    const auto panels = fxl::panelsOf (synthyboy::kFxTypeReverb);
+    state.panelCount = panels.count;
     state.powerOn = on;
     state.canMoveLeft = true;
     state.canMoveRight = true;
     state.hasSelection = true;
     state.choiceGate[0] = true;
     state.title = "REVERB";
-    const auto panels = fxl::panelsOf (synthyboy::kFxTypeReverb);
-    for (int t = 0; t < 3 && t < panels.count; ++t)
+    for (int t = 0; t < panels.count; ++t)
         state.tabLabels[t] = panels.names[t];
     return state;
 }
@@ -130,34 +133,50 @@ int main()
         check (properties (&effect, h::Layout, p) && p.maxInteger == h::kLastLayout, "Layout is 0..2");
         check (properties (&effect, h::TabCount, p) && p.maxInteger == 4 && (p.flags & kVstParameterIsSwitch) == 0, "TabCount has the five steps 0..4");
         for (const int field : { h::Power, h::Remove, h::MoveLeft, h::MoveRight, h::CanMoveLeft, h::CanMoveRight, h::InBand, h::ExitBand,
-                                 h::HasNotice, h::HasSelection, h::ChoiceGate0, h::ChoiceGate1, h::ChoiceGate2, h::ChoiceGate3 })
+                                 h::HasNotice, h::HasSelection })
         {
             const bool ok = properties (&effect, field, p) && p.maxInteger == 1 && (p.flags & kVstParameterIsSwitch) != 0;
             check (ok, "action and gate fields are 0/1 switches");
         }
-        check (properties (&effect, h::Rack, p) && p.maxInteger == synthyboy::kNumPoolRacks - 1, "Rack without a selection counts the three pool racks");
+        for (const int field : { h::ChoiceGate0, h::ChoiceGate1, h::ChoiceGate2, h::ChoiceGate3 })
+        {
+            const bool ok = properties (&effect, field, p) && p.maxInteger == h::kLastChoiceLook && (p.flags & kVstParameterIsSwitch) == 0;
+            check (ok, "a choice gate has one step per look");
+        }
+        check (properties (&effect, h::Rack, p) && p.maxInteger == synthyboy::kNumBusRacks - 1, "Rack without a selection counts the three buses");
     }
 
     // ---- values and display strings of the one retargeted header
-    for (int tab = 0; tab < 3; ++tab)
+    for (const int kind : { synthyboy::kFxTypeReverb, synthyboy::kFxTypeEq })   // two tabs and three
     {
-        plugin->nativeFxHeader.publish (reverbState (tab), generation());
-        const auto panels = fxl::panelsOf (synthyboy::kFxTypeReverb);
-        check (getInternalParameter (&effect, headerIndex (h::Page)) == tab / 2.0f && display (&effect, h::Page) == panels.names[tab], "Page value and tab name follow the published tab");
+        const auto panels = fxl::panelsOf (kind);
+        check (panels.count == (kind == synthyboy::kFxTypeEq ? 3 : 2), "Reverb has two panel tabs, EQ three");
+        for (int tab = 0; tab < panels.count; ++tab)
+        {
+            auto state = reverbState (0);
+            state.kind = kind;
+            state.tab = tab;
+            state.panelCount = panels.count;
+            for (int t = 0; t < panels.count; ++t)
+                state.tabLabels[t] = panels.names[t];
+            plugin->nativeFxHeader.publish (state, generation());
+            check (getInternalParameter (&effect, headerIndex (h::Page)) == tab / 2.0f && display (&effect, h::Page) == panels.names[tab], "Page value and tab name follow the published tab");
+        }
     }
     {
         plugin->nativeFxHeader.publish (reverbState (0), generation());
         check (getInternalParameter (&effect, headerIndex (h::ActiveRack)) == 0.5f && display (&effect, h::ActiveRack) == "BUS 1", "ActiveRack reads BUS 1");
-        check (getInternalParameter (&effect, headerIndex (h::Source)) == 1.0f / h::kItems && getInternalParameter (&effect, headerIndex (h::Layout)) == 0.5f,
+        check (getInternalParameter (&effect, headerIndex (h::Source)) == static_cast<float> (h::kPoolItem + 1) / h::kItems && getInternalParameter (&effect, headerIndex (h::Layout)) == 0.5f,
                "Source and Layout name the selected item and the effect panel");
         check (getInternalParameter (&effect, headerIndex (h::HasSelection)) == 1.0f && getInternalParameter (&effect, headerIndex (h::CanMoveLeft)) == 1.0f
                    && getInternalParameter (&effect, headerIndex (h::CanMoveRight)) == 1.0f, "HasSelection and the move gates are exact 1");
         check (getInternalParameter (&effect, headerIndex (h::InBand)) == 0.0f && getInternalParameter (&effect, headerIndex (h::HasNotice)) == 0.0f, "InBand and HasNotice are exact 0");
         check (display (&effect, h::Power) == "On" && display (&effect, h::Rack) == "MAIN", "Power and Rack display");
-        check (getInternalParameter (&effect, headerIndex (h::TabCount)) == 0.75f && std::strcmp (display (&effect, h::Title).c_str(), "REVERB") == 0
+        check (getInternalParameter (&effect, headerIndex (h::TabCount)) == 0.5f && std::strcmp (display (&effect, h::Title).c_str(), "REVERB") == 0
                    && name (&effect, h::Title) == "REVERB", "the title text reaches the host as name and display string");
-        check (getInternalParameter (&effect, headerIndex (h::ChoiceGate0)) == 1.0f && getInternalParameter (&effect, headerIndex (h::ChoiceGate1)) == 0.0f,
-               "the choice presence gates are exact 0/1");
+        check (getInternalParameter (&effect, headerIndex (h::ChoiceGate0)) == static_cast<float> (h::Dropdown) / h::kLastChoiceLook
+                   && getInternalParameter (&effect, headerIndex (h::ChoiceGate1)) == 0.0f,
+               "the choice gates read the look of their choice, 0 without one");
 
         // a bypassed effect keeps its actions: Remove, MoveLeft and MoveRight stay bound
         plugin->nativeFxHeader.publish (reverbState (0, false), generation());
@@ -183,14 +202,14 @@ int main()
 
     // ---- Choice0..3: the display string and the paged list of the selected effect's parameter, and the Compressor BAND
     {
-        const auto* type = synthyboy::findParamByKey ("reverb.type");
+        const int source = nu::fxSourceOf ("reverb.type"), index = slotParam (synthyboy::kFxTypeReverb, "reverb.type");
+        const auto* type = nu::fxSourceInfo (source);
         check (type != nullptr && type->choices != nullptr && type->numChoices >= 2, "reverb.type is a stepped choice");
         if (type != nullptr && type->choices != nullptr)
         {
-            const int index = static_cast<int> (type - synthyboy::paramTable());
             nu::ChoiceSlot slots[nu::kFxChoices];
             slots[0].target = index;
-            slots[0].source = index;
+            slots[0].source = source;
             slots[0].kind = nu::fxDomainKind (*type, 0);
             std::snprintf (slots[0].label, sizeof slots[0].label, "TYPE");
             slots[1].target = nu::ChoiceSlot::kBandTarget;
@@ -200,7 +219,7 @@ int main()
             auto state = reverbState (0);
             state.choiceGate[1] = true;
             state.band = 1;
-            state.bandMode = h::LowAndMid;
+            state.bandMode = h::AllBands;
             plugin->nativeFxHeader.publish (state, generation());
 
             // the host reads the effect's parameter through the Q target bank (0 until an engine is bound): the expectations follow what it reads
@@ -222,9 +241,9 @@ int main()
             int current = -1;
             check (plugin->choiceItems (headerIndex (h::Choice0), items, current) && items.count >= 2 && current == shown - static_cast<int> (type->min) && std::strlen (items.title) > 0,
                    "populateChoiceList lists the choices of Choice0 and marks the current one");
-            check (plugin->choiceItems (headerIndex (h::Choice1), items, current) && items.count == 2
-                       && std::strcmp (items.names[0], "LOW") == 0 && std::strcmp (items.names[1], "MID") == 0 && current == 1,
-                   "the BAND list holds only the bands the splitter mode permits (LOW, MID)");
+            check (plugin->choiceItems (headerIndex (h::Choice1), items, current) && items.count == 3
+                       && std::strcmp (items.names[0], "LOW") == 0 && std::strcmp (items.names[2], "HIGH") == 0 && current == 1,
+                   "the BAND list holds the three bands");
             check (! plugin->choiceItems (headerIndex (h::Choice2), items, current), "a hidden choice slot opens no list");
 
             // the host writes the chosen row into the handle: the plugin queues it with the published cell
@@ -244,14 +263,14 @@ int main()
 
     // ---- the FX filter has one grouped STYLE list: the model is the group, a row is a (model, style) pair that only the list writes
     {
-        const auto* style = synthyboy::findParamByKey ("fxfilter.style");
+        const int source = nu::fxSourceOf ("fxfilter.style"), index = slotParam (synthyboy::kFxTypeFilter, "fxfilter.style");
+        const auto* style = nu::fxSourceInfo (source);
         check (style != nullptr, "fxfilter.style exists");
         if (style != nullptr)
         {
-            const int index = static_cast<int> (style - synthyboy::paramTable());
             nu::ChoiceSlot slots[nu::kFxChoices];
             slots[0].target = index;
-            slots[0].source = index;
+            slots[0].source = source;
             slots[0].kind = nu::fxDomainKind (*style, 2);
             std::snprintf (slots[0].label, sizeof slots[0].label, "STYLE");
             plugin->nativeFxChoices.publish (slots, nu::kFxChoices);
@@ -274,14 +293,14 @@ int main()
 
     // ---- the left FX tab keeps its display values readable and arms no write (suspendNativeFx, page-load pattern rule 6)
     {
-        const auto state = reverbState (2);
+        const auto state = reverbState (1);
         plugin->nativeFxHeader.publish (state, generation());
         plugin->nativeFxHeader.report (plugin->nativeFxHeader.at (h::MoveLeft));
         plugin->overlayView.suspendNativeFx();
         check (plugin->nativeFxHeader.suspended() && plugin->nativeFxCells.suspended() && plugin->nativeFxChoices.suspended()
                    && plugin->nativeFxChain.suspended() && plugin->nativeFxBands.suspended(), "suspendNativeFx suspends all five FX banks");
         const auto panels = fxl::panelsOf (synthyboy::kFxTypeReverb);
-        check (getInternalParameter (&effect, headerIndex (h::Page)) == 1.0f && display (&effect, h::Page) == panels.names[2]
+        check (getInternalParameter (&effect, headerIndex (h::Page)) == 0.5f && display (&effect, h::Page) == panels.names[1]
                    && getInternalParameter (&effect, headerIndex (h::ActiveRack)) == 0.5f && display (&effect, h::Title) == "REVERB"
                    && getInternalParameter (&effect, headerIndex (h::Layout)) == 0.5f, "a suspended header keeps values, tab name and title readable");
         setInternalParameter (&effect, headerIndex (h::MoveLeft), 1.0f);
@@ -294,13 +313,13 @@ int main()
 
     // ---- leaving and returning to FX while a popup list (Choice0) is open
     {
-        const auto* type = synthyboy::findParamByKey ("reverb.type");
+        const int source = nu::fxSourceOf ("reverb.type"), index = slotParam (synthyboy::kFxTypeReverb, "reverb.type");
+        const auto* type = nu::fxSourceInfo (source);
         if (type != nullptr && type->choices != nullptr && type->numChoices >= 2)
         {
-            const int index = static_cast<int> (type - synthyboy::paramTable());
             nu::ChoiceSlot slots[nu::kFxChoices];
             slots[0].target = index;
-            slots[0].source = index;
+            slots[0].source = source;
             slots[0].kind = nu::fxDomainKind (*type, 0);
             std::snprintf (slots[0].label, sizeof slots[0].label, "TYPE");
             const auto state = reverbState (0);

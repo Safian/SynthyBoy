@@ -12,7 +12,6 @@
 #include "synthyboy/state.h"
 #include "synthyboy/mixer_routing.h"
 #include "osc/lib_osc.h"
-#include "synthyboy/spectral/start_cache.h"
 
 #include <chrono>
 #include "dsp/section_timing.h"
@@ -23,7 +22,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "engine_support.h"
 #include "synthyboy/fx_rack.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
@@ -110,14 +108,12 @@ Voice* SynthEngine::allocateVoice (bool legato) noexcept
     if (victim != nullptr)
     {
         ++cntStolen;
-        spectralScratch->start.cancelSerial (victim->serial());   // the stolen voice starts a new note: its old note's waiting Spectral voices are gone
     }
     return victim != nullptr ? victim : (free != nullptr ? free : pickVictim (true));
 }
 
 void SynthEngine::ghostKill (Voice& v) noexcept
 {
-    spectralScratch->start.cancelSerial (v.serial());   // a Spectral voice of the note that has not started yet never will; the work booked for the ones that did is given back
     Ghost* slot = nullptr;
     for (auto& g : ghosts)
         if (!g.used)
@@ -218,7 +214,6 @@ int SynthEngine::killExcess() noexcept
 
 void SynthEngine::killOverflowVoice (Voice& v) noexcept
 {
-    spectralScratch->start.cancelSerial (v.serial());
     if ((economyMask.load (std::memory_order_relaxed) & kEconomyControl) != 0)
         ghostKill (v); // tier low: the voice stops, a ramp of its last output fades on the buses
     else

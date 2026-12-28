@@ -28,6 +28,7 @@
 #include "page_view.h"
 #include "play_view.h"
 #include "voice_ui.h"
+#include "arp_seq_ui.h"
 
 namespace synthyboy_mpc { namespace overlay { namespace pages {
 
@@ -38,6 +39,7 @@ using ModPage = PageView<ModUi>;
 using MacrosPage = PageView<MacroUi>;
 using MasterPage = PageView<MasterUi>;
 using VoicePage = PageView<VoiceUi>;
+using ArpSeqPage = PageView<ArpSeqUi>;
 using EnvPage = PageView<EnvUi>;
 using LfoPage = PageView<LfoUi>;
 using OscPage = PageView<OscPageUi>;
@@ -62,17 +64,17 @@ inline std::vector<int> filterTargets()
     return t;
 }
 
-/** The first XL host function key contains Play and Macros. Its active bar runs
+/** The first XL host function key contains Play, Macros and Arp. Its active bar runs
     from x=17 to 195 at y=740. Use the button interior, below the 628 px tab. */
 inline void configureNativeTab (IView& view, const char* name)
 {
     if (const BackgroundTab* bg = backgroundOf (name))
     {
         view.setSentinel ({ bg->sentinelX, page::kTabY + bg->sentinelY, 5, 5 }, bg->sentinelRgb);
-        // Only the two native function-key pages participate in the XL page
+        // Only the pages of that function key participate in the XL page
         // handoff; other pages may use a static sentinel background but must
         // not inherit the Play/Macros touch key.
-        if ((std::strcmp (name, "play1") == 0 || std::strcmp (name, "macros") == 0)
+        if ((std::strcmp (name, "play1") == 0 || std::strcmp (name, "macros") == 0 || std::strcmp (name, "arpseq") == 0)
             && hasHostBackground ("play1") && hasHostBackground ("macros"))
             view.setNativeTabKey ({ 17, 741, 179, 58 });
     }
@@ -94,6 +96,7 @@ inline std::unique_ptr<IView> make (const char* name, int kind, int index)
         case layout::kKindMod: view = std::make_unique<ModPage> (name, index); break;
         case layout::kKindMacros: view = std::make_unique<MacrosPage> (name, index); break;
         case layout::kKindMaster: view = std::make_unique<MasterPage> (name, index); break;
+        case layout::kKindArpSeq: view = std::make_unique<ArpSeqPage> (name, index); break;
         case layout::kKindVoice: view = std::make_unique<VoicePage> (name, index); break;
         case layout::kKindEnvUi: view = std::make_unique<EnvPage> (name, index); break;
         case layout::kKindLfoUi: view = std::make_unique<LfoPage> (name, index); break;

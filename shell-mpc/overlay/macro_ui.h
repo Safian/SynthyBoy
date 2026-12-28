@@ -163,25 +163,6 @@ public:
             updateKeyboard (inst, stack);
         const bool namesChanged = names_.load (inst.content().get());
         (void) namesChanged;
-        const unsigned long qWrites = inst.qWriteCount();
-        int hwBankMask = 0;
-        for (int m = 0; m < kNumMacros; ++m)
-        {
-            if (macroParams_[m] < 0)
-                continue;
-            const float v = inst.param (macroParams_[m]);
-            if (macroInit_ && ! ui::QGroup::wideDevice() && qWrites != lastQWriteCount_ && std::fabs (v - prevMacroVal_[m]) > 1.0e-4f)
-                hwBankMask |= (1 << (m / 4));
-            prevMacroVal_[m] = v;
-        }
-        if (macroInit_ && ! ui::QGroup::wideDevice() && qWrites != lastQWriteCount_)
-        {
-            for (int b = 0; b < kBanks; ++b)
-                if (hwBankMask == (1 << b))
-                    setBank (b);
-        }
-        lastQWriteCount_ = qWrites;
-        macroInit_ = true;
         const uint64_t modsSig = uibind::modsSignature (inst);
         if (modsSig != modsSig_ || modsDirty_)
         {
@@ -218,23 +199,11 @@ public:
         drawNativeMarkerCovers (sb, "macros");
     }
 
-    /** Targets page: active row Q frame; main page on Key 61: yellow Q frame around the active 4-macro row. */
+    /** The Q frame of the touched row of the targets page. */
     void draw (gpu::SceneBuilder& sb) const
     {
         if (pageTop_ == kPageTargets)
             targets_.draw (sb);
-        else if (pageTop_ == 0 && ! ui::QGroup::wideDevice())
-        {
-            ui::Rect frame;
-            for (int k = 0; k < 4; ++k)
-                frame = frame.empty() ? cardRect (bank_ * 4 + k) : ui::Rect::unite (frame, cardRect (bank_ * 4 + k));
-            if (! frame.empty())
-            {
-                ui::Pen pen (sb, true);
-                ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
-                pen.qFocus (frame);
-            }
-        }
     }
 
     bool covers (int x, int y) const noexcept
@@ -402,7 +371,6 @@ private:
                 stack.openFull (kElementPage);
             dropGesture();
             modsDirty_ = true;
-            macroInit_ = false;
         }
         presetGeneration_ = generation;
         presetSeen_ = true;
@@ -431,13 +399,13 @@ private:
             uibind::collectDependencies (inst, graph);
             const int slot = uibind::freeSlot (inst);
             const int source = macroSource_[targetMacro_];
-            for (int c : d.choices[static_cast<size_t> (listGroup_)])
+            for (int c : uibind::shownTargets (static_cast<size_t> (listGroup_)))
             {
                 const int param = synthyboy::modDestinationParamIndex (static_cast<size_t> (c));
                 if (param >= 0 && slot >= 0 && graph.allows (slot, source, graph.ownerOf (param)))
                 {
                     listChoices_.push_back (c);
-                    listNames_.push_back (uibind::info (param).name);
+                    listNames_.push_back (uibind::shownName (param));
                 }
             }
             listHeader_ = d.groups[static_cast<size_t> (listGroup_)].c_str();
@@ -673,17 +641,20 @@ private:
         if (pageTop_ == kPageTargets)
         {
             std::snprintf (qName_, sizeof qName_, "MACRO %d TARGETS", targetMacro_ + 1);
-            qSlots_.publish (v, targets_.numRows(), std::max (0, targets_.activeRow()), [this] (int row, int* t) { modRowTargets (row < kPerPage ? targetRows_[row].slot : -1, t); });
+            qSlots_.publishTouched (v, targets_.numRows(), std::max (0, targets_.activeRow()), [this] (int row, int* t)
+            {
+                modRowTargets (row < kPerPage ? targetRows_[row].slot : -1, targets_.isOn (row), t);
+            });
         }
         else if (pageTop_ == kPageList || pageTop_ == kPageKeyboard)   // no group: the knobs do nothing on these pages
         {
             std::snprintf (qName_, sizeof qName_, pageTop_ == kPageList ? "LIST" : "KEYBOARD");
-            qSlots_.publish (v, 0, 0, [] (int, int*) {});
+            qSlots_.publishNone (v);
         }
         else
         {
             std::snprintf (qName_, sizeof qName_, "MACROS %d-%d", bank_ * 4 + 1, bank_ * 4 + 4);
-            qSlots_.publish (v, kBanks, 0, [this] (int bank, int* t)
+            qSlots_.publish (v, kBanks, [this] (int bank, int* t)
             {
                 for (int k = 0; k < binding::QTable<kBanks>::kSlots; ++k)
                 {
@@ -719,9 +690,6 @@ private:
     bool nativeControls_ = true;
     bool presetSeen_ = false;
     uint64_t presetGeneration_ = 0;
-    bool macroInit_ = false;
-    unsigned long lastQWriteCount_ = 0;
-    float prevMacroVal_[kNumMacros] = {};
 };
 
 }} // namespace synthyboy_mpc::overlay

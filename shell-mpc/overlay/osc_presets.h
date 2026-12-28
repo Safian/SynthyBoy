@@ -10,8 +10,8 @@ namespace synthyboy_mpc { namespace overlay { namespace oscmodel {
 
 /** The place of a part in a preset: the owner finds a child by it (`KnobPanel::part (slot)`). */
 enum class PanelSlot : uint8_t { WtPos, Unison, Detune, Warp, WarpMenu, Scan, Dens, Length, Offset, Dir, Pitch, Filter,
-                                 Mode, Stack, Width, Range, WtSpread, Warp1Spread, Warp2Spread, Amount, AmountRand, Skew, SkewRand, Shape, Timbre, Start, Delay, Attack, Hold, Decay, Sustain, Release, Override,
-                                 NoiseType, NoiseStart, NoiseRand, NoiseLoop, NoiseBounce,
+                                 Mode, Stack, Width, Range, WtSpread, Warp1Spread, Warp2Spread, Amount, AmountRand, Skew, SkewRand, Shape, Timbre, Delay, Attack, Hold, Decay, Sustain, Release, Override,
+                                 NoiseType, NoiseStart, NoiseRand, NoiseLoop,
                                  NoiseStereo, NoiseEnvelope,
                                  FilterBlend,
                                  SampleScan, SpecPos, Span,
@@ -58,16 +58,6 @@ struct PanelPreset
 
 namespace presets
 {
-constexpr PanelItem kGrainDetailItems[] = {
-    { PartKind::Choice, PanelSlot::Shape, "SHAPE", 0, 0, 4, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Amount, "AMOUNT", 0, 1, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::AmountRand, "AMT RAND", 1, 1, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Skew, "SKEW", 2, 1, 1, 1, true, 0 },
-    { PartKind::Dial, PanelSlot::SkewRand, "SKEW RAND", 3, 1, 1, 1, false, 0 },
-};
-constexpr PanelBlock kGrainDetailBlocks[] = { { "WINDOW", 0, 0, 1, 1, 4, 2, 64 } };
-constexpr QSpec kGrainDetailQ[] = { { { PanelSlot::Amount, PanelSlot::AmountRand, PanelSlot::Skew, PanelSlot::SkewRand } },
-                                    { { PanelSlot::Shape, PanelSlot::Count, PanelSlot::Count, PanelSlot::Count } } };
 // The bottom band of the full screen of an oscillator (screen.h): the blocks UNISON (the unison box, DETUNE and FIN) and WARP at the right (wavetable: both warps; multisample, sample, spectral: warp 1 only, the screen says `setSingle`; WARP 2 and the PHASE knobs are behind MORE).
 // The first Q group (Basic: TYPE, SOURCE, the position knob, OCT) is the top row (OscTopRow).
 constexpr PanelBlock kWavetableBlocks[] = { { "UNISON", 0, 0, 1, 1, 3, 2 }, { "WARP", 1, 0, 1, 1, 1, 1 } };
@@ -105,47 +95,36 @@ constexpr PanelItem kNoiseGenItems[] = {
     { PartKind::Number, PanelSlot::NoisePitch, "PITCH", 0, 0, 1, 1, false, 0 },
     { PartKind::Number, PanelSlot::NoiseFine, "FINE", 1, 0, 1, 1, false, 0 },
     { PartKind::Toggle, PanelSlot::NoiseKey, "KEY TRACK", 2, 0, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Filter, "FILTER", 0, 0, 1, 1, true, 1 },
-    { PartKind::Dial, PanelSlot::NoiseStereo, "STEREO", 1, 0, 1, 1, false, 1 },
-    { PartKind::Choice, PanelSlot::NoiseEnvelope, "ENVELOPE", 2, 0, 1, 1, false, 1 },
-    { PartKind::Dial, PanelSlot::FilterBlend, "BLEND", 3, 0, 1, 1, false, 1 },
-};
-constexpr PanelBlock kNoiseGenBlocks[] = { { "TUNE", 0, 0, 3, 1, 3, 1 }, { "CHARACTER", 3, 0, 4, 1, 4, 1 } };
-constexpr QSpec kNoiseGenQ[] = { { { PanelSlot::NoisePitch, PanelSlot::NoiseFine, PanelSlot::NoiseKey, PanelSlot::Count } },
-    { { PanelSlot::Filter, PanelSlot::NoiseStereo, PanelSlot::NoiseEnvelope, PanelSlot::FilterBlend } } };
-constexpr PanelPreset kNoiseGenFull { "noise (full screen, generated)", 7, 1, kNoiseGenItems, 7, kNoiseGenQ, 2, 0, kNoiseGenBlocks, 2 };
-/** The sample mode: the generator's filter and stereo do not act on a sample, so only the tune, the filter routing (ENV 1, BLEND) and the playback stand on the page. */
-constexpr PanelItem kNoiseSampleItems[] = {
-    kNoiseGenItems[0], kNoiseGenItems[1], kNoiseGenItems[2],
     { PartKind::Choice, PanelSlot::NoiseEnvelope, "ENVELOPE", 0, 0, 1, 1, false, 1 },
     { PartKind::Dial, PanelSlot::FilterBlend, "BLEND", 1, 0, 1, 1, false, 1 },
-    { PartKind::Dial, PanelSlot::NoiseStart, "START", 0, 0, 1, 1, false, 2 },
-    { PartKind::Toggle, PanelSlot::NoiseRand, "RANDOM", 1, 0, 1, 1, false, 2 },
-    { PartKind::Toggle, PanelSlot::NoiseLoop, "LOOP", 2, 0, 1, 1, false, 2 },
-    { PartKind::Toggle, PanelSlot::NoiseBounce, "BOUNCE", 3, 0, 1, 1, false, 2 },
+    { PartKind::Dial, PanelSlot::Filter, "COLOR", 0, 0, 1, 1, true, 2 },
+    { PartKind::Dial, PanelSlot::NoiseStereo, "STEREO", 1, 0, 1, 1, false, 2 },
+    { PartKind::Toggle, PanelSlot::NoiseRand, "RANDOM", 2, 0, 1, 1, false, 2 },   // off: every note starts the generator at the same place
 };
-constexpr PanelBlock kNoiseSampleBlocks[] = { { "TUNE", 0, 0, 3, 1, 3, 1 }, { "CHARACTER", 3, 0, 2, 1, 2, 1 }, { "PLAYBACK", 5, 0, 4, 1, 4, 1 } };
-constexpr QSpec kNoiseSampleQ[] = { kNoiseGenQ[0],
+constexpr PanelBlock kNoiseGenBlocks[] = { { "TUNE", 0, 0, 3, 1, 3, 1 }, { "ENVELOPE", 3, 0, 2, 1, 2, 1 }, { "TONE", 5, 0, 3, 1, 3, 1 } };
+constexpr QSpec kNoiseGenQ[] = { { { PanelSlot::NoisePitch, PanelSlot::NoiseFine, PanelSlot::NoiseKey, PanelSlot::Count } },
     { { PanelSlot::NoiseEnvelope, PanelSlot::FilterBlend, PanelSlot::Count, PanelSlot::Count } },
-    { { PanelSlot::NoiseStart, PanelSlot::NoiseRand, PanelSlot::NoiseLoop, PanelSlot::NoiseBounce } } };
+    { { PanelSlot::Filter, PanelSlot::NoiseStereo, PanelSlot::NoiseRand, PanelSlot::Count } } };
+constexpr PanelPreset kNoiseGenFull { "noise (full screen, generated)", 8, 1, kNoiseGenItems, 8, kNoiseGenQ, 3, 0, kNoiseGenBlocks, 3 };
+/** The sample mode: COLOR is the playback rate of the sample (core/engine/voice/voice.cpp) and leads PLAYBACK; the generator's stereo does not act on a sample. */
+constexpr PanelItem kNoiseSampleItems[] = {
+    kNoiseGenItems[0], kNoiseGenItems[1], kNoiseGenItems[2],
+    kNoiseGenItems[3], kNoiseGenItems[4],
+    kNoiseGenItems[5],
+    { PartKind::Dial, PanelSlot::NoiseStart, "START", 1, 0, 1, 1, false, 2 },
+    kNoiseGenItems[7],
+    { PartKind::Choice, PanelSlot::NoiseLoop, "LOOP", 3, 0, 1, 1, false, 2 },
+};
+constexpr PanelBlock kNoiseSampleBlocks[] = { { "TUNE", 0, 0, 3, 1, 3, 1 }, { "ENVELOPE", 3, 0, 2, 1, 2, 1 }, { "PLAYBACK", 5, 0, 4, 1, 4, 1 } };
+constexpr QSpec kNoiseSampleQ[] = { kNoiseGenQ[0], kNoiseGenQ[1],
+    { { PanelSlot::Filter, PanelSlot::NoiseStart, PanelSlot::NoiseRand, PanelSlot::NoiseLoop } } };
 constexpr PanelPreset kNoiseSampleFull { "noise (full screen, sample)", 9, 1, kNoiseSampleItems, 9, kNoiseSampleQ, 3, 0, kNoiseSampleBlocks, 3 };
 
 constexpr PanelPreset kWavetableFull { "wavetable (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
 constexpr PanelPreset kGranularFull { "granular (full screen)", 7, 1, kGranularFullItems, 7, kGranularFullQ, 2, 0, kGranularBlocks, 2 };
 constexpr PanelPreset kMultisampleFull { "multisample (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
-// The envelope page of the multisample oscillator: the groups of the Env page (ADSR, TIME) in the same order; OVERRIDE closes the TIME group.
-constexpr PanelItem kEnvelopeItems[] = {
-    { PartKind::Dial, PanelSlot::Attack, "ATTACK", 0, 0, 1, 1, false, 0 }, { PartKind::Dial, PanelSlot::Decay, "DECAY", 1, 0, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Sustain, "SUSTAIN", 2, 0, 1, 1, false, 0 }, { PartKind::Dial, PanelSlot::Release, "RELEASE", 3, 0, 1, 1, false, 0 },
-    { PartKind::Dial, PanelSlot::Delay, "DELAY", 0, 0, 1, 1, false, 1 }, { PartKind::Dial, PanelSlot::Hold, "HOLD", 1, 0, 1, 1, false, 1 },
-    { PartKind::Toggle, PanelSlot::Override, "OVERRIDE", 2, 0, 2, 1, false, 1 },
-};
-constexpr PanelBlock kEnvelopeBlocks[] = { { "ADSR", 0, 0, 1, 1, 4, 1 }, { "TIME", 0, 1, 1, 1, 4, 1 } };
-constexpr QSpec kEnvelopeQ[] = { { { PanelSlot::Attack, PanelSlot::Decay, PanelSlot::Sustain, PanelSlot::Release } }, { { PanelSlot::Delay, PanelSlot::Hold, PanelSlot::Override, PanelSlot::Count } } };
 constexpr PanelPreset kSampleFull { "sample (full screen)", 2, 1, kWavetableFullItems, 4, kWavetableFullQ, 1, 0, kWavetableBlocks, 2 };
 constexpr PanelPreset kSpectralFull { "spectral (full screen)", 2, 1, kSpectralFullItems, 3, kSpectralFullQ, 1, 0, kSpectralBlocks, 2 };
-constexpr PanelPreset kEnvelopeDetail { "multisample envelope", 1, 2, kEnvelopeItems, 7, kEnvelopeQ, 2, 140, kEnvelopeBlocks, 2 };
-constexpr PanelPreset kGrainDetail { "grain window", 1, 1, kGrainDetailItems, 5, kGrainDetailQ, 2, 140, kGrainDetailBlocks, 1 };
 }
 
 }}} // namespace synthyboy_mpc::overlay::oscmodel

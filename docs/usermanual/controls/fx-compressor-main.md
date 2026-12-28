@@ -4,54 +4,56 @@
 
 ![Numbered FX · Compressor · Main controls](images/fx-compressor-main.jpg)
 
-### 1. BANDS
+MULTIBAND is on in this view, so UPWARD stands in the place of ATTACK. While it is off, BAND, ALIGN DRY, LOW XOVER and HIGH XOVER are dimmed.
 
-Chooses multiband, low band, high band or single-band processing.
+### 1. MULTIBAND
 
-### 2. MODE
+Off, the compressor works on the whole sound. On, it splits the sound into low, mid and high bands.
 
-Chooses Compress, Limit or Peak mode.
+### 2. BAND
 
-### 3. BAND
+Selects the band that is highlighted in the graph and shown on the BAND page.
 
-Selects the band whose threshold and ratio you are editing. Available in multiband modes.
+### 3. ALIGN DRY
 
-### 4. ATTACK
+On, the dry part of MIX passes the crossovers too, so a partial MIX stays free of notches at the band edges. Off, the dry part stays untouched.
 
-Sets how quickly the compressor reacts to increases in level.
+### 4. THRESHOLD
 
-### 5. RELEASE
+Moves the level where compression starts. Higher values compress more. It moves all bands together.
+
+### 5. RATIO
+
+Sets how strongly the compressor holds back the level above the threshold. The top position is Limit.
+
+### 6. ATTACK
+
+Sets how quickly the compressor reacts to increases in level. In multiband, UPWARD takes its place. *(Not shown.)*
+
+### 7. RELEASE
 
 Sets how quickly gain reduction relaxes.
 
-### 6. LOW THRESH
+### 8. MAKEUP
 
-Sets the low band’s threshold for compression. *(Not shown.)*
+Raises the compressed signal before MIX.
 
-### 7. MID THRESH
-
-Sets the mid band’s threshold for compression.
-
-### 8. HIGH THRESH
-
-Sets the high band’s threshold for compression. *(Not shown.)*
-
-### 9. LOW RATIO
-
-Sets the low band’s compression ratio where the current mode exposes it. *(Not shown.)*
-
-### 10. MID RATIO
-
-Sets the mid band’s compression ratio where the current mode exposes it.
-
-### 11. HIGH RATIO
-
-Sets the high band’s compression ratio where the current mode exposes it. *(Not shown.)*
-
-### 12. MIX
+### 9. MIX
 
 Balances the original signal with the processed signal.
 
-### 13. LEVEL
+### 10. LEVEL
 
 Sets the output gain of the effect.
+
+### 11. UPWARD
+
+Brings up details below the lower threshold of each band. It stands in the place of ATTACK while MULTIBAND is on.
+
+### 12. LOW XOVER
+
+Sets the crossover between the low and mid bands.
+
+### 13. HIGH XOVER
+
+Sets the crossover between the mid and high bands.

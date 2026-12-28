@@ -13,7 +13,7 @@ Start with **PRESET → Init**. Route Osc A to **F1**. Turn Filter 1 on, choose 
 1. Choose **Osc A → WAVE → Saw**, **VOICES** 3 and **DETUNE** 6%. Set **Filter 1** cutoff to 550 Hz and resonance to 15.
 2. Set **LFO 1** to **TRI**, **BPM**, **1/8** and **Retrigger**. Under **TARGETS → ADD TARGET**, route it to **Filter 1 Cutoff** at **+20% UNI**.
 3. Open **Play → Macros**. Tap each name to rename it. Tap its targets button, then **ADD TARGET**. Use **UNI** on all four routes and start all four dials at 0%.
-4. Assign **1 OPEN** to Filter 1 Cutoff at **+25%**, **2 WIDTH** to Osc 1 Unison Detune at **+15%**, **3 BITE** to Filter 1 Resonance at **+25%** and **4 FADE** to Osc 1 Level at **−40%**.
+4. Assign **1 OPEN** to Filter 1 Cutoff at **+25%**, **2 WIDTH** to Osc A Unison Detune at **+15%**, **3 BITE** to Filter 1 Resonance at **+25%** and **4 FADE** to Osc A Level at **−40%**.
 5. On Key 61 select the bank for Macros 1–4. On XL use Q-Links 1–4. Hold a note, raise OPEN over two bars, add a little BITE, then turn FADE up to bring the level down.
 
 ## What you should hear

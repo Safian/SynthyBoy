@@ -6,19 +6,19 @@
 
 ### 1. SHIFT
 
-Sets the frequency offset applied to the signal.
+Sets the frequency offset as a share of RANGE, up or down.
 
 ### 2. RANGE
 
-Chooses the usable range of the frequency-shift control.
+Sets the largest offset SHIFT can reach, from 0.1 to 5000 Hz.
 
-### 3. DIRECTION
+### 3. BANDS
 
-Selects the direction of the frequency shift.
+Balances the band shifted down against the band shifted up.
 
 ### 4. BALANCE
 
-Balances the frequency-shifted branches.
+Balances the two shifted bands in the feedback.
 
 ### 5. FEEDBACK
 

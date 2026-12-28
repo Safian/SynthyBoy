@@ -39,54 +39,18 @@ constexpr TypeInfo kTypes[kNumFxInstanceTypes] = {
     { "Convolve", "Conv", "convolve" },
 };
 
-bool startsWith (const char* s, const char* prefix, size_t n) noexcept { return std::strncmp (s, prefix, n) == 0; }
-
 struct Tables
 {
     FxTypeDescriptor types[kNumFxInstanceTypes];
     FxInstanceKeys slots[kNumFxInstances];
     FxInstanceKeys none;
-    int firstSlotIndex = -1;
+    struct Owner { int8_t slot = -1, number = -1; };
+    Owner ofParam[kParamCount];
 
     Tables()
     {
-        const ParamInfo* table = paramTable();
-        const size_t n = paramCount();
-
         for (int t = 0; t < kNumFxInstanceTypes; ++t)
-        {
-            FxTypeDescriptor& d = types[t];
-            d = FxTypeDescriptor {};
-            d.name = kTypes[t].name;
-            d.shortName = kTypes[t].shortName;
-            d.prefix = kTypes[t].prefix;
-            d.module = t > 0 ? t - 1 : -1;
-            d.count = 0;
-            d.unfit = 0;
-            d.onIndex = d.rackIndex = -1;
-            for (int& s : d.source)
-                s = -1;
-            if (t == 0)
-                continue;
-
-            const size_t prefixLen = std::strlen (d.prefix);
-            for (size_t i = 0; i < n; ++i)
-            {
-                const char* key = table[i].key;
-                if (! startsWith (key, d.prefix, prefixLen) || key[prefixLen] != '.')
-                    continue;
-                if (std::strcmp (key + prefixLen, ".on") == 0)
-                    d.onIndex = static_cast<int> (i);
-                else if (std::strcmp (key + prefixLen, ".rack") == 0)
-                    d.rackIndex = static_cast<int> (i);
-                else if (std::strcmp (key, "reverb.force_enable") == 0 || std::strcmp (key, "compressor.classic_limit") == 0)
-                    continue; // switches of the whole engine (tier mask / classic limiter), not parameters of one instance
-                else if (d.count < kFxInstanceParams)
-                    d.source[d.count++] = static_cast<int> (i);
-                else
-                    ++d.unfit;
-            }
-        }
+            types[t] = { kTypes[t].name, kTypes[t].shortName, kTypes[t].prefix, fxSchema (t).count };
 
         for (int s = 0; s < kNumFxInstances; ++s)
         {
@@ -108,8 +72,15 @@ struct Tables
                 std::snprintf (field, sizeof field, "p%02d", p + 1);
                 k.p[p] = find (field);
             }
-            if (s == 0)
-                firstSlotIndex = k.type;
+            const auto own = [&] (int index, int number)
+            {
+                if (index >= 0)
+                    ofParam[index] = { static_cast<int8_t> (s), static_cast<int8_t> (number) };
+            };
+            for (const int index : { k.type, k.on, k.rack, k.order })
+                own (index, -1);
+            for (int p = 0; p < kFxInstanceParams; ++p)
+                own (k.p[p], p);
         }
         none.type = none.on = none.rack = none.order = -1;
         for (int& p : none.p)
@@ -138,26 +109,26 @@ const FxInstanceKeys& fxInstanceKeys (int slot) noexcept
 
 bool fxInstanceOfParam (size_t paramIndex, int& slot, int& number) noexcept
 {
-    const Tables& t = tables();
-    const int first = t.firstSlotIndex;
-    if (first < 0 || paramIndex < static_cast<size_t> (first))
+    if (paramIndex >= kParamCount || tables().ofParam[paramIndex].slot < 0)
         return false;
-    constexpr size_t perSlot = static_cast<size_t> (4 + kFxInstanceParams);
-    const size_t rel = paramIndex - static_cast<size_t> (first);
-    if (rel >= perSlot * static_cast<size_t> (kNumFxInstances))
-        return false;
-    slot = static_cast<int> (rel / perSlot);
-    const int field = static_cast<int> (rel % perSlot);
-    number = field < 4 ? -1 : field - 4;
+    slot = tables().ofParam[paramIndex].slot;
+    number = tables().ofParam[paramIndex].number;
     return true;
+}
+
+int fxSchemaNumber (int type, const char* key) noexcept
+{
+    const FxSchema& s = fxSchema (type);
+    for (int i = 0; i < s.count; ++i)
+        if (std::strcmp (s.rows[i].key, key) == 0)
+            return i;
+    return -1;
 }
 
 const ParamInfo* fxInstanceSource (int type, int number) noexcept
 {
-    const FxTypeDescriptor& d = fxTypeDescriptor (type);
-    if (number < 0 || number >= d.count)
-        return nullptr;
-    return &paramTable()[d.source[number]];
+    const FxSchema& s = fxSchema (type);
+    return number >= 0 && number < s.count ? &s.rows[number] : nullptr;
 }
 
 float fxInstanceNormalise (int type, int number, float plain) noexcept

@@ -8,7 +8,7 @@
       "images": [
         {
           "presentation": "sample",
-          "caption": "Splitter L/M/H: band strip (9-frame FilmStrip sheet, band colour), at most 8 FX cards (power, name, MOVE handle), + ADD ({size:band_lane.height} px high bands)",
+          "caption": "Splitter L/M/H: the tile of a band (name, effects, range, BYPASS), its effects as chain tiles and the + tile",
           "file": "catalog-band-lane.png",
           "alt": "BandLane, three bands"
         }

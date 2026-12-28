@@ -4,7 +4,6 @@
 
 #include "synthyboy/spectral/spectral.h"
 #include "synthyboy/spectral/kernels.h"
-#include "synthyboy/spectral/start_cache.h"
 #include "synthyboy/sampleosc/sample_data.h"
 
 #include <chrono>
@@ -116,14 +115,14 @@ std::vector<float> spectrumOf (const std::vector<float>& x, size_t from)
 }
 } // namespace
 
-// SP3: prepare() builds the four tables that were built at the first Spectral note (the real inverse transform, the overlap-add window, the start gains, the start schedule); a note of every kind then
+// prepare() builds the two tables of the kernels (the real transform, the overlap-add window); a note of every kind then
 // builds none. (Placed first: the tables are shared by the process, so this is meaningful only before another test has made a voice. Run alone: `synthyboy_test_spectral spectral_prepare_builds`.)
 TEST (spectral_prepare_builds_the_tables_and_a_note_builds_none)
 {
     SpectralVoice v;
     v.prepare (kSr);
-    const int built = SpectralVoice::tablesBuiltForTest();
-    CHECK_EQ (built, 4);
+    const int built = kernels::tablesBuilt();
+    CHECK_EQ (built, 2);
     Tone tone (rich (220.0, 0.5));
     for (int variant = 0; variant < 3; ++variant)
         for (int k = 0; k < kStartSteps; ++k)
@@ -135,7 +134,7 @@ TEST (spectral_prepare_builds_the_tables_and_a_note_builds_none)
             v.noteOn (&tone.analysis, p, 0.0f, k * kStartStep);
             render (v, p, 4096, 128);
         }
-    CHECK_EQ (SpectralVoice::tablesBuiltForTest(), built);
+    CHECK_EQ (kernels::tablesBuilt(), built);
 }
 
 TEST (spectral_fft_round_trip_and_a_sine_lands_in_its_bin)
@@ -164,26 +163,93 @@ TEST (spectral_fft_round_trip_and_a_sine_lands_in_its_bin)
 TEST (spectral_analysis_finds_the_frequency_of_a_partial_between_two_bins)
 {
     Tone tone (sine (1000.0, 1.0));
-    CHECK (tone.analysis.valid() && ! tone.analysis.truncated());
+    CHECK (tone.analysis.valid());
     CHECK_EQ (tone.analysis.channels(), 1);
-    CHECK (tone.analysis.numFrames() > 80);
+    CHECK_EQ (tone.analysis.numFrames(), static_cast<int> (kSr) / kHop + 1);
     const int frame = 40;
-    const float* m = tone.analysis.magnitude (0, frame);
-    const float* f = tone.analysis.frequency (0, frame);
+    std::vector<float> m (kBins), f (kBins), ph (kBins), last (kBins), again (kBins);
+    tone.analysis.read (0, frame * kHop, m.data(), ph.data(), f.data(), gScratch);
     int where = 0;
     for (int k = 1; k < kBins; ++k)
         if (m[k] > m[where])
             where = k;
     const double hz = static_cast<double> (f[where]) * kSr / (2.0 * kPi);
     CHECK_NEAR (hz, 1000.0, 0.5); // the instantaneous frequency is far finer than the bin width of 23 Hz
-    CHECK (! tone.analysis.transient (frame));
+    // the phases kept from the frame a hop before save a transform and give the same frequencies
+    int64_t lastAt = INT64_MIN;
+    tone.analysis.read (0, (frame - 1) * kHop, m.data(), ph.data(), again.data(), gScratch, last.data(), &lastAt);
+    tone.analysis.read (0, frame * kHop, m.data(), ph.data(), again.data(), gScratch, last.data(), &lastAt);
+    CHECK (lastAt == frame * kHop && again == f);
+    CHECK (std::fabs (tone.analysis.energyCentre (frame * kHop)) < 8.0);
     // a silent sample, a too short sample
     Analysis none;
     synthyboy::sampleosc::SampleView invalid;
     CHECK (! none.build (invalid));
 }
 
-TEST (spectral_resynthesis_keeps_pitch_and_level_and_starts_at_full_level)
+TEST (spectral_the_analysis_kernels_agree_with_the_full_transform)
+{
+    std::vector<float> x = rich (173.0, 0.5), window (kFftSize);
+    x[1500] += 0.8f;
+    for (int n = 0; n < kFftSize; ++n)
+        window[static_cast<size_t> (n)] = static_cast<float> (0.5 - 0.5 * std::cos (2.0 * kPi * n / kFftSize));
+    std::vector<float> re (kFftSize), im (kFftSize, 0.0f), zr (kFftSize / 2), zi (kFftSize / 2);
+    for (int n = 0; n < kFftSize; ++n)
+        re[static_cast<size_t> (n)] = x[static_cast<size_t> (n)] * window[static_cast<size_t> (n)];
+    Fft::instance().forward (re.data(), im.data());
+    for (bool neon : { false, true })
+    {
+        std::vector<float> m (kBins), ph (kBins);
+        kernels::RealIfft::instance().analyse (x.data(), window.data(), m.data(), ph.data(), zr.data(), zi.data(), neon);
+        double worst = 0.0, top = 0.0;
+        for (size_t k = 0; k < static_cast<size_t> (kBins); ++k)
+        {
+            top = std::max (top, static_cast<double> (m[k]));
+            worst = std::max (worst, std::hypot (m[k] * std::cos (static_cast<double> (ph[k])) - re[k], m[k] * std::sin (static_cast<double> (ph[k])) - im[k]));
+        }
+        CHECK (worst < 2.0e-6 * top);
+        std::vector<float> f (kBins);
+        kernels::binFrequencies (ph.data(), ph.data(), f.data(), kBins, neon);   // the same phases a hop before: every bin on the nearest frequency with a whole number of turns
+        for (size_t k = 0; k < static_cast<size_t> (kBins); ++k)
+            CHECK (std::fabs (std::remainder (f[k] * kHop / (2.0 * kPi), 1.0)) < 2.0e-3);
+    }
+}
+
+TEST (spectral_a_slow_scan_plays_every_frame_from_its_own_place)
+{
+    // A click at sample 24000, scanned at a quarter of the speed with Phase Lock: a frame each 1024 samples, each moved by 256 in the sample. Every one plays the click where it lies in its window.
+    std::vector<float> s (48000, 0.0f);
+    for (int i = 0; i < 480; ++i)
+        s[static_cast<size_t> (24000 + i)] = 0.8f * static_cast<float> (std::cos (2.0 * kPi * 6000.0 * i / kSr) * std::exp (-i / 96.0));
+    Tone tone (s);
+    const auto play = [&] (bool transients)
+    {
+        SpectralVoice v;
+        v.prepare (kSr);
+        SpectralParams p;
+        p.scratch = &gScratch;
+        p.hostRate = kSr;
+        p.phaseLock = true;
+        p.transients = transients;
+        p.scanSpeed = 0.25f;
+        v.noteOn (&tone.analysis, p, 0.0f);
+        return render (v, p, 96000);
+    };
+    const auto clickOf = [&] (const std::vector<float>& out, int frame) { return rms (std::vector<float> (out.begin() + 24000 + frame * 768, out.begin() + 24000 + frame * 768 + 192)); };
+    // frame 86 has the click at sample 1984 of its window, next to the middle
+    const auto plain = play (false), waited = play (true);
+    for (int frame = 82; frame <= 90; ++frame)
+    {
+        const double at = 24000.0 - 256.0 * frame, window = 0.5 - 0.5 * std::cos (2.0 * kPi * at / kFftSize);
+        CHECK_NEAR (clickOf (plain, frame) / clickOf (plain, 86), window * window * window, 0.06);
+    }
+    // Transients: nothing before the click is near the middle, then once a little louder
+    for (int frame = 76; frame < 85; ++frame)
+        CHECK (clickOf (waited, frame) < 1.0e-3);
+    CHECK (std::max (clickOf (waited, 85), clickOf (waited, 86)) > 1.4 * clickOf (plain, 86));
+}
+
+TEST (spectral_resynthesis_keeps_pitch_and_level_and_only_transients_starts_at_full_level)
 {
     Tone tone (sine (1000.0, 2.0, 0.5f));
     SpectralVoice v;
@@ -191,7 +257,15 @@ TEST (spectral_resynthesis_keeps_pitch_and_level_and_starts_at_full_level)
     SpectralParams p = frozen();
     v.noteOn (&tone.analysis, p, 0.0f);
     const auto out = render (v, p, 24000);
-    CHECK (rms (out, 0, 512) > 0.3 * 0.5 / std::sqrt (2.0)); // the first hop is not a fade in
+    CHECK (rms (out, 0, 512) < 0.1 * 0.5 / std::sqrt (2.0)); // the note fades in with the window of its first frame
+    {
+        SpectralVoice t;
+        t.prepare (kSr);
+        SpectralParams q = frozen();
+        q.transients = true;
+        t.noteOn (&tone.analysis, q, 0.0f);
+        CHECK_NEAR (rms (render (t, q, 512), 0, 512), 0.5 / std::sqrt (2.0), 0.02);
+    }
     CHECK_NEAR (rms (out, 4000, 20000), 0.5 / std::sqrt (2.0), 0.05);
     CHECK_NEAR (crossingHz (out, 4000, 20000), 1000.0, 15.0);
     for (double ratio : { 0.5, 2.0 })
@@ -243,6 +317,59 @@ TEST (spectral_scan_moves_the_head_and_manual_places_it)
     CHECK_NEAR (f.playhead(), 0.4, 1.0e-6);
 }
 
+TEST (spectral_a_backward_scan_is_the_reversed_sample_and_the_loop_takes_the_head_only_from_inside_or_in_front)
+{
+    std::vector<float> sound = rich (180.0, 1.0);
+    for (size_t i = 0; i < sound.size(); ++i)
+        sound[i] *= static_cast<float> (i) / static_cast<float> (sound.size());   // not the same in both directions
+    const Tone tone (sound);
+    const Tone turned (std::vector<float> (sound.rbegin(), sound.rend()));
+    SpectralParams p = frozen();
+    p.manual = false;
+    p.scanSpeed = 1.0f;
+    SpectralVoice there, back;
+    there.prepare (kSr);
+    there.noteOn (&turned.analysis, p, 0.0f);
+    const auto a = render (there, p, 40000);
+    p.scanSpeed = -1.0f;
+    back.prepare (kSr);
+    back.noteOn (&tone.analysis, p, 0.0f);
+    const auto b = render (back, p, 40000);
+    double off = 0.0;
+    for (size_t i = 0; i < a.size(); ++i)
+        off = std::max (off, static_cast<double> (std::fabs (a[i] - b[i])));
+    CHECK (rms (a) > 0.01);
+    CHECK (off < 1.0e-3);
+
+    // the places of the head (loop 0.3 .. 0.5) a tenth of a second apart; -1: the voice has ended
+    using synthyboy::sampleosc::LoopMode;
+    const auto places = [&] (LoopMode mode, float speed, float lo, float hi, double seconds)
+    {
+        SpectralParams q = frozen();
+        q.manual = false;
+        q.scanSpeed = speed;
+        q.regionLo = lo; q.regionHi = hi;
+        q.loopLo = 0.3f; q.loopHi = 0.5f;
+        q.loopMode = mode;
+        SpectralVoice v;
+        v.prepare (kSr);
+        v.noteOn (&tone.analysis, q, 0.0f);
+        render (v, q, static_cast<int> (seconds * kSr));
+        return v.isActive() ? v.playhead() : -1.0;
+    };
+    const double near = 0.03;
+    CHECK_NEAR (places (LoopMode::reverse, 1.0f, 0.0f, 1.0f, 0.4), 0.4, near);    // Reverse first plays up to the end of the loop
+    CHECK_NEAR (places (LoopMode::reverse, 1.0f, 0.0f, 1.0f, 0.6), 0.4, near);    // .. then runs back
+    CHECK_NEAR (places (LoopMode::reverse, 1.0f, 0.0f, 1.0f, 0.75), 0.45, near);  // .. and starts again at its end
+    CHECK_NEAR (places (LoopMode::pingPong, 1.0f, 0.0f, 1.0f, 0.75), 0.35, near);
+    CHECK_NEAR (places (LoopMode::forward, 1.0f, 0.4f, 1.0f, 0.15), 0.35, near);  // a start inside the loop: the whole loop
+    CHECK_NEAR (places (LoopMode::forward, 1.0f, 0.0f, 0.4f, 0.45), 0.45, near);  // an end inside the loop does not count
+    CHECK_NEAR (places (LoopMode::forward, 1.0f, 0.6f, 1.0f, 0.2), 0.8, near);    // a start past the loop: to the end of the region
+    CHECK_NEAR (places (LoopMode::forward, 1.0f, 0.6f, 1.0f, 0.6), -1.0, 0.0);
+    CHECK_NEAR (places (LoopMode::forward, -1.0f, 0.6f, 1.0f, 0.6), -1.0, 0.0);   // the region ends in front of the loop
+    CHECK_NEAR (places (LoopMode::forward, -1.0f, 0.0f, 0.7f, 0.5), 0.4, near);   // backwards: from the end, round the loop
+}
+
 TEST (spectral_filter_gains_follow_the_drawn_curve_shift_and_mix)
 {
     std::vector<float> gains (kBins);
@@ -255,7 +382,7 @@ TEST (spectral_filter_gains_follow_the_drawn_curve_shift_and_mix)
     CHECK_NEAR (gains[3], 1.0, 1.0e-3);
     buildFilterGains (gains.data(), x, y, 5, 0.5f, 1.0f, kSr / kFftSize); // shifted up by a quarter of the axis (x 0.25 = about 2.5 kHz... the notch moves up)
     CHECK (gains[static_cast<size_t> (notch)] > 0.95f);
-    CHECK (gains[152] < 0.1f); // about 3.6 kHz (x = 0.75), where the shifted notch is
+    CHECK (gains[304] < 0.1f); // about 3.6 kHz (x = 0.75), where the shifted notch is
     buildFilterGains (gains.data(), x, y, 5, 0.0f, 0.0f, kSr / kFftSize); // dry
     CHECK_NEAR (gains[static_cast<size_t> (notch)], 1.0, 1.0e-6);
     buildFilterGains (gains.data(), nullptr, nullptr, 0, 0.0f, 1.0f, kSr / kFftSize);
@@ -351,17 +478,44 @@ TEST (spectral_every_warp_is_finite_bounded_deterministic_and_changes_the_sound)
     CHECK_NEAR (crossingHz (render (v, p, 20000), 4000, 18000), 1000.0, 30.0);
 }
 
+// Mask takes the source's spectrum off the played one, by the square of the amount; Vocode multiplies by it against its own largest bin, whatever the amount
+TEST (spectral_mask_and_vocode_follow_the_played_spectrum)
+{
+    Tone tone (sine (500.0, 1.5));
+    const auto level = [&] (Warp warp, float amount, float inBand, float outside, float pitch = 1.0f)
+    {
+        const double hz = 500.0 * pitch;
+        std::vector<float> external (kBins);
+        for (int k = 0; k < kBins; ++k)
+            external[static_cast<size_t> (k)] = std::fabs (k * kSr / kFftSize - hz) < 200.0 ? inBand : outside;
+        SpectralVoice v;
+        v.prepare (kSr);
+        SpectralParams p = frozen();
+        p.warpType[0] = static_cast<int> (warp);
+        p.warpAmount[0] = amount;
+        p.pitchRatio = pitch;
+        for (auto& e : p.external)
+            e = external.data();
+        v.noteOn (&tone.analysis, p, 0.0f);
+        return rms (render (v, p, 16000), 6000);
+    };
+    const double open = level (Warp::maskFirst, 0.0f, 1.0e3f, 0.0f);
+    CHECK_NEAR (level (Warp::maskFirst, 1.0f, 0.0f, 1.0e3f) / open, 1.0, 0.02); // nothing where the tone is
+    CHECK (level (Warp::maskFirst, 1.0f, 1.0e3f, 0.0f) < 0.02 * open);
+    CHECK (level (Warp::maskFirst, 1.0f, 1.0e3f, 0.0f, 2.0f) < 0.02 * open);     // the bins of the source are those of the played pitch
+    CHECK_NEAR (level (Warp::vocodeFirst, 0.3f, 1.0f, 0.0f) / level (Warp::vocodeFirst, 1.0f, 50.0f, 0.0f), 1.0, 1.0e-3);
+    CHECK_NEAR (level (Warp::vocodeFirst, 1.0f, 0.5f, 1.0f) / level (Warp::vocodeFirst, 1.0f, 1.0f, 1.0f), 0.5, 0.01);
+    CHECK (level (Warp::vocodeFirst, 1.0f, 0.0f, 1.0f, 2.0f) < 0.02 * open);
+}
+
 TEST (spectral_phase_lock_transients_shift_and_extreme_settings_stay_bounded)
 {
-    // a tone with a click: the transient flag, the reset
+    // a tone with a click
     std::vector<float> s = sine (400.0, 1.5, 0.3f);
     for (size_t i = 40000; i < 40200; ++i)
         s[i] += 0.9f * static_cast<float> (std::sin (2.0 * kPi * 3000.0 * static_cast<double> (i) / kSr));
     Tone tone (s);
-    bool anyTransient = false;
-    for (int t = 0; t < tone.analysis.numFrames(); ++t)
-        anyTransient = anyTransient || tone.analysis.transient (t);
-    CHECK (anyTransient);
+    CHECK (tone.analysis.energyCentre (40000 - 3000) > 200.0);
     for (int flags = 0; flags < 4; ++flags)
     {
         SpectralVoice v;
@@ -863,211 +1017,6 @@ TEST (spectral_place_all_equals_the_reference_loop)
     CHECK_EQ (bad, 0);
 }
 
-// ---- the start of a voice: the four priming frames in one pass (shared shaping, the frame of the first hop made by noteOn) and the start offset inside the hop -----------------------------------
-
-namespace
-{
-double dbOf (double a, double b) { return 20.0 * std::log10 (std::max (a, 1.0e-12) / std::max (b, 1.0e-12)); }
-} // namespace
-
-// The first hop of a note is the full sum of four frames for every offset: the level of its first samples is the level of the rest of the note.
-TEST (spectral_every_start_offset_begins_at_the_level_of_the_note_and_keeps_pitch)
-{
-    struct Case { double hz; int window; };
-    for (const Case c : { Case { 1125.0, 512 }, Case { 1000.0, 480 } })
-    {
-        Tone tone (sine (c.hz, 2.0, 0.5f));
-        const double expected = 0.5 / std::sqrt (2.0);
-        double levels[kStartSteps] = {}, freqs[kStartSteps] = {};
-        for (int k = 0; k < kStartSteps; ++k)
-        {
-            SpectralVoice v;
-            v.prepare (kSr);
-            SpectralParams p = frozen();
-            v.noteOn (&tone.analysis, p, 0.0f, k * kStartStep);
-            const auto out = render (v, p, 24000, 128);
-            const double first = rms (out, 0, static_cast<size_t> (c.window)), later = rms (out, 4000, 20000);
-            levels[k] = later;
-            freqs[k] = crossingHz (out, 4000, 20000);
-            CHECK_NEAR (dbOf (first, later), 0.0, 0.1);          // the first hop within 0.1 dB of the rest
-            CHECK_NEAR (dbOf (later, expected), 0.0, 0.5);
-            CHECK_NEAR (freqs[k], c.hz, 15.0);
-            // and the whole of the first two hops, window by window of one block
-            for (size_t from = 0; from + 128 <= 1024; from += 128)
-                CHECK (rms (out, from, from + 128) > 0.8 * later);
-        }
-        for (int k = 1; k < kStartSteps; ++k)
-        {
-            CHECK_NEAR (dbOf (levels[k], levels[0]), 0.0, 0.02);
-            CHECK_NEAR (freqs[k], freqs[0], 2.0);   // one zero crossing more or less in 16000 samples is 1.5 Hz
-        }
-    }
-}
-
-// The play head of a voice with an offset is at most one hop of the scan ahead of the other's (the same note d samples earlier), and the same source plays the same tones at the same times.
-TEST (spectral_a_start_offset_keeps_the_scan_speed_and_the_scan_position)
-{
-    std::vector<float> two = sine (300.0, 1.0);
-    const auto second = sine (900.0, 1.0);
-    two.insert (two.end(), second.begin(), second.end());
-    Tone tone (two);
-    SpectralParams p;
-    p.scratch = &gScratch;
-    p.hostRate = kSr;
-    p.scanSpeed = 1.0f;
-    p.regionLo = 0.1f;   // (the very start of a file is no stationary frame: the first analysis frame is half empty)
-    const double hopOfScan = static_cast<double> (kHop) / kSr / 2.0;   // a hop of the scan in fractions of the 2 s file
-    SpectralVoice base;
-    base.prepare (kSr);
-    base.noteOn (&tone.analysis, p, 0.0f, 0);
-    std::vector<double> baseHead;
-    std::vector<float> baseOut;
-    for (int b = 0; b < 600; ++b)
-    {
-        float l[128], r[128];
-        base.process (p, l, r, 128);
-        baseOut.insert (baseOut.end(), l, l + 128);
-        baseHead.push_back (base.playhead());
-    }
-    for (int k = 1; k < kStartSteps; ++k)
-    {
-        SpectralVoice v;
-        v.prepare (kSr);
-        v.noteOn (&tone.analysis, p, 0.0f, k * kStartStep);
-        std::vector<float> out;
-        double worst = 0.0;
-        for (int b = 0; b < 600; ++b)
-        {
-            float l[128], r[128];
-            v.process (p, l, r, 128);
-            out.insert (out.end(), l, l + 128);
-            worst = std::max (worst, std::fabs (v.playhead() - baseHead[static_cast<size_t> (b)]));
-        }
-        CHECK (worst <= hopOfScan * 1.0001);
-        for (size_t t = static_cast<size_t> (kHop - k * kStartStep); t + static_cast<size_t> (k * kStartStep) < baseOut.size() && t < out.size(); ++t)
-            if (out[t] != baseOut[t + static_cast<size_t> (k * kStartStep)])
-            {
-                CHECK (false);
-                break;
-            }
-        // the same source reaches the same tone at the same time
-        CHECK_NEAR (crossingHz (out, 12000, 36000), 300.0, 20.0);
-        CHECK_NEAR (crossingHz (out, 60000, 74000), 900.0, 45.0);
-        CHECK_NEAR (dbOf (rms (out, 12000, 36000), rms (baseOut, 12000, 36000)), 0.0, 0.3);
-        CHECK_NEAR (dbOf (rms (out, 60000, 74000), rms (baseOut, 60000, 74000)), 0.0, 0.3);
-        std::printf ("    offset %d: largest play head difference %.2f hops of the scan\n", k * kStartStep, worst / hopOfScan);
-    }
-}
-
-
-// The schedule: every frame is made before its squared window would exceed 0.5, at a multiple of kStartStep and not after the first regular frame; the output does not depend on the size of the
-// blocks the host asks for (64 .. 512) nor on the sample rate's name (48 kHz and 44.1 kHz: the schedule is in samples); and the work is spread over the first blocks.
-TEST (spectral_the_deferred_frames_are_made_in_time_and_the_output_does_not_depend_on_the_block_size)
-{
-    int frames[8][8] = {};   // [offset quarter][block]: frames made by the voice in its first blocks, counting the regular frame
-    for (int k = 0; k < kStartSteps; ++k)
-    {
-        const int d = k * kStartStep;
-        int join[3];
-        SpectralVoice::startSchedule (d, false, join);
-        for (int j = 1; j <= 3; ++j)
-        {
-            CHECK (join[j - 1] >= d && join[j - 1] <= kHop && join[j - 1] % kStartStep == 0);
-            for (int q = d; q < join[j - 1]; ++q)
-            {
-                const double w = 0.5 - 0.5 * std::cos (2.0 * kPi * (q + (3 - j) * kHop) / kFftSize);
-                if (! CHECK (w * w <= 0.5 + 1.0e-9))
-                    std::printf ("    offset %d frame %d is late at sample %d\n", d, j, q);
-            }
-            ++frames[k][(join[j - 1] - d) / kStartStep];
-        }
-        ++frames[k][(kHop - d) / kStartStep];
-        for (int s = 0; s < 3; ++s)
-            join[s] = -1;
-        int smear[3];
-        SpectralVoice::startSchedule (d, true, smear);
-        CHECK (smear[0] == d && smear[1] == d && smear[2] == d);
-    }
-    std::printf ("    frames of a voice by block since its start (offset 0 / 128 / 256 / 384): ");
-    for (int k = 0; k < kStartSteps; ++k)
-    {
-        std::printf ("[");
-        for (int b = 0; b < 6; ++b)
-            std::printf ("%d%s", frames[k][b], b < 5 ? " " : "");
-        std::printf ("] ");
-    }
-    int total[6] = {};
-    for (int k = 0; k < kStartSteps; ++k)
-        for (int b = 0; b < 6; ++b)
-            total[b] += 2 * frames[k][b] + (b >= 1 ? 0 : 0);
-    std::printf ("\n    8 voices (two of each offset) started in one block, frames made in the first 6 blocks (the later regular frames not counted): ");
-    for (int b = 0; b < 6; ++b)
-        std::printf ("%d ", total[b]);
-    std::printf ("\n");
-
-    Tone tone (rich (220.0, 1.5));
-    for (double rate : { 48000.0, 44100.0 })
-        for (int k = 0; k < kStartSteps; ++k)
-        {
-            SpectralParams p = frozen (0.4f);
-            p.hostRate = rate;
-            std::vector<float> first;
-            for (int block : { 32, 64, 128, 256, 512 })
-            {
-                SpectralVoice v;
-                v.prepare (rate);
-                v.noteOn (&tone.analysis, p, 0.0f, k * kStartStep);
-                std::vector<float> out;
-                std::vector<float> l (static_cast<size_t> (block)), r (l.size());
-                for (int done = 0; done < 8192; done += block)
-                {
-                    v.process (p, l.data(), r.data(), block);
-                    out.insert (out.end(), l.begin(), l.end());
-                }
-                out.resize (8192);
-                if (first.empty())
-                    first = out;
-                else
-                    CHECK (out == first);
-            }
-        }
-}
-
-// SP2: the start schedule from the table is the schedule of the loop of double cosines, for every start offset (also outside 0 .. kHop - 1, which are clamped) with and without Smear.
-TEST (spectral_the_start_schedule_from_the_table_is_the_loop_of_cosines)
-{
-    int compared = 0;
-    for (int offset = -3; offset < kHop + 3; ++offset)
-        for (int smears = 0; smears < 2; ++smears)
-        {
-            int a[3], b[3];
-            SpectralVoice::startSchedule (offset, smears != 0, a);
-            SpectralVoice::startScheduleReference (offset, smears != 0, b);
-            ++compared;
-            if (! CHECK (a[0] == b[0] && a[1] == b[1] && a[2] == b[2]))
-                std::printf ("    offset %d smears %d: %d %d %d against %d %d %d\n", offset, smears, a[0], a[1], a[2], b[0], b[1], b[2]);
-        }
-    CHECK_EQ (compared, (kHop + 6) * 2);
-    double us[2] = {};
-    int sink = 0;
-    for (int ref = 0; ref < 2; ++ref)
-    {
-        const auto t0 = std::chrono::steady_clock::now();
-        for (int i = 0; i < 2000; ++i)
-            for (int k = 0; k < kStartSteps; ++k)
-            {
-                int j[3];
-                if (ref != 0)
-                    SpectralVoice::startScheduleReference (k * kStartStep, false, j);
-                else
-                    SpectralVoice::startSchedule (k * kStartStep, false, j);
-                sink += j[0] + j[1] + j[2];
-            }
-        us[ref] = std::chrono::duration<double, std::micro> (std::chrono::steady_clock::now() - t0).count() / (2000.0 * kStartSteps);
-    }
-    std::printf ("    startSchedule: %.3f us per note start now, %.3f us before (this Mac; %d)\n", us[0], us[1], sink & 1);
-}
-
 // Round 13: identity phase locking (Laroche / Dolson). After the lock every bin of a peak's region (centred on the peak, its boundaries at the midpoints between neighbouring peaks) has the peak's
 // synthesis phase plus its analysis phase difference to the peak, synth[q] - synth[peak] = oth[q] - oth[peak] (mod 2 pi), in BOTH halves of every region. Until round 13 the half left of every
 // peak after the first kept its own advanced phase (a defect that was fixed). A harmonic tone (24 partials of 196 Hz: many peaks with regions between them), frozen
@@ -1202,193 +1151,27 @@ TEST (spectral_deterministic_note_serial_offsets)
     // Comparison of v1 and v2 output would follow.
 }
 
-// the cost model of a note start (frames and shapings by quad, a quad = 4 chunks of 32 samples = 128 samples) is what the voice really makes. The counters
-// of the voice count the frames and the shapings of the start (not the regular frames of the hops), the model is the pure function startWork / startPattern.
-TEST (spectral_the_start_work_by_quad_is_what_the_voice_makes)
+// `step` spreads the work of the voices of a chord over the blocks: every later frame is made that much before it is needed. The sound does not depend on it.
+TEST (spectral_the_step_of_a_note_changes_no_sample)
 {
-    struct Row { int offset; int frames[kStartQuads]; int shapes[kStartQuads]; unsigned short us[kStartQuads]; };
-    const Row rows[4] = {
-        {   0, { 1, 1, 0, 0, 1 }, { 1, 1, 0, 0, 1 }, { 156, 156, 0, 0, 156 } },
-        { 128, { 2, 0, 0, 1, 0 }, { 1, 0, 0, 1, 0 }, { 245, 0, 0, 156, 0 } },
-        { 256, { 2, 0, 1, 0, 0 }, { 1, 0, 1, 0, 0 }, { 245, 0, 156, 0, 0 } },
-        { 384, { 1, 2, 0, 0, 0 }, { 1, 1, 0, 0, 0 }, { 156, 245, 0, 0, 0 } },
-    };
-    const unsigned short smearUs[kStartQuads] = { 535, 0, 0, 0, 0 };
-
-    // the pure function
-    for (int k = 0; k < 4; ++k)
+    Tone tone (rich (220.0, 1.0));
+    for (const bool transients : { false, true })
     {
-        int f[kStartQuads], s[kStartQuads];
-        SpectralVoice::startWork (rows[k].offset, false, f, s);
-        int total = 0;
-        for (int i = 0; i < kStartQuads; ++i)
+        std::vector<float> first;
+        for (int step = 0; step < kStartSteps; ++step)
         {
-            CHECK_EQ (f[i], rows[k].frames[i]);
-            CHECK_EQ (s[i], rows[k].shapes[i]);
-            total += f[i];
-        }
-        CHECK_EQ (total, 3);   // every start makes the three frames of the priming that exist
-        for (int channels = 1; channels <= 2; ++channels)
-        {
-            const StartPattern pattern = SpectralVoice::startPattern (rows[k].offset, false, channels);
-            for (int i = 0; i < kStartQuads; ++i)
-                CHECK_EQ (static_cast<int> (pattern.us[i]), rows[k].us[i] * channels);
-        }
-        SpectralVoice::startWork (rows[k].offset, true, f, s);
-        CHECK (f[0] == 3 && s[0] == 4 && f[1] + f[2] + f[3] + f[4] == 0 && s[1] + s[2] + s[3] + s[4] == 0);
-        const StartPattern smear = SpectralVoice::startPattern (rows[k].offset, true, 1);
-        for (int i = 0; i < kStartQuads; ++i)
-            CHECK_EQ (smear.us[i], smearUs[i]);
-    }
-
-    // the voice: counters per quad of 4 chunks of 32 samples, mono and stereo sample, with and without the Smear warp
-    std::vector<float> l = rich (220.0, 1.5), r = sine (330.0, 1.5);
-    SampleData stereoData;
-    stereoData.loadFromFrames (l.data(), r.data(), static_cast<int64_t> (l.size()), kSr);
-    Analysis stereo;
-    CHECK (stereo.build (stereoData.view()));
-    CHECK_EQ (stereo.channels(), 2);
-    Tone mono (l);
-    for (int ch = 1; ch <= 2; ++ch)
-        for (int smears = 0; smears < 2; ++smears)
-            for (int k = 0; k < 4; ++k)
-            {
-                const Analysis& analysis = ch == 1 ? mono.analysis : stereo;
-                SpectralParams p = frozen (0.4f);
-                if (smears != 0)
-                {
-                    p.warpType[0] = static_cast<int> (Warp::smear);
-                    p.warpAmount[0] = 0.5f;
-                }
-                SpectralVoice v;
-                v.prepare (kSr);
-                v.noteOn (&analysis, p, 0.0f, rows[k].offset);
-                int expectF[kStartQuads], expectS[kStartQuads];
-                SpectralVoice::startWork (rows[k].offset, smears != 0, expectF, expectS);
-                int f = 0, s = 0, lastF = 0, lastS = 0;
-                std::vector<float> a (32), b (32);
-                for (int quad = 0; quad < kStartQuads + 1; ++quad)
-                {
-                    for (int chunk = 0; chunk < 4; ++chunk)
-                        v.process (p, a.data(), b.data(), 32);
-                    v.startCountersForTest (f, s);
-                    const int wantF = quad < kStartQuads ? expectF[quad] * ch : 0;
-                    const int wantS = quad < kStartQuads ? expectS[quad] * ch : 0;
-                    const bool okF = CHECK_EQ (f - lastF, wantF);
-                    const bool okS = CHECK_EQ (s - lastS, wantS);
-                    if (! (okF && okS))
-                        std::printf ("    channels %d smear %d offset %d quad %d: frames %d (model %d) shapings %d (model %d)\n", ch, smears, rows[k].offset, quad, f - lastF, wantF, s - lastS, wantS);
-                    lastF = f;
-                    lastS = s;
-                }
-            }
-}
-
-
-// The start cache returns the bits the computation makes. A note is struck again on other start offsets (the quarter moves with the note serial): the cache
-// must answer every frame (no new miss, the voice computes no frame), and the output must be the memcmp-identical output of the voice with the cache off. Smear and external warps do not use the cache.
-TEST (spectral_the_start_cache_is_bit_identical_and_the_second_strike_makes_no_frame)
-{
-    StartCache& cache = StartCache::instance();
-    cache.prepare();
-    Tone mono (rich (220.0, 1.2));
-    std::vector<float> l (static_cast<size_t> (1.2 * kSr)), r (l.size());
-    for (size_t i = 0; i < l.size(); ++i)
-    {
-        l[i] = 0.4f * static_cast<float> (std::sin (2.0 * kPi * 196.0 * static_cast<double> (i) / kSr));
-        r[i] = 0.4f * static_cast<float> (std::sin (2.0 * kPi * 330.0 * static_cast<double> (i) / kSr)) + 0.1f * static_cast<float> (std::sin (2.0 * kPi * 1000.0 * static_cast<double> (i) / kSr));
-    }
-    SampleData stereoData;
-    stereoData.loadFromFrames (l.data(), r.data(), static_cast<int64_t> (l.size()), kSr);
-    Analysis stereo;
-    stereo.build (stereoData.view());
-    std::vector<float> gains (kBins);
-    for (int k = 0; k < kBins; ++k)
-        gains[static_cast<size_t> (k)] = 0.3f + 0.7f * static_cast<float> (std::fabs (std::sin (0.05 * k)));
-
-    struct Row { bool stereo, lock, filter, smear; float ratio; };
-    const Row rows[] = {
-        { false, false, false, false, 1.0f },    { false, true, false, false, 1.2599f }, { true, true, true, false, 0.7071f },
-        { true, false, true, false, 1.5f },      { false, true, true, true, 1.0f },
-    };
-    const int offsets[] = { 0, 256, 128, 384, 0 };
-    for (const Row& row : rows)
-    {
-        cache.clearForTest();
-        const Analysis& an = row.stereo ? stereo : mono.analysis;
-        const int channels = row.stereo ? 2 : 1;
-        Scratch sOff, sOn;
-        sOn.startCache = true;
-        SpectralParams p = frozen (0.4f);
-        p.manual = false;
-        p.scanSpeed = 0.5f;
-        p.pitchRatio = row.ratio;
-        p.phaseLock = row.lock;
-        p.filterGain = row.filter ? gains.data() : nullptr;
-        if (row.smear)
-        {
-            p.warpType[0] = static_cast<int> (Warp::smear);
-            p.warpAmount[0] = 0.5f;
-        }
-        SpectralParams pOff = p, pOn = p;
-        pOff.scratch = &sOff;
-        pOn.scratch = &sOn;
-        uint64_t missesAfterFirst = 0;
-        for (size_t rep = 0; rep < std::size (offsets); ++rep)
-        {
-            SpectralVoice vOff, vOn;
-            vOff.prepare (kSr);
-            vOn.prepare (kSr);
-            vOff.noteOn (&an, pOff, 0.1f, offsets[rep]);
-            vOn.noteOn (&an, pOn, 0.1f, offsets[rep]);
-            std::vector<float> offR, onR;
-            const std::vector<float> offL = render (vOff, pOff, 4096, 128, &offR);
-            const std::vector<float> onL = render (vOn, pOn, 4096, 128, &onR);
-            CHECK (offL.size() == onL.size() && std::memcmp (offL.data(), onL.data(), sizeof (float) * offL.size()) == 0);
-            CHECK (offR.size() == onR.size() && std::memcmp (offR.data(), onR.data(), sizeof (float) * offR.size()) == 0);
-            int fOff = 0, sOffN = 0, fOn = 0, sOnN = 0;
-            vOff.startCountersForTest (fOff, sOffN);
-            vOn.startCountersForTest (fOn, sOnN);
-            CHECK_EQ (fOff, 3 * channels);
-            const StartCache::Stats st = cache.statsForTest();
-            if (row.smear)
-            {
-                CHECK_EQ (fOn, fOff);               // Smear: today's path, the cache is not asked
-                CHECK_EQ (st.hits + st.misses, uint64_t (0));
-            }
-            else if (rep == 0)
-            {
-                CHECK_EQ (fOn, fOff);               // the first strike computes all of its frames and stores them
-                CHECK_EQ (st.hits, uint64_t (0));
-                CHECK_EQ (st.misses, uint64_t (3 * channels));
-                missesAfterFirst = st.misses;
-            }
-            else
-            {
-                CHECK_EQ (fOn, 0);                  // a repeat on any other offset makes no frame and no shaping
-                CHECK_EQ (sOnN, 0);
-                CHECK_EQ (st.misses, missesAfterFirst);
-                CHECK_EQ (st.hits, uint64_t (3 * channels * rep));
-            }
+            SpectralVoice v;
+            v.prepare (kSr);
+            SpectralParams p;
+            p.scratch = &gScratch;
+            p.hostRate = kSr;
+            p.transients = transients;
+            p.scanSpeed = 0.7f;
+            v.noteOn (&tone.analysis, p, 0.0f, step);
+            const auto out = render (v, p, 24000, 128);
+            if (step == 0)
+                first = out;
+            CHECK (out == first);
         }
     }
-    // other inputs are other keys: a pitch, a filter or a start position that differs is a miss, never a wrong hit
-    cache.clearForTest();
-    Scratch sOn;
-    sOn.startCache = true;
-    SpectralParams p = frozen (0.4f);
-    p.manual = false;
-    p.scratch = &sOn;
-    SpectralVoice v;
-    v.prepare (kSr);
-    v.noteOn (&mono.analysis, p, 0.1f, 0);
-    const uint64_t m1 = cache.statsForTest().misses;
-    p.pitchRatio = 1.0001f;
-    v.noteOn (&mono.analysis, p, 0.1f, 0);
-    p.pitchRatio = 1.0f;
-    v.noteOn (&mono.analysis, p, 0.2f, 0);
-    p.filterGain = gains.data();
-    v.noteOn (&mono.analysis, p, 0.1f, 0);
-    CHECK (cache.statsForTest().misses >= m1 * 4);
-    CHECK_EQ (cache.statsForTest().hits, uint64_t (0));
 }

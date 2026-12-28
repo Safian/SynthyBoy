@@ -7,7 +7,7 @@
 namespace synthyboy_mpc { namespace overlay { namespace layout {
 struct Rect { int x, y, w, h; };
 struct Marker { Rect rect; unsigned rgb; unsigned cover; };   // cover: the colour of what lies under the marker (a transparent view paints it over the marker)
-constexpr int kKindPlay = 5, kKindFilterUi = 6, kKindMixer = 7, kKindFx = 8, kKindMod = 9, kKindMacros = 10, kKindMaster = 11, kKindVoice = 12, kKindEnvUi = 13, kKindLfoUi = 14, kKindOscUi = 15;
+constexpr int kKindPlay = 5, kKindFilterUi = 6, kKindMixer = 7, kKindFx = 8, kKindMod = 9, kKindMacros = 10, kKindMaster = 11, kKindVoice = 12, kKindEnvUi = 13, kKindLfoUi = 14, kKindOscUi = 15, kKindArpSeq = 16;
 constexpr bool isPageKind (int kind) { return kind == kKindPlay || kind >= kKindFilterUi; }   // a page the plugin draws entirely (its own touch handling, the host widgets hidden under it)
 struct View { const char* name; int kind; int index; Rect region; bool opaque; Marker markers[2]; Rect instance; };   // instance: the film strip image bound to the display parameter "Overlay Instance" (one frame = this size)
 constexpr int kScreenW = 1280;
@@ -20,15 +20,16 @@ constexpr int kInstanceSteps = 32;   // the parameter's value of frame f is f / 
 constexpr unsigned kInstanceSlotRgb[kMaxInstances] = { 0x1414d8, 0x3e14d8, 0x6814d8, 0x9214d8, 0x143ed8, 0x3e3ed8, 0x683ed8, 0x923ed8, 0x1468d8, 0x3e68d8, 0x6868d8, 0x9268d8, 0x1492d8, 0x3e92d8, 0x6892d8, 0x9292d8 };
 constexpr unsigned kInstanceNoneRgb = 0xc814d8;    // frame 17: an instance without a slot
 constexpr unsigned kInstanceBlankRgb = 0x14c8d8;   // frame 0 (nothing reported yet) and the frames after 17
-constexpr int kNumViews = 37;
+constexpr int kNumViews = 38;
 constexpr View kViews[kNumViews] = {
     { "play1", 5, 1, { 23, 110, 1234, 204 }, true, { { { 33, 111, 6, 6 }, 0x723a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a7264, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Play"
     { "macros", 10, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x6b3a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a6b64, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Macros"
-    { "osca", 15, 1, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x442235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22443f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc A"
-    { "oscb", 15, 2, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x4b2235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x224b3f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc B"
-    { "oscc", 15, 3, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x522235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22523f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc C"
-    { "oscd", 15, 4, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x592235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22593f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Osc D"
-    { "oscnoise", 15, 5, { 0, 110, 1280, 628 }, true, { { { 12, 726, 6, 6 }, 0x602235, 0x1e1d1e }, { { 1250, 726, 6, 6 }, 0x22603f, 0x1e1d1e } }, { 24, 726, 6, 6 } },   // tab "Noise"
+    { "arpseq", 16, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0xaa3a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3aaa64, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Arp"
+    { "osca", 15, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x442235, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x22443f, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Osc A"
+    { "oscb", 15, 2, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x4b2235, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x224b3f, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Osc B"
+    { "oscc", 15, 3, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x522235, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x22523f, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Osc C"
+    { "oscd", 15, 4, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x592235, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x22593f, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Osc D"
+    { "oscnoise", 15, 5, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x602235, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x22603f, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Noise"
     { "env1", 13, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x4f3a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a4f64, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Env"
     { "env2", 13, 2, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x105a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5a1064, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Env 2"
     { "env3", 13, 3, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x175a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5a1764, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Env 3"
@@ -51,8 +52,8 @@ constexpr View kViews[kNumViews] = {
     { "rnd4", 14, 14, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0xa35a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5aa364, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "RND 4"
     { "fx", 8, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x8e3a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a8e64, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "FX"
     { "mixer", 7, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x873a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a8764, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Mixer"
-    { "filter1", 6, 1, { 0, 110, 1280, 628 }, true, { { { 33, 114, 6, 6 }, 0x103a2c, 0x1e1d1e }, { { 1241, 114, 6, 6 }, 0x3a1064, 0x1e1d1e } }, { 45, 114, 6, 6 } },   // tab "Filter"
-    { "filter2", 6, 2, { 0, 110, 1280, 628 }, true, { { { 33, 114, 6, 6 }, 0x3a5a2c, 0x1e1d1e }, { { 1241, 114, 6, 6 }, 0x5a3a64, 0x1e1d1e } }, { 45, 114, 6, 6 } },   // tab "Filter 2"
+    { "filter1", 6, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x103a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a1064, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Filter"
+    { "filter2", 6, 2, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x3a5a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5a3a64, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Filter 2"
     { "filternote", 6, 3, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x415a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5a4164, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Note"
     { "filtervelo", 6, 4, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x485a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x5a4864, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Velo"
     { "mod", 9, 1, { 0, 110, 1280, 628 }, true, { { { 33, 111, 6, 6 }, 0x953a2c, 0x1e1d1e }, { { 1241, 111, 6, 6 }, 0x3a9564, 0x1e1d1e } }, { 45, 111, 6, 6 } },   // tab "Mod"

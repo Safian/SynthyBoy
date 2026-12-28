@@ -5,6 +5,7 @@
 #include "synthyboy/wavetable_file.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -43,6 +44,38 @@ std::string wavetableSizeRefusal (uint64_t bytes)
     return {};
 }
 
+std::vector<float> crossfadeWavetableFrames (const float* samples, int frames)
+{
+    constexpr int kPlaces = 256, kN = kWavetableFrameSamples;
+    if (frames < 2 || frames >= kPlaces)
+        return std::vector<float> (samples, samples + static_cast<std::ptrdiff_t> (std::max (frames, 0)) * kN);
+    std::vector<float> out (static_cast<size_t> (kPlaces) * static_cast<size_t> (kN));
+    const auto place = [&] (int q) { return (2 * q * (kPlaces - 1) + frames - 1) / (2 * (frames - 1)); };   // round (q 255 / (frames - 1)), from 0
+    for (int q = 0; q + 1 < frames; ++q)
+    {
+        const int a = place (q), b = place (q + 1);
+        const float* fa = samples + static_cast<std::ptrdiff_t> (q) * kN;
+        for (int e = a; e <= b; ++e)
+        {
+            const float w = e == a ? 0.0f : e == b ? 1.0f : static_cast<float> (e - a + 1) / static_cast<float> (b - a + 1);
+            float* dst = out.data() + static_cast<std::ptrdiff_t> (e) * kN;
+            for (int i = 0; i < kN; ++i)
+                dst[i] = (1.0f - w) * fa[i] + w * fa[i + kN];
+        }
+    }
+    return out;
+}
+
+void scaleWavetableToPeak (std::vector<float>& samples)
+{
+    float peak = 0.0f;
+    for (const float v : samples)
+        peak = std::max (peak, std::fabs (v));
+    if (peak > 1.0e-6f && peak != 1.0f)
+        for (float& v : samples)
+            v /= peak;
+}
+
 WavetableParse parseWavetableWav (const void* bytes, size_t size)
 {
     WavetableParse out;
@@ -56,7 +89,7 @@ WavetableParse parseWavetableWav (const void* bytes, size_t size)
         const auto* b = static_cast<const uint8_t*> (bytes);
         std::vector<float> left;
         WavetableData& d = out.data;
-        int clmFrame = 0;
+        int clmFrame = 0, interpolation = 0;
 
         if (size >= 4 && std::memcmp (b, "fLaC", 4) == 0)
         {
@@ -117,6 +150,7 @@ WavetableParse parseWavetableWav (const void* bytes, size_t size)
                 return refuse ("damaged or truncated audio data");
 
             clmFrame = std::max (0, layout.clmFrameSamples);
+            interpolation = layout.clmInterpolation;
             d.sampleRate = info.sampleRate;
             d.bits = info.bitsPerSample;
             d.floating = info.formatTag == 3;
@@ -147,7 +181,7 @@ WavetableParse parseWavetableWav (const void* bytes, size_t size)
             d.frames = 1;
             d.resampled = n != static_cast<size_t> (kWavetableFrameSamples);
             d.samples.resize (static_cast<size_t> (kWavetableFrameSamples));
-            wtedit::resampleBuffer (left.data(), n, d.samples.data(), static_cast<size_t> (kWavetableFrameSamples));
+            wtedit::resampleCycle (left.data(), n, d.samples.data());
         }
         else
         {
@@ -162,7 +196,12 @@ WavetableParse parseWavetableWav (const void* bytes, size_t size)
                 std::copy (left.begin(), left.begin() + static_cast<std::ptrdiff_t> (d.samples.size()), d.samples.begin());
             else
                 for (size_t f = 0; f < frames; ++f)
-                    wtedit::resampleBuffer (left.data() + f * frameSize, frameSize, d.samples.data() + f * static_cast<size_t> (kWavetableFrameSamples), static_cast<size_t> (kWavetableFrameSamples));
+                    wtedit::resampleCycle (left.data() + f * frameSize, frameSize, d.samples.data() + f * static_cast<size_t> (kWavetableFrameSamples));
+            if (interpolation != 0 && d.frames >= 2 && d.frames < 256)
+            {
+                d.samples = crossfadeWavetableFrames (d.samples.data(), d.frames);
+                d.frames = 256;
+            }
         }
         out.ok = true;
         return out;

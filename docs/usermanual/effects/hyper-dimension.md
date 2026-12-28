@@ -10,13 +10,12 @@ Build a detuned ensemble and widen its stereo image.
 
 ## How it works
 
-- **UNISON** selects zero to seven Hyper copies. **DETUNE** separates their pitches. **RATE** controls movement from 0.05 to 10 Hz. **RETRIG** restarts modulation on retrigger.
+- **VOICES** selects zero to seven Hyper copies. **DETUNE** separates their pitches. **RATE** controls the speed of the movement. **RETRIG** restarts the movement with every note.
 - **HYPER MIX** brings in the copies. **DIM SIZE** and **DIM MIX** control the stereo widening stage. **LEVEL** sets the final gain.
-- The graph shows the dry signal, nominal delay taps and detune range. Use your ears to follow the modulation over time.
 
 ## Try it · Widen a lead in two stages
 
-1. Start with both mixes down. Hold one note and set UNISON to three with a small amount of DETUNE.
+1. Start with both mixes down. Hold one note and set VOICES to three with a small amount of DETUNE.
 2. Raise HYPER MIX until the tone thickens. Keep it there and slowly raise DIM MIX.
 3. Compare against bypass at a similar loudness. Check the result in mono.
 

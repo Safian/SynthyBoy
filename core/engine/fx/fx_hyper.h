@@ -46,7 +46,8 @@ public:
         wetHpX[0] = wetHpX[1] = 0.0f;
         wetHpY[0] = wetHpY[1] = 0.0f;
         dimPhase = 0.75;
-        retrigger();
+        phases = startL;
+        phasesR = startR;
         primed = false;
         started = false;
     }
@@ -69,7 +70,6 @@ public:
     static constexpr float kDelayPerDetuneMs = 20.0f;
     static constexpr float kMinDelaySamples = 1.0f;
     static constexpr float kDryTap = 0.45f;
-    static constexpr float kVoiceGain = 1.00f;
     static constexpr float kVoiceHighPassHz = 240.0f;
     // Dimension: two tap pairs (P, Q) of alternating polarity whose gains rotate as cos / sin of an LFO that starts at -90 degrees on the first audio sample
     static constexpr float kDimLfoHz = 0.4550f;
@@ -91,13 +91,17 @@ public:
             if (startR[v] >= 1.0 && right[v] >= 0.0f) startR[v] -= 1.0;
         }
         if (!started)
-            retrigger();
+        {
+            phases = startL;
+            phasesR = startR;
+        }
     }
 
+    /** Retrig: a note starts every voice at the longest delay, all together (measured: Unison 1 .. 7 give one tap of 1 .. 7 times the gain). */
     void retrigger() noexcept
     {
-        phases = startL;
-        phasesR = startR;
+        phases.fill (0.5);
+        phasesR.fill (0.5);
     }
 
     void set (float mix01, int unisonCount, float detune01, float rateHz,
@@ -172,8 +176,8 @@ public:
                 }
                 if (hypActive)
                 {
-                    hypL = kDryTap * inL + kVoiceGain * voiceHp[0].process (hypL);
-                    hypR = kDryTap * inR + kVoiceGain * voiceHp[1].process (hypR);
+                    hypL = kDryTap * inL + voiceHp[0].process (hypL);
+                    hypR = kDryTap * inR + voiceHp[1].process (hypR);
                 }
             }
 

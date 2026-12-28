@@ -4,7 +4,7 @@
 
 ## What it shows
 
-Ten strips left to right: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2 and MAIN. Each strip has a group-coloured name header, native Solo/Mute buttons with independent visual states (MAIN: FX enable and master mute), a destination field, calibrated LEVEL fader with independent left/right peak meters and clip indicators, and two bus sends on sources and filters. Source PAN sets stereo position; filter F-PAN offsets cutoff between channels and has no effect when filtering is bypassed. Generators switched off retain read-only dimmed controls; a bypassed filter passes audio and all its mixer controls remain active. The native strip frames and touch/aperture geometry use matching 115 × 606 rectangles, starting at x=10 with a pitch of 127 and y=10 relative to the tab.
+Ten strips left to right: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2 and MAIN. Each strip has a group-coloured name header, native Solo/Mute buttons with independent visual states (MAIN: FX enable and master mute), a destination field, calibrated LEVEL fader with independent left/right peak meters and clip indicators, and two bus sends on sources and filters. Source PAN sets stereo position; filter F-PAN offsets cutoff between channels and has no effect when filtering is bypassed. Generators switched off retain read-only dimmed controls; a bypassed filter passes audio and keeps its sends, Solo and Mute, while its LEVEL, F-PAN and destination are dimmed. The native strip frames and touch/aperture geometry use matching 115 × 612 rectangles, spread evenly from x=8 to x=1272 and starting at y=8 relative to the tab.
 
 PAN, F-PAN and both sends use one SDK 6.2 `ValueSlider` recipe. Three full vertical dials would displace the fader and stereo meters. Each slot accepts vertical drags over its full area. The disabled source retains two passive labels. Q-Link assignment stays on LEVEL.
 
@@ -30,7 +30,7 @@ On layout entry (`MixerUi::update`), `inst.setUiFullOpen(!nativeBase())` keeps t
 
 ## Q groups
 
-XL Q1–Q10 are fixed in strip order: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2, MAIN. Key 61 banks are [A, B, C, D], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]. PAN, sends and destinations are touch only.
+Q1–Q10 are fixed in strip order on both devices: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2, MAIN. The Key 61 reaches them in banks: [A, B, C, D], [NOISE, F1, F2, BUS 1], [BUS 2, MAIN]. A generator or filter that is off leaves its Q-Link empty. PAN, sends and destinations are touch only.
 
 ## C++ owners
 

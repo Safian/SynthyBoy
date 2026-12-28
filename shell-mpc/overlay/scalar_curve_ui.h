@@ -73,7 +73,7 @@ public:
                 continue;
             ui::ScalarCurveEditor::UsedRow& r = out.rows[out.count++];
             const int pi = synthyboy::modDestinationParamIndex (static_cast<size_t> (dest));
-            std::snprintf (r.dest, sizeof r.dest, "%s", pi >= 0 ? uibind::info (pi).name : "?");
+            std::snprintf (r.dest, sizeof r.dest, "%s", pi >= 0 ? uibind::shownName (pi) : "?");
             r.aux = source != src;
             r.percent = sp.amount >= 0 ? static_cast<int> (std::lround (v.param (sp.amount))) : 0;
             r.bipolar = sp.bipolar >= 0 && v.param (sp.bipolar) >= 0.5f;
@@ -177,7 +177,7 @@ public:
             case 0: return m.n > 1 ? static_cast<float> (sel) / static_cast<float> (m.n - 1) : 0.0f;
             case 1: return m.p[sel].x;
             case 2: return m.p[sel].y;
-            case 3: return sel + 1 < m.n ? (m.p[sel].power + ui::scurve::kMaxPower) / (2.0f * ui::scurve::kMaxPower) : 0.5f;
+            case 3: return sel + 1 < m.n ? std::clamp ((m.p[sel].power + ui::scurve::kMaxPower) / (2.0f * ui::scurve::kMaxPower), 0.0f, 1.0f) : 0.5f;
             case 4: return grid (screen.canvas.gridXc());
             case 5: return grid (screen.canvas.gridYc());
             default: return screen.canvas.state.snap ? 1.0f : 0.0f;

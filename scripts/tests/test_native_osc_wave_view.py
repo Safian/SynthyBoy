@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 from components.native.host_params import host_params
 from components.native.tabs import tabs
 from components.style import size
+from components.native.focus_stops import focus_stops
 
 MODEL = (ROOT / "shell-mpc/overlay/osc_model.h").read_text(encoding="utf-8")
 
@@ -37,6 +38,13 @@ def _tabs(node):
     elif isinstance(node, list):
         for value in node:
             yield from _tabs(value)
+
+
+def buttons(definition):
+    """(faces, hit twins) of a definition: a pictured Button under the cursor ring has a transparent Button over it (components/native/focus_stops)."""
+    found = [p for p in definition["componentsData"] if p["componentData"]["type"] == "Button"]
+    hits = [p for p in found if p["componentData"]["name"].startswith(focus_stops.HIT)]
+    return [p for p in found if p not in hits], hits
 
 
 class OscWaveViewTests(unittest.TestCase):
@@ -72,9 +80,12 @@ class OscWaveViewTests(unittest.TestCase):
     def test_group_is_a_two_button_radio(self):
         skin = json.loads((ROOT / "skin/defs_osc.json").read_text(encoding="utf-8"))["componentDefinitions"]["localComponentDefinitions"]
         for key in ("oscWaveViewButtons", "oscWaveViewHit"):
-            parts = next(item["value"] for item in skin if item["key"] == key)["componentsData"]
-            ids = [(p["componentData"]["data"]["buttonId"], p["componentData"]["data"]["numButtonsInGroup"]) for p in parts]
-            self.assertEqual(ids, [(0, 2), (1, 2)], key)
+            faces, hits = buttons(next(item["value"] for item in skin if item["key"] == key))
+            def radio(parts):
+                return [(p["componentData"]["data"]["buttonId"], p["componentData"]["data"]["numButtonsInGroup"], p["bounds"]["bounds"]) for p in parts]
+            self.assertEqual([row[:2] for row in radio(faces)], [(0, 2), (1, 2)], key)
+            if hits:
+                self.assertEqual(radio(hits), radio(faces), key)   # the twin takes the touch of exactly its face
 
     def test_joined_wave_view_uses_an_icon_per_state(self):
         row = size("button.skin_radio_rows")["oscWaveViewButtons"]
@@ -84,7 +95,7 @@ class OscWaveViewTests(unittest.TestCase):
         skin_dir = ROOT / "skin"
         skin = json.loads((skin_dir / "defs_osc.json").read_text(encoding="utf-8"))
         definitions = skin["componentDefinitions"]["localComponentDefinitions"]
-        faces = next(item["value"]["componentsData"] for item in definitions if item["key"] == "oscWaveViewButtons")
+        faces, _ = buttons(next(item["value"] for item in definitions if item["key"] == "oscWaveViewButtons"))
         self.assertEqual([face["bounds"]["bounds"] for face in faces], [f"0 0 {width} {height}", f"{width} 0 {width} {height}"])
         for face, icon in zip(faces, row["icons"]):
             props = face["componentData"]["data"]

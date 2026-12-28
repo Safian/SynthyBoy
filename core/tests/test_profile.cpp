@@ -73,7 +73,7 @@ Quality quality (int voices, int unison, int oversampling, uint32_t fx, int econ
 const uint32_t kLowFx = qualityForTier (Tier::low).fxMask;
 
 /** A four note chord struck twice with a release in between, 80 blocks of 128 frames at 44.1 kHz; left then right of every block. The notes of a chord are
-    `strum` frames apart (0: all at the start of the block, where the event grid of the Control group changes nothing). */
+    `strum` frames apart (0: all at the start of the block). */
 std::vector<float> render (Patch patch, const Quality& q, int lowCap = -1, int strum = 3)
 {
     auto e = createEngine();
@@ -169,8 +169,8 @@ TEST (economy_of_a_quality_follows_the_tier_unless_it_is_given)
     CHECK_EQ (economyOf (qualityForTier (Tier::high)), 0u);
     CHECK_EQ (economyOf (Quality {}), 0u); // the default quality (oversampling 2)
     Quality q = qualityForTier (Tier::high);
-    q.economy = kEconomyWarp | kEconomyMath;
-    CHECK_EQ (economyOf (q), static_cast<uint32_t> (kEconomyWarp | kEconomyMath));
+    q.economy = kEconomyMorph | kEconomyMath;
+    CHECK_EQ (economyOf (q), static_cast<uint32_t> (kEconomyMorph | kEconomyMath));
     q = qualityForTier (Tier::low);
     q.economy = 0;
     CHECK_EQ (economyOf (q), 0u);
@@ -206,29 +206,26 @@ TEST (no_group_given_explicitly_is_the_medium_and_high_dsp_to_the_last_bit)
 
 TEST (each_group_is_its_own_switch)
 {
-    // on the heavy patch (a warp, a morph, filters, effects, modulators) every group changes the samples, and no two single groups give the same samples
-    const uint32_t groups[4] = { kEconomyWarp, kEconomyMorph, kEconomyMath, kEconomyControl };
+    // on the heavy patch (a warp, a morph, filters, effects, modulators) no two single groups give the same samples; each changes them except Control, whose control economy
+    // keeps the samples of notes that steal no voice
+    const uint32_t groups[3] = { kEconomyMorph, kEconomyMath, kEconomyControl };
     const auto none = render (&heavy, quality (8, 7, 2, kFxAll, 0));
     std::vector<std::vector<float>> single;
     for (const uint32_t g : groups)
     {
         single.push_back (render (&heavy, quality (8, 7, 2, kFxAll, static_cast<int> (g))));
         CHECK (finite (single.back()));
-        CHECK (! same (single.back(), none));
+        CHECK (same (single.back(), none) == (g == kEconomyControl));
     }
-    for (size_t i = 0; i < 4; ++i)
-        for (size_t k = i + 1; k < 4; ++k)
+    for (size_t i = 0; i < 3; ++i)
+        for (size_t k = i + 1; k < 3; ++k)
             CHECK (! same (single[i], single[k]));
 
-    // a group does nothing to a patch that has nothing of it: Warp without a warp, Morph without a morph (the Math and Control groups stay as they are)
+    // a group does nothing to a patch that has nothing of it: Morph without a morph (the Math and Control groups stay as they are)
     const auto plainNone = render (&plain, quality (8, 7, 2, kFxAll, 0));
-    CHECK (same (render (&plain, quality (8, 7, 2, kFxAll, kEconomyWarp)), plainNone));
     CHECK (same (render (&plain, quality (8, 7, 2, kFxAll, kEconomyMorph)), plainNone));
-    CHECK (same (render (&plain, quality (8, 7, 2, kFxAll, kEconomyWarp | kEconomyMorph)), plainNone));
-    CHECK (! same (render (&warped, quality (8, 7, 2, kFxAll, kEconomyWarp)), render (&warped, quality (8, 7, 2, kFxAll, 0))));
     CHECK (same (render (&warped, quality (8, 7, 2, kFxAll, kEconomyMorph)), render (&warped, quality (8, 7, 2, kFxAll, 0))));
     CHECK (! same (render (&morphed, quality (8, 7, 2, kFxAll, kEconomyMorph)), render (&morphed, quality (8, 7, 2, kFxAll, 0))));
-    CHECK (same (render (&morphed, quality (8, 7, 2, kFxAll, kEconomyWarp)), render (&morphed, quality (8, 7, 2, kFxAll, 0))));
 }
 
 TEST (a_quality_with_explicit_groups_takes_its_unison_cap_from_max_unison_only)
@@ -281,23 +278,20 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
     const Case cases[] = {
         // the approximations alone on a saw through the resonant ladder: the same waveform far below audibility (measured -138 dB)
         { "plain: math fast against exact", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.05, -100.0, 0 },
-        // the control economy alone, notes on the control grid, no voice stolen: the same samples
+        // the control economy alone, no voice stolen: the same samples
         { "plain: control economy against full", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
         { "heavy: control economy against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
         // the approximations on the patch with everything (distortion, compressor, phaser, modulated filters): the same level, the waveform drifts (measured -26 dB)
         { "heavy: math fast against exact", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.2, -15.0, 0 },
-        // the warp at 2x against 4x: the same level; the 4x decimator is later: its filter centre is 17.25 output samples behind the oscillator phase (m-112 ac3de332a: the two stage
-        // decimator, 15.625 before) against about 7.75 of the 2x one (32 taps, centre 15.5 samples of the 2x stream), so the best lag is 10 (measured 10); the rest is the aliasing (measured -41 dB)
-        { "warped: warp 2x against 4x", &warped, quality (8, 3, 1, kLowFx, kEconomyWarp), quality (8, 3, 1, kLowFx, 0), 0.2, -15.0, 10 },
-        // Math economy and exact mode both use the same two-stage 4x decimator.
-        // Approximation noise is allowed, but a delay between the two paths is not.
-        { "warped: 4x warp, math fast against exact", &warped, quality (8, 3, 1, kLowFx, kEconomyMath), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
+        // Math economy and exact mode: approximation noise is allowed, but a delay between the two paths is not.
+        { "warped: math fast against exact", &warped, quality (8, 3, 1, kLowFx, kEconomyMath), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
         // the morph at half rate from the half size transform: a static morph is the same cycle (measured -137 dB), a moving one lags (heavy: measured -88 dB)
         { "morphed: morph half against full", &morphed, quality (8, 3, 1, kLowFx, kEconomyMorph), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
         { "heavy: morph half against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMorph, kFxBudgetLowPct), 0.05, -60.0, 0 },
         // the unison cap: the level law holds (measured +0.45 dB with 5 instead of 3 voices), the waveform is another one (more voices beating)
         { "unison5: unison 3 against 5", &unison5, quality (8, 3, 1, kLowFx, 0), quality (8, 5, 1, kLowFx, 0), 1.5, 6.0, 0 },
-        { "heavy: unison 3 against 7", &heavy, low, quality (8, 7, 1, kLowFx, all, kFxBudgetLowPct), 1.5, 0.0, 0 },
+        // (every further unison voice draws its own start phase: with more of them the waveform is another one)
+        { "heavy: unison 3 against 7", &heavy, low, quality (8, 7, 1, kLowFx, all, kFxBudgetLowPct), 1.5, 6.0, -1 },
         // the effects that low bypasses via the 35% FX budget: the sound gets them without a budget, the level moves with their mix (measured -2.0 dB)
         { "heavy: effects low against all", &heavy, low, quality (8, 3, 1, kFxAll, all, 0), 3.5, 0.0, 0 },
         // the whole step, low against high, on the patch with everything (measured -2.0 dB, the reverb and the flanger again)

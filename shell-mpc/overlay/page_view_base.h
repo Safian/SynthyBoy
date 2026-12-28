@@ -183,7 +183,10 @@ public:
         pi.targets = in.targets;
         pi.instance = instance_;
         hooks_.fill (pi, in);
-        const bool uiDirty = page::callUiUpdate (ui_, io, *in.ui, in.nowMs, pi);
+        // A page reports a change once. When the scheduler puts the build off, the change is kept for the next update: dropped, the new
+        // curve would stay unseen until something else on the page moves.
+        const bool uiDirty = page::callUiUpdate (ui_, io, *in.ui, in.nowMs, pi) || dirtyPending_;
+        dirtyPending_ = uiDirty;
         if (in.panelEdgeX != edgeX_)
         {
             edgeX_ = in.panelEdgeX;
@@ -191,7 +194,7 @@ public:
         }
         const bool clockFrozen = (in.nowMs == lastUpdateMs_);
         lastUpdateMs_ = in.nowMs;
-        const bool mustBuild = changed || ! have_ || forceBuild_;
+        const bool mustBuild = changed || ! have_ || forceBuild_ || in.freshState;
         forceBuild_ = false;
         if (! uiDirty && ! mustBuild && ! ui_.fingerDown())
         {
@@ -205,6 +208,7 @@ public:
             gpu::SceneBuilder sb (*scratch_);
             sb.begin (gpu::kKindPlay, 0, page::kW, page::kH);
             buildPicture (sb);
+            dirtyPending_ = false;
             scratchValid_ = ! sb.overflow;
             const uint32_t h = page::sceneHash (*scratch_);
             if (h != hash_ || ! have_)
@@ -354,6 +358,7 @@ private:
     double lastUpdateMs_ = -1.0e9;
     uint64_t dirtySkips_ = 0;
     ui::OverlayLoader loader_;
+    bool dirtyPending_ = false;   // the page reported a change that no picture shows yet
     ResourceScheduler scheduler_;
     int edgeX_ = 1280;   // the key (ViewInput::panelEdgeX)
 };

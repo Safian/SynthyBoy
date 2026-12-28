@@ -248,37 +248,17 @@
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/LOOP"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop_mode/PING PONG"
       },
       {
         "op": "expect",
-        "target": "noise.loop",
+        "target": "noise.loop_mode",
         "change": "only",
         "from": "sample_mode"
       },
       {
         "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop/LOOP"
-      },
-      {
-        "op": "expect",
-        "target": "*",
-        "change": "restored",
-        "from": "sample_mode"
-      },
-      {
-        "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/BOUNCE"
-      },
-      {
-        "op": "expect",
-        "target": "noise.bounce",
-        "change": "only",
-        "from": "sample_mode"
-      },
-      {
-        "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.bounce/BOUNCE"
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop_mode/FORWARD"
       },
       {
         "op": "expect",

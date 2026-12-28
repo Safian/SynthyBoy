@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "mod_matrix.h"
+#include "mod_shape.h"
 #include "../dsp/fastmath.h"
 
 #include <cstring>
@@ -28,7 +29,7 @@ bool startsWith (const char* s, const char* prefix) noexcept
     the note is the voice's, so the voice matrix modulates them. */
 bool isVoiceParam (const ParamInfo& info) noexcept
 {
-    static const char* const prefixes[] = { "osc", "noise.", "filter1.", "filter2.", "env", "lfo", "rlfo", "mod", "master.tune", "master.transpose", "master.portamento.time" };
+    static const char* const prefixes[] = { "osc", "noise.", "filter1.", "filter2.", "env", "lfo", "rlfo", "mod", "master.tune", "master.transpose", "master.portamento.time", "voicectl." };
     for (const char* p : prefixes)
         if (startsWith (info.key, p))
             return true;
@@ -44,38 +45,6 @@ bool endsWith (const char* s, const char* suffix) noexcept
     return n >= m && std::strcmp (s + n - m, suffix) == 0;
 }
 
-// Exponents fitted to the source modulation knob at its integer-percent steps.
-// Both input curves use this transfer. Compile it once whenever the slot changes.
-float classicMatrixExponent (float knob) noexcept
-{
-    static constexpr float exponents[] = {
-        -53.530f, -30.363f, -23.822f, -22.107f, -20.776f, -19.688f, -17.970f, -17.267f, -16.637f, -15.547f,
-        -15.068f, -14.625f, -14.212f, -13.463f, -13.120f, -12.796f, -12.489f, -11.917f, -11.650f, -11.394f,
-        -10.913f, -10.686f, -10.467f, -10.256f, -9.854f, -9.662f, -9.476f, -9.120f, -8.950f, -8.783f,
-        -8.621f, -8.310f, -8.159f, -8.012f, -7.728f, -7.590f, -7.455f, -7.323f, -7.066f, -6.941f,
-        -6.819f, -6.698f, -6.464f, -6.349f, -6.236f, -6.016f, -5.908f, -5.802f, -5.697f, -5.492f,
-        -5.391f, -5.291f, -5.096f, -5.000f, -4.905f, -4.811f, -4.626f, -4.535f, -4.445f, -4.266f,
-        -4.178f, -4.091f, -4.005f, -3.833f, -3.749f, -3.664f, -3.581f, -3.415f, -3.333f, -3.251f,
-        -3.088f, -3.008f, -2.927f, -2.847f, -2.687f, -2.608f, -2.528f, -2.370f, -2.291f, -2.211f,
-        -2.132f, -1.974f, -1.895f, -1.815f, -1.656f, -1.576f, -1.496f, -1.415f, -1.253f, -1.171f,
-        -1.089f, -1.006f, -0.839f, -0.754f, -0.669f, -0.496f, -0.408f, -0.318f, -0.228f, -0.044f,
-        0.000f, 0.143f, 0.325f, 0.414f, 0.502f, 0.589f, 0.761f, 0.845f, 0.929f, 1.096f,
-        1.178f, 1.260f, 1.341f, 1.503f, 1.583f, 1.663f, 1.743f, 1.902f, 1.981f, 2.061f,
-        2.219f, 2.298f, 2.378f, 2.457f, 2.616f, 2.696f, 2.776f, 2.936f, 3.017f, 3.098f,
-        3.179f, 3.343f, 3.425f, 3.508f, 3.676f, 3.760f, 3.845f, 3.930f, 4.104f, 4.191f,
-        4.279f, 4.368f, 4.549f, 4.640f, 4.733f, 4.921f, 5.016f, 5.112f, 5.210f, 5.409f,
-        5.510f, 5.612f, 5.822f, 5.928f, 6.037f, 6.147f, 6.372f, 6.487f, 6.604f, 6.845f,
-        6.968f, 7.094f, 7.222f, 7.485f, 7.621f, 7.760f, 7.901f, 8.194f, 8.346f, 8.501f,
-        8.824f, 8.992f, 9.164f, 9.341f, 9.711f, 9.904f, 10.104f, 10.524f, 10.745f, 10.974f,
-        11.212f, 11.719f, 11.989f, 12.271f, 12.878f, 13.206f, 13.552f, 13.920f, 14.729f, 15.178f,
-        15.663f, 16.190f, 17.406f, 18.119f, 18.928f, 20.966f, 22.317f, 24.058f, 26.512f, 55.687f,
-        55.687f,
-    };
-    if (!std::isfinite (knob)) return 0.0f;
-    const int percent = static_cast<int> (std::round (std::clamp (knob, -10.0f, 10.0f) * 10.0f));
-    return exponents[percent + 100];
-}
-
 DestLaw computeLaw (const ParamInfo& info) noexcept
 {
     DestLaw law;
@@ -87,8 +56,16 @@ DestLaw computeLaw (const ParamInfo& info) noexcept
         law.width = 7399.44f;
         return law;
     }
-    // envelope times: fourth root of seconds
-    if (startsWith (k, "env") && (info.unit == Unit::ms || endsWith (k, "_beats")))
+    // envelope times: the knob is the fifth root of its part of the 32 s range
+    if (startsWith (k, "env") && info.unit == Unit::ms)
+    {
+        law.kind = DestKind::quint;
+        law.scale = 1.0f / info.max;
+        law.invScale = info.max;
+        law.width = 1.0f;
+        return law;
+    }
+    if (startsWith (k, "env") && endsWith (k, "_beats"))
     {
         law.kind = DestKind::quart;
         law.scale = info.unit == Unit::ms ? 0.001f : 1.0f; // seconds or beats
@@ -102,23 +79,23 @@ DestLaw computeLaw (const ParamInfo& info) noexcept
         law.width = 14.0f;
         return law;
     }
-    if (info.unit == Unit::Hz && (endsWith (k, ".rate")))
+    if ((info.unit == Unit::Hz && info.min > 0.0f && endsWith (k, ".rate")) || startsWith (k, "voicectl.scale."))
     {
         law.kind = DestKind::log2Hz;
         law.width = std::log2 (info.max / info.min);
         return law;
     }
-    if (info.unit == Unit::Hz && (endsWith (k, "cutoff") || endsWith (k, ".center")))
+    if (info.unit == Unit::Hz && endsWith (k, "cutoff"))
     {
         law.kind = DestKind::note;
         law.width = 128.0f;
         return law;
     }
-    if ((endsWith (k, ".level") && info.unit == Unit::percent) || endsWith (k, "unison.detune") || (endsWith (k, ".resonance") && startsWith (k, "eq.")))
+    if (endsWith (k, "unison.detune"))
     {
         law.kind = DestKind::sqrtLevel;
         law.scale = 0.01f;
-        law.width = endsWith (k, "unison.detune") ? 10.0f : 1.0f;
+        law.width = 10.0f;
         return law;
     }
     law.kind = DestKind::lin;
@@ -257,9 +234,13 @@ float modulatedValue (const ParamInfo& info, const DestLaw& law, float base, flo
         }
         case DestKind::sqrtLevel:
         {
-            const float c = std::sqrt (std::max (base * 0.01f * (law.width > 1.5f ? 100.0f : 1.0f), 0.0f)) + delta; // detune: sqrt of the percent
-            const float v = c > 0.0f ? c * c : 0.0f;
-            return law.width > 1.5f ? v : v * 100.0f;
+            const float c = std::sqrt (std::max (base, 0.0f)) + delta; // detune: sqrt of the percent
+            return c > 0.0f ? c * c : 0.0f;
+        }
+        case DestKind::quint:
+        {
+            const float c = clamp01 (std::pow (std::max (base, 0.0f) * law.scale, 0.2f) + delta), c2 = c * c;
+            return c2 * c2 * c * law.invScale;
         }
         case DestKind::quart:
         {
@@ -347,22 +328,13 @@ void ModMatrix::compile (const float* base) noexcept
     srcMask.reset();
     globalSrcMask.reset();
     amountTargetMask = 0;
-    hasSyncDelay = false;
     hasPolyAftertouchToCutoff = false;
     hasAudioCutoff = false;
+    lfoCutoffMask = 0;
     const int cutIdx = pi.filter[0].cutoff;
     audioFilterCutIdx[0] = pi.filter[0].cutoff;
     audioFilterCutIdx[1] = pi.filter[1].cutoff;
-    const bool classicCutoff = base[pi.classicCutoffDepth] >= 0.5f;
-    const auto importedEms = [&] (int f) noexcept
-    {
-        return base[pi.filter[f].sourceDrive] >= 0.0f
-            && filters::extraFilterTypeOf (static_cast<int> (base[pi.filter[f].model] + 0.5f), static_cast<int> (base[pi.filter[f].style] + 0.5f)) == static_cast<int> (filters::FilterType::EMSLadder);
-    };
-    const float cutoffWidth[2] = { importedEms (0) ? kClassicFilterCutoffSpan * kClassicEmsCutoffModScale : kClassicFilterCutoffSpan,
-                                   importedEms (1) ? kClassicFilterCutoffSpan * kClassicEmsCutoffModScale : kClassicFilterCutoffSpan };
-    const int sourceDrive1 = base[pi.filter[0].sourceDrive] >= 0.0f ? pi.filter[0].drive : -1;
-    const int sourceDrive2 = base[pi.filter[1].sourceDrive] >= 0.0f ? pi.filter[1].drive : -1;
+    constexpr float cutoffWidth[2] = { kClassicFilterCutoffSpan, kClassicFilterCutoffSpan };
     ModRouteGraph adj;
     for (int s = 0; s < kNumModSlots; ++s)
     {
@@ -396,30 +368,22 @@ void ModMatrix::compile (const float* base) noexcept
         c.aux = aux;
         c.auxInv = sp.auxInv >= 0 && base[sp.auxInv] >= 0.5f;
         c.auxPower = sp.auxPower >= 0 ? base[sp.auxPower] : 0.0f;
-        c.auxOut = sp.auxOutput >= 0 ? base[sp.auxOutput] * 0.01f : 1.0f;
-        c.classicTransfer = base[pi.classicMatrixTransfer] >= 0.5f;
-        if (c.classicTransfer)
-        {
-            c.power = classicMatrixExponent (c.power);
-            c.auxPower = classicMatrixExponent (c.auxPower);
-            c.auxOut = clamp01 (c.auxOut);
-        }
+        c.power = classicMatrixExponent (c.power);
+        c.auxPower = classicMatrixExponent (c.auxPower);
         c.global = pmt.isVoice[static_cast<size_t> (dest)] == 0u;
         c.width = pmt.laws[static_cast<size_t> (dest)].width;
-        if (classicCutoff && (dest == cutIdx || dest == pi.filter[1].cutoff))
+        if ((dest == cutIdx || dest == pi.filter[1].cutoff))
             c.width = dest == cutIdx ? cutoffWidth[0] : cutoffWidth[1];
-        else if (dest == sourceDrive1 || dest == sourceDrive2)
-            c.width = 100.0f;
-        else if ((dest == pi.filter[0].level && sourceDrive1 >= 0) || (dest == pi.filter[1].level && sourceDrive2 >= 0))
-            c.width = 1.0f; // Signed sum in the imported output knob's normalized coordinate.
-        else if (c.classicTransfer && (dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse)
-                 && base[pi.osc[dest == pi.osc[0].pitchCoarse ? 0 : dest == pi.osc[1].pitchCoarse ? 1 : 2].pitchMode] >= 1.5f)
-            c.width = kClassicRatioModSpan; // Ratio pitch mode: the ratio knob spans -1 .. 64 and the coarse of the oscillator is the ratio minus 1
-        else if (c.classicTransfer && (dest == pi.master.tune || dest == pi.osc[0].pitchCoarse || dest == pi.osc[1].pitchCoarse || dest == pi.osc[2].pitchCoarse || dest == pi.osc[3].pitchCoarse))
-            c.width = kClassicCoarseModSpan; // the master tune and the oscillator Coarse of the source (the sub oscillator included) share one modulation span of 128 st
-        else if (c.classicTransfer && dest == pi.master.portTime)
+        else if (dest == pi.filter[0].level || dest == pi.filter[1].level)
+            c.width = 1.0f; // the sum of the positions of the level knob
+        else if (const auto coarseOf = std::find_if (std::begin (pi.osc), std::end (pi.osc), [&] (const auto& o) { return dest == o.pitchCoarse; });
+                 dest == pi.master.tune || coarseOf != std::end (pi.osc))
+            // Ratio pitch mode: the ratio knob spans -1 .. 64 and the coarse of the oscillator is the ratio minus 1.
+            // Else the master tune and the oscillator Coarse of the source (the sub oscillator included) share one modulation span of 128 st
+            c.width = coarseOf != std::end (pi.osc) && base[coarseOf->pitchMode] >= 0.5f ? kClassicRatioModSpan : kClassicCoarseModSpan;
+        else if (dest == pi.master.portTime)
             c.width = 1.0f; // summed in the knob domain (the fifth root of the fraction of the range), see Voice::modulatedSlow
-        else if (c.classicTransfer && dest == pi.master.volume)
+        else if (dest == pi.master.volume)
         {
             c.global = false; // Classic VoiceAmp modulation scales each voice linearly: gain 1 + modulation, the knob domain is [0, 2].
             c.width = 2.0f;
@@ -427,13 +391,8 @@ void ModMatrix::compile (const float* base) noexcept
         c.riseMs = sp.rise >= 0 ? base[sp.rise] : 0.0f;
         c.fallMs = sp.fall >= 0 ? base[sp.fall] : 0.0f;
         c.hasSlew = c.riseMs > 0.0f || c.fallMs > 0.0f;
-        c.delayMs = sp.delay >= 0 ? base[sp.delay] : 0.0f;
-        c.delayBeats = sp.delayBeats >= 0 ? base[sp.delayBeats] : 0.0f;
-        c.delaySync = sp.delaySync >= 0 && base[sp.delaySync] >= 0.5f;
-        c.delaySec = c.delayMs * 0.001f;
-        c.hasDelay = c.delaySync ? (c.delayBeats > 0.0f) : (c.delaySec > 0.0f);
-        if (c.delaySync && c.delayBeats > 0.0f)
-            hasSyncDelay = true;
+        c.delaySec = sp.delay >= 0 ? base[sp.delay] * 0.001f : 0.0f;
+        c.hasDelay = c.delaySec > 0.0f;
         if (owner >= 100 && owner < 164)
         {
             c.amountSlot = owner - 100;
@@ -446,7 +405,7 @@ void ModMatrix::compile (const float* base) noexcept
             voiceIdx[voiceCount++] = static_cast<uint8_t> (slotPos);
         c.curve = (content != nullptr && content->modCurve[static_cast<size_t> (s)].present) ? &content->modCurve[static_cast<size_t> (s)] : nullptr;
         c.auxCurve = content != nullptr ? content->auxCurve[static_cast<size_t> (s)].get() : nullptr;
-        if (c.classicTransfer && c.curve != nullptr) c.power = 0.0f;
+        if (c.curve != nullptr) c.power = 0.0f;
         c.hasPower = !(std::fabs (-c.power) < 1.0e-4f);
         c.powerDen = c.hasPower ? std::expm1 (-c.power) : 1.0f;
         c.hasAuxPower = c.auxPower != 0.0f && !(std::fabs (-c.auxPower) < 1.0e-4f);
@@ -456,13 +415,16 @@ void ModMatrix::compile (const float* base) noexcept
         // (powerShape (|+-0|, -power), +-0): +0 for |power| < 1e-4, else expm1 (+-0) / expm1 (-power) = +-0 for every finite power (expm1 of a finite value is finite, -1 or +inf, and not 0
         // for |power| >= 1e-4); not bipolar (2x - 1 would be -1). Then +-0 * amount * width * aux * gate is +-0 when the other factors are finite: the amount (checked per evaluation:
         // not NaN, it is clamped), the width, the gate (0 or 1) and the aux factor: clamp01 (a) of an aux value a that is not NaN is in [0, 1] (or -0), powerShape (v, -auxPower) of it
-        // is finite for a finite |auxPower| <= 80 (expm1 (p v) <= expm1 (80) for v <= 1, and the denominator is not 0), 1 - v is finite, and so is v * auxOut for a finite auxOut. The
+        // is finite for a finite |auxPower| <= 80 (expm1 (p v) <= expm1 (80) for v <= 1, and the denominator is not 0), 1 - v is finite, and so is v. The
         // output +-0 of both lanes is then skipped by the tests after one () anyway (dl == 0 && dr == 0; in the amount loop a +-0 added to a sum that started at +0 changes nothing).
         c.zeroSkip = c.curve == nullptr && !c.bipolar && !c.hasSlew && std::isfinite (c.power) && std::isfinite (c.width)
-                     && !(c.classicTransfer && isAudioSource (c.source))
-                     && (aux == 0 || (std::isfinite (c.auxPower) && std::fabs (c.auxPower) <= 80.0f && std::isfinite (c.auxOut)));
-        if (c.classicTransfer && isAudioSource (c.source) && (dest == audioFilterCutIdx[0] || dest == audioFilterCutIdx[1]))
+                     && !(isAudioSource (c.source))
+                     && (aux == 0 || (std::isfinite (c.auxPower) && std::fabs (c.auxPower) <= 80.0f));
+        if (isAudioSource (c.source) && (dest == audioFilterCutIdx[0] || dest == audioFilterCutIdx[1]))
             hasAudioCutoff = true;
+        if (!c.hasSlew && (dest == audioFilterCutIdx[0] || dest == audioFilterCutIdx[1]))
+            if (const int l = lfoOfSource (c.source); l >= 0)
+                lfoCutoffMask |= 1u << l;
         const SourceMask bits = sourceBit (src) | (aux != 0 ? sourceBit (aux) : SourceMask{});
         c.sourceBits = bits;
         srcMask |= bits;
@@ -480,7 +442,7 @@ void ModMatrix::compile (const float* base) noexcept
                 if (level != nullptr) { level = nullptr; break; }
                 level = &slots[i];
             }
-        if (!level || !level->classicTransfer || level->curve || level->aux || level->hasPower || level->hasSlew
+        if (!level || level->curve || level->aux || level->hasPower || level->hasSlew
             || level->hasDelay || (amountTargetMask & (uint64_t (1) << level->index)) != 0)
             continue;
         for (int l = 0; l < 10; ++l)
@@ -493,7 +455,7 @@ void ModMatrix::compile (const float* base) noexcept
                 if (!modulated)
                 {
                     route.lfo = l;
-                    route.scale = level->amount * level->width * level->auxOut;
+                    route.scale = level->amount * level->width;
                     route.offset = level->bipolar ? -0.5f * route.scale : 0.0f;
                 }
                 break;
@@ -515,7 +477,7 @@ void ModMatrix::compile (const float* base) noexcept
 float ModMatrix::evalAudioSource (int slotPos, float rawSample) const noexcept
 {
     const CompiledSlot& c = slots[slotPos];
-    const float raw = (c.classicTransfer && c.source == kSrcOscD) ? rawSample * (2.0f / 3.0f) : rawSample;
+    const float raw = (c.source == kSrcOscD) ? rawSample * (2.0f / 3.0f) : rawSample;
     float x = clamp01 (0.5f * (1.0f + raw));
     if (c.curve != nullptr)
         x = std::clamp (shapes::ShapeData::evaluateTable (c.curve->table.data(), c.curve->table.size(), x), -1.0f, 1.0f);
@@ -552,7 +514,6 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
 
     const float* srcR = ctx.srcR != nullptr ? ctx.srcR : ctx.src;
     const bool checkMask = (ctx.sourceMask != ~SourceMask{});
-    const float secPerBeat = hasSyncDelay ? static_cast<float> (60.0 / std::max (ctx.bpm, 1.0)) : 0.0f;
     auto allowed = [&] (const CompiledSlot& c) noexcept
     {
         return (!ctx.idleReadout || !c.hasDelay) && (!checkMask || (c.sourceBits & ~ctx.sourceMask).none());
@@ -574,22 +535,21 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
         float gate = 1.0f;
         if (ctx.state != nullptr && c.hasDelay)
         {
-            const float delay = c.delaySync ? c.delayBeats * secPerBeat : c.delaySec;
-            if (ctx.voiceAge < delay)
+            if (ctx.voiceAge < c.delaySec)
                 gate = 0.0f;
         }
         if (!ctx.reference && gate == 0.0f && !c.hasSlew && std::isfinite (amountL) && std::isfinite (amountR)
             && std::isfinite (ctx.src[c.source]) && std::isfinite (srcR[c.source])
             && !std::signbit (amountL) && !std::signbit (amountR) && !c.bipolar
             && std::isfinite (c.width) && (!c.hasPower || (std::isfinite (c.power) && std::isfinite (c.powerDen) && c.powerDen != 0.0f))
-            && (c.aux == 0 || (std::isfinite (c.auxOut) && c.auxPower >= 0.0f && std::isfinite (c.auxPower) && std::isfinite (ctx.src[c.aux]) && std::isfinite (srcR[c.aux]))))
+            && (c.aux == 0 || (c.auxPower >= 0.0f && std::isfinite (c.auxPower) && std::isfinite (ctx.src[c.aux]) && std::isfinite (srcR[c.aux]))))
         {
             outL = outR = 0.0f;
             return;
         }
-        const float audioScale = (c.classicTransfer && c.source == kSrcOscD) ? (2.0f / 3.0f) : 1.0f;
-        float xl = (c.classicTransfer && isAudioSource (c.source)) ? clamp01 (0.5f * (1.0f + ctx.src[c.source] * audioScale)) : clamp01 (ctx.src[c.source]);
-        float xr = (c.classicTransfer && isAudioSource (c.source)) ? clamp01 (0.5f * (1.0f + srcR[c.source] * audioScale)) : clamp01 (srcR[c.source]);
+        const float audioScale = (c.source == kSrcOscD) ? (2.0f / 3.0f) : 1.0f;
+        float xl = (isAudioSource (c.source)) ? clamp01 (0.5f * (1.0f + ctx.src[c.source] * audioScale)) : clamp01 (ctx.src[c.source]);
+        float xr = (isAudioSource (c.source)) ? clamp01 (0.5f * (1.0f + srcR[c.source] * audioScale)) : clamp01 (srcR[c.source]);
         // V9: a lane whose inputs have the same bits as the left one's gives the same bits (the same expressions); the reference computes it all the same
         const bool sameSource = !ctx.reference && bitsOf (xl) == bitsOf (xr);
         if (c.curve != nullptr)
@@ -626,8 +586,8 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
                     const uint32_t dtBits = bitsOf (ctx.dt);
                     if (!c.slewCached || dtBits != c.slewDtBits)
                     {
-                        c.riseAlpha = c.riseMs > 0.0f ? (1.0f - std::exp (-ctx.dt * 2.302585f / (c.riseMs * 0.001f))) : 0.0f;
-                        c.fallAlpha = c.fallMs > 0.0f ? (1.0f - std::exp (-ctx.dt * 2.302585f / (c.fallMs * 0.001f))) : 0.0f;
+                        c.riseAlpha = c.riseMs > 0.0f ? modSlewAlpha (ctx.dt, c.riseMs) : 0.0f;
+                        c.fallAlpha = c.fallMs > 0.0f ? modSlewAlpha (ctx.dt, c.fallMs) : 0.0f;
                         c.slewDtBits = dtBits;
                         c.slewCached = true;
                     }
@@ -648,7 +608,7 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
                     const float t = x > held ? c.riseMs : c.fallMs;
                     if (!(t > 0.0f))
                         return x;
-                    return held + (x - held) * (1.0f - std::exp (-ctx.dt * 2.302585f / (t * 0.001f)));
+                    return held + (x - held) * modSlewAlpha (ctx.dt, t);
                 };
                 st.heldL = slew (st.heldL, xl);
                 st.heldR = slew (st.heldR, xr);
@@ -660,36 +620,17 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
             && std::isfinite (xl) && std::isfinite (xr)
             && !std::signbit (amountL) && !std::signbit (amountR) && !c.bipolar
             && std::isfinite (c.width) && (!c.hasPower || (std::isfinite (c.power) && std::isfinite (c.powerDen) && c.powerDen != 0.0f))
-            && (c.aux == 0 || (std::isfinite (c.auxOut) && c.auxPower >= 0.0f && std::isfinite (c.auxPower) && std::isfinite (ctx.src[c.aux]) && std::isfinite (srcR[c.aux]))))
+            && (c.aux == 0 || (c.auxPower >= 0.0f && std::isfinite (c.auxPower) && std::isfinite (ctx.src[c.aux]) && std::isfinite (srcR[c.aux]))))
         {
             outL = outR = 0.0f;
             return;
         }
         auto law = [&] (float x)
         {
-            if (c.classicTransfer)
-            {
-                const float shaped = c.hasPower ? std::expm1 (-c.power * x) / c.powerDen : x;
-                return c.bipolar ? shaped - 0.5f : shaped;
-            }
-            if (ctx.reference)
-            {
-                if (c.bipolar)
-                {
-                    const float y = 2.0f * x - 1.0f;
-                    return 0.5f * std::copysign (powerShape (std::fabs (y), -c.power), y); // swings +-0.5 of the full range
-                }
-                return std::copysign (powerShape (std::fabs (x), -c.power), x);
-            }
-            auto shaped = [&] (float u) noexcept { return c.hasPower ? std::expm1 (-c.power * u) / c.powerDen : u; };
-            if (c.bipolar)
-            {
-                const float y = 2.0f * x - 1.0f;
-                return 0.5f * std::copysign (shaped (std::fabs (y)), y);
-            }
-            return std::copysign (shaped (std::fabs (x)), x);
+            const float shaped = c.hasPower ? std::expm1 (-c.power * x) / c.powerDen : x;
+            return c.bipolar ? shaped - 0.5f : shaped; // swings +-0.5 of the full range
         };
-        float auxL = c.classicTransfer ? c.auxOut : 1.0f, auxR = auxL;
+        float auxL = 1.0f, auxR = 1.0f;
         auto a = [&] (const float* s)
         {
             float v = clamp01 (s[c.aux]);
@@ -707,7 +648,7 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
             }
             if (c.auxInv)
                 v = 1.0f - v;
-            return v * c.auxOut;
+            return v;
         };
         if (!ctx.reference && bitsOf (xl) == bitsOf (xr) && bitsOf (amountL) == bitsOf (amountR) && (c.aux == 0 || bitsOf (ctx.src[c.aux]) == bitsOf (srcR[c.aux])))
         {
@@ -758,16 +699,17 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
             amL = std::clamp (amL + amountDeltaL[c.index], -1.0f, 1.0f);
             amR = std::clamp (amR + amountDeltaR[c.index], -1.0f, 1.0f);
         }
-        if ((amL == 0.0f && amR == 0.0f) || zeroOut (c, amL, amR))
+        const int jumping = ctx.lfoJumps != 0 && !c.hasSlew ? lfoOfSource (c.source) : -1;
+        const bool jumps = jumping >= 0 && ((ctx.lfoJumps >> jumping) & 1u) != 0u;
+        if ((amL == 0.0f && amR == 0.0f) || (! jumps && zeroOut (c, amL, amR)))   // (an LFO that jumps to 0 was not 0 before)
             continue;
-        if (ctx.audioCut != nullptr && c.classicTransfer && isAudioSource (c.source)
+        if (ctx.audioCut != nullptr && (jumps || isAudioSource (c.source))
             && (c.dest == audioFilterCutIdx[0] || c.dest == audioFilterCutIdx[1]))
         {
             float gate = 1.0f;
             if (ctx.state != nullptr && c.hasDelay)
             {
-                const float delay = c.delaySync ? c.delayBeats * secPerBeat : c.delaySec;
-                if (ctx.voiceAge < delay)
+                if (ctx.voiceAge < c.delaySec)
                     gate = 0.0f;
             }
             if (gate > 0.0f)
@@ -781,10 +723,10 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
                         v = std::expm1 (-c.auxPower * v) / c.auxPowerDen;
                     if (c.auxInv)
                         v = 1.0f - v;
-                    return v * c.auxOut;
+                    return v;
                 };
-                const float auxL = c.aux != 0 ? auxFactor (ctx.src) : c.auxOut;
-                const float auxR = c.aux != 0 ? auxFactor (srcR) : c.auxOut;
+                const float auxL = c.aux != 0 ? auxFactor (ctx.src) : 1.0f;
+                const float auxR = c.aux != 0 ? auxFactor (srcR) : 1.0f;
                 const float sL = amL * c.width * auxL * gate;
                 const float sR = (c.stereo ? -1.0f : 1.0f) * amR * c.width * auxR * gate;
                 if ((sL != 0.0f || sR != 0.0f) && ctx.audioCut->count < kNumModSlots)
@@ -796,7 +738,8 @@ void ModMatrix::evaluate (const EvalContext& ctx) const noexcept
                     };
                 }
             }
-            continue;
+            if (!jumps)
+                continue;
         }
         float dl, dr;
         one (c, amL, amR, dl, dr);

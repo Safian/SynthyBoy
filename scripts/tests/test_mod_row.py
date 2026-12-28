@@ -21,6 +21,8 @@ class TestMatrixSkin(unittest.TestCase):
     def test_shared_headers_and_state_buttons(self):
         tabs = json.loads((REPO_ROOT / "skin/TUI.json").read_text())["pageData"]["tabs"]
         pages = {t["tabName"]: t["componentDefinition"]["componentsData"] for t in tabs if t["tabName"] in ("Mod", "Master")}
+        definitions = {item["key"]: item["value"] for path in (REPO_ROOT / "skin").glob("defs_*.json")
+                       for item in json.loads(path.read_text())["componentDefinitions"]["localComponentDefinitions"]}
         for text in ("SOURCE", "TARGET", "AMOUNT"):
             header, = [c for c in pages["Mod"] if c["componentData"]["data"].get("text") == text
                        and c["componentData"]["name"].startswith("Mod Native Header")]
@@ -28,8 +30,9 @@ class TestMatrixSkin(unittest.TestCase):
             self.assertTrue(gate.startswith("RangedEnabling/1/2/5/Parameter "))
         for page, name in (("Mod", "Mod Native Detail Delete"), ("Master", "Master Clip")):
             button, = [c for c in pages[page] if c["componentData"]["name"].startswith(name)]
-            self.assertEqual(button["componentData"]["type"], "Button")
-            data = button["componentData"]["data"]
+            # the placed part is the definition of one cursor stop (focus_stops) around the two-state Button
+            face, = [c for c in definitions[button["componentData"]["type"]]["componentsData"] if c["componentData"]["type"] == "Button"]
+            data = face["componentData"]["data"]
             self.assertEqual((data["buttonId"], data["numButtonsInGroup"]), (1, 1))
             self.assertNotEqual(data["offImage"], data["onImage"])
             self.assertEqual([m["key"] for m in button["handle remapping"]["map"]], ["Data"])
@@ -46,7 +49,7 @@ class TestModRow(unittest.TestCase):
 
     def test_action_cell_is_a_picture_button(self):
         cell = self.definitions["modNative_action_76x56"]
-        self.assertEqual(cell["componentsData"], [])
+        self.assertEqual([part["componentData"]["type"] for part in cell["componentsData"]], ["Focus"])   # the cursor ring, no label
         for state in ("focussed", "unfocussed"):
             self.assertEqual(cell["backgroundData"][state]["image"], row.ACTION_EDIT_IMAGE)
         self.assertEqual([a["handler"] for a in cell["actions"]], ["Toggle Switch", "Toggle Switch"])
@@ -95,7 +98,7 @@ class TestModRow(unittest.TestCase):
 
     def test_label_action_cell_without_a_picture(self):
         cell = row.build_cell_definition("action", 120, row.ROW_HEIGHT)
-        self.assertEqual(len(cell["componentsData"]), 1)
+        self.assertEqual([part["componentData"]["type"] for part in cell["componentsData"]], ["Focus", "Label"])
         self.assertEqual(cell["backgroundData"]["unfocussed"]["image"], "")
 
 

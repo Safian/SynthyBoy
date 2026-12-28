@@ -12,12 +12,13 @@
 #include <vector>
 
 #include "dsp/fastmath.h"
+#include "../../bench/fx_slot.h"
 #include "fx/fx_chain.h"
 #include "fx/fx_compressor.h"
 #include "fx/fx_effects.h"
 #include "fx/fx_hyper.h"
 #include "fx/fx_latency.h"
-#include "voice/classic_filter_drive.h"
+#include "voice/filter_setup.h"
 #include "voice/filter_unit.h"
 #include "oracle.h"
 #include "synthyboy/filters/filter_types.h"
@@ -46,6 +47,8 @@ std::unique_ptr<IEngine> make (int block = 256)
 
 void set (IEngine& e, const char* key, float v)
 {
+    if (bench::setFx (e, key, v))
+        return;
     const ParamInfo* p = findParamByKey (key);
     CHECK (p != nullptr);
     if (p != nullptr)
@@ -124,8 +127,29 @@ std::vector<double> bandPowers (const std::vector<float>& x, const std::vector<d
 oracle::Overrides noiseBase (const KV& extra)
 {
     oracle::Overrides ov = { { "osc1.on", 0 }, { "noise.on", 1 }, { "noise.level", 50 }, { "filter1.on", 0 }, { "master.volume", -6 }, { "env1.attack", 0 }, { "env1.release", 50 } };
+    // the effect keys become the writes of their slots
+    ParamValues values = ParamValues::defaults();
+    std::vector<std::string> slotKeys;
     for (auto& e : extra)
-        ov.push_back (e);
+    {
+        const int type = bench::fxTypeOfKey (e.first.c_str());
+        if (type == 0 || ! bench::setFx (values.plain, e.first.c_str(), e.second))
+        {
+            ov.push_back (e);
+            continue;
+        }
+        const FxInstanceKeys& k = fxInstanceKeys (bench::fxSlotOfType (type));
+        std::vector<int> written = { k.type, k.on, k.rack, k.order };
+        written.insert (written.end(), k.p, k.p + kFxInstanceParams);
+        for (int idx : written)
+        {
+            const std::string key = paramTable()[idx].key;
+            if (std::find (slotKeys.begin(), slotKeys.end(), key) == slotKeys.end())
+                slotKeys.push_back (key);
+        }
+    }
+    for (const auto& key : slotKeys)
+        ov.push_back ({ key, values.plain[findParamIndex (findParamByKey (key.c_str())->id)] });
     return ov;
 }
 
@@ -144,57 +168,7 @@ std::vector<double> fxGain (const KV& fx, const std::vector<double>& freqs, int 
     return g;
 }
 
-// spec 6 (E1 .. E8): +-1 dB around the vectors measured on the earlier engine; this engine's low cut (E5) is 1.1 dB above the vector one octave below its cutoff (m-141),
-// the only point beyond 1 dB: 1.2 dB
-constexpr double kEqTolDb = 1.2;
 const std::vector<double> kEqFreqs = { 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
-
-void expectGains (const std::vector<double>& got, const std::vector<double>& want, double tol, const char* what)
-{
-    for (size_t i = 0; i < want.size(); ++i)
-    {
-        // the top octave of a low pass / shelf: the reference runs at twice the rate (less cramping), a stronger attenuation than the document's is better
-        const bool ok = std::fabs (got[i] - want[i]) <= tol || (want[i] < -8.0 && got[i] < want[i]);
-        if (!CHECK (ok) || verbose())
-            std::printf ("    %s @%g Hz: %.1f dB, spec %.1f dB\n", what, kEqFreqs[i], got[i], want[i]);
-    }
-}
-} // namespace
-
-// ------------------------------------------------------------------------------------------------------------------------------------
-// compressor: the static laws, the limiter, the classic wavetable synth mode, the latency
-
-namespace
-{
-/** Peak of a sine patch (osc1 level `level` %) in dB over the last second of a 2 s note, with `fx` applied. */
-double sinePeakDb (const KV& fx, float level, int note = 69, double* onsetOut = nullptr)
-{
-    oracle::Overrides ov = { { "osc1.wavetable", 0 }, { "osc1.level", level }, { "filter1.on", 0 }, { "master.volume", 0 }, { "env1.attack", 0 }, { "env1.release", 50 } };
-    for (auto& e : fx)
-        ov.push_back (e);
-    oracle::Note n;
-    n.key = note;
-    n.length = 1.9;
-    const auto o = oracle::render (ov, { n }, 2.0, kSr);
-    if (onsetOut != nullptr)
-    {
-        *onsetOut = -1.0;
-        for (size_t i = 0; i < o.l.size(); ++i)
-            if (std::fabs (o.l[i]) > 1.0e-3f)
-            {
-                *onsetOut = static_cast<double> (i);
-                break;
-            }
-    }
-    return oracle::toDb (oracle::peak (o.l, static_cast<size_t> (1.0 * kSr), static_cast<size_t> (1.8 * kSr)));
-}
-
-KV compSingle (float upperThr, float upperRatio, float lowerThr, float lowerRatio)
-{
-    return { { "compressor.on", 1 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", upperThr }, { "compressor.mid.upper_ratio", upperRatio },
-             { "compressor.mid.lower_threshold", lowerThr }, { "compressor.mid.lower_ratio", lowerRatio }, { "compressor.mid.gain", 0 }, { "compressor.attack", 0 },
-             { "compressor.release", 50 }, { "compressor.mix", 100 } };
-}
 } // namespace
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -238,6 +212,30 @@ void sawPatch (IEngine& e)
 } // namespace
 
 // ------------------------------------------------------------------------------------------------------------------------------------
+// one effect module on its own
+
+namespace
+{
+/** The plain values a module of a type reads (by schema row), set by key; the defaults of the type otherwise. */
+struct ModuleValues
+{
+    int type;
+    float v[kFxInstanceParams] = {};
+    explicit ModuleValues (int effectType) : type (effectType)
+    {
+        for (int i = 0; i < fxTypeDescriptor (type).count; ++i)
+            v[i] = fxInstanceSource (type, i)->def;
+    }
+    float& operator[] (const char* key)
+    {
+        const int number = fxSchemaNumber (type, key);
+        CHECK (number >= 0);
+        return v[std::max (number, 0)];
+    }
+};
+} // namespace
+
+// ------------------------------------------------------------------------------------------------------------------------------------
 // envelope delay under modulation
 
 namespace
@@ -271,7 +269,7 @@ float srcChoiceFx (const char* key)
 
 float dstChoiceFx (const char* key)
 {
-    const ParamInfo* p = findParamByKey (key);
+    const ParamInfo* p = findParamByKey (bench::fxSlotKey (key).c_str());
     return p != nullptr ? static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (p->id)))) : 0.0f;
 }
 } // namespace

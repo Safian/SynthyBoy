@@ -52,8 +52,7 @@ inline float clamp01 (float v) noexcept
 /** floor of a float on its bits (no float compares, whose flag transfers stall the A17, and no library call): +-0 is returned as it is; |x| < 1 gives +0 or
     -1; otherwise the fraction bits below the binary point are cleared (the truncation, exact), and a negative x that had a fraction goes one lower (exact below 2^22); |x| >= 2^22,
     infinities, NaN and denormals go to std::floor (a denormal as before: with flush-to-zero the old compare took it for 0 and called std::floor, which then decides by the mode: an
-    AArch64 frintm gives -0 for a negative one, the integer path -1). Equal to std::floor and to the form before for all 2^32 bit patterns, with and without flush-to-zero
-    (test_voice_opt.cpp). */
+    AArch64 frintm gives -0 for a negative one, the integer path -1). Equal to std::floor and to the form before for all 2^32 bit patterns, with and without flush-to-zero. */
 inline float ffloorBits (float x) noexcept
 {
     uint32_t u;
@@ -89,14 +88,6 @@ inline float ffloor (float x) noexcept
 inline float lerp (float a, float b, float t) noexcept
 {
     return a + (b - a) * t;
-}
-
-/** Equal power pan, pan -1 .. 1; centre gives bit identical gains for both sides. */
-inline void panGains (float pan, float& left, float& right) noexcept
-{
-    const float p = std::clamp (pan, -1.0f, 1.0f);
-    left = std::sqrt (0.5f * (1.0f - p));
-    right = std::sqrt (0.5f * (1.0f + p));
 }
 
 /** Curve shape of the envelopes and the matrix: x in 0 .. 1, power 0 = linear, negative = fast start (convex), positive = slow start. */

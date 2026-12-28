@@ -37,6 +37,7 @@ public:
     {
         const auto content = static_cast<IInstanceView&> (inst).content();   // the names of the macros the pages show: the ones of this instance, for everything the view does
         names_.load (content.get());
+        names_.loadFx ([&inst] (int p) { return inst.param (p); });
     }
     /** The scope that makes the names the active ones (keep the object for as long as the names are used). */
     NamesScope scope() const noexcept { return NamesScope (names_); }

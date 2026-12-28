@@ -20,7 +20,6 @@ namespace synthyboy::fx
 {
 namespace
 {
-constexpr double kPi = 3.14159265358979323846;
 constexpr double kTwoPi = 6.28318530717958647692;
 
 inline float sanitize (float v) noexcept
@@ -94,48 +93,6 @@ void resampleLinear (const float* in, int inFrames, float* out, int outFrames, d
     }
 }
 
-/** 8-tap windowed-sinc resampler for high quality IR rate conversion and time stretching. */
-void resampleSignal (const float* in, int inFrames, float* out, int outFrames, double ratio)
-{
-    if (in == nullptr || out == nullptr || inFrames <= 0 || outFrames <= 0)
-        return;
-
-    if (std::abs (ratio - 1.0) < 1.0e-9 && inFrames == outFrames)
-    {
-        std::copy (in, in + inFrames, out);
-        return;
-    }
-
-    constexpr int taps = 8;
-    const double cutoff = std::min (1.0, 1.0 / std::max (ratio, 0.01)) * 0.45;
-
-    for (int i = 0; i < outFrames; ++i)
-    {
-        const double srcPos = static_cast<double> (i) * ratio;
-        const int center = static_cast<int> (std::floor (srcPos));
-        double val = 0.0;
-        double weightSum = 0.0;
-
-        for (int k = center - taps; k <= center + taps; ++k)
-        {
-            if (k >= 0 && k < inFrames)
-            {
-                const double delta = srcPos - static_cast<double> (k);
-                double w = 1.0;
-                if (std::abs (delta) > 1e-7)
-                {
-                    const double x = kPi * delta;
-                    const double sinc = std::sin (x * 2.0 * cutoff) / x;
-                    const double win = 0.5 + 0.5 * std::cos (kPi * delta / static_cast<double> (taps + 1));
-                    w = sinc * win;
-                }
-                val += static_cast<double> (in[k]) * w;
-                weightSum += w;
-            }
-        }
-        out[i] = static_cast<float> (weightSum > 1e-7 ? val : 0.0);
-    }
-}
 } // namespace
 
 void Convolve::StageState::clear()
@@ -228,12 +185,11 @@ void Convolve::prepare (double sampleRate, int)
     m_currentTailBlockR.assign (static_cast<size_t> (kPartitionSize), 0.0f);
 
     // Pre-delay buffer (up to 2.5 seconds)
-    m_preDelayCapacity = static_cast<int> (std::ceil (2.5 * m_sampleRate));
+    m_preDelayCapacity = static_cast<int> (std::ceil ((kConvolveMaxPredelaySec + 0.01) * m_sampleRate));
     m_preDelayBufL.assign (static_cast<size_t> (m_preDelayCapacity), 0.0f);
     m_preDelayBufR.assign (static_cast<size_t> (m_preDelayCapacity), 0.0f);
     m_preDelayWritePos = 0;
 
-    m_tiltAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * 1000.0 / m_sampleRate));
     m_toneCacheValid = false;
 
     rebuildPartitions();
@@ -261,8 +217,8 @@ void Convolve::reset() noexcept
     std::fill (m_preDelayBufR.begin(), m_preDelayBufR.end(), 0.0f);
     m_preDelayWritePos = 0;
 
-    m_toneStateL = 0.0f;
-    m_toneStateR = 0.0f;
+    for (auto& channel : m_toneState)
+        channel[0] = channel[1] = 0.0;
 
     m_hasProcessed = false;
     m_lastWetL = 0.0f;
@@ -371,79 +327,22 @@ void Convolve::convertToMinimumPhase (std::vector<float>& ir, const Radix2FFT& f
         ir[i] = buf[i].r;
 }
 
-namespace
-{
-/** The damping of classic wavetable synth (measured with an impulse of exponentially decaying noise: the wet signal at times 0.4 .. 4 s for the knob 0 .. 100 %, bands 300 Hz .. 17 kHz, fitted with three equal
-    one pole low passes): the corner (log10 Hz) by knob and time. Below 50 % the corner stays above 20 kHz for the first seconds (the effect starts around 30 %). */
-double dampLogCorner (double knob, double t) noexcept
-{
-    static const double kD[] = { 0.0, 30.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0 };
-    static const double kT[] = { 0.4, 1.0, 2.0, 3.0, 4.0 };
-    static const double kL[8][5] = {
-        { 9.0, 9.0, 9.0, 9.0, 9.0 },                       // 0 %: no damping
-        { 6.5, 5.96, 5.38, 5.05, 4.81 },
-        { 6.16, 5.41, 4.865, 4.60, 4.417 },
-        { 5.94, 5.19, 4.68, 4.44, 4.277 },
-        { 5.72, 4.98, 4.52, 4.30, 4.148 },
-        { 5.49, 4.78, 4.365, 4.16, 4.01 },
-        { 5.21, 4.56, 4.19, 3.99, 3.83 },
-        { 4.69, 4.18, 3.82, 3.55, 3.31 } };
-    const double d = std::max (0.0, std::min (100.0, knob));
-    int di = 0;
-    while (di < 6 && d > kD[di + 1])
-        ++di;
-    const double fd = (d - kD[di]) / (kD[di + 1] - kD[di]);
-    const auto at = [&] (int row)
-    {
-        if (t <= kT[0])
-            return kL[row][0];
-        int ti = 0;
-        while (ti < 3 && t > kT[ti + 1])
-            ++ti;
-        const double ft = (t - kT[ti]) / (kT[ti + 1] - kT[ti]);   // beyond 4 s the last slope goes on
-        return kL[row][ti] + (kL[row][ti + 1] - kL[row][ti]) * ft;
-    };
-    return at (di) + (at (di + 1) - at (di)) * fd;
-}
-
-/** The level offset that goes with the damping of classic wavetable synth (dB). */
-double dampGainDb (double knob) noexcept
-{
-    static const double kD[] = { 0.0, 25.0, 50.0, 75.0, 90.0, 100.0 };
-    static const double kG[] = { 0.0, -0.1, -0.7, -1.1, -1.4, -1.7 };
-    const double d = std::max (0.0, std::min (100.0, knob));
-    int i = 0;
-    while (i < 4 && d > kD[i + 1])
-        ++i;
-    return kG[i] + (kG[i + 1] - kG[i]) * (d - kD[i]) / (kD[i + 1] - kD[i]);
-}
-} // namespace
-
 /** Steps 0 .. 6 of the impulse: the stretched, shaped, gain scaled impulse (what the partitions are cut from). */
 int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
 {
-    // 0. The classic wavetable synth law: the impulse is normalised to the peak 1 over both channels of the impulse as it is played (after the Size stretch, on the grid of the host rate; measured:
-    //    the peak of the impulse extracted from the source is IR GAIN for 25 library files and every Size, so the level of the wet signal is that of the convolution with the peak normalised
-    //    impulse times IR GAIN, whatever the file; the default IR GAIN of classic wavetable synth is -18 dB). The engine runs the effects oversampled: an impulse resampled to twice the rate has twice the
-    //    samples, so it is scaled by hostRate / sampleRate to keep the gain. The normalisation itself follows the resampling below.
-    float normalise = 1.0f;
-
     // 1. Resample raw IR to engine sample rate and stretch/contract by params.size
-    // the classic wavetable synth law: the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution)
-    const double irDelay = params.classicLaw ? (params.hostRate > 0.0 ? m_sampleRate / params.hostRate : 1.0) : 0.0;   // one sample of the host
-    const float sizeParam = params.classicLaw ? std::clamp (params.size, 0.1f, 10.0f) : std::clamp (params.size, 0.25f, 4.0f);
+    // the impulse of the source starts one sample (of the host) later than the resampled file (measured on the noise response of the source convolution)
+    const double irDelay = (params.hostRate > 0.0 ? m_sampleRate / params.hostRate : 1.0);   // one sample of the host
+    const float sizeParam = std::clamp (params.size, 0.1f, 10.0f);
     const double resampleRatio = (m_rawIrRate / m_sampleRate) / static_cast<double> (sizeParam);
-    const int targetFrames = convolveTargetFrames (m_rawFrames, m_rawIrRate, m_sampleRate, params.size, params.classicLaw);
+    const int targetFrames = convolveTargetFrames (m_rawFrames, m_rawIrRate, m_sampleRate, params.size);
 
     irL.assign (static_cast<size_t> (targetFrames), 0.0f);
     irR.assign (static_cast<size_t> (targetFrames), 0.0f);
 
     if (m_rawChannels == 1)
     {
-        if (params.classicLaw)
-            resampleLinear (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
-        else
-            resampleSignal (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio);
+        resampleLinear (m_rawIr.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
         irR = irL;
     }
     else
@@ -456,57 +355,26 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
             srcL[static_cast<size_t> (i)] = m_rawIr[static_cast<size_t> (i * 2)];
             srcR[static_cast<size_t> (i)] = m_rawIr[static_cast<size_t> (i * 2 + 1)];
         }
-        if (params.classicLaw)
-        {
-            resampleLinear (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
-            resampleLinear (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio, irDelay);
-        }
-        else
-        {
-            resampleSignal (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio);
-            resampleSignal (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio);
-        }
+        resampleLinear (srcL.data(), m_rawFrames, irL.data(), targetFrames, resampleRatio, irDelay);
+        resampleLinear (srcR.data(), m_rawFrames, irR.data(), targetFrames, resampleRatio, irDelay);
     }
 
-    if (params.classicLaw)
-    {
-        const int stride = params.hostRate > 0.0 ? std::max (1, static_cast<int> (std::lround (m_sampleRate / params.hostRate))) : 1;
-        float peak = 0.0f;
-        for (int i = 0; i < targetFrames; i += stride)
-            peak = std::max ({ peak, std::fabs (irL[static_cast<size_t> (i)]), std::fabs (irR[static_cast<size_t> (i)]) });
-        if (peak > 1.0e-9f)
-            normalise = 1.0f / peak;
-        if (params.hostRate > 0.0)
-            normalise *= static_cast<float> (params.hostRate / m_sampleRate);
-    }
-
-    // 2. Attack fade-in (the classic wavetable synth law: an amplitude ramp (t / attack) ^ 0.6, measured)
-    if (params.attack > 0.0f && params.classicLaw)
+    // 2. Attack: a straight ramp (measured at 50 and 500 ms)
+    if (params.attack > 0.0f)
     {
         const int attFrames = std::min (targetFrames, static_cast<int> (std::round (params.attack * m_sampleRate)));
         for (int i = 0; i < attFrames; ++i)
         {
-            const float ramp = std::pow (static_cast<float> (i) / static_cast<float> (attFrames), 0.6f);
-            irL[static_cast<size_t> (i)] *= ramp;
-            irR[static_cast<size_t> (i)] *= ramp;
-        }
-    }
-    else if (params.attack > 0.0f)
-    {
-        const int attFrames = std::min (targetFrames, static_cast<int> (std::round (params.attack * m_sampleRate)));
-        for (int i = 0; i < attFrames; ++i)
-        {
-            const float ramp = 0.5f * (1.0f - std::cos (static_cast<float> (kPi * i / attFrames)));
+            const float ramp = static_cast<float> (i) / static_cast<float> (attFrames);
             irL[static_cast<size_t> (i)] *= ramp;
             irR[static_cast<size_t> (i)] *= ramp;
         }
     }
 
-    // 3. Decay shortening (the classic wavetable synth law: exp (-6.9078 t / T60) with the T60 = decay, measured on classic wavetable synth; ours: -26 dB after `decay` seconds)
+    // 3. Decay shortening (exp (-6 t / decay), measured: 51.5 .. 52.3 dB per decay time at 0.178, 0.5 and 2 s)
     if (params.decay > 0.0f)
     {
-        const double decaySec = std::max (params.classicLaw ? 0.0005 : 0.001, static_cast<double> (params.decay));
-        const double decayFactor = (params.classicLaw ? 6.907755278982137 : 3.0) / (decaySec * m_sampleRate);
+        const double decayFactor = 6.0 / (static_cast<double> (params.decay) * m_sampleRate);
         const double step = std::exp (-decayFactor);
         double envD = 1.0;
         for (int i = 0; i < targetFrames; ++i)
@@ -520,45 +388,31 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
         }
     }
 
-    // 4. Damp (high frequency damping across time; the classic wavetable synth law: three one pole low passes whose corner falls with the time of the impulse, measured)
-    if (params.damp > 0.0f && params.classicLaw)
+    // 4. Damping: a second order low pass (Butterworth) whose corner falls along the impulse, geometrically, from half the host rate to (1 - 0.99 damp) of that at the end
+    //    (measured with white noise impulses of 1 and 3 s at ten knob values)
+    if (params.damp > 0.0f)
     {
-        const double knob = static_cast<double> (std::clamp (params.damp, 0.0f, 1.0f)) * 100.0;
-        const float gain = static_cast<float> (std::pow (10.0, dampGainDb (knob) / 20.0));
-        float sL[3] = { 0.0f, 0.0f, 0.0f }, sR[3] = { 0.0f, 0.0f, 0.0f };
-        float alpha = 1.0f;
+        const double nyquist = 0.5 * (params.hostRate > 0.0 ? static_cast<double> (params.hostRate) : m_sampleRate);
+        const double fall = std::log (1.0 - 0.99 * static_cast<double> (std::clamp (params.damp, 0.0f, 1.0f))) / std::max (1, targetFrames);
+        double state[2][2] = {}, a1 = 0.0, a2 = 0.0, a3 = 0.0;
         for (int i = 0; i < targetFrames; ++i)
         {
-            if ((i & 255) == 0)
+            if ((i & 31) == 0)
             {
-                const double fc = std::min (std::pow (10.0, dampLogCorner (knob, static_cast<double> (i) / m_sampleRate)), 0.45 * m_sampleRate);
-                alpha = static_cast<float> (1.0 - std::exp (-kTwoPi * fc / m_sampleRate));
+                const double g = std::tan (0.5 * kTwoPi * std::min (nyquist * std::exp (fall * i), 0.49 * m_sampleRate) / m_sampleRate);
+                a1 = 1.0 / (1.0 + g * (g + 1.4142135623730951));
+                a2 = g * a1;
+                a3 = g * a2;
             }
-            float xL = irL[static_cast<size_t> (i)], xR = irR[static_cast<size_t> (i)];
-            for (int k = 0; k < 3; ++k)
+            const auto low = [&] (double* z, float x)
             {
-                sL[k] += alpha * (xL - sL[k]);
-                sR[k] += alpha * (xR - sR[k]);
-                xL = sL[k];
-                xR = sR[k];
-            }
-            irL[static_cast<size_t> (i)] = xL * gain;
-            irR[static_cast<size_t> (i)] = xR * gain;
-        }
-    }
-    else if (params.damp > 0.0f)
-    {
-        const float dampAmount = std::clamp (params.damp, 0.0f, 1.0f);
-        float stateL = 0.0f;
-        float stateR = 0.0f;
-        for (int i = 0; i < targetFrames; ++i)
-        {
-            const float progress = static_cast<float> (i) / static_cast<float> (targetFrames);
-            const float alpha = std::clamp (1.0f - dampAmount * progress * 0.95f, 0.05f, 1.0f);
-            stateL += alpha * (irL[static_cast<size_t> (i)] - stateL);
-            stateR += alpha * (irR[static_cast<size_t> (i)] - stateR);
-            irL[static_cast<size_t> (i)] = stateL;
-            irR[static_cast<size_t> (i)] = stateR;
+                const double v3 = x - z[1], v1 = a1 * z[0] + a2 * v3, v2 = z[1] + a2 * z[0] + a3 * v3;
+                z[0] = 2.0 * v1 - z[0];
+                z[1] = 2.0 * v2 - z[1];
+                return static_cast<float> (v2);
+            };
+            irL[static_cast<size_t> (i)] = low (state[0], irL[static_cast<size_t> (i)]);
+            irR[static_cast<size_t> (i)] = low (state[1], irR[static_cast<size_t> (i)]);
         }
     }
 
@@ -567,25 +421,24 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     {
         // Preserve the short modern response. Pad long responses and classic IRs for the cepstrum.
         int minFftSize = 256;
-        const int required = params.classicLaw || targetFrames > 65536 ? 2 * targetFrames : targetFrames;
+        const int required = 2 * targetFrames;
         while (minFftSize < required)
             minFftSize <<= 1;
         Radix2FFT minFft (minFftSize);
         convertToMinimumPhase (irL, minFft);
         convertToMinimumPhase (irR, minFft);
-        if (params.classicLaw)
-        {
-            // classic wavetable synth normalises the impulse after the minimum phase conversion (measured: the level of the wet signal falls by the ratio of the peaks, 0 .. 17 dB)
-            float peak = 0.0f;
-            for (int i = 0; i < targetFrames; ++i)
-                peak = std::max ({ peak, std::fabs (irL[static_cast<size_t> (i)]), std::fabs (irR[static_cast<size_t> (i)]) });
-            if (peak > 1.0e-9f)
-                normalise = (params.hostRate > 0.0 ? static_cast<float> (params.hostRate / m_sampleRate) : 1.0f) / peak;
-        }
     }
 
-    // 6. IR Gain
-    const float irGainFactor = std::pow (10.0f, std::clamp (params.irGain, -40.0f, 24.0f) / 20.0f) * normalise;
+    // 6. IR Gain: the peak of the finished impulse over both channels, on the grid of the host rate. An impulse at twice the rate has twice the samples: hostRate / sampleRate keeps the gain.
+    const int stride = params.hostRate > 0.0 ? std::max (1, static_cast<int> (std::lround (m_sampleRate / params.hostRate))) : 1;
+    float peak = 0.0f;
+    for (int i = 0; i < targetFrames; i += stride)
+        peak = std::max ({ peak, std::fabs (irL[static_cast<size_t> (i)]), std::fabs (irR[static_cast<size_t> (i)]) });
+    float irGainFactor = std::pow (10.0f, std::clamp (params.irGain, -40.0f, 24.0f) / 20.0f);
+    if (peak > 1.0e-9f)
+        irGainFactor /= peak;
+    if (params.hostRate > 0.0)
+        irGainFactor *= static_cast<float> (params.hostRate / m_sampleRate);
     for (int i = 0; i < targetFrames; ++i)
     {
         irL[static_cast<size_t> (i)] *= irGainFactor;
@@ -925,33 +778,14 @@ void Convolve::advanceTailTick() noexcept
     }
 }
 
-namespace
+/** 40 Hz .. 18 kHz along the knob; the bandwidth falls from 13.65 octaves at the middle to 1.33 at both ends (measured at 25 knob values, 28 Hz .. 22.5 kHz, within 0.1 dB). */
+Convolve::ToneFilter Convolve::toneFilter (double tone, double sampleRate) noexcept
 {
-/** The corner of the TONE filter of classic wavetable synth (measured with an impulse of exponentially decaying noise: first order filters, fitted to the transfer function of the wet signal): TONE < 0 a low pass,
-    TONE > 0 a high pass, log10 (Hz) piecewise linear over the knob (-100 .. 100); 0 is off. */
-double toneCorner (double toneKnob) noexcept
-{
-    static const double kKnob[] = { -100.0, -80.0, -70.0, -60.0, -40.0, -20.0, -10.0, 0.0, 20.0, 40.0, 60.0, 80.0, 90.0, 95.0, 100.0 };
-    static const double kLog[]  = {   1.497,  2.374,  2.70, 3.019, 3.613, 4.178, 4.471, 5.0, 1.50, 2.305, 2.797, 3.508, 3.846, 4.123, 4.561 };
-    const double t = std::max (-100.0, std::min (100.0, toneKnob));
-    if (t > 0.0)
-    {
-        // the high pass starts at 5 Hz (log10 0.7) at the middle of the knob
-        if (t < 20.0)
-            return std::pow (10.0, 0.7 + (kLog[8] - 0.7) * t / 20.0);
-        for (int i = 8; i < 14; ++i)
-            if (t <= kKnob[i + 1])
-                return std::pow (10.0, kLog[i] + (kLog[i + 1] - kLog[i]) * (t - kKnob[i]) / (kKnob[i + 1] - kKnob[i]));
-        return std::pow (10.0, kLog[14]);
-    }
-    for (int i = 0; i < 7; ++i)
-        if (t <= kKnob[i + 1])
-            return std::pow (10.0, kLog[i] + (kLog[i + 1] - kLog[i]) * (t - kKnob[i]) / (kKnob[i + 1] - kKnob[i]));
-    return std::pow (10.0, kLog[7]);
+    tone = std::clamp (tone, -1.0, 1.0);
+    const double hz = 40.0 * std::pow (450.0, 0.5 * (tone + 1.0)), octaves = 13.65 - 12.32 * std::fabs (tone);
+    const double w = kTwoPi * std::min (hz, 0.49 * sampleRate) / sampleRate, alpha = std::sin (w) * std::sinh (0.34657359027997264 * octaves), scale = 1.0 / (1.0 + alpha);
+    return { alpha * scale, -2.0 * std::cos (w) * scale, (1.0 - alpha) * scale };
 }
-} // namespace
-
-double Convolve::toneCornerHz (double toneKnob) noexcept { return toneCorner (toneKnob); }
 
 void Convolve::process (float* l, float* r, int n) noexcept
 {
@@ -964,26 +798,14 @@ void Convolve::process (float* l, float* r, int n) noexcept
     const float outGain = (clampedLevel == 0.0f) ? 1.0f : std::pow (10.0f, clampedLevel * 0.05f);
     const bool fullWetUnity = (mix == 1.0f && outGain == 1.0f);
 
-    // Tone tilt / classic wavetable synth LP-HP filter parameters (cached across calls to avoid per-block pow/exp)
+    // Tone: a band pass, off at the middle of the knob
     const float tone = std::clamp (params.tone, -1.0f, 1.0f);
-    const bool classicLaw = params.classicLaw;
-    if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone || m_cachedClassicLaw != classicLaw))
+    if (tone != 0.0f && (! m_toneCacheValid || m_cachedTone != tone))
     {
-        if (classicLaw)
-            m_cachedClassicAlpha = static_cast<float> (1.0 - std::exp (-kTwoPi * std::min (toneCorner (static_cast<double> (tone) * 100.0), 0.45 * m_sampleRate) / m_sampleRate));
-        else
-        {
-            m_cachedLowGain = std::pow (10.0f, -tone * 0.3f);
-            m_cachedHighGain = 1.0f / m_cachedLowGain;
-        }
+        m_tone = toneFilter (static_cast<double> (tone), m_sampleRate);
         m_cachedTone = tone;
-        m_cachedClassicLaw = classicLaw;
         m_toneCacheValid = true;
     }
-    const float lowGain = m_cachedLowGain;
-    const float highGain = m_cachedHighGain;
-    const float tiltAlpha = m_tiltAlpha;
-    const float dampAlpha = m_cachedClassicAlpha;
 
     // Pre-delay in samples
     double preDelaySec = 0.0;
@@ -991,7 +813,7 @@ void Convolve::process (float* l, float* r, int n) noexcept
         preDelaySec = params.preDelayBeats * (60.0 / params.tempoBpm);
     else
         preDelaySec = static_cast<double> (params.preDelay);
-    preDelaySec = std::clamp (preDelaySec, 0.0, 2.0);
+    preDelaySec = std::clamp (preDelaySec, 0.0, kConvolveMaxPredelaySec);
     const int preDelaySamples = static_cast<int> (std::round (preDelaySec * m_sampleRate));
     const int preDelayCap = m_preDelayCapacity;
     const bool hasPreDelay = preDelaySamples > 0 && preDelayCap > 0;
@@ -1012,8 +834,6 @@ void Convolve::process (float* l, float* r, int n) noexcept
     int headHistPos = m_headHistPos;
     int blockPos = m_blockPos;
     int preDelayWritePos = m_preDelayWritePos;
-    float toneStateL = m_toneStateL;
-    float toneStateR = m_toneStateR;
     const bool hasTail = m_hasTail;
     int xfadeRemaining = m_xfadeRemaining;
     const float xfadeFromL = m_xfadeFromL;
@@ -1064,33 +884,17 @@ void Convolve::process (float* l, float* r, int n) noexcept
             }
         }
 
-        // Apply Tone (1-pole spectral tilt; the classic wavetable synth law: a 1-pole low / high pass)
         if (tone != 0.0f)
         {
-            if (classicLaw)
+            const auto band = [this] (double (&z)[2], float x) noexcept
             {
-                toneStateL = sanitize (toneStateL + dampAlpha * (wetL - toneStateL));
-                toneStateR = sanitize (toneStateR + dampAlpha * (wetR - toneStateR));
-                if (tone < 0.0f)
-                {
-                    wetL = toneStateL;
-                    wetR = toneStateR;
-                }
-                else
-                {
-                    wetL -= toneStateL;
-                    wetR -= toneStateR;
-                }
-            }
-            else
-            {
-                toneStateL = sanitize (toneStateL + tiltAlpha * (wetL - toneStateL));
-                toneStateR = sanitize (toneStateR + tiltAlpha * (wetR - toneStateR));
-                const float highL = wetL - toneStateL;
-                const float highR = wetR - toneStateR;
-                wetL = toneStateL * lowGain + highL * highGain;
-                wetR = toneStateR * lowGain + highR * highGain;
-            }
+                const double in = m_tone.b * static_cast<double> (sanitize (x)), y = in + z[0];
+                z[0] = z[1] - m_tone.a1 * y;
+                z[1] = -in - m_tone.a2 * y;
+                return static_cast<float> (y);
+            };
+            wetL = band (m_toneState[0], wetL);
+            wetR = band (m_toneState[1], wetR);
         }
 
         // Apply Pre-Delay (branchless wrap, no integer division)
@@ -1134,11 +938,12 @@ void Convolve::process (float* l, float* r, int n) noexcept
     m_headHistPos = headHistPos;
     m_blockPos = blockPos;
     m_preDelayWritePos = preDelayWritePos;
-    m_toneStateL = toneStateL;
-    m_toneStateR = toneStateR;
     m_xfadeRemaining = xfadeRemaining;
     m_lastWetL = lastWetL;
     m_lastWetR = lastWetR;
+    for (auto& channel : m_toneState)
+        for (double& z : channel)
+            if (std::fabs (z) < 1.0e-20) z = 0.0;
     m_hasProcessed = true;
 }
 } // namespace synthyboy::fx

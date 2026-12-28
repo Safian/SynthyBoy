@@ -83,7 +83,6 @@ TEST (sample_voice_vector_kernels_equal_the_scalar_kernels_for_every_tier_loop_a
                             p.reverse = variant == 3;
                             p.startOffset = variant == 1 ? 0.1f : 0.0f;
                             p.level = 0.9f;
-                            p.pan = variant == 2 ? -0.3f : 0.2f;
                             SampleVoice vec, sca;
                             for (SampleVoice* v : { &vec, &sca })
                                 v->prepare (44100.0, 512);

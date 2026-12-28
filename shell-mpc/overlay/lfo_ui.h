@@ -77,7 +77,7 @@ public:
     // ---- the pages (UiStack ids)
     static constexpr int kElementPage = 3;                                    // the page of an LFO tab is the full screen of the element (page_view.h)
     static constexpr int kElementLfo = 3;                                     // the full screen of the LFO (the oscillator is 1, the envelope 2)
-    enum Page { kPageTargets = 41, kPageList = 42, kPageMods = 43, kPageKeyboard = 45 };
+    enum Page { kPageTargets = 41, kPageMods = 43, kPageKeyboard = 45 };
     /** The virtual Q targets this page uses: 0 .. 7 are the editor's (POINT, X, Y, CURVE, GRID X, GRID Y, SNAP, BEND ALL), 8 and 9 belong to the page of the point modulation (MODULATE, AMOUNT). */
     static constexpr int kVirtEditorCount = 8, kVirtPmTarget = 8, kVirtPmAmount = 9;
     static_assert (kVirtPmAmount < QRouter::kLocalVirtualCount, "the router must have a virtual target for every Q knob of the page");
@@ -86,11 +86,11 @@ public:
     enum Id : int
     {
         kInstance = 2, kSyncMode = 4, kTargets = 7, kPicker, kPagePicker, kSmoothPick, kEdit = 12,   // kInstance: compact choice
-        kShape = 100, kStyle, kRate, kDivision, kRise, kSmoothTime, kSync, kMode, kPhase, kDelay, kDirection, kSwing, kStereo, kMono, kStereoToggle, kKeyTranspose, kKeyTune, kModeList,
+        kShape = 100, kStyle, kRate, kDivision, kRise, kSmoothTime, kSync, kMode, kPhase, kDelay, kDirection, kSwing, kStereo, kMono, kVoices, kKeyTranspose, kKeyTune, kModeList,
         kEdTools = 200, kEdUndo, kEdRedo, kEdDelete, kEdSnap, kEdLoop, kEdSmooth, kEdCycleLink, kEdLoopLink, kEdCanvas, kEdX, kEdY, kEdCurve, kEdGridX, kEdGridY, kEdPoint, kEdShapes, kEdMore, kEdBend,
         kTgBack = 300, kTgAdd, kTgPage, kTgRow = 310,    // the cells of the targets page (310 + 4 * row + 0 depth, 1 polarity, 2 on / off, 3 remove)
         kMdBack = 340, kMdAdd, kMdPage, kMdRow = 350,    // the cells of the modulations page (same numbering)
-        kMpTarget = 230, kMpAmount, kMpRemove,
+        kMpTarget = 230, kMpAmount, kMpRemove, kMpOffset,
         kMemberRate = 900, kMemberSync   // the members of a Q group that are no row: the rate (the rate, or the division in the BPM sync) and the sync mode list
     };
 
@@ -109,12 +109,13 @@ public:
     struct RowSpec { int id; const char* standard; const char* random; T type; };
     static constexpr RowSpec kRows[] = {
         { kShape, "shape", "", T::Choice },           { kStyle, "", "style", T::Choice },             { kRate, "rate", "rate", T::Dial },
-        { kDivision, "division", "division", T::Choice }, { kRise, "fade_in", "", T::Dial },             { kSmoothTime, "smooth_time", "", T::Dial },
-        { kSync, "sync", "sync", T::Choice },         { kStereoToggle, "", "stereo", T::Toggle },      { kPicker, "shape", "style", T::Picker },
+        { kDivision, "division", "division", T::Choice }, { kRise, "fade_in", "", T::Dial },             { kSmoothTime, "smooth_time", "smooth", T::Dial },
+        { kSync, "sync", "sync", T::Choice },               { kPicker, "shape", "style", T::Picker },
         { kPagePicker, "shape", "style", T::Choice }, { kSmoothPick, "smooth", "", T::Toggle },
         { kMode, "sync_type", "", T::Choice },        { kModeList, "", "sync_type", T::List },         { kPhase, "phase", "", T::Dial },
         { kDelay, "delay", "", T::Dial },              { kDirection, "direction", "", T::List },        { kSwing, "swing", "", T::Dial },
-        { kStereo, "stereo", "", T::Dial },            { kMono, "mono", "", T::Toggle },                { kKeyTranspose, "keytrack_transpose", "keytrack_transpose", T::Number },
+        { kStereo, "stereo", "", T::Dial },            { kMono, "mono", "", T::Toggle },                { kVoices, "", "voices", T::Choice },
+        { kKeyTranspose, "keytrack_transpose", "keytrack_transpose", T::Number },
         { kKeyTune, "keytrack_tune", "keytrack_tune", T::Number },
         { kInstance, "", "", T::Inert },               { kSyncMode, "", "", T::Inert },
         { kTargets, "", "", T::Inert },                { kEdit, "", "", T::Inert }
@@ -128,7 +129,6 @@ public:
     };
 
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
-    static constexpr int kCompactX = 858, kCompactW = 408;                    // the right third of the Play page
     static constexpr int kInstances = 14;                                      // LFO 1 .. 10, RND 1 .. 4
     static constexpr int kCurvePoints = 256, kTracePoints = 192;
     static constexpr double kTraceMs = 33.0;
@@ -182,7 +182,7 @@ public:
         uibind::syncModSignature (inst, modsSig_, modsDirty_, [&] { refreshMods (inst); });
         pull (inst);
         updateDisplay (inst, live, nowMs);
-        if (! shapePending && (canvasLive() || (nativeDetailView_ != nativeui::lfodetail::Hidden && pageTop_ == kPageList && listKind_ == ListKind::Editor)))
+        if (! shapePending && canvasLive())
             syncEditorContent();
         if (canvasLive())
             updateEditor (inst);
@@ -214,7 +214,6 @@ public:
     {
         drawPage (sb);
         drawLive (sb);
-        drawPopup (sb);
     }
 
     bool isMain() const noexcept { return stackDepth_ == 0; }
@@ -231,9 +230,8 @@ public:
             case n::kShape: case n::kStyle: return f.namedPicker;
             case n::kView: return f.view;
             case n::kSmooth: return f.smoothArea;
-            case n::kSmoothTime: return f.smoothTime;
-            case n::kRate: return f.rate;
-            case n::kDivision: return random() ? f.rate : ui::Rect { f.rate.x, f.rate.y + 37, f.rate.w, 94 };
+            case n::kSmoothTime: case n::kRandomSmooth: return f.smoothTime;
+            case n::kRate: case n::kDivision: return f.rate;   // one RATE dial: the rate in HZ, the division in BPM
             case n::kRise: return f.rise;
             case n::kSync: case n::kTiming: return f.syncMode;
             case n::kMode: return f.mode;
@@ -245,23 +243,12 @@ public:
             case n::kSwing: return f.swing;
             case n::kStereo: return f.stereo;
             case n::kMono: return f.mono;
-            case n::kRandomStereo: return f.stereoToggle;
+            case n::kRandomVoices: return f.voices;
             case n::kTranspose: return f.keyTranspose;
             case n::kTune: return f.keyTune;
             default: return {};
         }
     }
-    ui::Rect nativeDetailRect (int field) const noexcept
-    {
-        namespace n = nativeui::lfodetail;
-        if (field < n::Header)
-            return pointMod_.rect (field);
-        if (field == n::Header)
-            return menu_.headerRect();
-        const int row = field - n::FirstRow;
-        return row < listNativeRows() ? menu_.rowRect (menu_.firstRow() + row) : ui::Rect {};
-    }
-
     /** The LFO shown: 1 .. 10 (LFO) or 1 .. 4 (RND, `random ()`). */
     bool random() const noexcept { return rnd_ != 0; }
     int selection() const noexcept { return rnd_ != 0 ? rnd_ : lfoNum_; }
@@ -279,8 +266,8 @@ public:
     {
         if (stackDepth_ == 0)
             return compG_.display;
-        if (pageTop_ == 0 || pageTop_ == kPageList)
-            return fullG_.display;
+        if (pageTop_ == 0)
+            return canvasLive() ? editor_.canvas.rect() : fullG_.display;
         return {};
     }
 
@@ -292,13 +279,18 @@ public:
     /** The page of the stack: the marker covers, the editor canvas, the name keyboard (kept until the native keyboard), the Q frames of the targets pages and the display. */
     void drawPage (gpu::SceneBuilder& sb) const
     {
-        if (page_ && pageTop_ == 0)
+        if (page_)
             drawNativeMarkerCovers (sb, "lfo1");
-        if (pageTop_ == kPageList)
-            return;   // the native host list (SHAPES / menu) sits on the host plane beneath the overlay
         if (canvasLive())
         {
             editor_.canvas.draw (sb);   // the curve of the page is the editable canvas
+            if (editMode_ && ! ui::QGroup::wideDevice())   // the banks of the editor do not stand on the Q areas of the tab
+            {
+                const ui::Rect frame = editor_.groupRect (editor_.activeGroup());
+                ui::Pen pen (sb, true);
+                ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
+                pen.qFocus (frame);
+            }
             return;
         }
         if (pageTop_ == kPageKeyboard)
@@ -310,12 +302,8 @@ public:
         else
             ui::lfodisplay::draw (sb, fullG_.display, fullDisplayData(), ! displayHot_, displayHot_ ? ui::lfodisplay::Part::Ground : ui::lfodisplay::Part::All);
     }
-    /** The scroll thumb of a long list (a live indicator: its place follows the scrolling); the rows, the header, the backdrop and the box are native cells. */
-    void drawPopup (gpu::SceneBuilder& sb) const
-    {
-        if (stackDepth_ > 0 && pageTop_ == kPageList && menu_.scrolls())
-            drawMenuThumb (sb);
-    }
+    /** Every control that takes the wheel is a native cell or a host list. */
+    bool wheel (int, int, int, UiStack&, IInstanceView&, double) { return false; }
     /** The cursors of the voices / the newest value of the trace (the display that is on screen). */
     void drawLive (gpu::SceneBuilder& sb) const
     {
@@ -349,14 +337,13 @@ public:
         else
             drawPage (sb);
         drawLive (sb);
-        drawPopup (sb);
         return page::sceneHash (scratch) ^ static_cast<uint32_t> (stackDepth_ * 7 + pageTop_);
     }
     /** The touch hit this UI's drawing (the main state: the right third; any other state: the whole tab). */
     bool covers (int x, int y) const noexcept
     {
-        if (pageTop_ == kPageKeyboard || pageTop_ == kPageList)
-            return false;   // the keyboard and in-page list are the host's (native controls of the skin)
+        if (pageTop_ == kPageKeyboard)
+            return false;   // the keyboard is the host's (native controls of the skin)
         if ((pageTop_ == kPageTargets && targetsView_.nativeHit (x, y))
             || (pageTop_ == kPageMods && modsView_.nativeHit (x, y)))
             return false;
@@ -370,7 +357,7 @@ public:
         }
         if (rnd_ == 0 && (compG_.rise.contains (x, y) || compG_.smoothTime.contains (x, y)))
             return false;
-        return ui::Rect { kCompactX, kTabY + 4, kCompactW, kTabH - 8 }.contains (x, y);
+        return ui::playrows::third (2, kTabY).contains (x, y);
     }
 
     // ----------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -432,18 +419,10 @@ public:
         return true;
     }
     /** The clock while a finger is down (the long press of a point of the shape). */
-    void tick (double nowMs, UiStack& stack, IInstanceView& inst)
+    void tick (double nowMs, UiStack&, IInstanceView& inst)
     {
         if (gesture_ == Gesture::Canvas && gestureDown_)
-            handle (editor_.canvas.tick (nowMs), stack, inst);
-    }
-    /** The mouse wheel at (x, y) (UI pixels, `notches` positive away from the user): the list menu scrolls; every other control is a native cell that takes its own wheel. */
-    bool wheel (int x, int y, int notches, UiStack&, IInstanceView&, double)
-    {
-        if (gestureDown_ || pageTop_ != kPageList || ! covers (x, y) || ! menu_.box().contains (x, y))
-            return false;
-        menu_.scroll (-notches);
-        return true;
+            handle (editor_.canvas.tick (nowMs), inst);
     }
 
     bool fingerDown() const noexcept { return gestureDown_; }
@@ -468,9 +447,8 @@ public:
             case n::Shape: return compG_.shape;
             case n::Rate: return compG_.rateKnob;
             case n::Style: return compG_.style;
-            case n::Sync: return compG_.sync;
-            case n::StandardSync: return compG_.modeCells;
-            case n::Stereo: return compG_.stereo;
+            case n::Timing: return compG_.modeCells;
+            case n::Voices: return compG_.voices;
             case n::Retrig: return compG_.retrig;
             case n::Choose: return compG_.instance;
             default: return {};
@@ -502,8 +480,10 @@ public:
     int compactNativeTarget (int field) const noexcept
     {
         namespace n = nativeui::playenvlfo;
-        if (field == n::StandardSync && ! random())
+        if (field == n::Timing)
             return paramOf ("sync");
+        if (field == n::Voices)
+            return random() ? paramOf ("voices") : -1;
         if (field == n::Retrig)
             return paramOf ("sync_type");
         if (field == n::Rate)
@@ -518,7 +498,18 @@ public:
     bool applyCompactNative (IInstanceView& v, int field, float value)
     {
         namespace n = nativeui::playenvlfo;
-        if (field == n::StandardSync && ! random())
+        if (field == n::Voices)
+        {
+            const int target = compactNativeTarget (field);
+            if (target < 0)
+                return false;
+            const auto& info = uibind::info (target);
+            if (synthyboy::constrainValue (info, synthyboy::fromNormalised (info, value)) == v.param (target))
+                return false;
+            uibind::writeNorm (v, target, value);
+            return true;
+        }
+        if (field == n::Timing)
         {
             const int target = paramOf ("sync");
             const int mode = static_cast<int> (std::lround (value * 2.0f));
@@ -633,7 +624,7 @@ public:
         m.clean();
         return m;
     }
-    /** The content entry of a shape and, stored with it (state version 5, "grid_x" / "grid_y"), the grid of the editor (0 = not stored). */
+    /** The content entry of a shape and, stored with it ("grid_x" / "grid_y"), the grid of the editor (0 = not stored). */
     static synthyboy::ContentLfoShape contentOf (int lfo, const ui::lfo::ShapeModel& m, int gridX = 0, int gridY = 0)
     {
         synthyboy::ContentLfoShape s;
@@ -667,6 +658,7 @@ public:
             {
                 m.source = static_cast<int> (i) + 1;
                 m.amount = std::clamp (r.amount, -1.0f, 1.0f);
+                m.offset = r.offset;
                 break;
             }
         return m;
@@ -679,13 +671,14 @@ public:
             r.present = true;
             r.source = synthyboy::modSourceTable()[m.source - 1].key;
             r.amount = m.amount;
+            r.offset = m.offset;
         }
         return r;
     }
 
 private:
     using ModRow = uibind::ModRow;
-    enum class Gesture : uint8_t { None, Canvas, Menu, Ground };
+    enum class Gesture : uint8_t { None, Canvas, Ground };
     enum class SyncPart : uint8_t { Mode, Trip, Dot };
 
     // ======================================================================================================================================================================
@@ -712,8 +705,6 @@ private:
             case n::Shape: return kShape;
             case n::Rate: return kRate;
             case n::Style: return kStyle;
-            case n::Sync: return kSync;
-            case n::Stereo: return kStereoToggle;
             case n::Retrig: return random() ? kModeList : kMode;
             default: return 0;
         }
@@ -740,10 +731,9 @@ private:
         geomKey_ = key;
         const ui::Rect tab { 0, kTabY, w_, kTabH };
         fullG_ = lfolayout::full (tab, random(), keyActive_);
-        compG_ = lfolayout::compact ({ kCompactX, kTabY + 4, kCompactW, kTabH - 8 }, random());
+        compG_ = lfolayout::compact (ui::playrows::third (2, kTabY), random());
         editor_.place (tab);
         pointMod_.place (editor_.rect (ui::ShapeEditorModel::kMode));
-        menu_.parent = tab;
     }
     /** The curve of the LFO page (an LFO tab, not an RND) is the editable canvas, whichever control set is shown. */
     bool canvasLive() const noexcept { return page_ && stackDepth_ > 0 && ! random() && pageTop_ == 0; }
@@ -772,6 +762,7 @@ private:
         updateNativeDetail (inst, stack);
         updateNativePick (inst, stack);
         updateKeyboard (inst, stack);
+        publishEditorList (inst, stack);
         if (stack.changes() != changes)
         {
             pull();
@@ -779,7 +770,6 @@ private:
             publishNativeDetail (inst, nativeDetailView (inst, stack));
             updateNativePick (inst, stack);
         }
-        publishTexts (inst);
         if (! nativePage_)
         {
             if (nativePublished_)
@@ -868,6 +858,7 @@ private:
             const int target = nativeTargets_[field];
             if (editing && (modulating || (field != n::kMode && field != n::kPhase)))
                 continue;
+
             if (target < 0 || ! nativeFieldVisible (field, key, beats))
                 continue;
             state.values[field] = field == n::kTiming ? std::clamp (inst.param (target), 0.0f, 4.0f) / 4.0f : uibind::normOf (target, inst.param (target));
@@ -888,16 +879,14 @@ private:
             case n::kTranspose: case n::kTune: return key;
             case n::kShape: case n::kSmooth: case n::kSmoothTime: case n::kMode:
             case n::kPhase: case n::kDelay: case n::kDirection: case n::kSwing:
-            case n::kStereo: return ! random();
-            case n::kHost: return ! random() && freeRun() && ! key;   // the engine reads HOST in Free-run outside KEY sync only
-            case n::kMono: return ! random() && syncType_ >= 2;       // and MONO in the envelope and loop modes only
-            case n::kRise: case n::kTiming: case n::kView: return ! random();
-            case n::kStyle: case n::kRandomMode: case n::kRandomStereo: return random();
+            case n::kStereo: case n::kMono: case n::kHost: return ! random();
+            case n::kRise: case n::kView: return ! random();
+            case n::kStyle: case n::kRandomMode: case n::kRandomVoices: case n::kRandomSmooth: return random();
             default: return true;
         }
     }
 
-    /** A mode-inapplicable control retains its value without arming native writes. */
+    /** A mode-inapplicable control retains its value without arming native writes: the engine reads HOST in Free-run outside KEY sync only, MONO of an LFO in the envelope and loop modes only; SWING moves no edge of the shapes of two or four equal steps (lfoSwing). */
     bool nativeFieldEnabled (int field, bool key) const noexcept
     {
         namespace n = nativeui::lfo;
@@ -905,6 +894,8 @@ private:
             return freeRun() && ! key;
         if (field == n::kMono)
             return syncType_ >= 2;
+        if (field == n::kSwing)
+            return shapeIdx_ < 4 || shapeIdx_ > 7;   // Square, Pulse, Steps Up, Steps Down
         return true;
     }
 
@@ -928,6 +919,7 @@ private:
                 editor_.setActiveGroup (0);
             }
             editMode_ = edit;
+            editor_.showEdit (edit);
             qSlots_.forget();
             return true;
         }
@@ -941,6 +933,7 @@ private:
             uibind::writePlain (inst, syncTarget, next);
             return true;
         }
+
         const int target = nativeTargets_[field];
         if (target < 0 || ! nativeFieldEnabled (field, keyActive_)
             || (field == n::kSmoothTime && inst.param (nativeTargets_[n::kSmooth]) < 0.5f))
@@ -1002,6 +995,7 @@ private:
         editorShapeIdx_ = -1;
         editorReady_ = false;
         editMode_ = false;
+        editor_.showEdit (false);
         pageSig_ = -1;
         nCache_ = 0;
         geomKey_ = ~0u;
@@ -1016,26 +1010,17 @@ private:
         const int sig = top * 16 + (top == kPageMods ? modsTarget_ & 0xff : 0);
         if (top == pageTop_ && sig == pageSig_)
             return;
-        if (pageTop_ == kPageList && top != kPageList)
-        {
-            menu_.items.clear();
-            menu_.header = nullptr;
-            listKind_ = ListKind::None;
-        }
         if (gesture_ != Gesture::None && pageTop_ != top)
             dropGesture();
-        if (pageTop_ == 0 && top != 0 && top != kPageList && page_ && rnd_ == 0 && ! editorContentExternal_)
+        if (pageTop_ == 0 && top != 0 && page_ && rnd_ == 0 && ! editorContentExternal_)
             flushShape (inst);
-        if (top == kPageList && pageTop_ != kPageList)
-            underList_ = stack.depth() >= 3 ? stack.id (stack.depth() - 2) : 0;   // the page the list lies over (the stack knows it: a page may have been closed and the list opened in one step)
-        const bool fromTargetsList = pageTop_ == kPageList && underList_ == kPageTargets;
         if (pageTop_ == kPageKeyboard && top != kPageKeyboard)
             closeKeyboard (inst);
         pageTop_ = top;
         pageSig_ = sig;
         switch (top)
         {
-            case kPageTargets: if (! fromTargetsList) targetsPageIndex_ = 0; loadTargets (inst, true); break;
+            case kPageTargets: targetsPageIndex_ = 0; loadTargets (inst, true); break;
             case kPageMods: loadMods (inst); break;
             case 0: if (page_ && rnd_ == 0) syncEditor (inst); break;
             case kPageKeyboard: beginKeyboard (inst); break;
@@ -1059,37 +1044,6 @@ private:
     {
         if (uibind::addTarget (v, source(), destChoice, targetsPageIndex_, targetsView_, [&] { loadTargets (v, true); }))
             modsDirty_ = true;
-    }
-
-    // ---- the list menu of the shape editor (SHAPES, MORE): the rows are native cells of the host (nativeui::lfodetail menu); the plugin holds the names and the window. The sources and the targets that are added
-    // here are NOT in it: ADD SOURCE, ADD TARGET and the SOURCE of a point modulation are list choices (nativeui::lfopick) that open the list panel.
-    enum class ListKind : uint8_t { None, Editor };
-    ListKind listKind_ = ListKind::None;
-    int underList_ = 0;
-    std::vector<std::string> listText_;
-    void placePageList() { menu_.parent = { 0, kTabY, w_, kTabH }; menu_.first = 0; }
-    /** The names of the editor list that is open. */
-    void fillList (const IInstanceView* v)
-    {
-        (void) v;
-        if (listKind_ == ListKind::Editor)
-            fillEditorList();
-    }
-    int listNativeRows() const noexcept { return menu_.nativeRows (nativeui::lfodetail::kRows); }
-    /** The header of the list was tapped: one level up (the editor lists), or the list closes. */
-    void listUp (UiStack& stack, IInstanceView& v)
-    {
-        (void) v;
-        if (listKind_ == ListKind::Editor)
-            editorListUp();
-        else
-            stack.back();
-    }
-    /** A row of the list was chosen. */
-    void listChosen (int index, UiStack& stack, IInstanceView& v)
-    {
-        if (listKind_ == ListKind::Editor)
-            editorListChosen (index, stack, v);
     }
 
     /** The instance as one number 0 .. 13: LFO 1 .. 10, then RND 1 .. 4. */
@@ -1119,14 +1073,17 @@ private:
     int pageSlot_ = -1;   // the page of a tab: the LFO of its sub-tab (0 .. 13: LFO 1 .. 10, RND 1 .. 4); -1 in the compact view of the Play page
 public:
     /** The LFO tab was left (page_view_base.h): a selected LFO or random LFO that is neither used nor edited (a `+` pick the user did not touch) falls back to the last used one (uibind::fallbackSelection). */
+    void closeOwnedList (UiStack&, IInstanceView& v) { closeEditorList (v); }
     void leftTab (IInstanceView& v)
     {
+        closeEditorList (v);
         if(clipPreviewTicket_||(clipExportTicket_&&!clipExportWriting_))v.cancelClipPreview();
         clipImportTicket_=0;clipExportTicket_=0;clipPreviewTicket_=0;
         if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_)
             flushShape (v);
         closeKeyboard (v);
         editMode_ = false;   // the toggle is PLAY again on the next visit
+        editor_.showEdit (false);
         hideNativeTargets (v);
         publishNativeEditor (v, {});
         publishNativeDetail (v, {});
@@ -1188,7 +1145,7 @@ private:
     }
     void refreshMods (const IInstanceView& v)
     {
-        uibind::refreshModPages (pageTop_ == kPageTargets || (pageTop_ == kPageList && underList_ == kPageTargets), pageTop_ == kPageMods, modsCtx_.param,
+        uibind::refreshModPages (pageTop_ == kPageTargets, pageTop_ == kPageMods, modsCtx_.param,
                                  [&] { loadTargets (v, false); }, [&] { loadMods (v); });
     }
     /** The commands of the native cells of a row page (targets, modulations of a control). */
@@ -1699,7 +1656,7 @@ private:
             case 0: return ok && m.n > 1 ? static_cast<float> (sel) / static_cast<float> (m.n - 1) : 0.0f;
             case 1: return multi ? 0.5f * (x0 + x1) : (ok ? m.p[sel].x : 0.0f);
             case 2: return multi ? 0.5f * (y0 + y1) : (ok ? m.p[sel].y : 0.0f);
-            case 3: return multi ? y1 - y0 : (ok && sel + 1 < m.n ? (m.p[sel].power + ui::lfo::kMaxPower) / (2.0f * ui::lfo::kMaxPower) : 0.5f);
+            case 3: return multi ? y1 - y0 : (ok && sel + 1 < m.n ? std::clamp ((m.p[sel].power + ui::lfo::kMaxPower) / (2.0f * ui::lfo::kMaxPower), 0.0f, 1.0f) : 0.5f);
             case 4: return gridNorm (editor_.canvas.state.gridX);
             case 5: return gridNorm (editor_.canvas.state.gridY);
             case 6: return editor_.canvas.state.snap ? 1.0f : 0.0f;
@@ -1880,7 +1837,7 @@ private:
                 if (change.kind != ui::ChangeKind::None)
                 {
                     beginEditorInput();
-                    editorChange (change, stack, v);
+                    editorChange (change, v);
                     state = nativeEditorView (v, stack);
                 }
             }
@@ -1919,7 +1876,7 @@ private:
             flushShape (v);
     }
 
-    void editorChange (const ui::Change& c, UiStack& stack, IInstanceView& v)
+    void editorChange (const ui::Change& c, IInstanceView& v)
     {
         using K = ui::ChangeKind;
         ui::lfo::ShapeModel& m = editor_.model;
@@ -2101,19 +2058,19 @@ private:
                 if (value && m.n > 0)
                     cv.selectOnly (std::clamp (static_cast<int> (std::lround (c.value)) - 1, 0, m.n - 1));
                 break;
-            case kEdShapes: if (c.kind == K::Request) openEditorList (stack, v, Ed::ShapesRoot); break;
-            case kEdMore: if (c.kind == K::Request) openEditorList (stack, v, Ed::ActionsRoot); break;
+            case kEdShapes: if (c.kind == K::Request) openEditorList (v, Ed::ShapesRoot); break;
+            case kEdMore: if (c.kind == K::Request) openEditorList (v, Ed::ActionsRoot); break;
             default: break;
         }
         if (follow)
             alignPhase (v, false);
         syncEditor (v);
     }
-    // ---- the lists of the editor: SHAPES (the shapes, saving), MORE (the actions); the lists are native: the host rows of the lfodetail menu (menu_), the names published as text of the native rows
-    enum class Ed : uint8_t { None, ShapesRoot, ShapesFactory, ShapesMine, Confirm, ActionsRoot, ActionsGroup, CopyLfo };
+    // ---- the lists of the editor: SHAPES (the shapes, saving), MORE (the actions), shown in the host list popup (nativeui::choicelist); the editor stays the page beneath
+    enum class Ed : uint8_t { None, ShapesRoot, ShapesFactory, ShapesMine, Confirm, ClipWait, ActionsRoot, ActionsGroup, CopyLfo };
     enum class Verb : uint8_t { Load, Overwrite, Rename, Delete };
     enum class Kb : uint8_t { SaveAs, Rename };
-    enum class Pending : uint8_t { SaveOver, OverwriteItem, DeleteItem, ClipAppend };
+    enum class Pending : uint8_t { OverwriteItem, DeleteItem, ClipAppend };
     enum class Act : uint8_t { SelectAll, FlipH, FlipV, ShiftL, ShiftR, ResetCurves, ClearLoop, Grid4, Grid8, Grid12, Grid16, Grid32, GridHalve, GridDouble, GridFollow, CopyToLfo, FromOscA, FromOscB, FromOscC, FromOscD, ToOscA, ToOscB, ToOscC, ToOscD, FromMpcClip, ToMpcClip };
     struct ActionRow { int group; const char* text; Act act; };
     static constexpr int kActionGroups = 3;
@@ -2136,9 +2093,8 @@ private:
         v.wavetableSources (src);
         return src.userRoots;
     }
-    void openEditorList (UiStack& stack, IInstanceView& v, Ed which)
+    void openEditorList (IInstanceView& v, Ed which)
     {
-        listKind_ = ListKind::Editor;
         ed_ = which;
         edGroup_ = -1;
         verb_ = Verb::Load;
@@ -2147,9 +2103,48 @@ private:
             lib_.setRoots (userRootsOf (v));
             lib_.refresh();
         }
-        placePageList();
-        stack.openDetail (kPageList);
         fillEditorList();
+    }
+    /** Once per update: the rows of the level that is open go into the host list; the list goes with the editor. */
+    void publishEditorList (IInstanceView& v, UiStack& stack)
+    {
+        if (ed_ == Ed::None)
+            return;
+        if (! (page_ && rnd_ == 0 && editMode_ && stack.depth() == 1 && stack.element() == kElementLfo))
+        {
+            closeEditorList (v);
+            return;
+        }
+        nativeui::choicelist::ChoiceList::Data data;
+        data.header = edTitle_.c_str();
+        data.items = edItems_.data();
+        data.count = static_cast<int> (edItems_.size());
+        data.headerBack = edBack_;
+        data.rowOpensLevel = edOpens_.data();
+        data.hasCurrent = false;
+        listCells_.publish (v, data,
+            [&] (int index) { if (! edLeaving_) editorListChosen (index, stack, v); },
+            [&] { if (! edLeaving_) leaveEditorList (v); },
+            [&] { if (! edLeaving_) editorListUp(); });
+    }
+    /** The last row was chosen: the popup is asked to close; the rows stay until it has (closeOwnedList). */
+    void leaveEditorList (IInstanceView& v)
+    {
+        edLeaving_ = true;
+        v.requestScreenListClose();
+    }
+    /** The list is gone; a clip append that was not confirmed is dropped. */
+    void closeEditorList (IInstanceView& v)
+    {
+        listCells_.hide (v);
+        if (ed_ == Ed::None)
+            return;
+        if (! clipExportWriting_ && (clipExportTicket_ != 0 || clipPreviewTicket_ != 0))
+        {
+            v.cancelClipPreview();
+            clipExportTicket_ = clipPreviewTicket_ = 0;
+        }
+        ed_ = Ed::None;
     }
 
     const char* verbHeader() const noexcept
@@ -2164,7 +2159,8 @@ private:
     }
     void fillEditorList()
     {
-        ++nativeMenuRevision_;
+        listCells_.restart();
+        edLeaving_ = false;
         edRows_.clear();
         edMap_.clear();
         const char* header = "";
@@ -2195,6 +2191,10 @@ private:
                 edRows_.push_back (edYes_);
                 edRows_.push_back ("CANCEL");
                 break;
+            case Ed::ClipWait:
+                header = "CHECKING MPC CLIP";
+                edRows_.push_back ("CANCEL");
+                break;
             case Ed::ActionsRoot:
                 header = "MORE";
                 for (int g = 0; g < kActionGroups; ++g)
@@ -2222,17 +2222,28 @@ private:
                 break;
             default: break;
         }
-        listText_.clear();
+        edItems_.clear();
+        edOpens_.clear();
         for (const std::string& r : edRows_)
-            listText_.push_back (r);
-        menu_.items.clear();
-        for (const std::string& r : listText_)
-            menu_.items.push_back (r.c_str());
-        menu_.header = header;
-        menu_.headerBack = back;
-        menu_.first = 0;
+        {
+            edItems_.push_back (r.c_str());
+            edOpens_.push_back (opensLevel (static_cast<int> (edOpens_.size())) ? 1 : 0);
+        }
+        edTitle_ = header;
+        edBack_ = back;
     }
-    /** The header of an editor list was tapped: one level up (the shapes and the actions start at their root). */
+    /** A row that leads to a further level of the list (it wears the arrow). */
+    bool opensLevel (int row) const noexcept
+    {
+        switch (ed_)
+        {
+            case Ed::ShapesRoot: return row != 2;   // SAVE AS goes to the keyboard
+            case Ed::ActionsRoot: return true;
+            case Ed::ActionsGroup: return row < static_cast<int> (edMap_.size()) && actionRows()[static_cast<size_t> (edMap_[static_cast<size_t> (row)])].act == Act::CopyToLfo;
+            default: return false;
+        }
+    }
+    /** The back row of the list: one level up (the shapes and the actions start at their root). */
     void editorListUp()
     {
         if (ed_ == Ed::ShapesFactory || ed_ == Ed::ShapesMine)
@@ -2247,21 +2258,19 @@ private:
         verb_ = Verb::Load;
         fillEditorList();
     }
-    void askConfirm (UiStack& stack, const std::string& header, const char* yes, Pending what)
+    void askConfirm (const std::string& header, const char* yes, Pending what)
     {
-        listKind_ = ListKind::Editor;
         ed_ = Ed::Confirm;
         edHeader_ = header;
         edYes_ = yes;
         pending_ = what;
-        if (stack.top() != kPageList)
-            stack.openDetail (kPageList);
         fillEditorList();
     }
     void openKeyboard (UiStack& stack, Kb purpose, const std::string& initial)
     {
         kbPurpose_ = purpose;
         kbInitial_ = initial;
+        kbReplace_.clear();
         stack.openDetail (kPageKeyboard);
     }
     // the name keyboard: the native keyboard of the skin (components/native/keyboard); the text and the OK / CANCEL logic are plain data (kb_), the keys arrive as codes (native_text_entry.h)
@@ -2279,7 +2288,8 @@ private:
     }
     void publishKeyboard (IInstanceView& inst) const
     {
-        inst.setNativeTextEntry (kbPurpose_ == Kb::SaveAs ? textentry::kCtxShapeSaveAs : textentry::kCtxShapeRename, kb_.title().c_str(),
+        const std::string title = kbReplace_.empty() ? kb_.title() : "REPLACE " + kbReplace_ + "? OK AGAIN";
+        inst.setNativeTextEntry (kbPurpose_ == Kb::SaveAs ? textentry::kCtxShapeSaveAs : textentry::kCtxShapeRename, title.c_str(),
                                  kb_.display (nativeui::nativetext::kLineLen).c_str());
     }
     void updateKeyboard (IInstanceView& inst, UiStack& stack)
@@ -2291,11 +2301,15 @@ private:
         {
             const auto outcome = kb_.press (key);
             if (outcome == textentry::Outcome::Edited)
+            {
                 edited = true;
+                kbReplace_.clear();
+            }
             else if (outcome == textentry::Outcome::Ok)
             {
-                keyboardOk (stack);
-                return;
+                if (keyboardOk (stack))
+                    return;
+                edited = true;
             }
             else if (outcome == textentry::Outcome::Cancel)
             {
@@ -2313,9 +2327,15 @@ private:
         else
             setStatusText (lib_.error());
     }
-    void keyboardOk (UiStack& stack)
+    /** OK of the keyboard; false: the name is taken and a second OK replaces the shape. */
+    bool keyboardOk (UiStack& stack)
     {
         const std::string name = kb_.text();
+        if (kbPurpose_ == Kb::SaveAs && lib_.find (name) >= 0 && kbReplace_ != name)
+        {
+            kbReplace_ = name;
+            return false;
+        }
         stack.back();
         if (kbPurpose_ == Kb::Rename)
         {
@@ -2323,13 +2343,10 @@ private:
                 setStatusText ("RENAMED TO " + name);
             else
                 setStatusText (lib_.error());
-            return;
         }
-        pendingName_ = name;
-        if (lib_.find (name) >= 0)
-            askConfirm (stack, "REPLACE " + name + "?", "REPLACE", Pending::SaveOver);
         else
-            doSave (name, false);
+            doSave (name, ! kbReplace_.empty());
+        return true;
     }
     /** A shape loaded or copied into the editor: one undo state, the grid the points lie on, the PHASE of the loop modes follows the loop point. */
     void adoptShape (const ui::lfo::ShapeModel& m, const std::string& shown, IInstanceView& v)
@@ -2352,11 +2369,12 @@ private:
         {if(!clipExportWriting_)v.cancelClipPreview();clipExportTicket_=0;clipPreviewTicket_=0;return;}
         auto r=v.clipShapeResult();if(!r||r->ticket!=clipExportTicket_)return;
         clipExportTicket_=0;
-        if(!r->ok||r->action==ClipAction::Write){setStatusText(r->status);return;}
+        if(!r->ok||r->action==ClipAction::Write){setStatusText(r->status);if(ed_==Ed::ClipWait)leaveEditorList(v);return;}
         if(r->action!=ClipAction::Preview)return;
+        if(ed_!=Ed::ClipWait){v.cancelClipPreview();return;}
         clipPreviewTicket_=r->ticket;
         char title[96];std::snprintf(title,sizeof title,"APPEND %zu NOTES TO TRACK %d ROW %d?",r->plan.notes.size(),r->plan.selection.col+1,r->plan.selection.row);
-        askConfirm(stack,title,"APPEND",Pending::ClipAppend);
+        askConfirm(title,"APPEND",Pending::ClipAppend);
     }
     void runPending (IInstanceView& v)
     {
@@ -2371,7 +2389,6 @@ private:
                 clipPreviewTicket_=0;
                 setStatusText(clipExportTicket_?"WRITING MPC CLIP":"CLIP APPEND CANCELLED");
                 break;
-            case Pending::SaveOver: doSave (pendingName_, true); break;
             case Pending::OverwriteItem: if (pendingItem_ >= 0 && pendingItem_ < n) doSave (lib_.items()[static_cast<size_t> (pendingItem_)].name, true); break;
             case Pending::DeleteItem:
                 if (pendingItem_ >= 0 && pendingItem_ < n)
@@ -2384,19 +2401,21 @@ private:
     }
     void editorListChosen (int index, UiStack& stack, IInstanceView& v)
     {
+        if (index < 0 || index >= static_cast<int> (edRows_.size()))
+            return;
         switch (ed_)
         {
             case Ed::ShapesRoot:
                 if (index == 0) { ed_ = Ed::ShapesFactory; fillEditorList(); }
-                else if (index == 2)   // SAVE AS: the keyboard (the list closes first: the keyboard replaces it)
+                else if (index == 2)   // SAVE AS: the keyboard replaces the list
                 {
-                    if (! lib_.canSave())
-                        setStatusText ("NO CARD OR DRIVE FOUND");
-                    stack.back();
+                    leaveEditorList (v);
                     if (lib_.canSave())
                         openKeyboard (stack, Kb::SaveAs, "");
+                    else
+                        setStatusText ("NO CARD OR DRIVE FOUND");
                 }
-                else if (index >= 1 && index <= 5)
+                else
                 {
                     verb_ = index == 1 ? Verb::Load : (index == 3 ? Verb::Overwrite : (index == 4 ? Verb::Rename : Verb::Delete));
                     ed_ = Ed::ShapesMine;
@@ -2404,12 +2423,11 @@ private:
                 }
                 break;
             case Ed::ShapesFactory:
-                if (index >= 0 && index < ui::lfo::kNumBuiltin)
-                    adoptShape (ui::lfo::ShapeModel::fromBuiltin (index), ui::lfoglyph::name (index), v);
-                stack.back();
+                adoptShape (ui::lfo::ShapeModel::fromBuiltin (index), ui::lfoglyph::name (index), v);
+                leaveEditorList (v);
                 break;
             case Ed::ShapesMine:
-                if (index < 0 || index >= lib_.count())
+                if (index >= lib_.count())
                 {
                     ed_ = Ed::ShapesRoot;   // the row that says there is nothing: back to the start
                     fillEditorList();
@@ -2423,23 +2441,32 @@ private:
                         adoptShape (m, lib_.items()[static_cast<size_t> (index)].name, v);
                     else
                         setStatusText (lib_.error());
-                    stack.back();
+                    leaveEditorList (v);
                 }
                 else if (verb_ == Verb::Rename)
                 {
-                    stack.back();
+                    leaveEditorList (v);
                     openKeyboard (stack, Kb::Rename, lib_.items()[static_cast<size_t> (index)].name);
                 }
                 else if (verb_ == Verb::Overwrite)
-                    askConfirm (stack, "REPLACE " + lib_.items()[static_cast<size_t> (index)].name + "?", "REPLACE", Pending::OverwriteItem);
+                    askConfirm ("REPLACE " + lib_.items()[static_cast<size_t> (index)].name + "?", "REPLACE", Pending::OverwriteItem);
                 else
-                    askConfirm (stack, "DELETE " + lib_.items()[static_cast<size_t> (index)].name + "?", "DELETE", Pending::DeleteItem);
+                    askConfirm ("DELETE " + lib_.items()[static_cast<size_t> (index)].name + "?", "DELETE", Pending::DeleteItem);
                 break;
             case Ed::Confirm:
                 if (index == 0)
                     runPending (v);
-                else if(pending_==Pending::ClipAppend){v.cancelClipPreview();clipPreviewTicket_=0;}
-                stack.back();
+                else if (pending_ == Pending::ClipAppend)
+                {
+                    v.cancelClipPreview();
+                    clipPreviewTicket_ = 0;
+                }
+                leaveEditorList (v);
+                break;
+            case Ed::ClipWait:
+                v.cancelClipPreview();
+                clipExportTicket_ = 0;
+                leaveEditorList (v);
                 break;
             case Ed::ActionsRoot:
                 edGroup_ = std::clamp (index, 0, kActionGroups - 1);
@@ -2447,27 +2474,31 @@ private:
                 fillEditorList();
                 break;
             case Ed::ActionsGroup:
-                if (index >= 0 && index < static_cast<int> (edMap_.size()))
+                if (index < static_cast<int> (edMap_.size()))
                 {
                     const Act a = actionRows()[static_cast<size_t> (edMap_[static_cast<size_t> (index)])].act;
                     if (a == Act::CopyToLfo)
                     {
                         ed_ = Ed::CopyLfo;
                         fillEditorList();
+                        break;
+                    }
+                    runAction (a, v);
+                    if (a == Act::ToMpcClip && clipExportTicket_ != 0)
+                    {
+                        ed_ = Ed::ClipWait;   // the list stays until the clip bridge answers: the question comes into it
+                        fillEditorList();
                     }
                     else
-                    {
-                        stack.back();
-                        runAction (a, v);
-                    }
+                        leaveEditorList (v);
                 }
                 break;
             case Ed::CopyLfo:
-                if (index >= 0 && index < static_cast<int> (edMap_.size()))
+                if (index < static_cast<int> (edMap_.size()))
                     copyToLfo (edMap_[static_cast<size_t> (index)], v);
-                stack.back();
+                leaveEditorList (v);
                 break;
-            default: stack.back(); break;
+            default: leaveEditorList (v); break;
         }
     }
     void setGridBoth (int gx, int gy)
@@ -2641,6 +2672,7 @@ private:
     {
         ui::lfo::PointMod common;
         ui::PointSelectionMod mix = ui::PointSelectionMod::Common;
+        bool mixedOffset = false;
     };
 
     PointModSelection pointModSelection() const noexcept
@@ -2665,6 +2697,7 @@ private:
                     return { {}, Mix::MixedSource };
                 if (mod.amount != result.common.amount)
                     result.mix = Mix::MixedAmount;
+                result.mixedOffset = result.mixedOffset || mod.offset != result.common.offset;
             }
         if (result.mix == Mix::MixedAmount)
             result.common.amount = 0.0f;
@@ -2684,7 +2717,7 @@ private:
         }
         const auto state = pointModSelection();
         pointMod_.load (pmTarget_, state.common.on() ? uibind::sourceName (state.common.source) : "",
-                        static_cast<double> (state.common.amount) * 100.0, selection.count(), selection.first(), state.mix);
+                        static_cast<double> (state.common.amount) * 100.0, selection.count(), state.mix);
     }
     /** The source of the modulation of the selected points' value (the choice of the source: the value keeps its amount, else half). */
     void setPointSource (int src, IInstanceView& v)
@@ -2705,68 +2738,34 @@ private:
         editor_.sync();
     }
 
-    bool nativeDetailHit (int x, int y) const noexcept
-    {
-        namespace n = nativeui::lfodetail;
-        if (inlineMod())
-            return pointMod_.nativeHit (x, y);
-        if (pageTop_ == kPageList)
-        {
-            if (menu_.headerRect().contains (x, y)) return true;
-            for (int row = 0; row < listNativeRows(); ++row)
-                if (nativeDetailRect (n::FirstRow + row).contains (x, y)) return true;
-        }
-        return false;
-    }
+    bool nativeDetailHit (int x, int y) const noexcept { return inlineMod() && pointMod_.nativeHit (x, y); }
 
     nativeui::lfodetail::State nativeDetailView (IInstanceView& v, const UiStack& stack) const
     {
         namespace n = nativeui::lfodetail;
-        const bool editorList = pageTop_ == kPageList && listKind_ == ListKind::Editor;
-        if ((! page_) || ! v.nativeLfoShapeDetails() || (rnd_ != 0 && editorList) || (editorContentExternal_ && editorList)
-            || (stack.depth() <= 1 && ! inlineMod()) || stack.element() != kElementLfo || &ui::theme::L() != &ui::theme::kLook1)
+        if (! page_ || ! v.nativeLfoShapeDetails() || ! inlineMod() || stack.element() != kElementLfo || &ui::theme::L() != &ui::theme::kLook1)
             return {};
         n::State state;
         state.context.editor = nativeEditorContext (v);
-        if (inlineMod())
-        {
-            state.context.view = n::PointMod;
-            const auto mod = pointModSelection();
-            state.context.pointTarget = pmTarget_;
-            state.context.pointSource = mod.common.source;
-            using Mix = ui::PointSelectionMod;
-            if (! state.context.editor.selection.any())
-                state.point = n::NoPoints;
-            else if (mod.mix == Mix::MixedSource)
-                state.point = n::MixedSources;
-            else if (mod.mix == Mix::MixedAmount)
-                state.point = n::MixedAmounts;
-            else
-                state.point = mod.common.on() ? n::Assigned : n::NoMod;
-            for (int field = 0; field < n::Header; ++field)
-                if (pointMod_.fields[field].enabled)
-                    state.fields |= 1u << field;
-            state.values[n::Target] = n::rangeOf (n::Target).encode (pmTarget_);
-            state.values[n::Amount] = n::rangeOf (n::Amount).encode (state.point == n::Assigned ? pointMod_.fields[ui::PointModModel::kAmount].value : -101.0);
-        }
-        else if (stack.top() == kPageList && listKind_ != ListKind::None)
-        {
-            state.context.view = menu_.scrolls() ? n::ScrollingMenu : n::Menu;
-            state.context.menu = nativeMenuRevision_;
-            state.context.firstRow = menu_.firstRow();
-            state.headerBack = menu_.headerBack;
-            state.rows = listNativeRows();
-            state.names[0] = menu_.header;
-            if (state.headerBack || (menu_.header != nullptr && listKind_ != ListKind::Editor))
-                state.fields |= 1u << n::Header;
-            for (int i = 0; i < state.rows; ++i)
-            {
-                state.names[i + 1] = menu_.items[static_cast<size_t> (state.context.firstRow + i)];
-                state.fields |= 1u << (n::FirstRow + i);
-            }
-        }
+        state.context.view = n::PointMod;
+        const auto mod = pointModSelection();
+        state.context.pointTarget = pmTarget_;
+        state.context.pointSource = mod.common.source;
+        using Mix = ui::PointSelectionMod;
+        if (! state.context.editor.selection.any())
+            state.point = n::NoPoints;
+        else if (mod.mix == Mix::MixedSource)
+            state.point = n::MixedSources;
+        else if (mod.mix == Mix::MixedAmount)
+            state.point = n::MixedAmounts;
         else
-            return {};
+            state.point = mod.common.on() ? n::Assigned : n::NoMod;
+        for (int field = 0; field < n::kCount; ++field)
+            if (pointMod_.fields[ui::PointModModel::kTarget + field].enabled)
+                state.fields |= 1u << field;
+        state.values[n::Target] = n::rangeOf (n::Target).encode (pmTarget_);
+        state.values[n::Amount] = n::rangeOf (n::Amount).encode (state.point == n::Assigned ? pointMod_.fields[ui::PointModModel::kAmount].value : -101.0);
+        state.values[n::Offset] = n::rangeOf (n::Offset).encode (mod.common.on() && ! mod.mixedOffset ? static_cast<double> (mod.common.offset) * 100.0 : -151.0);
         return state;
     }
 
@@ -2775,7 +2774,6 @@ private:
         namespace n = nativeui::lfodetail;
         if (state.context.view == n::Hidden && nativeDetailView_ == n::Hidden)
             return;
-        menu_.reserveZone = pageTop_ == kPageList;
         v.setNativeLfoDetail (state);
         nativeDetailView_ = state.context.view;
     }
@@ -2797,15 +2795,13 @@ private:
                 else if (field == n::Amount && next >= -100.0)
                     pointModChange (ui::Change::normalised (kMpAmount, next), v);
             }
-            else if (value >= 0.5f)
+            else if (field == n::Offset)
             {
-                if (field == n::Header)
-                    listUp (stack, v);
-                else if (field >= n::FirstRow)
-                    listChosen (state.context.firstRow + field - n::FirstRow, stack, v);
-                else
-                    pointModChange (ui::Change::request (kMpRemove), v);
+                if (const auto next = n::rangeOf (field).decode (value); next >= -150.0)
+                    pointModChange (ui::Change::normalised (kMpOffset, next), v);
             }
+            else if (value >= 0.5f)
+                pointModChange (ui::Change::request (kMpRemove), v);
             state = nativeDetailView (v, stack);
         }
         if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_ && ! gestureDown_ && nativeDetailView_ != n::Hidden)
@@ -2976,6 +2972,7 @@ private:
         {
             case kMpTarget: if (c.kind == K::Index) pmTarget_ = ((c.index % 3) + 3) % 3; break;
             case kMpAmount: if ((c.kind == K::Index || c.kind == K::Value) && cur.on()) m.setMod (set, pmTarget_, cur.source, static_cast<float> (c.value / 100.0)); break;
+            case kMpOffset: if (c.kind == K::Index || c.kind == K::Value) m.setModOffset (set, pmTarget_, static_cast<float> (c.value / 100.0)); break;
             case kMpRemove: if (c.kind == K::Request) m.setMod (set, pmTarget_, 0, 0.0f); break;
             default: break;
         }
@@ -2996,65 +2993,43 @@ private:
             return Gesture::Ground;
         if (canvasLive())
             return Gesture::Canvas;
-        if (pageTop_ == kPageList)
-            return Gesture::Menu;
         return Gesture::Ground;
     }
-    void touchDown (int x, int y, UiStack& stack, IInstanceView& v, double nowMs)
+    void touchDown (int x, int y, UiStack&, IInstanceView& v, double nowMs)
     {
         switch (gesture_)
         {
-            case Gesture::Canvas: editor_.canvas.setId (kEdCanvas); handle (editor_.canvas.touchDown (x, y, nowMs), stack, v); break;
-            case Gesture::Menu:
-            {
-                const ui::Rect box = menu_.box();
-                menuMode_ = ! box.contains (x, y) ? MenuTouch::Backdrop : menu_.scrolls() && menu_.zoneRect().contains (x, y) ? MenuTouch::Zone : MenuTouch::Box;
-                menuX0_ = x; menuY0_ = y; menuFirst0_ = menu_.firstRow();
-                if (menuMode_ == MenuTouch::Zone)
-                    menu_.dragThumb (y);
-                break;
-            }
+            case Gesture::Canvas: editor_.canvas.setId (kEdCanvas); handle (editor_.canvas.touchDown (x, y, nowMs), v); break;
             default: break;
         }
     }
-    void touchMove (int x, int y, UiStack& stack, IInstanceView& v)
+    void touchMove (int x, int y, UiStack&, IInstanceView& v)
     {
         switch (gesture_)
         {
-            case Gesture::Canvas: handle (editor_.canvas.touchMove (x, y), stack, v); break;
-            case Gesture::Menu:
-                if (menuMode_ == MenuTouch::Zone)
-                    menu_.dragThumb (y);
-                else if (menuMode_ == MenuTouch::Box && std::abs (y - menuY0_) > 12)
-                    menu_.first = std::clamp (menuFirst0_ + (menuY0_ - y) / lfolayout::Menu::kRowH, 0, std::max (0, menu_.count() - menu_.visibleRows()));
-                break;
+            case Gesture::Canvas: handle (editor_.canvas.touchMove (x, y), v); break;
             default: break;
         }
     }
-    void touchUp (int x, int y, UiStack& stack, IInstanceView& v)
+    void touchUp (int x, int y, UiStack&, IInstanceView& v)
     {
         switch (gesture_)
         {
-            case Gesture::Canvas: handle (editor_.canvas.touchUp (x, y), stack, v); break;
-            case Gesture::Menu:
-                if (menuMode_ == MenuTouch::Backdrop && std::abs (x - menuX0_) <= 12 && std::abs (y - menuY0_) <= 12)
-                    stack.back();   // a tap on the dimmed ground closes the list
-                menuMode_ = MenuTouch::None;
-                break;
+            case Gesture::Canvas: handle (editor_.canvas.touchUp (x, y), v); break;
             default: break;
         }
     }
-    void handle (const ui::Change& c, UiStack& stack, IInstanceView& v)
+    void handle (const ui::Change& c, IInstanceView& v)
     {
         if (! c)
             return;
         const int id = c.id;
         if (id >= kEdTools && id <= kEdBend && canvasLive())
         {
-            editorChange (c, stack, v);
+            editorChange (c, v);
             return;
         }
-        if (id >= kMpTarget && id <= kMpRemove && inlineMod())
+        if (id >= kMpTarget && id <= kMpOffset && inlineMod())
         {
             pointModChange (c, v);
             return;
@@ -3118,15 +3093,13 @@ private:
     };
     static constexpr int kMaxGroups = 6;
     mutable GroupDef groups_[kMaxGroups];
-    mutable int nGroups_ = 0, keyGroup_ = -1;
+    mutable int nGroups_ = 0;
     char activeName_[16] = "Rate";
 
-    /** The groups of the page in reading order (the blocks left to right, the members of a block top to bottom): the shape page RATE, [KEY], TIMING, MOTION, SMOOTH; a random LFO RANDOM, [KEY], TRIGGER. The KEY group (TRANSPOSE
-        and TUNE, in the first block where the rate knob is not) is there in the key follow sync only. */
+    /** The groups of the page in reading order, one per visible group. */
     void buildGroups() const
     {
         nGroups_ = 0;
-        keyGroup_ = -1;
         auto next = [&] (const char* name, int block, int a, int b = -1, int c = -1, int d = -1)
         {
             GroupDef& g = groups_[nGroups_++];
@@ -3138,24 +3111,25 @@ private:
         if (! random())
         {
             // PLAY set, at most four groups of at most four members: RATE (RATE or DIVISION, PHASE, DELAY, RISE), TIMING (the five-row timing radio, MODE and, in the key follow, TRANSPOSE and TUNE),
-            // MOTION (DIRECTION, MONO, SWING, STEREO), SHAPE (the shape, the SMOOTH switch and its time). A hidden control is no member (MONO only in the envelope and loop modes).
+            // MOTION (SWING, STEREO, the SMOOTH switch and its time), SHAPE (the shape, DIRECTION, MONO). A control without effect keeps its knob empty (markIgnored).
             next ("Rate", 0, keyActive_ ? -1 : kMemberRate, kPhase, kDelay, kRise);
             if (keyActive_)
                 next ("Timing", 1, kMemberSync, kMode, kKeyTranspose, kKeyTune);
             else
                 next ("Timing", 1, kMemberSync, kMode);
-            next ("Motion", 2, kDirection, syncType_ >= 2 ? kMono : -1, kSwing, kStereo);
-            next ("Shape", 3, pick, kSmoothPick, kSmoothTime);
+            next ("Motion", 2, kSwing, kStereo, kSmoothPick, kSmoothTime);
+            next ("Shape", 3, pick, kDirection, kMono);
         }
         else
         {
-            next ("Random", 0, pick, keyActive_ ? -1 : kMemberRate, kMemberSync, kStereoToggle);
+            // The order of the LFO page: RATE (RATE or DIVISION, in the key follow TRANSPOSE and TUNE, then SMOOTH), TIMING (TIMING, MODE), VOICES (one radio), STYLE.
             if (keyActive_)
-            {
-                keyGroup_ = nGroups_;
-                next ("Key", 0, kKeyTranspose, kKeyTune);
-            }
-            next ("Trigger", 0, kModeList);
+                next ("Rate", 0, kKeyTranspose, kKeyTune, kSmoothTime);
+            else
+                next ("Rate", 0, kMemberRate, kSmoothTime);
+            next ("Timing", 1, kMemberSync, kModeList);
+            next ("Voices", 2, kVoices);
+            next ("Style", 3, pick);
         }
     }
     int activeGroup() const noexcept
@@ -3168,8 +3142,6 @@ private:
     void setActiveGroup (int i)
     {
         buildGroups();
-        if (i >= 0 && i < nGroups_ && i == keyGroup_ && ! keyActive_)
-            i = 0;
         if (i >= 0 && i < nGroups_)
             std::snprintf (activeName_, sizeof activeName_, "%s", groups_[i].name);
     }
@@ -3179,9 +3151,10 @@ private:
             return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("division") : paramOf ("rate");   // the rate is the division in the BPM sync
         if (id == kMemberSync)
             return paramOf ("sync");   // the HZ / BPM / KEY row is the member: a knob step moves the selection (the sync values: Free, Tempo, dotted, triplet, Key follow)
+
         if (id == kMono && syncType_ < 2)
             return -1;
-        if (id == kSmoothTime && ! smoothOn_)
+        if (id == kSmoothTime && ! random() && ! smoothOn_)
             return -1;
         if (id < 0)
             return -1;
@@ -3200,21 +3173,41 @@ public:
         t[3] = random() ? -1 : paramOfMember (kRise);
     }
 private:
-    /** The groups of the page in reading order, published to the sixteen Q slots (q_publish.h): the compact view has RATE (RANDOM); the full screen its blocks (RATE, TIMING, MOTION, KEY when it is there, SHAPE; RANDOM,
-        TRIGGER, KEY for a random LFO), the active one on Q 1 .. 4, the next on 5 .. 16; the editor its four virtual knobs; the targets and modulation pages one group per row. */
+    /** The controls the engine leaves out in the present mode (Voice::evalLfo and RandomLfo of the engine). */
+    void markIgnored (IInstanceView& v)
+    {
+        namespace n = nativeui::lfo;
+        namespace ig = nativeui::ignored;
+        qSlots_.beginIgnored();
+        if (random())
+        {
+            qSlots_.ignore (v, ig::RndSmooth, uibind::choiceOf (v, prefix_ + "style") != 1, nativeTargets_[n::kRandomSmooth]);   // only Sample and hold has steps to smooth
+            return;
+        }
+
+        qSlots_.ignore (v, ig::LfoMono, ! nativeFieldEnabled (n::kMono, keyActive_), nativeTargets_[n::kMono]);
+        qSlots_.ignore (v, ig::LfoHost, ! nativeFieldEnabled (n::kHost, keyActive_), nativeTargets_[n::kHost]);
+        qSlots_.ignore (v, ig::LfoSwing, ! nativeFieldEnabled (n::kSwing, keyActive_), nativeTargets_[n::kSwing]);
+    }
     void publishQGroup (IInstanceView& v)
     {
         const char* name = "";
         if (stackDepth_ == 0)
             return;   // the main state: the Play view publishes the three groups of the page together (PlayView::publishQ)
+        else if (ed_ != Ed::None)
+        {
+            name = "List";
+            qSlots_.publishNone (v);
+            qSlots_.forget();   // the editor's knobs are published again when the list is gone
+        }
         else if (canvasLive() && editMode_)
         {
             const int act = std::clamp (editor_.activeGroup(), 0, ui::ShapeEditorModel::kGroups - 1);
             const bool mod = inlineMod();
-            name = act == 0 ? "Edit" : (act == 1 ? "Grid" : (mod ? "Modulation" : "Trigger"));
-            // EDIT = the virtual targets 0 .. 3 (POINT, X, Y, CURVE), GRID = 4 .. 6 (GRID X, GRID Y, SNAP), TRIGGER = MODE and PHASE (the parameters of the table) and the virtual 7 (BEND ALL); the active one is on Q 1 .. 4, the others after it
+            name = act == 0 ? "Edit" : (act == 1 ? "Grid" : (mod ? "Modulation" : "Mode"));
+            // EDIT = the virtual targets 0 .. 3 (POINT, X, Y, CURVE), GRID = 4 .. 6 (GRID X, GRID Y, SNAP), TRIGGER = MODE and PHASE (the parameters of the table) and the virtual 7 (BEND ALL)
             const int modeP = paramOf ("sync_type"), phaseP = paramOf ("phase");
-            qSlots_.publish (v, ui::ShapeEditorModel::kGroups, act, [this, mod, modeP, phaseP] (int g, int* t)
+            qSlots_.publishTouched (v, ui::ShapeEditorModel::kGroups, act, [this, mod, modeP, phaseP] (int g, int* t)
             {
                 for (int i = 0; i < 4; ++i)
                     t[i] = -1;
@@ -3240,7 +3233,7 @@ private:
         else if (pageTop_ == kPageKeyboard)
         {
             name = "Name";
-            qSlots_.publish (v, 0, 0, [] (int, int*) {});
+            qSlots_.publishNone (v);
         }
         else if (pageTop_ == kPageTargets || pageTop_ == kPageMods)
         {
@@ -3249,90 +3242,24 @@ private:
             const ModRow* rows = tg ? targetRows_ : modRows_;
             const ModRowsPage& view = tg ? targetsView_ : modsView_;
             const int n = view.numRows(), act = view.activeRow();
-            qSlots_.publish (v, n, act, [&] (int row, int* t) { modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, t); });
-        }
-        else if (pageTop_ == kPageList)
-        {
-            name = "List";
-            qSlots_.publish (v, 0, 0, [] (int, int*) {});
+            qSlots_.publishTouched (v, n, act, [&] (int row, int* t) { modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, view.isOn (row), t); });
         }
         else
         {
             buildGroups();
             const int act = activeGroup();
             name = act >= 0 && act < nGroups_ ? groups_[act].name : "";
-            int ids[kMaxGroups], used = 0, pos = -1;
-            for (int g = 0; g < nGroups_; ++g)
-                if (groups_[g].numMembers() > 0 && ! (g == keyGroup_ && ! keyActive_))   // the KEY block is there only with the key follow sync
-                {
-                    if (g == act)
-                        pos = used;
-                    ids[used++] = g;
-                }
+            markIgnored (v);
+            qSlots_.publish (v, nGroups_, [&] (int g, int* t)
             {
-                int targets[QRouter::kCount];
-                QRouter::mapGroups (used, pos, [&] (int k, int* t)
-            {
-                int n = 0;   // the members that are there close up from the first slot
                 for (int i = 0; i < 4; ++i)
-                {
-                    const int target = paramOfMember (groups_[ids[k]].member[i]);
-                    if (target >= 0)
-                        t[n++] = target;
-                }
-                for (; n < 4; ++n)
-                    t[n] = -1;
-            }, targets);
-                qSlots_.publishRaw (v, targets);
-            }
+                    t[i] = paramOfMember (groups_[g].member[i]);
+            });
         }
         ui::setText (qName_, sizeof qName_, name);
     }
 
     // ======================================================================================================================================================================
-    // what is left to draw: the scroll thumb of a list (a live scroll indicator)
-    void drawMenuThumb (gpu::SceneBuilder& sb) const
-    {
-        const ui::theme::Look& T = ui::theme::L();
-        ui::Pen p (sb, true);
-        ui::Cell cell (sb, menu_.parent);
-        const ui::Rect b = menu_.box();
-        const ui::Rect th = menu_.thumbRect();
-        p.rrect ({ th.x, b.y + lfolayout::Menu::kPad + menu_.headerH(), lfolayout::Menu::kBarW, b.h - 2 * lfolayout::Menu::kPad - menu_.headerH() }, 5.0f, p.c (T.track, 255));
-        p.paintY2 (static_cast<float> (th.y), static_cast<float> (th.bottom()), T.flow[0], T.flow[3], 255);
-        p.rrect (th, 5.0f, 255);
-        p.paintOff();
-    }
-
-    /** The texts of the shape editor and of the point modulation page for the native Labels (an empty text hides the Label): published after every update (a line changes its value only when its text does). */
-    void publishTexts (IInstanceView& v)
-    {
-        namespace t = nativeui::nativetext;
-        const bool editorUp = stackDepth_ > 0 && editMode_ && (pageTop_ == 0 || (pageTop_ == kPageList && listKind_ == ListKind::Editor)) && page_ && rnd_ == 0;
-        std::array<std::string, 8> next;   // EdSelected, EdHint, EdGrid, EdTrigger, EdInfo, EdStatus, EdMarkerHint, PointModSummary
-        if (editorUp)
-        {
-            next[0] = "SELECTED POINT";
-            if (editor_.canvas.selection().count() == 0)
-                next[1] = "TAP A POINT OR TURN Q1";
-            next[2] = "GRID";
-            next[3] = inlineMod() ? pointMod_.title() : "TRIGGER";
-            if (inlineMod())
-                next[7] = pointMod_.summary();
-            next[4] = editor_.info();
-            next[5] = editor_.status();
-            const auto& cs = editor_.canvas.state;
-            if (cs.markerX >= 0.0f && cs.markerKind != ui::ShapeCanvas::MarkerNone && ! editor_.canvas.markerLive())
-                next[6] = ui::ShapeCanvas::markerHint (cs.markerKind);
-        }
-        for (int i = 0; i < 8; ++i)
-            v.setNativeText (t::EdSelected + i, next[static_cast<size_t> (i)].c_str());
-    }
-
-    // ======================================================================================================================================================================
-    enum class MenuTouch : uint8_t { None, Backdrop, Zone, Box };
-    MenuTouch menuMode_ = MenuTouch::None;
-    int menuX0_ = 0, menuY0_ = 0, menuFirst0_ = 0;
     lfolayout::Full fullG_;
     lfolayout::Compact compG_;
     uint32_t geomKey_ = ~0u;
@@ -3340,7 +3267,6 @@ private:
     ui::PointModModel pointMod_;
     textentry::Model kb_;
     ModRowsPage targetsView_ { ModRowsPage::Kind::Targets }, modsView_ { ModRowsPage::Kind::Modulations };
-    lfolayout::Menu menu_;
     LfoShapeLibrary lib_;
     UiStack idle_;                       // an empty stack: the pages are read from it while another element's page is open
     std::vector<Item> items_;
@@ -3357,7 +3283,6 @@ private:
     nativeui::lfoeditor::State nativeEditorState_ {};
     nativeui::lfodetail::View nativeDetailView_ = nativeui::lfodetail::Hidden;
     bool pickShown_ = false;
-    uint64_t nativeMenuRevision_ = 0;
     uint64_t clipImportTicket_=0,clipImportGeneration_=0;
     uint64_t clipExportTicket_=0,clipExportGeneration_=0,clipPreviewTicket_=0;
     int clipExportLfo_=0;
@@ -3367,15 +3292,20 @@ private:
     // the editor: the lists (SHAPES, MORE), the name keyboard, the modulation page
     Ed ed_ = Ed::None;
     Verb verb_ = Verb::Load;
-    Pending pending_ = Pending::SaveOver;
+    Pending pending_ = Pending::DeleteItem;
     Kb kbPurpose_ = Kb::SaveAs;
     int edGroup_ = -1, pendingItem_ = -1, pmTarget_ = 1;
     bool pmInline_ = false;   // the right panel of the editor shows MODULATION (see inlineMod)
     bool pmTurning_ = false;
     uint64_t pmPreset_ = 0, pmShape_ = 0;
     ui::lfo::PointSet pmSelection_;
-    std::string pendingName_, edHeader_, edYes_, kbInitial_;
+    std::string edHeader_, edYes_, kbInitial_;
+    nativeui::choicelist::ChoiceList listCells_;
     std::vector<std::string> edRows_;
+    std::vector<const char*> edItems_;
+    std::vector<uint8_t> edOpens_;
+    std::string edTitle_, kbReplace_;
+    bool edBack_ = false, edLeaving_ = false;
     std::vector<int> edMap_;
     bool phaseBound_ = false;   // the PHASE and the loop point of the model say the same (loop modes): a change of the shape moves the PHASE
     static constexpr int kMaxShapeName = 40;

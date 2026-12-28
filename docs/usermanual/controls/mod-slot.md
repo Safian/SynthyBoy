@@ -32,42 +32,34 @@ Switches the route between unipolar and bipolar modulation.
 
 Enables or bypasses the route.
 
-### 8. Aux Source
+### 8. Scaled By
 
 Chooses a second source that multiplies the first.
 
-### 9. Scale
+### 9. Invert
 
-Sets the scale applied by the auxiliary source.
+Inverts the second source.
 
-### 10. Invert
+### 10. Scaled By Curve
 
-Inverts the auxiliary source.
+Changes the response curve of the second source.
 
-### 11. Aux Curve
-
-Changes the response curve of the auxiliary source.
-
-### 12. Shape Curve
+### 11. Shape Curve
 
 Changes the route's main response curve.
 
-### 13. Stereo
+### 12. Stereo
 
 Lets an internal route use distinct left and right modulation values. Unavailable for external MPC destinations.
 
-### 14. Rise
+### 13. Rise
 
 Sets how slowly increasing modulation values are followed.
 
-### 15. Fall
+### 14. Fall
 
 Sets how slowly decreasing modulation values are followed.
 
-### 16. Delay / Beats
+### 15. Delay
 
-Sets the route delay in milliseconds or beats.
-
-### 17. Sync
-
-Switches delay time to project beats.
+Sets the route delay in milliseconds.

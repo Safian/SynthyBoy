@@ -30,9 +30,8 @@ static void fillParameterProperties (const synthyboy::ParamInfo& info, VstParame
 // Dispatcher
 // ---------------------------------------------------------------------------
 
-/** The host display text of engine parameter `index` at the plain value `plain` (effGetParamDisplay of a parameter of the engine's table; the native choice lists name their rows with it, so a row
-    reads exactly as the control does once it is chosen). */
-static void engineParamDisplay (PluginInstance* inst, int index, float plain, char* buf, size_t kCap)
+/** The text of the parameters whose control writes the value in its own way; false: any other parameter, nothing is written. */
+static bool ownValueText (PluginInstance* inst, int index, float plain, char* buf, size_t kCap)
 {
     const synthyboy::ParamInfo* info = synthyboy::paramTable() + index;
     static const auto* firstStep = synthyboy::findParamByKey ("voicectl.s1.pan");
@@ -41,7 +40,7 @@ static void engineParamDisplay (PluginInstance* inst, int index, float plain, ch
     {
         const int row = static_cast<int> (info - firstStep) % synthyboy_mpc::ui::voicegrid::kNumRows;
         synthyboy_mpc::ui::voicegrid::formatValue (row, plain * 0.01f, buf, kCap);
-        return;
+        return true;
     }
     // Passive native Filter selectors read the engine handle without an
     // editable proxy. STYLE still uses that filter's current model names.
@@ -57,8 +56,33 @@ static void engineParamDisplay (PluginInstance* inst, int index, float plain, ch
         const auto* names = synthyboy_mpc::ui::shownFilterStyleNames (model, synthyboy::filters::filterModelStyleNames (model));
         synthyboy_mpc::putBounded (buf, kCap, count > 0 && names != nullptr
             ? names[std::clamp (static_cast<int> (std::lround (plain)), 0, count - 1)] : "");
-        return;
+        return true;
     }
+    if (synthyboy_mpc::ui::isKeyNumber (info->key))
+    {
+        synthyboy_mpc::ui::scurve::keyName (static_cast<int> (std::lround (plain)), buf, kCap);
+        return true;
+    }
+    // Master: a bend range has no direction, VEL moves in whole percents.
+    static const auto* bendUp = synthyboy::findParamByKey ("master.bend_range");
+    static const auto* bendDown = synthyboy::findParamByKey ("master.bend_down_range");
+    static const auto* velocityTrack = synthyboy::findParamByKey ("master.velocity_track");
+    if (info == bendUp || info == bendDown || info == velocityTrack)
+    {
+        const long whole = std::lround (plain);
+        std::snprintf (buf, kCap, info == velocityTrack ? whole != 0 ? "%+ld%%" : "%ld%%" : "%ld st", whole);
+        return true;
+    }
+    return false;
+}
+
+/** The host display text of engine parameter `index` at the plain value `plain` (effGetParamDisplay of a parameter of the engine's table; the native choice lists name their rows with it, so a row
+    reads exactly as the control does once it is chosen). */
+static void engineParamDisplay (PluginInstance* inst, int index, float plain, char* buf, size_t kCap)
+{
+    if (ownValueText (inst, index, plain, buf, kCap))
+        return;
+    const synthyboy::ParamInfo* info = synthyboy::paramTable() + index;
     // The native Mixer and passive Filter dials read the raw engine handle: the display carries its unit, like the active native dials
     // (the host label of these parameters is empty, see effGetParamLabel).
     if (usesFormattedNativeValue (*info))
@@ -66,6 +90,6 @@ static void engineParamDisplay (PluginInstance* inst, int index, float plain, ch
         synthyboy_mpc::overlay::uibind::formatValue (*info, plain, buf, kCap);
         return;
     }
-    synthyboy::valueToText (*info, plain, buf, kCap);
+    synthyboy_mpc::ui::shownValueText (*info, plain, buf, kCap);
 }
 

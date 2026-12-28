@@ -4,7 +4,7 @@
 // the table has frames that differ), 1 = STACK (`Detail::stackFrames` 7/3 frames). A change of the view is an ANIMATION (token `waveViewSwitchMs`, smoothstep):
 // the weight of the frame view (ui::display::Data stackWeight) moves from where it is to the new view's; the frames the animation needs are computed when it starts, the frames of
 // a view that has faded out are dropped when it ends; while it runs the data is drawn hot (not cached) and every update reports a change (so the page asks for a picture each frame, and the page's scene hash
-// follows). The OSC page has one icon button for each view (osc_page.h). Also a faint spectrum, the min / max overview of a sample, multisample
+// follows). The OSC page has one icon button for each view (osc_page.h). Also the min / max overview of a sample, multisample
 // or granular oscillator, the colour of the noise, the waveform of the sub oscillator; and the live read-outs of the engine (the read heads and grains, the phases of the sub, the read head of a
 // sample noise). One implementation: nothing of it is kept twice.
 // Copyright (C) 2026 Safian Szabolcs
@@ -86,7 +86,7 @@ public:
             have_ = false;
             changed = true;
         }
-        if (ui::theme::detailLevel() != detailSeen_)   // the level of detail changed: the picture of the oscillator is made again (the stack, the spectrum)
+        if (ui::theme::detailLevel() != detailSeen_)   // the level of detail changed: the picture of the oscillator is made again (the stack)
         {
             detailSeen_ = ui::theme::detailLevel();
             forced_ = true;
@@ -115,7 +115,8 @@ public:
                 for (int i = 0; i < 4; ++i)
                     t[i] = std::round (targets[(osc - 1) * kReadoutsPerOsc + i] * 100.0f) / 100.0f;
             const bool data = group_->read (inst) || newContent || std::memcmp (t, lastTargets_, sizeof t) != 0;
-            if ((data || ! have_) && (forced_ || ! have_ || (newContent && snapshot.prepared) || budget_.due (nowMs)))
+            const bool settled = (inst.stateTransition() & 1u) == 0;   // new parameters with the old tables would draw the fallback saw; the content stays dirty until the state is complete
+            if (settled && (data || ! have_) && (forced_ || ! have_ || (newContent && snapshot.prepared) || budget_.due (nowMs)))
             {
                 const auto t0 = std::chrono::steady_clock::now();
                 if (snapshot.prepared)
@@ -145,6 +146,10 @@ public:
                 displayPoints_ = wt ? synthyboy::OscCycle::kSamples : kDisplayPoints;
                 res_ = oc_->computeDisplay (group_->values(), req, cycle_.data(), cycleMax_.data(), displayPoints_);
                 kind_ = res_.kind;
+                slices_.assign (res_.slices, res_.slices + res_.numSlices);
+                filterX_.assign (res_.filterX, res_.filterX + res_.numFilter);
+                filterY_.assign (res_.filterY, res_.filterY + res_.numFilter);
+                res_.slices = res_.filterX = res_.filterY = nullptr;   // they hold only until the next call of `oc_`
                 // an oscillator that is switched off: the picture of its current content (the table, the sample), drawn dim with a small OFF tag, not an empty display (`kind ()` stays off)
                 ghost_ = synthyboy::OscCycle::Kind::off;
                 synthyboy::ParamValues ghostValues;
@@ -178,7 +183,12 @@ public:
                     hasMultiFrame_ = false;
                 else if (shapeChanged)
                 {
-                    computeFrames (probe_, kProbeFrames, *stackValues, req);
+                    // the table itself: a remap, morph or warp that makes the frames alike must not take away the dial that undoes it
+                    synthyboy::ParamValues plainTable = *stackValues;
+                    for (const char* key : { ".remap.on", ".morph.type", ".warp.type", ".warp2.type" })
+                        if (const synthyboy::ParamInfo* p = synthyboy::findParamByKey (("osc" + std::to_string (osc) + key).c_str()))
+                            plainTable.plain[p - synthyboy::paramTable()] = 0.0f;
+                    computeFrames (probe_, kProbeFrames, plainTable, req);
                     const float* ptrs[kProbeFrames] {};
                     for (int k = 0; k < kProbeFrames; ++k)
                         ptrs[k] = probe_[static_cast<size_t> (k)].data();
@@ -190,8 +200,6 @@ public:
                 stackN_ = nextStack;
                 if (snapshot.prepared)
                     oc_->setPreparedContent (nullptr);   // hidden oscillator pages retain the plotted points, not a previous preset's decoded samples and analysis
-                if (wt)
-                    computeSpectrum();
                 budget_.spent (nowMs, msSince (t0));
                 counters.lastComputeMs = budget_.costMs;
                 ++counters.recomputes;
@@ -269,6 +277,7 @@ public:
     float stackWeight() const noexcept { return wStack_; }
     /** The frames that are computed now (0 = none). */
     int stackFrameCount() const noexcept { return stackN_; }
+    /** The table has frames that differ, before remap, morph and warps. */
     bool hasFrames() const noexcept
     {
         const auto k = kind_ == synthyboy::OscCycle::Kind::off ? ghost_ : kind_;
@@ -287,6 +296,13 @@ public:
         return h;
     }
     float framePosition() const noexcept { return shownFrame_; }
+    /** The facts of the last picture; its arrays are the three below. */
+    const synthyboy::OscCycle::Result& result() const noexcept { return res_; }
+    const std::vector<float>& slices() const noexcept { return slices_; }
+    const std::vector<float>& filterX() const noexcept { return filterX_; }
+    const std::vector<float>& filterY() const noexcept { return filterY_; }
+    /** The file or the table of the oscillator is there to be drawn. */
+    bool hasPicture() const noexcept { return have_ && message()[0] == '\0'; }
     /** The word the display shows where it has no picture (NOISE, NO SAMPLE, OFF; "" otherwise): published as the text line nativeui::nativetext::OscMessage for the native Label. */
     const char* message() const noexcept
     {
@@ -299,21 +315,64 @@ public:
         return kind == K::noise ? "NOISE" : (kind == K::noSample ? "NO SAMPLE" : (kind == K::off ? "OFF" : ""));
     }
 
+    /** Only the data, in `plot`: a window of a detail page has its own ground, markers and grains. `live`: the running parts. */
+    void drawData (gpu::SceneBuilder& sb, const ui::Rect& window, const ui::Rect& plot, bool live) const
+    {
+        if (kind_ == synthyboy::OscCycle::Kind::off)
+            return;
+        ui::display::Data d = describe();
+        d.area = plot;
+        d.loopOn = d.grain = false;
+        if (live)
+            ui::display::drawLive (sb, window, d);
+        else
+            ui::display::draw (sb, window, d, ! hot_, ui::display::Part::Data);   // the markers of the window come over it, also while it changes
+    }
+
     /** The picture of the oscillator in a rectangle of the canvas: what the data of OscCycle::computeDisplay is, drawn by ui/display.h. `live`: the running parts only. `plotArea`: the rectangle the picture is drawn in (the compact view's, below its header band); empty = the display rectangle. */
     void draw (gpu::SceneBuilder& sb, const ui::Rect& r, bool live, const ui::Rect& plotArea = {},
                const std::array<ui::Rect, 2>* nativeHeader = nullptr, const ui::Rect& nativeHole = ui::Rect {},
                bool hostOwnsFrame = false) const
     {
         using K = synthyboy::OscCycle::Kind;
-        ui::display::Data d;
+        if (live && kind_ == K::off)
+            return;   // disabled content is drawn once with the cached ground, without live elements
+        ui::display::Data d = describe();
         d.nativeHole = nativeHole;   // a third cut-out of the ground, next to the two of nativeHeader (the two faces of the wave view radio group of the Osc page, inside the frame)
         d.area = plotArea;   // the compact view of the Play page: the picture lies below the header band that holds the buttons (OscUi::plotArea)
         d.nativeHeader = nativeHeader;
         d.hostOwnsFrame = hostOwnsFrame;
+        // while the data changes every picture (a knob dragged along the wavetable) it is drawn with the picture, not into a layer: the ground stays a cell where it is, the data comes with the live parts (after every
+        // cell of the page), so the groups of the cell plan are the same hot and settled
+        // A disabled source keeps its ghost picture, but its read heads/phases/grains
+        // must stop moving until POWER is restored.
+        const bool running = live && kind_ != K::off;
+        if (running)
+        {
+            if (hot_)
+                ui::display::draw (sb, r, d, false, ui::display::Part::Data);
+            ui::display::drawLive (sb, r, d);
+        }
+        else if (nativeHeader != nullptr)
+        {
+            // The frame and ground are the overlay's own, the same recipe as the Env graph and the LFO curve (ui::drawNativeGraphFrame: the native canvas, the
+            // keyline, the block radius, cut around the native header cells); the host skin has no oscillator frame since the baked background was removed. The
+            // ground is a cached cell, never dimmed; only the curve is dimmed when OFF.
+            ui::display::draw (sb, r, d, true, ui::display::Part::Ground);
+            if (! hot_ || kind_ == K::off)
+                ui::display::draw (sb, r, d, true, ui::display::Part::Data);
+        }
+        else
+            ui::display::draw (sb, r, d, ! hot_ || kind_ == K::off, hot_ && kind_ != K::off ? ui::display::Part::Ground : ui::display::Part::All);
+    }
+
+private:
+    /** The picture's data without its place: draw () and drawData () add the rectangles. */
+    ui::display::Data describe() const
+    {
+        using K = synthyboy::OscCycle::Kind;
+        ui::display::Data d;
         d.dim = kind_ == K::off;   // switched off, with the picture of its content under a veil
-        // Gate the live pass: when the oscillator is off, draw disabled content once with cached ground and all data, no live elements
-        if (live && kind_ == K::off)
-            return;
         const K kind = d.dim ? ghost_ : kind_;
         // the palette keeps the colour of each oscillator (A cyan, B purple, C pink, Noise green); Osc D has the one the Sub had (orange, theme inst.0)
         static constexpr int kPalette[playosc::kInstances] = { 1, 2, 3, 0, 4 };
@@ -340,8 +399,6 @@ public:
                 for (int i = 0; i < stackN_; ++i)
                     d.stack[i] = stack_[static_cast<size_t> (i)].data();
             }
-            d.spectrum = spectrum_.data();
-            d.numSpectrum = static_cast<int> (spectrum_.size());
         }
         else if (kind == K::sample || kind == K::multisample || kind == K::granular)
         {
@@ -377,31 +434,9 @@ public:
             d.kind = ui::display::Data::Kind::Message;
             d.message = "";   // the word (NOISE / NO SAMPLE / OFF) is a native Label of the skin (message ())
         }
-        // while the data changes every picture (a knob dragged along the wavetable) it is drawn with the picture, not into a layer: the ground stays a cell where it is, the data comes with the live parts (after every
-        // cell of the page), so the groups of the cell plan are the same hot and settled
-        // A disabled source keeps its ghost picture, but its read heads/phases/grains
-        // must stop moving until POWER is restored.
-        const bool running = live && kind_ != K::off;
-        if (running)
-        {
-            if (hot_)
-                ui::display::draw (sb, r, d, false, ui::display::Part::Data);
-            ui::display::drawLive (sb, r, d);
-        }
-        else if (nativeHeader != nullptr)
-        {
-            // The frame and ground are the overlay's own, the same recipe as the Env graph and the LFO curve (ui::drawNativeGraphFrame: the native canvas, the
-            // keyline, the block radius, cut around the native header cells); the host skin has no oscillator frame since the baked background was removed. The
-            // ground is a cached cell, never dimmed; only the curve is dimmed when OFF.
-            ui::display::draw (sb, r, d, true, ui::display::Part::Ground);
-            if (! hot_ || kind_ == K::off)
-                ui::display::draw (sb, r, d, true, ui::display::Part::Data);
-        }
-        else
-            ui::display::draw (sb, r, d, ! hot_ || kind_ == K::off, hot_ && kind_ != K::off ? ui::display::Part::Ground : ui::display::Part::All);
+        return d;
     }
 
-private:
     /** Computes `count` frames of the table at the fixed positions k / (count - 1) into `frames` (resized here, in update: never in draw); count 0 drops them (the buffers stay for the next switch). */
     void computeFrames (std::vector<std::vector<float>>& frames, int count, const synthyboy::ParamValues& values, const synthyboy::OscCycle::Request& req)
     {
@@ -457,26 +492,6 @@ private:
         return moved;
     }
 
-    /** The magnitudes of the first harmonics of the cycle (0 .. 1, a square root so that the weak ones show): the faint spectrum under the wave. */
-    void computeSpectrum()
-    {
-        const int n = std::min (displayPoints_, static_cast<int> (cycle_.size()));
-        spectrum_.assign (static_cast<size_t> (ui::display::kMaxSpectrum), 0.0f);
-        if (! ui::theme::D().spectrum || n < 64 || kind_ == synthyboy::OscCycle::Kind::off)
-            return;
-        for (int k = 1; k <= ui::display::kMaxSpectrum; ++k)
-        {
-            double re = 0.0, im = 0.0;
-            for (int i = 0; i < n; ++i)
-            {
-                const double a = 6.283185307179586 * static_cast<double> (k) * static_cast<double> (i) / static_cast<double> (n);
-                re += static_cast<double> (cycle_[static_cast<size_t> (i)]) * std::cos (a);
-                im -= static_cast<double> (cycle_[static_cast<size_t> (i)]) * std::sin (a);
-            }
-            spectrum_[static_cast<size_t> (k - 1)] = static_cast<float> (std::sqrt (std::min (1.0, std::sqrt (re * re + im * im) / (0.5 * n))));
-        }
-    }
-
     /** The live read-outs shown in the display (a change of one pixel or of a grain's step is a change of the picture). */
     struct Live
     {
@@ -513,11 +528,12 @@ private:
     std::shared_ptr<const synthyboy::StateContent> content_;
     std::weak_ptr<const synthyboy::synth::ContentSet> prepared_;
     const synthyboy::IContentStore* store_ = nullptr;
-    std::vector<float> cycle_, cycleMax_, spectrum_;
+    std::vector<float> cycle_, cycleMax_;
     std::vector<std::vector<float>> stack_, probe_;   // the frames of the STACK view, the probe of the 2D view
     int stackN_ = 0, detailSeen_ = 1;
     int displayPoints_ = synthyboy::OscCycle::kSamples;
     synthyboy::OscCycle::Result res_;
+    std::vector<float> slices_, filterX_, filterY_;   // copies of the arrays of res_
     synthyboy::OscCycle::Kind kind_ = synthyboy::OscCycle::Kind::other, ghost_ = synthyboy::OscCycle::Kind::off;   // ghost_: the kind of the content an oscillator that is off still shows (off: none)
     float shownFrame_ = -1.0f;
     float lastTargets_[4] = { -1, -1, -1, -1 };

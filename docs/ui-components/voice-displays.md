@@ -1,11 +1,12 @@
-# Master displays and native readouts
+# Voice and Master displays
 
-On [Voice](screens/voice.md), `VoiceUi::draw` draws live sounding-step indicators over the native grid. The indicators disappear when Voice Control is off.
+On [Voice](screens/voice.md), `ui::VoiceDisplay` draws the window: the eight steps of the shown row, the selected step and a dot over the steps that sound. While Voice Control is off the window is dimmed and shows no dot.
 
-The glide slope is a skin element: the film strip `Image` `Master Glide Curve` (component `components/native/glide_curve`, 33 frames of 228 x 244 px, one strip of 228 x 8052 px) bound to the engine parameter `master.portamento.slope`; frame `i` shows the slope `-8 + 0.5 i` (the host shows the nearest frame). The plugin draws nothing on the Master page.
+On [Master](screens/master.md), `ui::MasterDisplay` (`shell-mpc/ui/master_display.h`) draws inside the native window. `MasterUi::update` reports a change only when a pixel of the picture moves.
 
-The output peaks, the voice count and the clip state are plain state in `MasterUi`, shown by host-native widgets. Peaks keep independent L/R hold levels; `updateHold` falls by 0.5 per second. The clip state comes from `IInstanceView::pollMasterClip`; its `ClipHold` latch lives in `ui/clip_hold.h` and clears through the native host callback.
-
-`MasterUi` publishes those values with `setNativeMasterOutput`.
+- **Output level.** One bar per channel from −60 to 0 dBFS, read behind the output gain and the limiter: the last thing the plugin does before the MPC. A bar rises at once and falls 20 dB in 1.7 s, the return time of a Type I peak meter (IEC 60268-10). The tick keeps the highest level for 2 s. The line at −0.5 dB appears while LIMIT is on.
+- **CLIP.** The button lights when a sample reaches full scale at the output or the engine's safety stage engages. `ClipHold` (`ui/clip_hold.h`) holds it for 2 s; a tap clears it.
+- **Voices.** One cell per voice the device can play (`IInstanceView::voiceCap`), eight in a row. Lit cells sound, outlined cells are allowed by POLY, dim cells lie above POLY.
+- **Glide.** The pitch from the last note to the new one over the time of the glide, by the law of the voice (the release curve of envelope 1, `envCurveOfKnob (50 − SLOPE / 2)` in `core/include/synthyboy/env_curve.h`). It reads OFF without a glide and PER OCTAVE while SCALED is on.
 
 The current screen image is [master](../screens/master.jpg).

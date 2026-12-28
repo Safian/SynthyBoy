@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "test_voice_common.h"
+#include "matrix/mod_matrix.h"
 
 TEST (voice_concert_pitch_and_tuning_scales)
 {
@@ -97,6 +98,7 @@ TEST (voice_mpe_off_releases_axis_overrides)
         set (*e, "master.mpe.xyz_macro", 2);
         set (*e, "master.mpe.y_modwheel", 1);
         set (*e, "master.mpe.on", 1);
+        (void) run (*e, {}, 1.0); // the master gain settles
         Event wheel = expression (0.01, 69, Event::Brightness, 0.25f, 1);
         wheel.type = Event::ModWheel;
         const auto initial = run (*e, { sbtest::noteOn (0, 69, 1.0f, 1), wheel }, 0.35);
@@ -192,6 +194,116 @@ TEST (voice_note_recall_on_release_with_one_voice)
     }
 }
 
+TEST (voice_overlapping_notes_take_the_velocity_of_the_voice_mode)
+{
+    // measured on the reference: velocity on the voice amplitude, key 48 (velocity 0.3) held from 0.3 s (behind the smoothing of the master volume), key 55 (velocity 0.9) from 0.6 to 0.9 s
+    struct Case { float polyphony, legato, portamento; double over, back; };
+    const double low = 0.3, high = 0.9;
+    for (const Case& c : { Case { 1, 0, 0, high, low }, Case { 1, 1, 0, low, low }, Case { 1, 1, 10, high, low }, Case { 8, 0, 0, high, low }, Case { 8, 1, 0, low, low } })
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "master.polyphony", c.polyphony);
+        set (*e, "master.legato", c.legato);
+        set (*e, "master.portamento.time", c.portamento);
+        set (*e, "master.velocity_track", 0);
+        set (*e, "env1.release", 1);
+        set (*e, "mod01.source", srcChoice ("velocity"));
+        set (*e, "mod01.destination", dstChoice ("master.volume"));
+        set (*e, "mod01.amount", 100);
+        const auto o = run (*e, { sbtest::noteOn (static_cast<int> (0.3 * kSr), 48, 0.3f), sbtest::noteOn (static_cast<int> (0.6 * kSr), 55, 0.9f), sbtest::noteOff (static_cast<int> (0.9 * kSr), 55) }, 1.2);
+        auto tone = [&] (double hz, double from)   // the amplitude of a frequency over 0.2 s
+        {
+            double re = 0.0, im = 0.0;
+            const size_t at = static_cast<size_t> (from * kSr), n = static_cast<size_t> (0.2 * kSr);
+            for (size_t i = 0; i < n; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (2.0 * M_PI * static_cast<double> (i) / static_cast<double> (n)), a = 2.0 * M_PI * hz * static_cast<double> (i) / kSr;
+                re += o.left[at + i] * w * std::cos (a);
+                im += o.left[at + i] * w * std::sin (a);
+            }
+            return std::hypot (re, im);
+        };
+        const double first = tone (130.813, 0.38), over = tone (195.998, 0.68) / first, back = tone (130.813, 0.98) / first;
+        const auto gain = [&] (double v) { return (1.0 + 2.0 * v) / (1.0 + 2.0 * low); };
+        if (!CHECK (std::fabs (over - gain (c.over)) < 0.03) || !CHECK (std::fabs (back - gain (c.back)) < 0.03))
+            std::printf ("    voices %.0f legato %.0f portamento %.0f: over %.3f (%.3f), back %.3f (%.3f)\n", c.polyphony, c.legato, c.portamento, over, gain (c.over), back, gain (c.back));
+    }
+}
+
+TEST (voice_random_lfo_clocks_and_values_follow_trigger_and_mono)
+{
+    // measured on the reference: sample and hold at 4 Hz on the level, key 48 held from 0.35 s and key 60 from 0.9 s. Free-run steps on the clock of the engine (0.5, 0.75 ..), Retrigger on that
+    // of the note, or with Mono on that of the first note; without Mono every voice has values of its own
+    for (const bool freeRun : { false, true })
+        for (const bool mono : { false, true })
+        {
+            auto e = make();
+            sinePatch (*e);
+            set (*e, "osc1.level", 50);
+            set (*e, "rlfo1.style", 1);
+            set (*e, "rlfo1.rate", 4);
+            set (*e, "rlfo1.sync_type", freeRun);
+            set (*e, "rlfo1.voices", mono ? 2.0f : 0.0f);
+            set (*e, "mod01.source", srcChoice ("rlfo1"));
+            set (*e, "mod01.destination", dstChoice ("osc1.level"));
+            set (*e, "mod01.amount", 40);
+            const auto o = run (*e, { sbtest::noteOn (static_cast<int> (0.35 * kSr), 48, 1.0f), sbtest::noteOn (static_cast<int> (0.9 * kSr), 60, 1.0f) }, 1.8);
+            auto tone = [&] (double hz, double from)   // the amplitude of a frequency over 0.05 s
+            {
+                double re = 0.0, im = 0.0;
+                const size_t at = static_cast<size_t> (from * kSr), n = static_cast<size_t> (0.05 * kSr);
+                for (size_t i = 0; i < n; ++i)
+                {
+                    const double w = 0.5 - 0.5 * std::cos (2.0 * M_PI * static_cast<double> (i) / static_cast<double> (n)), a = 2.0 * M_PI * hz * static_cast<double> (i) / kSr;
+                    re += o.left[at + i] * w * std::cos (a);
+                    im += o.left[at + i] * w * std::sin (a);
+                }
+                return std::hypot (re, im);
+            };
+            const double lowKey = 130.813, highKey = 261.626, first = freeRun ? 0.5 : 0.6;
+            const double before = tone (lowKey, first - 0.07), after = tone (lowKey, first + 0.02);
+            CHECK (std::fabs (after - before) > 0.02 * before);                                  // the first step
+            CHECK (std::fabs (tone (lowKey, first + 0.18) - after) < 0.01 * after);              // held for a quarter of a second
+            const double second = freeRun ? 1.0 : mono ? 1.1 : 1.15;
+            const double highBefore = tone (highKey, second - 0.07), highAfter = tone (highKey, second + 0.02);
+            CHECK (std::fabs (highAfter - highBefore) > 0.02 * highBefore);
+            const bool same = std::fabs (tone (lowKey, 1.52) - tone (highKey, 1.52)) < 0.02 * tone (lowKey, 1.52);
+            if (!CHECK (same == mono))
+                std::printf ("    free %d mono %d: %.4f %.4f\n", freeRun, mono, tone (lowKey, 1.52), tone (highKey, 1.52));
+        }
+}
+
+TEST (voice_reader_of_a_warp_circle_hears_its_modulator_in_time)
+{
+    // Osc 1 reads Osc 3 (phase distortion); Osc 2 and Osc 3 read each other with an amount too small to hear. The circle must not make Osc 1 read an old block of Osc 3
+    auto render = [] (float circle)
+    {
+        auto e = make();
+        sinePatch (*e);
+        for (const char* osc : { "osc2", "osc3" })
+        {
+            set (*e, (std::string (osc) + ".on").c_str(), 1);
+            set (*e, (std::string (osc) + ".level").c_str(), 0);
+            set (*e, (std::string (osc) + ".random_phase").c_str(), 0);
+        }
+        set (*e, "osc3.transpose", 12);
+        set (*e, "osc1.warp.type", static_cast<float> (synth::kWarpPdB));
+        set (*e, "osc1.warp.amount", 30);
+        set (*e, "osc2.warp.type", static_cast<float> (synth::kWarpPdB));
+        set (*e, "osc3.warp.type", static_cast<float> (synth::kWarpPdB));
+        set (*e, "osc2.warp.amount", circle);
+        set (*e, "osc3.warp.amount", circle);
+        return run (*e, { sbtest::noteOn (0, 60, 1.0f) }, 0.4);
+    };
+    const auto a = render (0.0f), b = render (1.0f);
+    double error = 0.0, power = 0.0;
+    for (size_t i = 4800; i < 14400; ++i)
+        error += std::pow (a.left[i] - b.left[i], 2.0), power += std::pow (a.left[i], 2.0);
+    if (!CHECK (error < 1.0e-3 * power))
+        std::printf ("    %.1f dB\n", 10.0 * std::log10 (error / power));
+}
+
 TEST (voice_lfo_swing_warps_the_shape_position)
 {
     for (float swing : { 0.0f, 100.0f })
@@ -261,6 +373,131 @@ TEST (voice_lfo_sync_types_envelope_sustain_loop_and_hold)
     }
 }
 
+TEST (voice_lfo_jump_reaches_the_filter_cutoff_at_its_own_sample)
+{
+    // a square LFO on the cutoff: up to its first jump the sound is that of an LFO that stands still, and the jump does not start with the control period
+    const auto render = [] (float rate)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.random_phase", 0);
+        set (*e, "filter1.on", 1);
+        set (*e, "filter1.cutoff", 400);
+        set (*e, "lfo1.shape", 4); // square
+        set (*e, "lfo1.smooth", 0);
+        set (*e, "lfo1.rate", rate);
+        set (*e, "mod01.source", srcChoice ("lfo1"));
+        set (*e, "mod01.destination", dstChoice ("filter1.cutoff"));
+        set (*e, "mod01.amount", 30);
+        return run (*e, { sbtest::noteOn (0, 60) }, 0.12);
+    };
+    const auto still = render (0.01f);
+    for (const float rate : { 7.0f, 9.1f, 11.3f })
+    {
+        const auto moved = render (rate);
+        size_t first = 0;
+        while (first < still.left.size() && std::fabs (moved.left[first] - still.left[first]) < 1.0e-6f)
+            ++first;
+        const double jump = 0.5 * kSr / rate;
+        if (! CHECK (static_cast<double> (first) > jump - 2.0 && static_cast<double> (first) < jump + 4.0))
+            std::printf ("    rate %.1f: the jump is at %.1f, heard at %zu\n", rate, jump, first);
+    }
+}
+
+TEST (voice_noise_modulates_a_warp_whatever_its_level)
+{
+    const auto render = [] (int warp, float amount, float level)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "osc1.random_phase", 0);
+        set (*e, "osc1.warp.type", static_cast<float> (warp));
+        set (*e, "osc1.warp.amount", amount);
+        set (*e, "noise.on", 1);
+        set (*e, "noise.level", level);
+        return run (*e, { sbtest::noteOn (0, 60) }, 0.3);
+    };
+    const auto gap = [] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        double d = 0.0, r = 0.0;
+        for (size_t i = 0; i < a.size(); ++i)
+        {
+            d += (a[i] - b[i]) * (a[i] - b[i]);
+            r += b[i] * b[i];
+        }
+        return std::sqrt (d / r);
+    };
+    const auto plain = render (0, 0, 0);
+    for (const int warp : { 49, 53, 69 }) // three warps that read Noise
+    {
+        CHECK (gap (render (warp, 0.0f, 0.0f).left, plain.left) < 1.0e-3);
+        const double heard = gap (render (warp, 60.0f, 0.0f).left, plain.left);
+        if (! CHECK (heard > 0.05))
+            std::printf ("    warp %d from a noise at level 0: difference %.4f\n", warp, heard);
+    }
+}
+
+// RM with a source at level 0: the level falls with the amount, which an envelope moves from 0 to 1 at once
+TEST (voice_warp_amount_follows_its_modulation_with_a_delay_and_an_off_source_does_nothing)
+{
+    const auto render = [] (bool sourceOn, bool byEnvelope, float delay = 0.0f)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "env1.attack", 0);
+        set (*e, "osc1.random_phase", 0);
+        set (*e, "osc1.warp.type", static_cast<float> (synth::kWarpRmA));
+        set (*e, "osc1.warp.amount", byEnvelope ? 0.0f : 100.0f);
+        set (*e, "osc2.on", sourceOn);
+        set (*e, "osc2.level", 0);
+        set (*e, "osc2.pitch_coarse", -36);
+        set (*e, "env2.delay", delay);
+        set (*e, "env2.attack", 0);
+        set (*e, "env2.sustain", 100);
+        set (*e, "mod01.source", srcChoice ("env2"));
+        set (*e, "mod01.destination", dstChoice ("osc1.warp.amount"));
+        set (*e, "mod01.amount", byEnvelope ? 100.0f : 0.0f);
+        return run (*e, { sbtest::noteOn (0, 81) }, 0.2).left;
+    };
+    const auto gap = [] (const std::vector<float>& a, const std::vector<float>& b, double from, double to)
+    {
+        double d = 0.0;
+        for (size_t i = static_cast<size_t> (from * kSr); i < static_cast<size_t> (to * kSr); ++i)
+            d = std::max (d, static_cast<double> (std::fabs (a[i] - b[i])));
+        return d;
+    };
+    const auto knob = render (true, false), moved = render (true, true), late = render (true, true, 50.0f), off = render (false, true), plain = render (false, false);
+    CHECK (gap (knob, moved, 0.0, 0.2) < 1.0e-3);     // up at the first sample of the note: no delay
+    CHECK (gap (knob, late, 0.051, 0.056) > 0.2);     // a jump inside the note: 10 ms behind
+    CHECK (gap (knob, late, 0.19, 0.2) < 2.0e-3);     // arrived
+    CHECK (gap (off, plain, 0.0, 0.2) < 1.0e-6);      // nothing to read
+}
+
+// An envelope without an attack is up at the first sample, the level of an oscillator closes 5 % of its gap on each of two reads per sample, from the value in front of the note
+TEST (voice_level_glides_from_the_value_in_front_of_the_note)
+{
+    const auto render = [] (float level, float amount)
+    {
+        auto e = make();
+        sinePatch (*e);
+        set (*e, "env1.attack", 0);
+        set (*e, "osc1.random_phase", 0);
+        set (*e, "osc1.phase", 25);
+        set (*e, "osc1.level", level);
+        set (*e, "env2.attack", 0);
+        set (*e, "env2.sustain", 100);
+        set (*e, "mod01.source", srcChoice ("env2"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", amount);
+        return run (*e, { sbtest::noteOn (0, 45) }, 0.05).left;
+    };
+    const auto knob = render (70, 0), moved = render (30, 40), low = render (30, 0);
+    const auto share = [&] (size_t i) { return (moved[i] - low[i]) / (knob[i] - low[i]); };
+    for (size_t i = 8; i < 40; ++i)
+        CHECK (std::fabs ((1.0 - share (i + 1)) - 0.9025 * (1.0 - share (i))) < 0.02);
+    CHECK (share (4) < 0.5 && share (60) > 0.99);
+}
+
 TEST (voice_lfo_stereo_offset_puts_the_lanes_half_a_cycle_apart)
 {
     auto e = lfoPan (2, 1.0f);
@@ -296,6 +533,66 @@ TEST (voice_voice_control_steps_pan_and_detune_alternate_per_note)
     CHECK (std::fabs (lineAt (o2.left, 0.3, f1) - lineAt (o2.right, 0.3, f1)) < 0.02);
 }
 
+TEST (voice_voice_control_ranges_and_own_draws)
+{
+    // pan position -1 .. 1 of every note, one note each 100 ms
+    auto pans = [&] (const char* key, float value, int oscillator)
+    {
+        auto e = make(); sinePatch (*e);
+        if (oscillator == 2)
+        {
+            set (*e, "osc1.on", 0); set (*e, "osc2.on", 1);
+        }
+        set (*e, "env1.release", 1);
+        set (*e, key, value);
+        std::vector<synthyboy::Event> ev;
+        for (int i = 0; i < 24; ++i)
+        {
+            ev.push_back (sbtest::noteOn (static_cast<int> (0.1 * i * kSr), 69));
+            ev.push_back (sbtest::noteOff (static_cast<int> ((0.1 * i + 0.08) * kSr), 69));
+        }
+        const auto o = run (*e, ev, 2.4);
+        std::vector<double> p;
+        for (int i = 0; i < 24; ++i)
+        {
+            double l = 0, r = 0;
+            for (int n = static_cast<int> ((0.1 * i + 0.03) * kSr); n < static_cast<int> ((0.1 * i + 0.07) * kSr); ++n)
+                l += o.left[n] * o.left[n], r += o.right[n] * o.right[n];
+            p.push_back (std::atan2 (std::sqrt (r), std::sqrt (l)) * 4.0 / kTestPi - 1.0);
+        }
+        return p;
+    };
+    CHECK (pans ("voicectl.s1.pan", 50, 1)[0] > 0.98);   // 50 % is the hard side
+    const auto a = pans ("voicectl.rand.pan", 50, 1), b = pans ("voicectl.rand.pan", 50, 2);
+    CHECK (*std::max_element (a.begin(), a.end()) > 0.6 && *std::min_element (a.begin(), a.end()) < -0.6);
+    double apart = 0;
+    for (size_t i = 0; i < a.size(); ++i)
+        apart = std::max (apart, std::fabs (a[i] - b[i]));
+    CHECK (apart > 0.5);   // the oscillators do not share the draw
+    // random cutoff only closes the filter: no note is louder than without it, some are much quieter
+    auto level = [&] (float depth)
+    {
+        auto e = make(); sinePatch (*e);
+        set (*e, "filter1.on", 1); set (*e, "osc1.destination", 0); set (*e, "filter1.cutoff", 440); set (*e, "filter1.resonance", 0); set (*e, "env1.release", 1);
+        set (*e, "voicectl.rand.cutoff", depth);
+        std::vector<double> v;
+        std::vector<synthyboy::Event> ev;
+        for (int i = 0; i < 16; ++i)
+        {
+            ev.push_back (sbtest::noteOn (static_cast<int> (0.1 * i * kSr), 69));
+            ev.push_back (sbtest::noteOff (static_cast<int> ((0.1 * i + 0.08) * kSr), 69));
+        }
+        const auto o = run (*e, ev, 1.6);
+        for (int i = 0; i < 16; ++i)
+            v.push_back (lineAt (o.left, 0.1 * i + 0.03, 440.0, 1600));
+        return v;
+    };
+    const auto still = level (0), closed = level (100);
+    for (size_t i = 0; i < still.size(); ++i)
+        CHECK (closed[i] < still[i] * 1.05);
+    CHECK (*std::min_element (closed.begin(), closed.end()) < 0.5 * still[0]);
+}
+
 TEST (voice_voice_control_envelope_scaling_random_and_sources)
 {
     // the envelope time scaling stretches the attack: at 400 % a 100 ms attack takes 400 ms
@@ -304,7 +601,9 @@ TEST (voice_voice_control_envelope_scaling_random_and_sources)
         auto e = make();
         sinePatch (*e);
         set (*e, "env1.attack", 100);
+        set (*e, "env1.attack_curve", 50);
         set (*e, "voicectl.scale.env", scale);
+        (void) run (*e, {}, 1.0); // the master gain settles
         const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.6);
         return lineAt (o.left, 0.15, 440.0, 2400);
     };
@@ -370,10 +669,10 @@ TEST (voice_voice_control_scales_shared_and_local_lfo_clocks)
         for (int sync : {0,1,4})
         for (int mode = 0; mode < 2; ++mode)
         {
-            const float expected = mode ? 4.0f : 1.0f;
-            const auto scaled = render (c.random, c.trigger, c.mono, 200, mode, 2, sync, c.host);
+            const float expected = 1.0f, scale = mode ? 240.0f : 200.0f;   // Snap: 240 % is the step of the ratio 2
+            const auto scaled = render (c.random, c.trigger, c.mono, scale, mode, 2, sync, c.host);
             const auto direct = render (c.random, c.trigger, c.mono, 100, mode, expected, sync, c.host);
-            const auto bypass = render (c.random, c.trigger, c.mono, 200, mode, 2, sync, c.host, false);
+            const auto bypass = render (c.random, c.trigger, c.mono, scale, mode, 2, sync, c.host, false);
             const auto neutral = render (c.random, c.trigger, c.mono, 100, mode, 2, sync, c.host);
             CHECK (bypass.left == neutral.left && bypass.right == neutral.right);
             double error = 0;
@@ -394,39 +693,37 @@ TEST (voice_voice_control_noise_detune_and_random_tenfold)
     StateContent content;
     ContentFileRef ref; ref.pack = "voice"; ref.file = "tone.wav"; ref.name = "tone";
     attachSample (content, kNoiseSampleOsc, ref, 48000, static_cast<int> (tone.size()), 1);
-    auto render = [&] (float step, float depth, bool ten, bool target, bool keytrack, bool sample = true, float pitch = 0)
+    auto render = [&] (float step, float depth, bool target, bool keytrack, bool sample = true, float pitch = 0)
     {
         auto e = make(); sinePatch (*e);
         set (*e, "osc1.on", 0); set (*e, "noise.on", 1); set (*e, "noise.level", 100);
-        set (*e, "noise.type", sample ? 1.0f : 0.0f); set (*e, "noise.pitch", pitch); set (*e, "noise.loop", 1); set (*e, "noise.keytrack", keytrack ? 1.0f : 0.0f);
+        set (*e, "noise.type", sample ? 1.0f : 0.0f); set (*e, "noise.pitch", pitch); set (*e, "noise.loop_mode", 1); set (*e, "noise.keytrack", keytrack ? 1.0f : 0.0f);
         set (*e, "voicectl.s1.detune", step); set (*e, "voicectl.rand.detune", depth);
-        set (*e, "voicectl.rand.detune10x", ten ? 1.0f : 0.0f); set (*e, "voicectl.osc.noise", target ? 1.0f : 0.0f);
+        set (*e, "voicectl.osc.noise", target ? 1.0f : 0.0f);
         e->setContentStore (&store); e->setContent (content);
         return run (*e, { sbtest::noteOn (0, 60) }, 0.5);
     };
     for (bool track : {false, true})
     {
-        const auto base = render (0, 0, false, true, track);
-        const auto shifted = render (100, 0, false, true, track);
-        const auto masked = render (100, 70, true, false, track);
+        const auto base = render (0, 0, true, track);
+        const auto shifted = render (100, 0, true, track);
+        const auto masked = render (100, 140, false, track);
         CHECK (masked.left == base.left);
         const double f0 = freqOf (base.left, 6000), f1 = freqOf (shifted.left, 6000);
         CHECK (std::fabs (f1 / f0 - std::pow (2.0, 1.0/12.0)) < 0.003);
-        CHECK (render (40, 0, false, true, track).left == render (40, 0, true, true, track).left);
-        // x10 changes only the RANDOM depth: 3c x10 ==30c, including the same sequence offset.
-        CHECK (render (40, 3, true, true, track).left == render (40, 30, false, true, track).left);
-        // The first deterministic detune draw is small: use full x10 depth
+        CHECK (render (40, 0, true, track).left == render (40, 0, true, track).left);
+        // The first deterministic detune draw is small: use the full depth
         // so the pitch change is well above the spectrum estimator tolerance.
-        const auto random = render (0,100,true,true,track);
+        const auto random = render (0,200,true,track);
         CHECK (std::fabs (freqOf (random.left,6000)-f0) > 0.1);
     }
     // Generated noise has no stable fundamental. Its complete pitched waveform
     // must equal the same explicit generator-pitch offset, not merely differ.
-    const auto generated = render (100,0,false,true,false,false);
-    const auto explicitPitch = render (0,0,false,true,false,false,1);
-    const auto generatorBase = render (0,0,false,true,false,false);
+    const auto generated = render (100,0,true,false,false);
+    const auto explicitPitch = render (0,0,true,false,false,1);
+    const auto generatorBase = render (0,0,true,false,false);
     CHECK (generated.left == explicitPitch.left);
-    CHECK (render (100,70,true,false,false,false).left == generatorBase.left);
+    CHECK (render (100,140,false,false,false).left == generatorBase.left);
     double difference=0;
     for (size_t i=0;i<generated.left.size();++i)
         difference=std::max (difference,static_cast<double> (std::fabs (generated.left[i]-generatorBase.left[i])));
@@ -482,7 +779,7 @@ TEST (voice_host_locked_lfo_block_size_independence)
 // Reuses the rig and helper calls (make, set, sbtest::noteOn, sbtest::render, CHECK) from
 // TEST (voice_bus_sends_levels_and_racks) and TEST (voice_idle_filters_checksum)
 
-TEST (voice_backward_crossmod_split_invariance_and_all_bus_declick)
+TEST (voice_backward_crossmod_split_invariance_and_all_bus_retake)
 {
     auto printChecksum = [] (const char* name, const std::vector<float>& left)
     {
@@ -513,7 +810,7 @@ TEST (voice_backward_crossmod_split_invariance_and_all_bus_declick)
             set (*e, "osc1.on", 1.0f);
             set (*e, "osc1.wavetable", 0.0f); // Sine
             set (*e, "osc1.level", 100.0f);
-            set (*e, "osc1.warp.type", 7.0f); // FM from Osc 2
+            set (*e, "osc1.warp.type", 42.0f); // FM Linear from Osc 2
             set (*e, "osc1.warp.amount", 100.0f);
             set (*e, "osc2.on", 1.0f);
             set (*e, "osc2.wavetable", 1.0f); // Saw
@@ -546,7 +843,7 @@ TEST (voice_backward_crossmod_split_invariance_and_all_bus_declick)
             set (*e, "osc1.on", 1.0f);
             set (*e, "osc1.wavetable", 0.0f); // Sine
             set (*e, "osc1.level", 100.0f);
-            set (*e, "osc1.warp.type", 53.0f); // FM Thru-Zero from Osc 4 (Z)
+            set (*e, "osc1.warp.type", 50.0f); // FM Thru-Zero from Osc 4 (Z)
             set (*e, "osc1.warp.amount", 100.0f);
             set (*e, "osc4.on", 1.0f);
             set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
@@ -571,7 +868,7 @@ TEST (voice_backward_crossmod_split_invariance_and_all_bus_declick)
         CHECK (maxDiff < 1.0e-5f);
     }
 
-    // 2. 4-bus steal declick: test Direct out (tg == 3) and Bus 1 (tg == 1), plus Main bus (tg == 0)
+    // 2. A mono voice retaken by a new note goes on without a step: test Direct out (tg == 3) and Bus 1 (tg == 1), plus Main bus (tg == 0)
     struct DeclickTargetCase
     {
         const char* name;
@@ -610,13 +907,12 @@ TEST (voice_backward_crossmod_split_invariance_and_all_bus_declick)
             printChecksum ("main_bus_steal", after.left);
 
         CHECK (std::fabs (after.left[0] - yPrev) < 0.05f * std::fabs (yPrev) + 0.01f);
-        CHECK (std::fabs (after.left[32] - 0.5f * yPrev) < 0.2f * std::fabs (yPrev));
+        CHECK_NEAR (std::fabs (after.left[32]), std::fabs (yPrev), 0.2f * std::fabs (yPrev)); // the envelope attacks from the value it had
     }
 
-    std::printf ("CROSSMOD-STEAL-SUMMARY 4-bus steal declick verified (Main, Bus 1, Direct)\n");
 }
 
-TEST (voice_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_rand_fine_sem)
+TEST (voice_sub_type_ignores_unison_warp_morph_frame_mod_rand_fine_sem)
 {
     auto renderOne = [] (const std::vector<std::pair<std::string, float>>& kv)
     {
@@ -631,22 +927,14 @@ TEST (voice_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_r
         return sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.3 * kSr), 256);
     };
 
-    // 1. All 6 waveforms on osc4.type = Sub match kWavetableSub (unison.spread = 0) bit-for-bit.
+    // 1. All 6 waveforms on osc4.type = Sub.
     for (int wf = 0; wf < 6; ++wf)
     {
-        const auto refWtSub = renderOne ({
-            { "osc4.on", 1 }, { "osc4.type", static_cast<float> (kOscTypeWavetable) }, { "osc4.wavetable", static_cast<float> (kWavetableSub) },
-            { "osc4.frame", wf * 20.0f }, { "osc4.transpose", -12 }, { "osc4.pitch_coarse", 0 }, { "osc4.level", 50 }, { "osc4.pan", 0 },
-            { "osc4.unison.voices", 1 }, { "osc4.unison.spread", 0 }, { "osc4.destination", 3 }, { "osc4.phase", 90 }
-        });
         const auto newSub = renderOne ({
             { "osc4.on", 1 }, { "osc4.type", static_cast<float> (kOscTypeSub) }, { "osc4.frame", wf * 20.0f },
             { "osc4.transpose", -12 }, { "osc4.pitch_coarse", 0 }, { "osc4.level", 50 }, { "osc4.pan", 0 },
             { "osc4.destination", 3 }, { "osc4.phase", 90 }
         });
-        CHECK (std::memcmp (refWtSub.left.data(), newSub.left.data(), newSub.left.size() * sizeof (float)) == 0);
-        CHECK (std::memcmp (refWtSub.right.data(), newSub.right.data(), newSub.right.size() * sizeof (float)) == 0);
-
         // Bit-identity check: kSavingOscSimple disabled must match default fast path bit-for-bit.
         auto eNoSimple = make();
         sinePatch (*eNoSimple);
@@ -668,7 +956,7 @@ TEST (voice_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_r
     }
 
     // 2. Controls that MUST have NO effect for type == Sub (on Osc 1..4):
-    //    unison, warp1/2, morph, frame_spread, smooth_interp, frame modulation, random_phase, fine (tune), semitone (transpose % 12), pitch_mode, map.*
+    //    unison, warp1/2, morph, frame_spread, smooth_interp, frame modulation, random_phase, fine (tune), semitone (transpose % 12), pitch_mode
     const auto base = renderOne ({
         { "osc1.on", 1 }, { "osc1.type", static_cast<float> (kOscTypeSub) }, { "osc1.frame", 60 },
         { "osc1.transpose", -12 }, { "osc1.pitch_coarse", 0.25f }, { "osc1.level", 60 }, { "osc1.pan", -25 },
@@ -679,7 +967,7 @@ TEST (voice_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_r
         { "osc1.transpose", -17 }, // same octave (-1), semitone -5 must be ignored
         { "osc1.tune", 83 },       // fine cents must be ignored
         { "osc1.pitch_coarse", 0.25f },
-        { "osc1.pitch_mode", 1 },  // Harmonics mode must be ignored (CRS stays direct semitones)
+        { "osc1.pitch_mode", 1 },  // Ratio mode must be ignored (CRS stays direct semitones)
         { "osc1.level", 60 }, { "osc1.pan", -25 }, { "osc1.phase", 45 }, { "osc1.random_phase", 100 },
         { "osc1.destination", 3 }, { "osc1.wavetable", 2 },
         { "osc1.unison.voices", 7 }, { "osc1.unison.detune", 90 }, { "osc1.unison.spread", 100 },
@@ -687,7 +975,6 @@ TEST (voice_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_r
         { "osc1.warp2.type", 5 }, { "osc1.warp2.amount", 90 },
         { "osc1.morph.type", 2 }, { "osc1.morph.amount", 80 },
         { "osc1.frame_spread", 75 }, { "osc1.smooth_interp", 1 },
-        { "osc1.map.key_low", 90 }, { "osc1.map.key_high", 100 }, // key 60 outside map must still sound
         { "lfo1.rate", 5.0f }, { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.frame") }, { "mod01.amount", 100 }
     });
     CHECK (base.left == polluted.left && base.right == polluted.right);
@@ -711,7 +998,7 @@ TEST (voice_sub_type_matches_sub_table_and_ignores_unison_warp_morph_frame_mod_r
 
 TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_strips)
 {
-    // 1. Voice Control voicectl.osc.sub applies pan/detune to Osc 4 (Osc D)
+    // 1. Voice Control voicectl.osc.d applies pan/detune to Osc 4 (Osc D)
     auto vcRender = [] (bool targetOn)
     {
         auto e = make();
@@ -724,7 +1011,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
         set (*e, "filter1.on", 0);
         set (*e, "master.volume", 0);
         set (*e, "env1.attack", 1);
-        set (*e, "voicectl.osc.sub", targetOn ? 1.0f : 0.0f);
+        set (*e, "voicectl.osc.d", targetOn ? 1.0f : 0.0f);
         set (*e, "voicectl.s1.pan", 100.0f);
         set (*e, "voicectl.s1.detune", 100.0f);
         return sbtest::render (*e, { sbtest::noteOn (0, 69) }, static_cast<int> (0.3 * kSr), 256);
@@ -733,7 +1020,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
     CHECK (ampOf (vcOff.left, 4000, 4000) > 0.1 && ampOf (vcOff.right, 4000, 4000) > 0.1);
     CHECK (ampOf (vcOn.left, 4000, 4000) < 0.02 && ampOf (vcOn.right, 4000, 4000) > 0.1);
 
-    // 2. Warp source Z: Osc 1 warp 53 ("FM Thru-Zero from Osc 4") & Osc 4 warp 53 ("FM Thru-Zero from Osc 3")
+    // 2. Warp source Z: Osc 1 warp 50 ("FM Thru-Zero from Osc 4") & Osc 4 warp 50 ("FM Thru-Zero from Osc 3")
     {
         auto e = make();
         sinePatch (*e);
@@ -743,7 +1030,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
         set (*e, "osc4.level", 100);
         set (*e, "osc4.destination", 6); // None
         const auto dry = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 4096, 256);
-        set (*e, "osc1.warp.type", 53); // FM Thru-Zero from Osc 4
+        set (*e, "osc1.warp.type", 50); // FM Thru-Zero from Osc 4
         set (*e, "osc1.warp.amount", 80);
         const auto modZ = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 4096, 256);
         double maxD = 0.0;
@@ -757,7 +1044,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
         set (*e4, "osc4.on", 1); set (*e4, "osc4.wavetable", 0); set (*e4, "osc4.level", 100); set (*e4, "osc4.destination", 3);
         set (*e4, "filter1.on", 0); set (*e4, "master.volume", 0); set (*e4, "env1.attack", 1);
         const auto dry4 = sbtest::render (*e4, { sbtest::noteOn (0, 60) }, 4096, 256);
-        set (*e4, "osc4.warp.type", 53); // FM Thru-Zero from Osc 3
+        set (*e4, "osc4.warp.type", 50); // FM Thru-Zero from Osc 3
         set (*e4, "osc4.warp.amount", 80);
         const auto modZ4 = sbtest::render (*e4, { sbtest::noteOn (0, 60) }, 4096, 256);
         double maxD4 = 0.0;
@@ -766,7 +1053,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
         CHECK (maxD4 > 0.05);
     }
 
-    // 3. Ratio SRC = 4 ("Osc 4") & Mod source osc_d (46) & Mixer strip 3 = Osc 4
+    // 3. Ratio SRC = 4 ("Osc 4") & Mod source osc_d & Mixer strip 3 = Osc 4
     {
         auto e = make();
         sinePatch (*e);
@@ -775,7 +1062,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
         set (*e, "osc4.transpose", 12); // +12 st -> 880 Hz at A4
         set (*e, "osc4.level", 80);
         set (*e, "osc4.destination", 3);
-        set (*e, "osc1.pitch_mode", 2); // Ratio
+        set (*e, "osc1.pitch_mode", 1); // Ratio
         set (*e, "osc1.ratio_src", 4);  // Osc 4
         set (*e, "osc1.destination", 3);
         set (*e, "osc1.level", 80);
@@ -800,7 +1087,7 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
         CHECK_EQ (mrp.oscDest[3], findParamIndex (hashKey ("osc4.destination")));
     }
 
-    // 4. Mod source osc_d (46) reads Osc 4
+    // 4. Mod source osc_d reads Osc 4
     {
         auto e = make();
         set (*e, "osc1.on", 0);
@@ -812,32 +1099,9 @@ TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_str
         const auto r = sbtest::render (*e, { sbtest::noteOn (0, 69) }, 1024, 256);
         LiveValues live;
         CHECK (e->copyReadout (live));
-        CHECK (std::fabs (live.source[45]) > 0.0f);
+        CHECK (std::fabs (live.source[synth::kSrcOscD - 1]) > 0.0f);
         CHECK (sbtest::allFinite (r.left));
     }
-}
-
-TEST (voice_ratio_mode_hz_offset_adds_fixed_hz_to_the_ratio_frequency)
-{
-    // Reference (Ratio mode, ratio 5, key 60 = 261.6256 Hz, one oscillator, no filter): HzOffset 0 / 500 / 2000 / -100 plays 1308.14 / 1808.14 / 2308.14 (the offset is limited to
-    // +-1000 Hz) / 1208.14 Hz; the native Ratio coarse 4 plays 5 times the note
-    const struct { float offset; double hz; } cases[] = { { 0.0f, 1308.128 }, { 500.0f, 1808.128 }, { 2000.0f, 2308.128 }, { -100.0f, 1208.128 } };
-    for (const auto& c : cases)
-    {
-        auto e = make();
-        sinePatch (*e);
-        set (*e, "osc1.pitch_mode", 2);
-        set (*e, "osc1.pitch_coarse", 4.0f);
-        set (*e, "osc1.hz_offset", c.offset);
-        const auto r = sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.6 * kSr), 256);
-        CHECK_NEAR (freqOf (r.left, static_cast<size_t> (0.2 * kSr), 16384), c.hz, 1.5);
-    }
-    // outside the Ratio mode the offset does nothing
-    auto e = make();
-    sinePatch (*e);
-    set (*e, "osc1.hz_offset", 500.0f);
-    const auto r = sbtest::render (*e, { sbtest::noteOn (0, 60) }, static_cast<int> (0.6 * kSr), 256);
-    CHECK_NEAR (freqOf (r.left, static_cast<size_t> (0.2 * kSr), 16384), 261.6256, 1.5);
 }
 
 TEST (voice_random4_independence_and_voice_steal)
@@ -977,10 +1241,59 @@ TEST (voice_random_lfo_fade_in_starts_the_modulation_at_the_centre)
     CHECK (faded < 0.25 * plain);
 }
 
+// The clocks no single voice owns (Free-run and mono LFOs, Free-run random LFOs) follow the slots on their rate: a modulated rate sounds like the same rate set on the knob.
+TEST (voice_shared_lfo_clocks_follow_rate_modulation)
+{
+    auto render = [] (bool random, int trigger, bool mono, int sync, const char* key, float knob, const char* source, float amount)
+    {
+        auto e = make(); sinePatch (*e);
+        const std::string prefix = random ? "rlfo1." : "lfo1.";
+        set (*e, (prefix + "sync_type").c_str(), static_cast<float> (trigger));
+        set (*e, (prefix + "sync").c_str(), static_cast<float> (sync));
+        set (*e, (prefix + "rate").c_str(), 2.0f);
+        set (*e, (prefix + key).c_str(), knob);
+        if (!random)
+            set (*e, "lfo1.mono", mono ? 1.0f : 0.0f);
+        set (*e, "macro.1", 100.0f);
+        set (*e, "osc1.level", 40.0f);
+        set (*e, "mod01.source", srcChoice (random ? "rlfo1" : "lfo1"));
+        set (*e, "mod01.destination", dstChoice ("osc1.level"));
+        set (*e, "mod01.amount", 50.0f);
+        set (*e, "mod02.source", srcChoice (source));
+        set (*e, "mod02.destination", dstChoice ((prefix + key).c_str()));
+        set (*e, "mod02.amount", amount);
+        return run (*e, { sbtest::noteOn (0, 69) }, 0.75);
+    };
+    auto gap = [] (const sbtest::Rendered& a, const sbtest::Rendered& b)
+    {
+        double d = 0.0;
+        for (size_t i = 0; i < a.left.size(); ++i)
+            d = std::max (d, static_cast<double> (std::fabs (a.left[i] - b.left[i])));
+        return d;
+    };
+    struct Case { bool random; int trigger; bool mono; int sync; const char* key; float knob; };
+    for (const Case c : { Case { false, 1, false, 0, "rate", 2.0f }, { false, 2, true, 0, "rate", 2.0f }, { true, 1, false, 0, "rate", 2.0f }, { false, 2, true, 4, "keytrack_transpose", -48.0f }, { true, 1, false, 4, "keytrack_transpose", -48.0f } })
+    {
+        const size_t idx = static_cast<size_t> (findParamByKey (((c.random ? "rlfo1." : "lfo1.") + std::string (c.key)).c_str()) - paramTable());
+        // the rate of an LFO moves along its fourth-root dial (pos^4 * 100 Hz), the other keys along their destination law
+        const float target = !c.random && std::string (c.key) == "rate" ? 100.0f * std::pow (std::pow (c.knob / 100.0f, 0.25f) + 0.25f, 4.0f)
+                                                                        : synth::modulatedValue (paramTable()[idx], synth::destLawOf (idx), c.knob, 0.25f * synth::destLawOf (idx).width);
+        const auto still = render (c.random, c.trigger, c.mono, c.sync, c.key, c.knob, "macro1", 0.0f);
+        const auto moved = render (c.random, c.trigger, c.mono, c.sync, c.key, c.knob, "macro1", 25.0f);
+        const auto direct = render (c.random, c.trigger, c.mono, c.sync, c.key, target, "macro1", 0.0f);
+        std::printf ("    %s%s type %d: %.2f -> %.2f, against the knob %.2e, against no modulation %.2e\n", c.random ? "rlfo1." : "lfo1.", c.key, c.trigger, c.knob, target, gap (moved, direct), gap (moved, still));
+        CHECK (gap (moved, still) > 1.0e-2);
+        CHECK (gap (moved, direct) < 1.0e-3);
+    }
+    // an envelope of the newest voice drives the shared clock too
+    CHECK (gap (render (false, 1, false, 0, "rate", 2.0f, "env1", 20.0f), render (false, 1, false, 0, "rate", 2.0f, "env1", 0.0f)) > 1.0e-2);
+}
+
 // A host that has rendered before has its free-run LFO clocks ahead: advanceFreeRunLfos moves them like silent blocks do.
 TEST (voice_advance_free_run_lfos_equals_silent_blocks)
 {
-    auto freeRun = [] { auto e = lfoPan (0, 3.0f); set (*e, "lfo1.sync_type", 1); set (*e, "mod01.amount", 100); e->reset(); return e; };
+    // the silent second lets the master gain settle
+    auto freeRun = [] { auto e = lfoPan (0, 3.0f); set (*e, "lfo1.sync_type", 1); set (*e, "mod01.amount", 100); e->reset(); (void) sbtest::render (*e, {}, 48000, 256); return e; };
     auto a = freeRun();
     auto b = freeRun();
     (void) sbtest::render (*a, {}, 32, 32);

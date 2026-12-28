@@ -11,37 +11,14 @@
 namespace synthyboy_mpc { namespace ui { namespace fxdisp {
 
 struct EqBand { bool used = true; int mode = 0; float freq = 1000.0f, gainDb = 0.0f, resonance = 30.0f; };
-struct EqState { EqBand low, mid, mid2, high; int law = 0; float sampleRate = 48000.0f; };
+struct EqState { EqBand low, mid, mid2, high; float sampleRate = 48000.0f; };
 
-inline float eqBandDb (int bandIndex, const EqBand& b, float f, int law = 0, float fs = 48000.0f) noexcept
+inline float eqBandDb (int bandIndex, const EqBand& b, float f, float fs = 48000.0f) noexcept
 {
     if (! b.used)
         return 0.0f;
     const bool low = bandIndex == 0, high = bandIndex == 3;
     const float r = std::clamp (b.resonance * 0.01f, 0.0f, 1.0f), gainDb = std::clamp (b.gainDb, -24.0f, 24.0f);
-    if (law == 0)
-    {
-        const float q = 0.5f + 15.5f * r * r * r, R = 1.0f / q, A = std::pow (10.0f, gainDb * 0.05f);
-        float wl = 1.0f, wb = 0.0f, wh = 0.0f;
-        if ((low || high) && b.mode == 1)
-        {
-            wl = high ? 1.0f : 0.0f;
-            wh = high ? 0.0f : 1.0f;
-        }
-        else if (! low && ! high && b.mode == 1)
-            wh = 1.0f;
-        else
-        {
-            const float blend = low ? -1.0f : (high ? 1.0f : 0.0f);
-            wl = A + (1.0f - A) * std::clamp (blend + 1.0f, 0.0f, 1.0f);
-            wh = 1.0f + (A - 1.0f) * std::clamp (blend, 0.0f, 1.0f);
-            wb = R * std::sqrt (A) * (1.0f + (std::sqrt (A) - 1.0f) * (1.0f - blend * blend));
-        }
-        const float g = std::tan (kPi * std::min (std::max (b.freq, 1.0f) / fs, 0.499f));
-        const float w = std::tan (kPi * std::min (f / fs, 0.4999f)) / g;
-        const float nr = wl - wh * w * w, ni = wb * w, dr = 1.0f - w * w, di = R * w;
-        return 10.0f * std::log10 (std::max (1.0e-12f, (nr * nr + ni * ni) / std::max (1.0e-12f, dr * dr + di * di)));
-    }
     const bool shelf = (low || high) && b.mode == 0;
     const float w0 = 2.0f * kPi * std::clamp (b.freq, 10.0f, fs * 0.499f) / fs, cw = std::cos (w0), sw = std::sin (w0);
     const float q = shelf ? 0.4f + 1.7417f * r * r * r : 0.1f + 18.9053f * r * r * r * r;
@@ -89,7 +66,7 @@ inline float eqNodeDb (const EqState& eq, int b) noexcept
     const float hz = std::clamp (bands[b]->freq, 20.0f, 20000.0f);
     float db = 0.0f;
     for (int o = 0; o < 4; ++o)
-        db += eqBandDb (o, *bands[o], hz, eq.law, eq.sampleRate);
+        db += eqBandDb (o, *bands[o], hz, eq.sampleRate);
     return db;
 }
 
@@ -110,7 +87,7 @@ inline void drawEq (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, const Rect
         const float f = 20.0f * std::pow (1000.0f, static_cast<float> (i) / static_cast<float> (n - 1));
         float db = 0.0f;
         for (int b = 0; b < 4; ++b)
-            db += eqBandDb (b, *bands[b], f, eq.law, eq.sampleRate);
+            db += eqBandDb (b, *bands[b], f, eq.sampleRate);
         rows[i] = yOf (db);
     }
     drawGlowCurve (p, sb, frame, plot, rows, n, T.flow[0], 1.7f, zeroY, 76, 8);

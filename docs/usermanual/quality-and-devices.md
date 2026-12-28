@@ -11,7 +11,6 @@ For other models, see [supported hardware](INSTALL.md#supported-hardware) and [d
 | Voices (polyphony) | **16** | **8** |
 | Unison voices per oscillator | up to **16** | up to **3** |
 | Effects | no chain budget | [chain budget](#heavy-effects-on-gen-1-mpc-key-61) |
-| Wavetable warp quality | 4× oversampled | 2× oversampled |
 | Spectral morph update rate | full (about every 6 ms) | half (about every 12 ms) |
 | Pad pressure | per-pad pressure from the MPCe pads (see [MPCe pads](mpce-pads.md)) | keyboard aftertouch (see [Tips for the Key 61](#tips-for-the-key-61)) |
 
@@ -38,9 +37,8 @@ Splitters always run. The Reverb page's **FORCE ALL** exempts every Reverb in al
 
 Where the Key 61 bypasses an effect that falls beyond the FX budget, the preset loses that effect's character.
 
-- **Unison cap.** Sixteen presets ask for more than 3 unison voices per oscillator and play with 3 on the Key 61. They stay in tune and punchy but sound leaner. This list has no level makeup, so some come out a little quieter and some a little louder:
-  Fat Reese (5), Reese Dual Phase Bass (5), Cosmic Drift Lead (4), Hyper Saw Lead (7), Triple Fifth Lead (5), Diffusor Cloud Pad (5), Ethereal Glass (4), Frozen Aurora (5), Harmonic Cloud (8), Infinite Horizon (7), Lush Analog Pad (6), Space Odyssey Pad (5), Tri-Band Split Texture (5), Velvet Strings (6), Vintage Brass Pad (4), Pizzicato Strings (4). The number in brackets is how many unison voices the preset asks for.
-- **Voice stealing.** Long releases and the sustain pedal can exhaust eight voices quickly. Released voices go first, then sustained voices. [STEAL](en/master-and-voice.md#main-side) sets note priority.
+- **Unison cap.** Eight presets ask for more than 3 unison voices on an oscillator and play with 3 on the Key 61. They stay in tune but sound leaner: CyberShark (16), CyberShark Frenzy (16), Hands Up Sunrise (7), Steam Rocket (7), Paper Shredder (5), Submarine Window (5), Glass Monastery (4) and Tar Pit Reese (4). The number in brackets is how many unison voices the preset asks for.
+- **Voice stealing.** Long releases and the sustain pedal can exhaust eight voices quickly. Released voices go first, then sustained voices. [KEEP](en/master-and-voice.md#main-side) sets note priority.
 
 The full preset list is in [Factory sounds](factory-sounds.md).
 
@@ -48,4 +46,4 @@ The full preset list is in [Factory sounds](factory-sounds.md).
 
 - Switch off the [Q-Link status pop-up](INSTALL.md#key-61-switch-off-the-q-link-status-pop-up) if touching a knob flickers.
 - Route the Key 61 keybed's **Aftertouch** to a macro or Filter 1 Cutoff in the [Mod matrix](en/mod-matrix.md).
-- For **OVERSAMPLE 4X** on Gen 1, see [Master quality controls](en/master-and-voice.md#main-side).
+- For **OVERSAMPLE 2X** on Gen 1, see [Master quality controls](en/master-and-voice.md#main-side).

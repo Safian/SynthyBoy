@@ -75,12 +75,15 @@ const Twiddles& tw()
     return t;
 }
 
-/** Unscaled inverse transform (positive exponent) of n complex points (2048, or 1024 for the half size transform of the real signal), in place. */
+/** Unscaled inverse transform (positive exponent) of n complex points (a power of two up to 2048), in place. */
 void inverseFft (float* re, float* im, int n = kN, bool scalarOnly = false, bool reference = false) noexcept
 {
     const Twiddles& t = tw();
-    const int shift = n == kN ? 0 : 1; // the 10 bit reversal of i < 1024 is the 11 bit one shifted down
-    if (reference)
+    int shift = 0; // the 10 bit reversal of i < 1024 is the 11 bit one shifted down
+    while ((n << shift) < kN)
+        ++shift;
+    scalarOnly = scalarOnly || n < 8;
+    if (reference || shift > 1)
     {
         for (int i = 0; i < n; ++i)
         {
@@ -115,13 +118,13 @@ void inverseFft (float* re, float* im, int n = kN, bool scalarOnly = false, bool
         {
             // stage of length 2: the pairs (2m, 2m + 1): a = even points, b = odd points
             const float32x4x2_t r = vld2q_f32 (re + i), m = vld2q_f32 (im + i);
-            const float32x4_t xr1 = vsubq_f32 (vmulq_f32 (r.val[1], w1r), vmulq_f32 (m.val[1], w1i)), xi1 = vaddq_f32 (vmulq_f32 (r.val[1], w1i), vmulq_f32 (m.val[1], w1r));
+            const float32x4_t xr1 = neon::msub (vmulq_f32 (r.val[1], w1r), m.val[1], w1i), xi1 = neon::madd (vmulq_f32 (r.val[1], w1i), m.val[1], w1r);
             const float32x4x2_t zr = vzipq_f32 (vaddq_f32 (r.val[0], xr1), vsubq_f32 (r.val[0], xr1)); // points 0 .. 3 and 4 .. 7
             const float32x4x2_t zi = vzipq_f32 (vaddq_f32 (m.val[0], xi1), vsubq_f32 (m.val[0], xi1));
             // stage of length 4: in each group of four, a = points 0, 1 and b = points 2, 3
             const float32x4_t ar = vcombine_f32 (vget_low_f32 (zr.val[0]), vget_low_f32 (zr.val[1])), br = vcombine_f32 (vget_high_f32 (zr.val[0]), vget_high_f32 (zr.val[1]));
             const float32x4_t ai = vcombine_f32 (vget_low_f32 (zi.val[0]), vget_low_f32 (zi.val[1])), bi = vcombine_f32 (vget_high_f32 (zi.val[0]), vget_high_f32 (zi.val[1]));
-            const float32x4_t xr2 = vsubq_f32 (vmulq_f32 (br, w2r), vmulq_f32 (bi, w2i)), xi2 = vaddq_f32 (vmulq_f32 (br, w2i), vmulq_f32 (bi, w2r));
+            const float32x4_t xr2 = neon::msub (vmulq_f32 (br, w2r), bi, w2i), xi2 = neon::madd (vmulq_f32 (br, w2i), bi, w2r);
             const float32x4_t nar = vaddq_f32 (ar, xr2), nbr = vsubq_f32 (ar, xr2), nai = vaddq_f32 (ai, xi2), nbi = vsubq_f32 (ai, xi2);
             vst1q_f32 (re + i, vcombine_f32 (vget_low_f32 (nar), vget_low_f32 (nbr)));
             vst1q_f32 (re + i + 4, vcombine_f32 (vget_high_f32 (nar), vget_high_f32 (nbr)));
@@ -148,7 +151,7 @@ void inverseFft (float* re, float* im, int n = kN, bool scalarOnly = false, bool
                     const int a = i + k, b = a + half;
                     const float32x4_t wr = vld1q_f32 (wr4 + k), wi = vld1q_f32 (wi4 + k);
                     const float32x4_t rb = vld1q_f32 (re + b), ib = vld1q_f32 (im + b);
-                    const float32x4_t xr = vsubq_f32 (vmulq_f32 (rb, wr), vmulq_f32 (ib, wi)), xi = vaddq_f32 (vmulq_f32 (rb, wi), vmulq_f32 (ib, wr));
+                    const float32x4_t xr = neon::msub (vmulq_f32 (rb, wr), ib, wi), xi = neon::madd (vmulq_f32 (rb, wi), ib, wr);
                     const float32x4_t ra = vld1q_f32 (re + a), ia = vld1q_f32 (im + a);
                     vst1q_f32 (re + b, vsubq_f32 (ra, xr));
                     vst1q_f32 (im + b, vsubq_f32 (ia, xi));
@@ -156,8 +159,6 @@ void inverseFft (float* re, float* im, int n = kN, bool scalarOnly = false, bool
                     vst1q_f32 (im + a, vaddq_f32 (ia, xi));
                 }
             }
-#else
-            (void) scalarOnly;
 #endif
             for (; k < half; ++k)
             {
@@ -467,7 +468,7 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
         case kMorphTimeSkew:
         {
             const float mp = 16.0f * m * m;
-            const float posN = framePos / 256.0f;
+            const float span = static_cast<float> (frames), posN = framePos / std::max (span, 1.0f);   // the skew runs over the frames the table has
             for (int i = 1; i <= K; ++i)
             {
                 if (frames < 2)
@@ -479,7 +480,7 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
                 x = x * 0.5f;
                 x -= std::floor (x);
                 const float tri = 1.0f - std::fabs (1.0f - 2.0f * x);
-                const float fp = std::clamp (tri * 256.0f, 0.0f, static_cast<float> (frames - 1));
+                const float fp = std::clamp (tri * span, 0.0f, span - 1.0f);
                 const Wavetable::KeyPair kp = wt.locate (fp);
                 const float* p0 = wt.spectrum (kp.a);
                 if (wt.numKeys() < 2 || kp.w == 0.0f)
@@ -527,7 +528,7 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
                     const float32x4_t rk = vld1q_f32 (sc.re + k), rk2 = vld1q_f32 (sc.re + k + kM), ik = vld1q_f32 (sc.im + k), ik2 = vld1q_f32 (sc.im + k + kM);
                     const float32x4_t er = vaddq_f32 (rk, rk2), ei = vaddq_f32 (ik, ik2), dr = vsubq_f32 (rk, rk2), di = vsubq_f32 (ik, ik2);
                     const float32x4_t c = vld1q_f32 (t.cs + k), sn = vld1q_f32 (t.sn + k);
-                    const float32x4_t orr = vsubq_f32 (vmulq_f32 (dr, c), vmulq_f32 (di, sn)), oi = vaddq_f32 (vmulq_f32 (dr, sn), vmulq_f32 (di, c));
+                    const float32x4_t orr = neon::msub (vmulq_f32 (dr, c), di, sn), oi = neon::madd (vmulq_f32 (dr, sn), di, c);
                     vst1q_f32 (zr + k, vsubq_f32 (er, oi));
                     vst1q_f32 (zi + k, vaddq_f32 (ei, orr));
                 }
@@ -572,74 +573,123 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
     dst[kN + 2] = dst[2];
 }
 
-void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& sc, bool classicOctave) noexcept
+namespace
+{
+/** The cosine and sine coefficients 0 .. kH of the frame (level 0; c[0] = DC, c[kH] = the cosine at the Nyquist frequency of the cycle). re, im: work arrays of kN. */
+void frameSpectrum (const Wavetable& wt, float framePos, float* c, float* s, float* re, float* im) noexcept
+{
+    const Wavetable::KeyPair kp = wt.locate (framePos);
+    const float u = wt.numKeys() > 1 ? kp.w : 0.0f;
+    s[0] = s[kH] = 0.0f;
+    if (wt.spectrumReady())
+    {
+        const float* a = wt.spectrum (kp.a);
+        const float* b = u > 0.0f ? wt.spectrum (kp.a + 1) : nullptr;
+        const auto coefficient = [=] (int i) { return b != nullptr ? lerp (a[i], b[i], u) : a[i]; };
+        for (int h = 0; h <= kH; ++h)
+            c[h] = coefficient (h); // the slot of the sine of DC holds the Nyquist cosine
+        for (int h = 1; h < kH; ++h)
+            s[h] = coefficient (kH + h);
+        return;
+    }
+    const int16_t* a = wt.cycle (kp.a, 0);
+    const int16_t* b = u > 0.0f ? wt.cycle (kp.a + 1, 0) : nullptr;
+    const float scale = wt.scale();
+    for (int i = 0; i < kN; ++i)
+    {
+        re[i] = scale * (b != nullptr ? lerp (static_cast<float> (a[i]), static_cast<float> (b[i]), u) : static_cast<float> (a[i]));
+        im[i] = 0.0f;
+    }
+    // the unscaled inverse transform of a real signal is N times the conjugate of its spectrum
+    inverseFft (re, im, kN);
+    const float inv = 1.0f / static_cast<float> (kN);
+    c[0] = re[0] * inv;
+    c[kH] = re[kH] * inv;
+    for (int h = 1; h < kH; ++h)
+    {
+        c[h] = 2.0f * inv * re[h];
+        s[h] = 2.0f * inv * im[h];
+    }
+}
+
+/** One period of `size` samples with the harmonics 0 .. K (2 K <= size; the one at size / 2 has its cosine alone), in re. */
+void harmonicsToPeriod (const float* c, const float* s, int K, int size, float* re, float* im) noexcept
+{
+    std::fill_n (re, size, 0.0f);
+    std::fill_n (im, size, 0.0f);
+    re[0] = c[0];
+    for (int h = 1; h <= K && 2 * h < size; ++h)
+    {
+        re[h] = re[size - h] = 0.5f * c[h];
+        im[h] = -0.5f * s[h];
+        im[size - h] = 0.5f * s[h];
+    }
+    if (2 * K == size)
+        re[K] = c[K];
+    inverseFft (re, im, size);
+}
+
+void writeCycle (const float* period, float* out) noexcept
+{
+    std::copy_n (period, kN, out);
+    out[-1] = out[kN - 1];
+    out[kN] = out[0];
+    out[kN + 1] = out[1];
+    out[kN + 2] = out[2];
+}
+} // namespace
+
+void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& sc) noexcept
 {
     if (wt.numKeys() <= 0)
     {
         std::fill (out - 1, out + kN + 3, 0.0f);
         return;
     }
-    const Wavetable::KeyPair kp = wt.locate (framePos);
-    const float u = wt.numKeys() > 1 ? kp.w : 0.0f;
-    const int K = std::clamp (maxHarmonic, 0, kH - 1);
-    if (wt.hasSourceSpectrum())
+    frameSpectrum (wt, framePos, sc.c, sc.s, sc.re, sc.im);
+    harmonicsToPeriod (sc.c, sc.s, std::clamp (maxHarmonic, 0, kH - 1), kN, sc.re, sc.im);
+    writeCycle (sc.re, out);
+}
+
+void buildOctaveTable (const Wavetable& wt, float framePos, int top, float* out, MorphScratch& sc, MorphCache* cache) noexcept
+{
+    top = std::clamp (top, 1, kH);
+    if (wt.numKeys() <= 0)
     {
-        const float* a = wt.spectrum (kp.a);
-        const float* b = u > 0.0f ? wt.spectrum (kp.a + 1) : nullptr;
-        const auto coefficient = [=] (int i) { return b != nullptr ? lerp (a[i], b[i], u) : a[i]; };
-        std::fill_n (sc.re, kN, 0.0f);
-        std::fill_n (sc.im, kN, 0.0f);
-        sc.re[0] = coefficient (0);
-        if (classicOctave && maxHarmonic == kH)
-            sc.re[kH] = coefficient (kH); // retained real Nyquist coefficient, in the otherwise unused sine-DC slot
-        for (int h = 1; h <= K; ++h)
-        {
-            const float c = 0.5f * coefficient (h), s = 0.5f * coefficient (kH + h);
-            sc.re[h] = sc.re[kN - h] = c;
-            sc.im[h] = -s;
-            sc.im[kN - h] = s;
-        }
+        std::fill_n (out, 2 * top, 0.0f);
+        return;
     }
-    else
+    bool fresh = false;
+    float* c = cache != nullptr ? cache->spectrumFor (wt, framePos, fresh) : nullptr;
+    float* s = c != nullptr ? c + MorphCache::kSpectrum : sc.s;
+    if (c == nullptr)
     {
-        const int16_t* a = wt.cycle (kp.a, 0);
-        const int16_t* b = u > 0.0f ? wt.cycle (kp.a + 1, 0) : nullptr;
-        const float s = wt.scale();
-        for (int i = 0; i < kN; ++i)
-        {
-            sc.re[i] = s * (b != nullptr ? lerp (static_cast<float> (a[i]), static_cast<float> (b[i]), u) : static_cast<float> (a[i]));
-            sc.im[i] = 0.0f;
-        }
-        // the unscaled inverse transform of a real signal is N times the conjugate of its spectrum: keep the bins 0 .. K and N - K .. N - 1, conjugate, scale, transform back
-        inverseFft (sc.re, sc.im, kN);
-        const float inv = 1.0f / static_cast<float> (kN);
-        const float nyquist = classicOctave && maxHarmonic == kH ? sc.re[kH] * inv : 0.0f;
-        std::fill (sc.re + K + 1, sc.re + (kN - K), 0.0f);
-        std::fill (sc.im + K + 1, sc.im + (kN - K), 0.0f);
-        sc.re[kH] = nyquist;
-        for (int k = 0; k <= K; ++k)
-        {
-            sc.re[k] *= inv;
-            sc.im[k] *= -inv;
-        }
-        for (int k = kN - K; k < kN; ++k)
-        {
-            sc.re[k] *= inv;
-            sc.im[k] *= -inv;
-        }
+        c = sc.c;
+        fresh = false;
     }
-    if (classicOctave && K > 0 && maxHarmonic < kH)
+    if (! fresh)
+        frameSpectrum (wt, framePos, c, s, sc.re, sc.im);
+    harmonicsToPeriod (c, s, top, 2 * top, sc.re, sc.im);
+    std::copy_n (sc.re, 2 * top, out);
+}
+
+void expandOctaveTable (const float* table, int top, float* out, MorphScratch& sc) noexcept
+{
+    const int size = 2 * top;
+    std::copy_n (table, size, sc.re);
+    std::fill_n (sc.im, size, 0.0f);
+    inverseFft (sc.re, sc.im, size);
+    const float inv = 1.0f / static_cast<float> (size);
+    sc.c[0] = sc.re[0] * inv;
+    sc.s[0] = sc.s[top] = 0.0f;
+    sc.c[top] = sc.re[top] * inv;
+    for (int h = 1; h < top; ++h)
     {
-        // The real Nyquist bin of the virtual octave table stores the cosine only.
-        sc.im[K] = sc.im[kN - K] = 0.0f;
+        sc.c[h] = 2.0f * inv * sc.re[h];
+        sc.s[h] = 2.0f * inv * sc.im[h];
     }
-    inverseFft (sc.re, sc.im, kN);
-    for (int i = 0; i < kN; ++i)
-        out[i] = sc.re[i];
-    out[-1] = out[kN - 1];
-    out[kN] = out[0];
-    out[kN + 1] = out[1];
-    out[kN + 2] = out[2];
+    harmonicsToPeriod (sc.c, sc.s, top, kN, sc.re, sc.im);
+    writeCycle (sc.re, out);
 }
 } // namespace synth
 } // namespace synthyboy

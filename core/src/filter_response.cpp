@@ -20,7 +20,7 @@ constexpr float kMinDb = -120.0f;
 constexpr float kMaxDb = 60.0f;
 constexpr float kMinMag = 1.0e-6f;    // = kMinDb
 constexpr size_t kProbe = 1024;       // samples of silence that decide whether the filter has an output offset
-constexpr double kMinRate = 22050.0, kMaxRate = 192000.0; // the range filters::Filter::prepare runs in
+constexpr double kMinRate = 22050.0, kMaxRate = 192000.0; // the range of sample rates
 
 double usableRate (double sr)
 {
@@ -100,9 +100,34 @@ struct FilterResponse::Impl
         }
     }
 
+    /** The Sample Hold types take a value twice per period of the cutoff, so one impulse mostly falls between two of them: the response is the mean over its places, a box as long as the hold. */
+    void holdResponse (std::vector<float>& ir, const synth::FilterSettings& s, float hz) noexcept
+    {
+        std::fill (ir.begin(), ir.end(), 0.0f);
+        const float mix = std::clamp (s.mix, 0.0f, 1.0f), length = std::clamp (static_cast<float> (sampleRate) / (2.0f * std::max (hz, 1.0f)), 1.0f, static_cast<float> (n));
+        const bool minus = synth::filterKindOf (s.model, s.style).is (filters::FilterType::SampHoldMinus);
+        const float each = (minus ? -mix : mix) * kImpulse / length;
+        const size_t whole = static_cast<size_t> (length);
+        for (size_t i = 0; i < whole; ++i)
+            ir[i] = each;
+        if (whole < n)
+            ir[whole] = each * (length - static_cast<float> (whole));
+        ir[0] += (minus ? 1.0f : 1.0f - mix) * kImpulse;
+        const float drive = filters::stageDriveGain (s.driveKnob);
+        for (float& x : ir)
+            x *= drive;
+    }
+
     /** The impulse response of both channels (the response to silence subtracted when the filter has an output offset), windowed, into irL / irR. */
     void measureImpulseResponse (const synth::FilterSettings& s) noexcept
     {
+        const synth::FilterKind kind = synth::filterKindOf (s.model, s.style);
+        if (kind.is (filters::FilterType::SampHold) || kind.is (filters::FilterType::SampHoldMinus))
+        {
+            holdResponse (irL, s, s.cutoffHz);
+            holdResponse (irR, s, s.cutoffHzR > 0.0f ? s.cutoffHzR : s.cutoffHz);
+            return;
+        }
         run (s, zeros.data(), zeros.data(), baseL.data(), baseR.data(), kProbe);
         float offset = 0.0f;
         for (size_t i = 0; i < kProbe; ++i)
@@ -195,7 +220,7 @@ bool FilterResponse::compute (const ParamValues& values, const Request& r, float
     const float* v = values.plain;
     // every parameter of the group must be a number (a NaN would reach integer casts and delay line positions)
     for (const int idx : { fi.on, fi.model, fi.style, fi.cutoff, fi.resonance, fi.drive, fi.blend, fi.mix, fi.keytrack, fi.var, fi.pan, fi.combOffset, fi.formantX, fi.formantY, fi.formantRes,
-                           fi.formantSpread, fi.formantTranspose, fi.cleanMode, fi.sourceDrive, fi.sourceGainLaw, fi.sourceWetTrim, r.includeLevel ? fi.level : -1 })
+                           fi.formantSpread, fi.formantTranspose, fi.cleanMode, r.includeLevel ? fi.level : -1 })
         if (idx >= 0 && !std::isfinite (v[idx]))
             return false;
     if (!(v[fi.on] >= 0.5f))
@@ -214,37 +239,19 @@ bool FilterResponse::compute (const ParamValues& values, const Request& r, float
         return std::clamp (v[i], info.min, info.max);
     };
     synth::FilterSettings s;
-    synth::fillFilterSettings (s, fi, P, P, fi.cleanMode >= 0 && v[fi.cleanMode] >= 0.5f, std::clamp (r.referenceNote, 0, 127), 0.0f, false);
-
-    const bool imported = synth::usesClassicMgLow12 (s, P (fi.sourceDrive), P (fi.sourceGainLaw));
-    const float mix = std::clamp (s.mix, 0.0f, 1.0f);
-    if (imported)
-    {
-        synth::applyClassicMgLow12 (s, synth::classicFilterDryDrive (P (fi.sourceDrive)));
-        s.mix = 1.0f;
-    }
+    synth::fillFilterSettings (s, fi, P, P, fi.cleanMode >= 0 && v[fi.cleanMode] >= 0.5f, static_cast<float> (std::clamp (r.referenceNote, 0, 127)), 0.0f, false);
+    impl->unit.draw (r.drawing);
 
     // one run of the filter gives both channels; filter pan makes them differ: the display shows the power mean of the two
     const bool stereo = s.cutoffHzR != s.cutoffHz;
     const float wL = stereo ? 0.5f : 1.0f;
     m.measureImpulseResponse (s);
-    if (imported)
-    {
-        const float wet = mix * synth::classicMgLow12ResonanceGain (s.resonance, s.var);
-        const float dry = (1.0f - mix) * s.inputDriveScale * synth::classicFilterDriveSample (kImpulse, s.inputDriveKnee);
-        for (auto* impulse : { &m.irL, &m.irR })
-        {
-            for (float& sample : *impulse)
-                sample *= wet;
-            (*impulse)[0] += dry;
-        }
-    }
     std::fill (m.power.begin(), m.power.end(), 0.0f);
     m.addPower (m.irL, wL);
     if (stereo)
         m.addPower (m.irR, 0.5f);
 
-    const float levelDb = r.includeLevel && fi.level >= 0 ? v[fi.level] - (imported ? P (fi.sourceWetTrim) : 0.0f) : 0.0f;
+    const float levelDb = r.includeLevel && fi.level >= 0 ? v[fi.level] : 0.0f;
     const double binHz = m.sampleRate / static_cast<double> (m.n);
     const double nyq = 0.5 * m.sampleRate;
     const double ratio = numPoints > 1 ? std::pow (static_cast<double> (r.fMax) / static_cast<double> (r.fMin), 1.0 / static_cast<double> (numPoints - 1)) : 1.0;

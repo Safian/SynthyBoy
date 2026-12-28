@@ -28,7 +28,7 @@ Shows the selected source. For a wavetable, the graph shows one cycle of the sel
 
 ### 5. Type and source
 
-Tap the current sound, then the back arrow to choose an oscillator type and its wavetable, sample, instrument or built-in waveform. Noise uses a full-width **SOUND** field. SOUND and FILTER are inactive while Noise plays a sample. Without a loaded file they control the fallback noise generator.
+Tap the current sound, then the back arrow to choose an oscillator type and its wavetable, sample, instrument or built-in waveform. Noise uses a full-width **SOUND** field. SOUND is inactive while Noise plays a sample. Without a loaded file it controls the fallback noise generator.
 
 ### 6. LEVEL
 
@@ -36,7 +36,7 @@ Sets the output level of the selected source.
 
 ### 7. PAN
 
-For Osc A–D, **PAN** sets the stereo position (**C** means centre). For Noise, this dial becomes **FILTER** and shapes the generated noise. Adjust Noise pan in the [Mixer](../en/mixer.md).
+For Osc A–D, **PAN** sets the stereo position (**C** means centre). For Noise, this dial becomes **COLOR**: it shapes the generated noise or sets the speed of a noise sample. Adjust Noise pan in the [Mixer](../en/mixer.md).
 
 [Oscillator types, Noise and routing](../en/oscillators.md)
 
@@ -95,13 +95,13 @@ Shows the shape and its live position while a voice is sounding. A random LFO sh
 
 Chooses the waveform of a shape LFO.
 
-### 17. RETRIG
+### 17. MODE
 
 Chooses how the LFO starts and loops when notes are played.
 
-### 18. RATE and DIVISION
+### 18. RATE
 
-Sets speed in hertz in **HZ** mode, or the musical division in **BPM** mode. The **KEY** mode takes its rate from the played note.
+Sets the speed: hertz in **HZ** mode, a note value in **BPM** mode. In **KEY** mode the played note sets it and the dial is dimmed.
 
 ### 19. LFO timing
 
@@ -121,6 +121,6 @@ Tap the **SMOOTH** label to switch smoothing on or off. Green means it is on. Tu
 
 When smoothing is off, the dial and its value are greyed out and the LFO bypasses smoothing. Switch it back on to use the stored time again.
 
-Selecting **RND 1–4** changes the controls. Use **STYLE** to choose the random algorithm, **SYNC** to choose its timing mode and **STEREO** to control its stereo behavior. The **SMOOTH** switch and time are available for the shape LFOs.
+Selecting **RND 1–4** changes the controls. Use **STYLE** to choose the random algorithm, the **HZ / BPM / KEY** column to choose its timing and the **PER VOICE / STEREO / MONO** column to choose how the voices move. The **SMOOTH** switch and time are available for the shape LFOs.
 
 [Shape and random LFOs](../en/lfos.md)

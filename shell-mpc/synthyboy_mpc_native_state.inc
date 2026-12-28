@@ -187,7 +187,7 @@
     std::atomic<bool> mixerHandlesDue { false };   // the masks were replaced (a state load): the display thread tells the host the 19 exported control values (nativeMixerPoll)
     float nativeUiReported[nativeui::kCount] {};   // display thread only
     std::atomic<bool> nativeMixerActive { false };   // the native Mixer strips are on screen
-    int nativeVoiceShownRow = -1;       // display thread only: the row the kVoiceShownStep handles were last reported for
+    bool nativeVoiceShownComplete = false;   // display thread only: every shown row handle was reported for the selection
     /** A Q group change by the user (a page or sub-tab switch) asks for the plugin-wide metadata re-read (audioMasterUpdateDisplay: the host asks the name, label, display and properties of every one of its
         parameters on its main thread). It is sent by the display tick AFTER the one that raised the request, so the page's controls are published to the host first; no timer is involved, and requests
         raised in the same tick are one refresh. A program change does not use this path: it asks for no refresh at all. */
@@ -206,6 +206,8 @@
     uint64_t nativeLfoAnnounced = 0;
     nativeui::lfoeditor::Bank nativeLfoEditor;
     std::array<bool, nativeui::lfoeditor::kCount> nativeLfoEditorAcks {};   // display thread only
+    nativeui::seqeditor::Bank nativeSeqEditor;
+    std::array<std::atomic<bool>, nativeui::seqeditor::kHandles> nativeSeqEditorAcks {};
     nativeui::lfodetail::Bank nativeLfoDetail;
     std::array<bool, nativeui::lfodetail::kCount> nativeLfoDetailAcks {};   // display thread only
     static_assert (nativeui::kLfoDetailHandles == nativeui::lfodetail::kHandles);
@@ -254,6 +256,7 @@
         (requestNativeControlNames() ? notice.refreshes : notice.discarded).fetch_add (1, std::memory_order_relaxed);
     }
     nativeui::FilterCellBank nativeFilter;
+    bool nativeFilterActionAck = false;   // display thread only: a command was taken, the host's copy of the action handle goes back to 0
     // Resolve the read-only OUT labels once at construction, outside host callbacks.
     const std::array<std::array<int, nativeui::kFilterOutCount>, 2> filterOutTargets = [] {
         std::array<std::array<int, nativeui::kFilterOutCount>, 2> targets {};
@@ -341,13 +344,39 @@
     std::atomic<uint8_t> scaleInputLogged { 0 };
 #endif
     std::atomic<uint64_t> nativeMasterViewPreset {};
-    std::atomic<float> nativeMasterValues[nativeui::master::kOutputFields] {};
-    std::atomic<int> nativeMasterPolyphony { 16 };
-    int nativeMasterReportedPolyphony = 0;  // display thread only
+    std::atomic<bool> nativeMasterClip { false };
+    std::atomic<bool> nativeQFrameOff { false };
+    std::atomic<int> nativeQFrameStage { 0 };   // nativeui::kQFrameOff, written by the display thread (nativeQFramePoll)
+    std::array<std::atomic<bool>, nativeui::ignored::kControls> nativeIgnored {};
+    std::array<std::atomic<int>, nativeui::screenlist::kSteppers> nativeListSteps {};     // the wheel steps of a list field, until its page takes them
+    std::array<std::atomic<float>, nativeui::screenlist::kSteppers> nativeListStepSeen {};     // how far from rest the host's value of it stands
+    std::atomic<uint32_t> nativeListStepRest { 0 };   // the fields whose host value goes back to rest (one bit each)
+    /** A write of the host to a list field without a value of its own: which way it moved is one step (the wheel, a Q-Link); the same write twice is one. */
+    void stepNativeList (int opener, float value) noexcept
+    {
+        namespace s = nativeui::screenlist;
+        static_assert (s::kSteppers <= 32);
+        const int field = opener - s::OscSource;
+        if (field < 0 || field >= s::kSteppers || ! std::isfinite (value))
+            return;
+        const float now = value - s::kRest, seen = nativeListStepSeen[static_cast<size_t> (field)].exchange (now, std::memory_order_acq_rel);
+        if (std::fabs (now - seen) > 1.0e-6f)
+            nativeListSteps[static_cast<size_t> (field)].fetch_add (now > seen ? 1 : -1, std::memory_order_relaxed);
+        nativeListStepRest.fetch_or (uint32_t { 1 } << field, std::memory_order_release);
+    }
+    /** The largest sample of each channel behind the output stage since the Master page last asked. */
+    std::atomic<float> outputPeak[2] {};
+    void noteOutputPeak (float left, float right) noexcept   // the audio thread
+    {
+        if (left > outputPeak[0].load (std::memory_order_relaxed))
+            outputPeak[0].store (left, std::memory_order_relaxed);
+        if (right > outputPeak[1].load (std::memory_order_relaxed))
+            outputPeak[1].store (right, std::memory_order_relaxed);
+    }
     std::atomic<bool> nativeMasterClearPending { false }, nativeMasterClearAck { false };
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModRows {};
     std::atomic<bool> nativeOscWaveViewShown { false };   // kOscWaveViewShown, written by OscPageUi, read-only for the host
-    nativeui::fxcpu::Flags nativeFxCpu;  // exact 0/1 FX CPU marker flags (kFxCpu + 0 .. 9), written by FxUi, read-only for the host
+    nativeui::fxcpu::Flags nativeFxCpu;  // exact 0/1 FX CPU marker flags (kFxCpu + 0 .. 8), written by FxUi, read-only for the host
     std::array<std::atomic<int>, nativeui::mod::kRows> nativeModLive {};   // 0/1 per matrix row (kModLive + 0 .. 6), written by ModUi, read-only for the host
     nativeui::NativeCellBank<nativeui::kMacroTargetCount> nativeMacroTargets;
     std::atomic<uint64_t> nativeMacroTargetPreset {};
@@ -424,8 +453,7 @@
     std::atomic<int> nativeScreen { -1 };         // the overlay view of this instance's page on screen (IInstance::nativeScreenShown): -1 none identified / hidden, -2 another instance's page
     std::unique_ptr<nativeui::choicelist::ChoiceList> choiceSession = std::make_unique<nativeui::choicelist::ChoiceList>();
     mutable nativeui::choicelist::ChoiceListCache choiceListCache;   // display thread only: canonical cached list tables shared across screens/slots
-    mutable std::array<nativeui::FxCell, nativeui::oscdetail::kMenus> oscDetailListHeld {};   // display thread only: see oscDetailListCell
-    mutable std::array<nativeui::FxCell, nativeui::oscdetail::kCells> oscDetailValueHeld {};   // the same for the value cells of the grid (the Setup choices)
+    mutable std::array<nativeui::FxCell, nativeui::oscdetail::kCells> oscDetailValueHeld {};   // display thread only: see oscDetailListCell
     std::unique_ptr<nativeui::choicelist::Items> choiceCheck = std::make_unique<nativeui::choicelist::Items>();          // display thread only: the rows again when a row is applied
     bool nativeListWasUp = false;            // display thread only: a list was shown at the last poll (the edges schedule the host's program-name refresh)
     double nativeListRefreshAtMs = -1.0;     // display thread only: when to ask the host to read the program name again (-1: nothing due)
@@ -471,7 +499,9 @@
     std::atomic<bool> nativeNoteMaskDue { false };
     std::atomic<int> nativeModSourceGroup { 0 }, nativeModDestinationGroup { 0 };
     std::array<int, nativeui::mod::kNavigation> nativeModReportedChoices {};   // display thread only
+    uint64_t nativeModReportedFx = 0, nativeModDetailReportedFx = 0;           // FxSlots::key of the names told to the host; display thread only
     std::array<int, nativeui::moddetail::kHandles> nativeModDetailReportedChoices {};   // display thread only
+    std::atomic<unsigned> nativeModDetailApplies { 0 };
     std::shared_ptr<const synthyboy_mpc::overlay::OscContentSnapshot> nativeModReportedContent;   // display thread only
     nativeui::env::Bank nativeEnvEditor;
     std::atomic<int> nativeEnvTargetCount { 0 };

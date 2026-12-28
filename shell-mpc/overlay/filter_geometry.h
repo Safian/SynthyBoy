@@ -19,12 +19,12 @@ namespace synthyboy_mpc { namespace overlay {
 class FilterGeometry
 {
 public:
-    static constexpr int kMaxGroups = 3;   // MAIN, TRACK, OUT (the Formant model: FORMANT, MAIN, OUT)
-    static constexpr int kRoutingW = 150;  // the ROUTING cell: dot, "Series 1 to 2", padding
-    static constexpr int kTopH = 56, kMarkerBandH = 8, kTopBarH = kMarkerBandH + kTopH, kBandH = 214, kBlockTitleH = 34, kBlockPad = 2, kBlockGap = 4, kSlotGap = 0, kBandMargin = 4;
-    static constexpr int kDialCellW = 114;                     // the width of a dial cell of the bottom band: the standard vertical dial (`dial.vertical`, 96 px knob) of `filterNativeDial_top_*_114x178` in `components/sizes.json`
+    static constexpr int kGroups = 4;      // MAIN, SHAPE, TRACK, OUT (the Formant model: FORMANT, MAIN, no TRACK, OUT)
+    static constexpr int kTopH = 56, kMarkerBandH = 8, kTopBarH = kMarkerBandH + kTopH;
+    static constexpr int kGraphY = 60, kGraphH = 338, kGroupY = 408, kGroupH = 212, kDialY = 443, kDialH = 168;   // the page grid (page.grid): the window, the groups under it, their dials
+    static constexpr int kDialCellW = 114;                     // the width of a dial cell: `filterNativeDial_top_*_114x168` in `components/sizes.json`
+    static constexpr int kGroupX[kGroups] { 8, 480, 724, 958 }, kGroupW[kGroups] { 456, 228, 218, 314 };
     static constexpr int kViewCellW = 72;   // width of one VIEW selector cell
-    static constexpr int kToggleBandW = 100;                   // the width of a toggle that sits in the slot of a band of knobs
     static constexpr int kHdrPowerX = 132, kHdrPowerSize = kTopH, kHdrDualX = 248, kHdrStyleX = 348, kHdrStyleW = 708, kHdrCleanX = 1060;   // the header row of the filter page (px from the left of the page; the title is at x 8)
     static constexpr int kSlots = nativeui::FilterPoint;       // the cells of the filter part: FilterPower .. FilterStyle
 
@@ -51,15 +51,8 @@ public:
     ui::Rect both() const noexcept { return both_; }
     ui::Rect view() const noexcept { return view_; }
     ui::Rect outReadout() const noexcept { return outReadout_; }
-    ui::Rect block (int i) const noexcept { return i == 0 ? main_ : i == 1 ? track_ : i == 2 ? out_ : ui::Rect {}; }
-    /** The rectangle of the Q frame of group i on a four-knob device: the block of MAIN, TRACK and FORMANT; OUT frames its BLEND cell (Comb model: BLEND is no TRACK member there). Without BLEND the OUT group holds no dial and has no frame. */
-    ui::Rect qFrame (int i) const noexcept
-    {
-        if (i != 2)
-            return block (i);
-        const ui::Rect b = cell_[nativeui::FilterBlend];
-        return comb_ && ! b.empty() ? ui::Rect { b.x - kBlockPad, out_.y, b.w + 2 * kBlockPad, out_.h } : ui::Rect {};
-    }
+    /** The place of group i with its title. OUT has no dial, the Formant model has no TRACK. */
+    ui::Rect block (int i) const noexcept { return i >= 0 && i < kGroups ? blocks_[i] : ui::Rect {}; }
     /** What the body of NOTE and VELO is drawn in: everything below the top bar (1280 x 556 on the page). On the page of a hardware sub-tab the top bar has nothing to hold (no selector: the sub-tab names the
         state, the chain, MODEL and STYLE belong to the filter pages), so the body is the page under the strip of the three page markers (kMarkerBandH: the markers of the detector are at the top edge, no
         control may touch them). */
@@ -83,7 +76,8 @@ private:
     void clearCells()
     {
         cell_.fill ({});
-        both_ = view_ = outReadout_ = graph_ = main_ = track_ = out_ = {};
+        both_ = view_ = outReadout_ = graph_ = {};
+        blocks_.fill ({});
     }
 
     void layout()
@@ -92,7 +86,7 @@ private:
         clearCells();
         const int m = 8, W = rect_.w;
         const bool isExpCurve = curveView_;
-        const ui::Rect top { rect_.x + m, rect_.y + kMarkerBandH, W - 2 * m - (isExpCurve ? 62 : 0), kTopH };
+        const ui::Rect top { rect_.x + m, rect_.y + (isExpCurve ? kMarkerBandH : 0), W - 2 * m - (isExpCurve ? 62 : 0), kTopH };
         ui::Rect r[7];
         const int fixed[7] = { pageMode_ ? 0 : 84, isExpCurve ? 0 : 56, 4 * kViewCellW, toggleWidthFor ("F1+F2"), 0, 0, toggleWidthFor ("CLEAN") }, weight[7] = { 0, 0, 0, 0, 5, 4, 0 };
         pagegeo::layoutRow (top, fixed, weight, 7, pagegeo::kGap, r);
@@ -117,63 +111,40 @@ private:
             return;
         }
 
-        // 2. the bottom band: three blocks, one Q group each (a slot is a dial or a switch of the same size)
-        const int bandY = rect_.bottom() - kBandMargin - kBandH;
-        // the blocks are as wide as their slots need: a dial slot, the ENV 1 toggle (a toggle of its band width) and the ROUTING cell (three rows of 56 px, the longest name in one column)
-        const int pads = 2 * kBlockPad + 3 * kSlotGap, togW = kToggleBandW, listW = kRoutingW;
-        const int avail = W - 2 * kBandMargin - 2 * kBlockGap, unit = std::min (kDialCellW, (avail - 3 * pads - togW - listW) / 8);   // eight dial cells: MAIN 4, TRACK 3, the BLEND of OUT
-        const int wMain = 4 * unit + pads, wTrack = 3 * unit + togW + pads;
-        main_ = { rect_.x + kBandMargin, bandY, wMain, kBandH };
-        track_ = { main_.right() + kBlockGap, bandY, wTrack, kBandH };
-        out_ = { track_.right() + kBlockGap, bandY, rect_.right() - kBandMargin - (track_.right() + kBlockGap), kBandH };
-        auto inner = [&] (const ui::Rect& b) { return ui::Rect { b.x + kBlockPad, b.y + kBlockTitleH, std::max (0, b.w - 2 * kBlockPad), std::max (0, b.h - kBlockTitleH - kBlockPad) }; };
-        // four slots side by side; `fixedW[i]` > 0: that slot has exactly that width, the others share the rest equally; a slot of -1 is left empty
-        auto fourSlots = [&] (const ui::Rect& b, const int* slots, const int* fixedW)
+        // 2. the groups under the window, one Q group each: a title with its keyline and the dials (114 px each). A control the style does not read is dim in its place (nativeui::ignored).
+        for (int i = 0; i < kGroups; ++i)
+            blocks_[i] = { rect_.x + kGroupX[i], rect_.y + kGroupY, kGroupW[i], kGroupH };
+        auto dials = [&] (int group, std::initializer_list<int> slots)
         {
-            const ui::Rect in = inner (b);
-            int fixedSum = 0, nFree = 0;
-            for (int i = 0; i < 4; ++i)
+            int x = blocks_[group].x;
+            for (const int slot : slots)
             {
-                if (fixedW[i] > 0)
-                    fixedSum += fixedW[i];
-                else
-                    ++nFree;
-            }
-            const int cw = nFree > 0 ? (in.w - 3 * kSlotGap - fixedSum) / nFree : 0;
-            int x = in.x;
-            for (int i = 0; i < 4; ++i)
-            {
-                const int w = i == 3 ? in.right() - x - (fixedW[3] > 0 ? 6 : 0) : (fixedW[i] > 0 ? fixedW[i] : cw);
-                if (slots[i] >= 0)
-                    cell_[slots[i]] = { x, in.y, w, in.h };
-                x += w + kSlotGap;
+                cell_[slot] = { x, rect_.y + kDialY, kDialCellW, kDialH };
+                x += kDialCellW;
             }
         };
-        const int noFixed[4] = { 0, 0, 0, 0 }, trackFixed[4] = { 0, togW, 0, 0 }, formantTrackFixed[4] = { unit, unit, 0, 0 };
-        // the Formant model draws only what its filter reads: the four formant dials (FORMANT) and the formant RESONANCE with MIX (MAIN); CUTOFF, RESO, DRIVE, KEYTRACK, ENV 1, VAR and BLEND are hidden
-        const int mainSlots[4] = { FilterCutoff, FilterResonance, FilterDrive, FilterMix };
-        const int trackSlots[4] = { FilterKeytrack, FilterEnv1, FilterVar, comb_ ? FilterCombOffset : FilterBlend };   // the fourth place: COMB with the Comb model, else BLEND
-        const int formantSlots[4] = { FilterFormantX, FilterFormantY, FilterFormantTranspose, FilterFormantSpread };
-        const int formantMainSlots[4] = { FilterFormantResonance, FilterMix, -1, -1 };
-        fourSlots (main_, formant_ ? formantSlots : mainSlots, noFixed);
-        fourSlots (track_, formant_ ? formantMainSlots : trackSlots, formant_ ? formantTrackFixed : trackFixed);
+        if (formant_)   // the four formant dials, then the formant RESONANCE with MIX
         {
-            const ui::Rect in = inner (out_);
-            if (comb_)   // with the Comb model COMB holds the fourth place of TRACK, BLEND stands first in OUT (its own Q frame, qFrame)
-                cell_[FilterBlend] = { in.x, in.y, unit, in.h };
-            cell_[FilterRouting] = { in.x + unit + kSlotGap, in.y, listW, in.h };
-            const int rx = cell_[FilterRouting].right() + 8;
-            outReadout_ = { rx, in.y + 6, std::max (0, in.right() - 6 - rx), std::max (0, in.h - 12) };
+            dials (0, { FilterFormantX, FilterFormantY, FilterFormantTranspose, FilterFormantSpread });
+            dials (1, { FilterFormantResonance, FilterMix });
         }
+        else
+        {
+            dials (0, { FilterCutoff, FilterResonance, FilterMix, FilterDrive });
+            dials (1, { FilterBlend, comb_ ? FilterCombOffset : FilterVar });
+        }
+        dials (2, { FilterKeytrack });
+        cell_[FilterEnv1] = { rect_.x + kGroupX[2] + kDialCellW + 4, rect_.y + 499, 100, 56 };
+        outReadout_ = { rect_.x + kGroupX[3], rect_.y + kDialY, kGroupW[3], kDialH };
 
-        // 3. the display row: the response display; the Formant model shares it between the XY pad and the response (ui::FilterDisplay)
-        const int midY = top.bottom() + 4, midH = std::max (60, bandY - m - midY);
-        graph_ = { rect_.x + m, midY, W - 2 * m, midH };
+        // 3. the window: the response display; the Formant model shares it between the XY pad and the response (ui::FilterDisplay)
+        graph_ = { rect_.x + m, rect_.y + kGraphY, W - 2 * m, kGraphH };
     }
 
     ui::Rect rect_;
     std::array<ui::Rect, nativeui::FilterPoint> cell_ {};
-    ui::Rect both_, view_, outReadout_, graph_, main_, track_, out_;
+    ui::Rect both_, view_, outReadout_, graph_;
+    std::array<ui::Rect, kGroups> blocks_ {};
     bool curveView_ = false, subTabPage_ = false, pageMode_ = false, formant_ = false, comb_ = false;
 };
 

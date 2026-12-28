@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "synthyboy/fx_types.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
@@ -70,25 +71,23 @@ TEST (every_key_is_stored_and_read_back_by_the_engine_and_audio_stays_finite)
     }
 }
 
-TEST (mod_slot_params_are_the_seven_keys_and_the_four_aux_keys_of_the_slot)
+TEST (mod_slot_params_are_the_keys_of_the_slot)
 {
     for (int slot = 0; slot < kNumModSlots; ++slot)
     {
         const auto p = modSlotParams (slot);
-        const int seven[] = { p.source, p.destination, p.amount, p.power, p.bipolar, p.stereo, p.bypass };
-        for (int i : seven)
-            CHECK (i >= 0 && i < static_cast<int> (paramCount()));
-        // the aux keys of a slot are four consecutive table positions, slot after slot
-        CHECK_EQ (p.auxInv, p.auxSource + 1);
-        CHECK_EQ (p.auxPower, p.auxSource + 2);
-        CHECK_EQ (p.auxOutput, p.auxSource + 3);
-        if (slot > 0)
-            CHECK_EQ (p.auxSource, modSlotParams (slot - 1).auxSource + 4);
-        const std::string key = std::string ("mod") + (slot < 9 ? "0" : "") + std::to_string (slot + 1) + ".aux_source";
-        CHECK_EQ (p.auxSource, findParamIndex (hashKey (key.c_str())));
+        const std::pair<const char*, int> keys[] = { { "source", p.source }, { "destination", p.destination }, { "amount", p.amount }, { "power", p.power }, { "bipolar", p.bipolar },
+                                                     { "stereo", p.stereo }, { "bypass", p.bypass }, { "aux_source", p.auxSource }, { "aux_inv", p.auxInv }, { "aux_power", p.auxPower } };
+        for (const auto& [field, index] : keys)
+        {
+            char key[32];
+            std::snprintf (key, sizeof key, "mod%02d.%s", slot + 1, field);
+            CHECK (index >= 0);
+            CHECK_EQ (index, findParamIndex (hashKey (key)));
+        }
     }
     const auto bad = modSlotParams (kNumModSlots);
-    CHECK (bad.source == -1 && bad.auxSource == -1 && bad.auxOutput == -1);
+    CHECK (bad.source == -1 && bad.auxSource == -1);
     CHECK_EQ (modSlotParams (-1).auxInv, -1);
 }
 
@@ -101,18 +100,17 @@ TEST (choice_lists_that_mirror_each_other_agree)
         CHECK_EQ (a.size(), static_cast<size_t> (kNumWarpTypes));
         CHECK (namesOf ((std::string (osc) + ".warp2.type").c_str()) == a);
     }
-    // the sixteen effect order slots list the effect types in the same order
-    const auto first = namesOf ("fx.order.1");
-    CHECK_EQ (first.size(), static_cast<size_t> (kNumFxSlots));
-    for (int i = 1; i <= kNumFxSlots; ++i)
+    // the filter models and styles are one list on every filter, the FX filter of the pool included
+    CHECK (namesOf ("filter1.model") == namesOf ("filter2.model"));
+    CHECK (namesOf ("filter1.style") == namesOf ("filter2.style"));
+    for (const auto& [mine, theirs] : { std::pair<const char*, const char*> { "filter1.model", "fxfilter.model" }, { "filter1.style", "fxfilter.style" } })
     {
-        const std::string key = "fx.order." + std::to_string (i);
-        CHECK (namesOf (key.c_str()) == first);
-        CHECK_EQ (static_cast<int> (byKey (key.c_str()).max), kNumFxSlots - 1);
+        const ParamInfo* row = fxInstanceSource (kFxTypeFilter, fxSchemaNumber (kFxTypeFilter, theirs));
+        CHECK (row != nullptr && choiceCount (*row) == namesOf (mine).size());
+        if (row != nullptr && choiceCount (*row) == namesOf (mine).size())
+            for (size_t k = 0; k < choiceCount (*row); ++k)
+                CHECK (namesOf (mine)[k] == choiceName (*row, k));
     }
-    // the filter models and styles are one list on every filter
-    CHECK (namesOf ("filter1.model") == namesOf ("filter2.model") && namesOf ("filter1.model") == namesOf ("fxfilter.model"));
-    CHECK (namesOf ("filter1.style") == namesOf ("filter2.style") && namesOf ("filter1.style") == namesOf ("fxfilter.style"));
     // the source and destination choices of every matrix slot are one list
     for (int slot = 2; slot <= kNumModSlots; ++slot)
     {

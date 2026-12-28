@@ -28,6 +28,7 @@ struct ViewInput
     mpckit::IInstance* io = nullptr;               // the same instance, writable: the overlay pages write parameters through it (null in a test that has none)
     UiStack* ui = nullptr;                         // the instance's page stack, guarded by the controller. Native page actions use the same stack as overlay touch.
     bool standbyNativeBackground = false;         // confirmed native background on the same page before the host dimmed it
+    bool freshState = false;                       // the first update that reads another complete state (IInstance::stateTransition): the scene is built now, not at the next probe of the scheduler
 };
 
 /** Per view counters of the status file. */

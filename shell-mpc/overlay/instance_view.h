@@ -28,6 +28,7 @@
 
 #include "../native_lfo_controls.h"
 #include "../native_lfo_editor.h"
+#include "../native_seq_editor.h"
 #include "../native_master_controls.h"
 #include "../native_osc_controls.h"
 #include "../native_osc_detail.h"
@@ -107,15 +108,20 @@ public:
     /** True if the master stage safety knee was hit since the last poll (IEngine::takeClipFlag). Cleared on read. */
     virtual bool takeClipFlag() noexcept { return false; }
     /** The timed warning belongs to this instance. Only the overlay thread updates it. */
-    bool pollMasterClip (double nowMs) noexcept
+    bool pollMasterClip (bool overFullScale, double nowMs) noexcept
     {
-        masterClipHold_.update (takeClipFlag(), nowMs);
+        masterClipHold_.update (takeClipFlag() || overFullScale, nowMs);
         if (takeNativeMasterClipClear())
             masterClipHold_.clear();
         return masterClipHold_.active (nowMs);
     }
     virtual bool takeNativeMasterClipClear() noexcept { return false; }
-    virtual void setNativeMasterOutput (const nativeui::master::OutputReadout&) noexcept {}
+    virtual void setNativeMasterClip (bool /*lit*/) noexcept {}
+    /** The largest sample, left and right, of what the host was given since the last call (behind the output gain and the limiter; 1 = full scale). */
+    virtual void takeOutputPeak (float (&peak)[2]) noexcept { peak[0] = peak[1] = 0.0f; }
+    /** The most voices this device plays, whatever POLY asks for. */
+    virtual int voiceCap() const noexcept { return synthyboy::kMaxVoices; }
+    virtual bool outputLimiter() const noexcept { return false; }
     /** The Mixer page is on screen: the engine measures the source strips (LiveValues::stripPeak[0 .. 6]) for the next moments (IEngine::requestMeters). Called every update of that page; lock free. */
     virtual void requestMeters() noexcept {}
     /** Native Mixer widgets receive the same live level and peak hold as the overlay. */
@@ -140,6 +146,10 @@ public:
     virtual bool nativeLfoShapeEditor() const noexcept { return false; }
     virtual void setNativeLfoEditor (const nativeui::lfoeditor::State&) noexcept {}
     virtual bool takeNativeLfoEditor (const nativeui::lfoeditor::State&, int /*field*/, float& /*value*/) noexcept { return false; }
+    /** The step editor of the ARP / SEQ page (native_seq_editor.h). Suspended (the tab was left): the values stay readable and only a row of MORE still arrives. */
+    virtual void setNativeSeqEditor (const nativeui::seqeditor::State&) noexcept {}
+    virtual void suspendNativeSeqEditor() noexcept {}
+    virtual bool takeNativeSeqEditor (const nativeui::seqeditor::State&, int /*field*/, float& /*value*/) noexcept { return false; }
     virtual bool nativeLfoShapeDetails() const noexcept { return false; }
     virtual void setNativeLfoDetail (const nativeui::lfodetail::State&) noexcept {}
     virtual bool takeNativeLfoDetail (const nativeui::lfodetail::State&, int /*field*/, float& /*value*/) noexcept { return false; }
@@ -152,7 +162,8 @@ public:
     virtual void setNativePlayEnvLfo (const nativeui::playenvlfo::State&) noexcept {}
     virtual void suspendNativePlayEnvLfo() noexcept { setNativePlayEnvLfo ({}); }
     virtual bool takeNativePlayEnvLfo (const nativeui::playenvlfo::State&, int /*field*/, float& /*value*/) noexcept { return false; }
-    virtual void setNativeFxCells (int /*layout*/, const nativeui::FxCell* /*cells*/) noexcept {}
+    /** `names`: the label of each cell in static storage, or null. */
+    virtual void setNativeFxCells (int /*layout*/, const nativeui::FxCell* /*cells*/, const char* const* /*names*/ = nullptr) noexcept {}
     virtual bool takeNativeFxCell (int /*slot*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual void setNativeFxChoices (const nativeui::ChoiceSlot* /*choices*/, int /*count*/) noexcept {}
     virtual bool takeNativeFxChoice (int /*index*/, const nativeui::ChoiceSlot& /*expected*/, float& /*value*/) noexcept { return false; }
@@ -190,7 +201,7 @@ public:
     virtual bool nativeOscDetailSupported() const noexcept { return false; }
     virtual void setNativeOscDetail (const nativeui::oscdetail::State&) noexcept {}
     virtual bool takeNativeOscDetail (const nativeui::oscdetail::State&, int, float&) noexcept { return false; }
-    virtual void setNativeOscDetailMenu (int) noexcept {}
+
     virtual void suspendNativeOsc() noexcept
     {
         setNativeOscState ({});
@@ -217,6 +228,8 @@ public:
     virtual void setNativeModNavigation (int /*mode*/, int /*source*/, int /*destination*/, const nativeui::FxCell* /*fields*/) noexcept {}
     virtual bool takeNativeModNavigation (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual void setNativeModDetailNavigation (const nativeui::FxCell* /*fields*/) noexcept {}
+    /** What applies to the slot of the detail page (modmodel::Detail::Applies::bits): the gates of its cells. */
+    virtual void setNativeModDetailApplies (unsigned) noexcept {}
     virtual bool takeNativeModDetailNavigation (int /*field*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     /** The Mod tab was left (page-load pattern rule 6): the three Mod banks stay readable, writes are disarmed and the input revisions renewed. */
     virtual void suspendNativeMod() noexcept {}
@@ -236,6 +249,8 @@ public:
     virtual void clearNativeTextKeys() noexcept {}
     /** The latest list code a radio Button of the Play page wrote into "Play List" (debounced, nativeui::choicelist::ChoiceList::PlayCode), 0 when there is none; the Play page opens that list (play_view.h). */
     virtual int takePlayListRequest() noexcept { return 0; }
+    /** The steps of the data wheel on a closed list field (nativeui::screenlist::Opener from OscSource on) since the last call. */
+    virtual int takeListStep (int /*opener*/) noexcept { return 0; }
     /** The names of the rows of the list the modulation picker's native cells show (the file browsers and the source of a new modulation of the oscillator pages); nullptr: the picker's own names. */
     virtual void setNativeListText (const nativeui::nativetext::ListPage* /*page*/) noexcept {}
     /** The exact 0/1 state of the open list page (which rows open a deeper level, whether the header shows the back arrow, whether PREVIOUS / NEXT have a page). */
@@ -282,6 +297,12 @@ public:
         WAV that becomes one zone over the keyboard). The load happens off the overlay thread (the plugin's display thread: reading, decoding, the content store, the engine); the result is the
         content () of a later moment and `contentLoad`. Called from the overlay thread; it only stores the request. */
     virtual void requestContent (int /*osc*/, int /*kind*/, const std::string& /*path*/) {}
+    /** The IMPULSE field of Convolve was pressed: true once, the page then opens its list (impulse_list.h). */
+    virtual bool takeImpulseBrowse() noexcept { return false; }
+    /** Asks the instance to load the WAV file `path` as an impulse of the preset and to choose it with `param` (the impulse choice of a Convolve); the same background load as requestContent. */
+    virtual void requestImpulse (int /*param*/, const std::string& /*path*/) {}
+    /** Withdraws an impulse request that is still queued or decoding: a row of the preset was chosen after it. */
+    virtual void cancelImpulse() {}
     /** The state of the last load: 0 none yet, 1 loading, 2 done, 3 failed (`message` gets the reason when it is not null). */
     virtual int contentLoad (std::string* /*message*/) const { return 0; }
     /** The wavetable browser (overlay/wavetable_browser.h): where the catalogue looks for tables, the installed packs and the roots that may hold SynthyBoy/Wavetables (wavetable_catalogue.h). Called from the overlay thread when the
@@ -313,8 +334,11 @@ public:
         replaces an older one that was not applied yet; a curve the content validation would refuse is not applied). There is no engine parameter for the points; the two legato keys are ordinary parameters (writeParam). Called from the
         overlay thread; it only stores the request. */
     virtual void setScalarCurve (int /*which*/, const std::vector<synthyboy::ContentPoint>& /*points*/, bool /*final*/ = true) {}
-    /** A drawn PZ response for F1 / F2. A queued edit belongs to the preset in which it was made. */
-    virtual void setFilterCurve (int /*filter*/, const std::vector<synthyboy::ContentFilterCurvePoint>& /*points*/, uint64_t /*generation*/, bool /*final*/ = true) {}
+    /** The step patterns of the ARP / SEQ page (`which`: 0 arpeggiator, 1 step sequencer; content.arp_steps / .seq_steps), a request like setScalarCurve. */
+    virtual bool sequencerStepsPending (int /*which*/) const noexcept { return false; }
+    virtual void setSequencerSteps (int /*which*/, const std::vector<synthyboy::ContentStepNote>& /*steps*/, bool /*final*/ = true) {}
+    /** The drawn poles and zeros of F1 / F2. A queued edit belongs to the preset in which it was made. */
+    virtual void setFilterDrawing (int /*filter*/, const synthyboy::ContentFilterDrawing& /*drawing*/, uint64_t /*generation*/, bool /*final*/ = true) {}
     /** The plugin-wide pad pressure layer (shell parameters "Pad Pressure" and "Pad Pressure Amount"): fills `on` and `percent` (0 .. 100) and returns true, false when this instance has none
         (the Master page then shows the two controls disabled). Lock free. */
     virtual bool padPressure (bool& /*on*/, float& /*percent*/) const noexcept { return false; }

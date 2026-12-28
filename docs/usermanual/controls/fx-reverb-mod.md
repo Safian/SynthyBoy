@@ -4,26 +4,40 @@
 
 ![Numbered FX · Reverb · Mod controls](images/fx-reverb-mod.jpg)
 
-### 1. ER SIZE
+This view shows Vintage, the algorithm with the most controls. Hall and Space have DEPTH and RATE, Plate has WIDTH and DAMPING. Abyss adds DIFFUSION and PATTERN.
 
-Scales the early reflections.
+### 1. DEPTH
 
-### 2. DIFF A
+Sets how far the modulation moves the tail.
 
-Sets diffusion in the first stage of the reverb.
+### 2. RATE
 
-### 3. DIFF B
+Sets the speed of the modulation in the tail. In Plate this place is DAMPING.
 
-Sets diffusion in the second stage of the reverb.
+### 3. DIFFUSE IN
 
-### 4. FEEDBACK
+Sets how much the input is smeared before the tank.
 
-Sets feedback for the Nitrous and Basin algorithms. *(Not shown.)*
+### 4. DIFFUSE TANK
 
-### 5. CHORUS AMT
+Sets how much the sound is smeared inside the tank.
 
-Sets the amount of modulation in the reverb tail.
+### 5. TANK SIZE
 
-### 6. CHORUS RATE
+Scales the delays of the tank.
 
-Sets the modulation speed in the reverb tail.
+### 6. INPUT SIZE
+
+Scales the delays of the input stage.
+
+### 7. WIDTH
+
+Plate only: sets the stereo width of the reverb. *(Not shown.)*
+
+### 8. DIFFUSION
+
+Abyss only: sets how densely the echoes blur together. *(Not shown.)*
+
+### 9. PATTERN
+
+Abyss only: chooses one of five echo patterns. *(Not shown.)*

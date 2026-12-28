@@ -4,116 +4,110 @@
 
 ![Numbered Master controls](images/master.jpg)
 
-The photo shows linked pitch bend. Turning Link off exposes separate upward and downward ranges.
-
-### 1. Clip
-
-Indicates master clipping. Tap to clear the indicator.
-
-### 2. L meter
-
-Displays the left master output peak.
-
-### 3. R meter
-
-Displays the right master output peak.
-
-### 4. Volume
-
-Sets overall output level.
-
-### 5. Spread
-
-Sets global stereo spread.
-
-### 6. Stereo
-
-Sets how the output is distributed between the two stereo channels.
-
-### 7. Voice override
-
-Chooses the Kill or Steal voice replacement mode.
-
-### 8. Limit
-
-Enables the master output peak limiter.
-
-### 9. No smoothing
+### 1. No smoothing
 
 Makes parameter changes take effect immediately instead of gliding.
 
-### 10. Oversample 4×
+### 2. Oversample 2×
 
 Increases waveform oversampling for cleaner high notes at a higher processing cost.
 
-### 11. Tune
+### 3. Limit
 
-Fine-tunes the entire instrument in cents.
+Keeps output peaks at or below −0.5 dBFS.
 
-### 12. Transpose
+### 4. Output level
 
-Shifts the entire instrument by semitones.
+Shows the left and right output peaks behind Volume and Limit.
 
-### 13. Bend range
+### 5. Clip
 
-Sets pitch-bend range. Linked mode uses one value for up and down.
+Lights when the output reaches full scale. Tap to clear the indicator.
 
-### 14. Link
+### 6. Keep
 
-Links the down bend range to the up range.
+Chooses which held notes survive when the voice limit is reached.
 
-### 15. Poly
-
-Sets the requested maximum number of voices, subject to the device cap.
-
-### 16. Legato
-
-Enables legato voice behavior for overlapping notes.
-
-### 17. Poly Leg
-
-Enables the polyphonic legato behavior.
-
-### 18. Phase Leg
-
-Lets overlapping notes inherit phase where phase legato applies.
-
-### 19. Vel Track
-
-Sets how strongly played velocity affects output.
-
-### 20. Same Note
+### 7. Same note
 
 Chooses whether a repeated note steals, stacks or is ignored.
 
-### 21. Steal Priority
+### 8. At limit
 
-Chooses which sounding voice is replaced when the voice limit is reached.
+Chooses the Kill or Steal voice replacement mode. Dimmed while Voice legato is on.
 
-### 22. Pad Press
+### 9. Voices
+
+Shows the sounding voices, the voices allowed by Poly and the device limit.
+
+### 10. Glide path
+
+Draws the pitch from the last note to the new one.
+
+### 11. Poly
+
+Sets the requested maximum number of voices, subject to the device cap.
+
+### 12. Vel
+
+Sets how strongly played velocity affects output.
+
+### 13. Pad press
 
 Lets per-pad pressure open Filter 1 on compatible hardware.
 
-### 23. Pad %
+### 14. Pad
 
-Sets how far per-pad pressure opens Filter 1. Available when Pad Press is on.
+Sets how far per-pad pressure opens Filter 1. Available when Pad press is on.
 
-### 24. Voice count
+### 15. Volume
 
-Displays active voices and the current voice limit.
+Sets overall output level.
 
-### 25. Glide
+### 16. Width
+
+Sets the stereo width of the whole sound, from mono to full.
+
+### 17. Uni spread
+
+Sets the stereo spread of unison voices.
+
+### 18. Tune
+
+Fine-tunes the entire instrument in cents.
+
+### 19. Transpose
+
+Shifts the entire instrument by semitones.
+
+### 20. Up
+
+Sets the upward pitch-bend range.
+
+### 21. Down
+
+Sets the downward pitch-bend range.
+
+### 22. Glide
 
 Sets the time for pitch to slide between notes.
 
-### 26. Slope
+### 23. Slope
 
 Shapes how pitch moves across the glide.
 
-### 27. Always
+### 24. Always
 
 Applies glide even when notes do not overlap.
 
-### 28. Scaled
+### 25. Scaled
 
-Scales glide time according to the interval.
+Makes the glide time a time per octave.
+
+### 26. Voice
+
+Plays one voice and carries it across overlapping notes.
+
+### 27. Phase
+
+Lets overlapping notes inherit phase while several voices may sound.

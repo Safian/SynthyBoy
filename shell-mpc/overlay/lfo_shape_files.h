@@ -181,8 +181,10 @@ public:
                 const char* id = sourceId (pm.source);
                 if (! pm.on() || id == nullptr || ! std::isfinite (pm.amount))
                     continue;
-                char buf[160];
-                std::snprintf (buf, sizeof buf, "%s{\"point\":%d,\"target\":\"%s\",\"source\":\"%s\",\"amount\":%.9g}", mods.empty() ? "" : ",", i, kTargets[which], id, static_cast<double> (std::clamp (pm.amount, -1.0f, 1.0f)));
+                char buf[200], offset[32] = "";
+                if (pm.offset != 0.0f)
+                    std::snprintf (offset, sizeof offset, ",\"offset\":%.9g", static_cast<double> (pm.offset));
+                std::snprintf (buf, sizeof buf, "%s{\"point\":%d,\"target\":\"%s\",\"source\":\"%s\",\"amount\":%.9g%s}", mods.empty() ? "" : ",", i, kTargets[which], id, static_cast<double> (std::clamp (pm.amount, -1.0f, 1.0f)), offset);
                 mods += buf;
             }
         if (! mods.empty())
@@ -322,7 +324,7 @@ private:
             if (p >= e || *p != '{')
                 return skip();
             ++p;
-            double point = -1.0, amount = 0.0;
+            double point = -1.0, amount = 0.0, offset = 0.0;
             int which = -1, source = 0;
             bool okPoint = false, okAmount = false;
             std::string k, v;
@@ -332,6 +334,8 @@ private:
                     okPoint = true;
                 else if (k == "amount" && num (amount))
                     okAmount = true;
+                else if (k == "offset" && num (offset))
+                    offset = std::clamp (offset, -synthyboy::kMaxPointModOffset, synthyboy::kMaxPointModOffset);
                 else if ((k == "target" || k == "source") && p < e && *p == '"')
                 {
                     if (! str (v))
@@ -356,6 +360,7 @@ private:
                 ui::lfo::PointMod& pm = which == 0 ? m.p[idx].mx : (which == 1 ? m.p[idx].my : m.p[idx].mc);
                 pm.source = source;
                 pm.amount = static_cast<float> (std::clamp (amount, -1.0, 1.0));
+                pm.offset = static_cast<float> (offset);
             }
             return true;
         }

@@ -24,9 +24,9 @@ The catalogue order comes from `components/native/catalog-order.json`. The [labe
 
 See the [button reference](button.md) for sizes and states.
 
-### Selector: Filter chain button and route cell
+### Selector: route cell
 
-See the [Selector reference](selector.md) for the Filter chain button and the Osc route cell.
+See the [Selector reference](selector.md) for the Osc route cell.
 
 Run `python3 scripts/render-component-images.py` to compare the committed catalogue pictures with the component recipes. Use `--write` to update changed images. The report lists any images without a renderer.
 

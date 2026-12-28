@@ -218,6 +218,21 @@ TEST (state_keeps_the_references_and_the_missing_files_logic_resolves_them)
     dropMissing (loadedContent, gone[0]);
     CHECK (loadedContent.impulses.empty());
     CHECK (findMissingContent (loadedContent, store).empty());
+
+    // several impulses: the numbers (convolve.ir = Preset IR n) stay when one in front goes, also through the state text
+    CHECK (store.addFile (ContentKind::impulse, "Room", wav16 (sine (50.0, 0.2)), irRef));
+    attachImpulse (loadedContent, irRef, 0);
+    attachImpulse (loadedContent, irRef, 2);
+    CHECK_EQ (loadedContent.impulses.size(), static_cast<size_t> (3));
+    detachImpulse (loadedContent, 0);
+    const std::string gapText = saveState (values, loadedContent);
+    StateContent gap;
+    CHECK (loadStateWithContent (gapText.data(), gapText.size(), loaded, gap).status == LoadStatus::ok);
+    CHECK (gap == loadedContent);
+    CHECK (findMissingContent (gap, store).empty());
+    CHECK (gap.impulses.size() == 3 && gap.impulses[0].file.empty() && gap.impulses[2].file == irRef.file);
+    detachImpulse (gap, 2);
+    CHECK (gap.impulses.empty());
 }
 
 TEST (root_note_comes_from_the_file_name_or_the_wav_chunk)

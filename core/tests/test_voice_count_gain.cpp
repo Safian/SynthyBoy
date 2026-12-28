@@ -428,6 +428,8 @@ TEST (voice_count_gain_closes_the_chord_note_gap)
     std::vector<float> L, R;
     for (const Preset& p : loadPresets())
     {
+        if (p.values.plain[findParamIndex (hashKey ("master.polyphony"))] < 4.0f)
+            continue;   // the chord needs its four notes
         double g[2];
         int k = 0;
         for (float alpha : { 0.0f, 0.5f })
@@ -484,45 +486,27 @@ TEST (voice_count_gain_neon_and_scalar_ramp_multiply_are_bit_identical)
 #endif
 }
 
-TEST (voice_count_gain_defaults_to_zero_for_imported_classic_presets_unless_overridden)
+TEST (voice_count_gain_is_off_by_default_and_follows_the_alpha)
 {
     DirectoryContentStore store (SYNTHYBOY_TEST_CONTENT_STORE);
     const Quality q = profileQuality ("low");
-    ParamValues nativePv = testPatch();
-    ParamValues importedPv = testPatch();
-    const ParamInfo* cmt = findParamByKey ("matrix.classic_transfer");
-    CHECK (cmt != nullptr);
-    if (cmt != nullptr)
-        importedPv.plain[static_cast<size_t> (cmt - paramTable())] = 1.0f;
+    const ParamValues pv = testPatch();
 
-    auto createUnconfigured = [&] (const ParamValues& pv)
-    {
-        auto e = createEngine();
-        e->prepare (kSr, 128, q);
-        e->setContentStore (&store);
-        for (size_t i = 0; i < paramCount(); ++i)
-            e->setParam (paramTable()[i].id, pv.plain[i]);
-        std::vector<float> zl (128), zr (128);
-        for (int b = 0; b < static_cast<int> (0.3 * kSr) / 128; ++b)
-            e->process (nullptr, 0, zl.data(), zr.data(), 128);
-        return e;
-    };
+    std::vector<float> l1, r1, l2, r2;
+    auto eDefault = createEngine();
+    eDefault->prepare (kSr, 128, q);
+    eDefault->setContentStore (&store);
+    for (size_t i = 0; i < paramCount(); ++i)
+        eDefault->setParam (paramTable()[i].id, pv.plain[i]);
+    std::vector<float> zl (128), zr (128);
+    for (int b = 0; b < static_cast<int> (0.3 * kSr) / 128; ++b)
+        eDefault->process (nullptr, 0, zl.data(), zr.data(), 128);
+    render (*eDefault, { 48, 55, 60 }, 1.0, 0.3, l1, r1);
+    CHECK_NEAR (static_cast<double> (voiceCountGain (*eDefault)), 1.0, 1.0e-6);
 
-    std::vector<float> l1, r1, l2, r2, l3, r3;
-    auto eNative = createUnconfigured (nativePv);
-    render (*eNative, { 48, 55, 60 }, 1.0, 0.3, l1, r1);
-    const double nativeVcgDb = 20.0 * std::log10 (static_cast<double> (voiceCountGain (*eNative)));
-    CHECK_NEAR (nativeVcgDb, -4.7712, 0.05);
-
-    auto eImported = createUnconfigured (importedPv);
-    render (*eImported, { 48, 55, 60 }, 1.0, 0.3, l2, r2);
-    CHECK_NEAR (static_cast<double> (voiceCountGain (*eImported)), 1.0, 1.0e-6);
-
-    // Explicit setVoiceCountAlpha(0.5) restores VCG even on imported classic presets.
-    auto eExplicit = makeEngine (importedPv, StateContent {}, q, &store, 0.5f, 128);
-    render (*eExplicit, { 48, 55, 60 }, 1.0, 0.3, l3, r3);
-    const double explicitVcgDb = 20.0 * std::log10 (static_cast<double> (voiceCountGain (*eExplicit)));
-    CHECK_NEAR (explicitVcgDb, -4.7712, 0.05);
-    const double deltaDb = rmsDb (l2, r2, 0.05, 0.25) - rmsDb (l3, r3, 0.05, 0.25);
-    CHECK_NEAR (deltaDb, 4.7712, 0.15);
+    // alpha 0.5 scales three voices by 1 / sqrt (3)
+    auto eExplicit = makeEngine (pv, StateContent {}, q, &store, 0.5f, 128);
+    render (*eExplicit, { 48, 55, 60 }, 1.0, 0.3, l2, r2);
+    CHECK_NEAR (20.0 * std::log10 (static_cast<double> (voiceCountGain (*eExplicit))), -4.7712, 0.05);
+    CHECK_NEAR (rmsDb (l1, r1, 0.05, 0.25) - rmsDb (l2, r2, 0.05, 0.25), 4.7712, 0.15);
 }

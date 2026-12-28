@@ -73,6 +73,8 @@ public:
     double sampleRate() const noexcept override { return v_.sampleRate(); }
     double bpm() const noexcept override { return v_.bpm(); }
     void setQGroup (const int* targets, int n) noexcept override { v_.setQGroup (targets, n); }
+    void setQFrameOff (bool off) noexcept override { v_.setQFrameOff (off); }
+    void setIgnored (int control, bool ignored) noexcept override { v_.setIgnored (control, ignored); }
     void setQVirtual (int id, float normalised) noexcept override { v_.setQVirtual (id, normalised); }
     bool takeQVirtual (int id, float& normalised) noexcept override { return v_.takeQVirtual (id, normalised); }
     unsigned long qWriteCount() const noexcept override { return v_.qWriteCount(); }

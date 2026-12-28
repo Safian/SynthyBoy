@@ -1,4 +1,4 @@
-// SynthyBoy - core tests: the grid of the LFO shape editor stored with the LFO (state version 5, format change F2 of the pre-release list): "grid_x" / "grid_y" in an entry of content.lfo_shapes.
+// SynthyBoy - core tests: the grid of the LFO shape editor stored with the LFO: "grid_x" / "grid_y" in an entry of content.lfo_shapes.
 // Round trip, the exact text, values that are no grid, a document of a LATER version with fields this reader does not know
 // (the unknown keys are skipped like any unknown key, the shape is read in full), the same through an .sbpreset.
 // Copyright (C) 2026 Safian Szabolcs
@@ -35,11 +35,6 @@ std::string replaceAll (std::string s, const std::string& from, const std::strin
         s.replace (at, from.size(), to);
     return s;
 }
-}
-
-TEST (lfo_grid_version_is_five)
-{
-    CHECK (kStateVersion >= 5);
 }
 
 TEST (lfo_grid_round_trip_and_exact_text)
@@ -94,7 +89,7 @@ TEST (lfo_grid_values_that_are_no_grid)
 
 TEST (lfo_grid_later_version_with_unknown_fields_is_read_soft)
 {
-    // a document of version 6 that has fields this reader does not know, in the entry and around it: the status is newer_version, what is known is read (the shape, the grid), the rest is skipped. A
+    // a document of a later version that has fields this reader does not know, in the entry and around it: the status is newer_version, what is known is read (the shape, the grid), the rest is skipped. A
     const std::string v5 = saveState (ParamValues::defaults(), contentWithGrid (16, 4));
     std::string text = replaceAll (v5, "\"version\":" + std::to_string (kStateVersion), "\"version\":" + std::to_string (kStateVersion + 1));
     text = replaceAll (text, "\"grid_y\":4,", "\"grid_y\":4,\"grid_z\":7,\"future\":{\"a\":[1,2,3]},");

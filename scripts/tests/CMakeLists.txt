@@ -45,12 +45,8 @@ if(Python3_Interpreter_FOUND)
     endif()
     add_test(NAME synthyboy_factory_pack_verifies
              COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/verify-content-pack.py"
-                     "${PROJECT_SOURCE_DIR}/content/presets")
-    foreach(pack factory-wavetables factory-samples)
-        add_test(NAME synthyboy_${pack}_verifies
-                 COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/verify-content-pack.py"
-                         "${PROJECT_SOURCE_DIR}/content/${pack}")
-    endforeach()
+                     "${PROJECT_SOURCE_DIR}/content/presets" "${PROJECT_SOURCE_DIR}/content/factory-wavetables"
+                     "${PROJECT_SOURCE_DIR}/content/factory-samples")
     add_test(NAME synthyboy_mpc_browser_presets
              COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/scripts/check-xpl-set.py"
                      "${PROJECT_SOURCE_DIR}/content")

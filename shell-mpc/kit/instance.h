@@ -82,8 +82,12 @@ public:
 
     // ---- the sixteen Q proxies (q_targets.h)
     /** The page sets the targets of the sixteen Q proxies "Q 1" .. "Q 16": the first `n` (at most 16) of `targets`, each a parameter index (the view of it in the bits above 16, QRouter::encode) or -1
-        (none). Slots 1 .. 4 are the active group of the page, 5 .. 8 / 9 .. 12 / 13 .. 16 the next groups in reading order. A page that knows one group passes n = 4. The plugin forwards it to its QRouter. */
+        (none). Slots 1 .. 4 are the first bank of the page, 5 .. 8 / 9 .. 12 / 13 .. 16 the next ones. A page that knows one group passes n = 4. The plugin forwards it to its QRouter. */
     virtual void setQGroup (const int* targets, int n) noexcept = 0;
+    /** True while the banks do not stand on the fixed Q areas of the tab: the frame the host draws there is taken off. */
+    virtual void setQFrameOff (bool /*off*/) noexcept {}
+    /** True while the plugin leaves the value of a control of the page out: the skin shows it dimmed. `control` is a number of the plugin's own list. */
+    virtual void setIgnored (int /*control*/, bool /*ignored*/) noexcept {}
     /** Changes when an earlier map is unsafe. Accept input for the new map after a complete view update. */
     virtual uint64_t qBindingRevision() const noexcept { return 0; }
     virtual void finishQBindingUpdate (uint64_t /*revision*/) noexcept {}
@@ -109,8 +113,6 @@ public:
     virtual bool nativeChoiceListOpen() const noexcept { return false; }
     /** Display thread hands an applied leaf to the overlay of this instance only. */
     virtual bool takeNativePopupClose() noexcept { return false; }
-    /** Overlay thread only. A host popup can obscure this editor before its opener write arrives. */
-    virtual bool editorPopupBound() const noexcept { return false; }
     /** Includes the interval between a host opener write and publishing the drawer. */
     virtual bool nativeListInputBlocked() const noexcept { return nativeChoiceListOpen() || nativeScreenListOpen(); }
     void requestScreenListClose() noexcept { screenListClose_.request(); }
@@ -126,6 +128,11 @@ public:
     virtual void nativeScreenShown (int /*view*/) noexcept {}
     /** Last host program publication in Unix microseconds, or zero without a comparable touch clock. */
     virtual uint64_t programAppliedUs() const noexcept { return 0; }
+    /** Odd while a whole state (preset, project) is being replaced: param () and the content may belong to different states. Every replacement ends on another even value. The controller keeps the last
+        complete picture while it is odd, and drops a picture whose update saw two values. Lock free. */
+    virtual uint64_t stateTransition() const noexcept { return 0; }
+    /** The graphics layer cannot draw: `reason` is a short text for a native label, empty when it draws again. */
+    virtual void displayLayerOff (const char* /*reason*/) noexcept {}
 
     // ---- optional parts
     /** The plugin's LIVE block: a plain struct the plugin's engine writes and its own views read (SynthyBoy: synthyboy::LiveValues, the readout of the voices; a plugin without one keeps false). Copies it into

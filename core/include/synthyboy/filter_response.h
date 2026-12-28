@@ -34,8 +34,7 @@
 // models does not leak), transformed (core/wavetable-edit Radix2Fft), divided by the (flat) input spectrum, and the magnitude is read at the requested frequencies by
 // linear interpolation between bins; below the first bin (f < one bin width) the response is evaluated directly (a DFT at exactly f), so a high pass keeps its slope
 // down to the lowest frequency. The length is the power of two at or above sampleRate / 3, at least 8192 and at most 65536 (16384 samples at 44.1 and 48 kHz: 2.9 Hz
-// per bin; 32768 at 88.2 / 96 kHz). Frequency resolution is therefore about 3 Hz: a resonance narrower than that is shown wider. A model that adds a constant offset
-// to its output (MG Dirty) is measured around that operating point: the response to silence is subtracted.
+// per bin; 32768 at 88.2 / 96 kHz). Frequency resolution is therefore about 3 Hz: a resonance narrower than that is shown wider.
 // The result is the SMALL SIGNAL response of the filter stage: mix, drive (as the filter's gain), blend, key tracking, the style and the model settings (comb,
 // formant) are in; filter pan is in as the power mean of the two channels (the filter of each channel at its own cutoff); a modulation with the stereo flag shows its
 // LEFT lane (the readout is the left lane). The clean mode switch scales the signal by -24 dB before and +24 dB after the filter and so has no effect on a linear
@@ -56,6 +55,7 @@
 #include <memory>
 #include <optional>
 
+#include "synthyboy/filters/pole_zero.h"
 #include "state.h"
 
 namespace synthyboy
@@ -72,6 +72,7 @@ public:
         float fMin = 20.0f;             // Hz, first point
         float fMax = 20000.0f;          // Hz, last point (above Nyquist: the value at Nyquist)
         bool includeLevel = false;      // add filterN.level (dB) to the curve
+        const filters::PoleZeroGraphs* drawing = nullptr;   // of the PZ SVF (null = none); read during compute () only
     };
 
     /** Allocates everything (the filter, an FFT of 8192 .. 65536 samples worth of buffers: about 0.5 MB at 48 kHz) and warms up the parameter index. */

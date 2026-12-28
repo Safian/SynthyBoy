@@ -23,15 +23,15 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "voicectl.on", "value": 1},
-      {"op": "tap", "control": "voice/Voice Enable/button"},
+      {"op": "tap", "control": "voice/Voice Power/button"},
       {"op": "expect", "target": "voicectl.on", "value": 0},
       {"op": "expect", "target": "voicectl.on", "change": "only", "from": "baseline"},
-      {"op": "tap", "control": "voice/Voice Enable/button"},
+      {"op": "tap", "control": "voice/Voice Power/button"},
       {"op": "expect", "target": "voicectl.on", "value": 1},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "voice/Voice Enable/button", "if_changed": {"from": "baseline", "target": "voicectl.on"}},
+      {"op": "tap", "control": "voice/Voice Power/button", "if_changed": {"from": "baseline", "target": "voicectl.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   }

@@ -17,7 +17,7 @@ namespace synth
 {
 struct NoiseCoeffs
 {
-    float pitchGain = 1.0f, lpC = 1.0f, fC = 0.0f;
+    float pitchGain = 1.0f, lpC = 1.0f;
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
 };
 
@@ -45,92 +45,45 @@ inline void computeNoisePitchCoeffs (float pitchSemis, float& pitchGain, float& 
     }
 }
 
-inline float computeNoiseFilterCoeff (float filterAmount, double sampleRate) noexcept
+/** The Color knob of the noise: a Butterworth low pass left of its middle, a high pass right of it, 12 dB per octave. The measured filter runs at twice the rate:
+    power high pass r / (1 + r), low pass 1 / (1 + r), r = (tan (w / 4) / T)^4, T the same tangent at the corner. One second order section takes it exactly at 0 Hz, at Nyquist and at
+    the corner (at most a third of the rate); both types share the poles, so their powers add up to one. In double: at a low corner the coefficients are differences of nearly equal numbers. */
+inline void computeNoiseBiquad (float filterAmount, double sampleRate, NoiseCoeffs& c) noexcept
 {
-    const float fa = filterAmount;
-    const float fHz = fa < 0.0f ? 20000.0f * std::pow (0.002f, -fa) : (fa > 0.0f ? 20.0f * std::pow (800.0f, fa) : 20.0f);
-    const float srf = static_cast<float> (sampleRate);
-    return std::min (0.99f, 1.0f - std::exp (-kTwoPif * std::min (fHz, 0.45f * srf) / srf));
-}
-
-inline void computeClassicNoiseBiquad (float filterAmount, double sampleRate, NoiseCoeffs& c) noexcept
-{
-    const float fa = std::clamp (filterAmount, -1.0f, 1.0f);
-    if (std::fabs (fa) <= 1.0e-4f)
+    const double fa = std::clamp (static_cast<double> (filterAmount), -1.0, 1.0), pi = 3.14159265358979323846;
+    if (std::fabs (fa) <= 1.0e-4)
     {
         c.b0 = 1.0f; c.b1 = 0.0f; c.b2 = 0.0f; c.a1 = 0.0f; c.a2 = 0.0f;
         return;
     }
-    const float col = 0.5f + 0.5f * fa;
-    const float srf = static_cast<float> (std::max (1000.0, sampleRate));
-    if (fa < 0.0f)
+    const double rate = std::max (1000.0, sampleRate);
+    const double corner = std::min ((fa < 0.0 ? 20.09 * std::exp2 (11.1 * (1.0 + fa)) : 19.82 * std::exp2 (11.114 * fa)) / rate, 0.9156);   // over the rate; the end of the knob at 48 kHz
+    const double tangent = std::tan (0.5 * pi * corner), t2 = tangent * tangent, t4 = t2 * t2;
+    // |1 / H|^2 of the high pass over phi = sin^2 (w / 2), times 16 phi^2: d0 (1 - phi) + d1 phi + 4 d2 phi (1 - phi)
+    const double mid = std::min (corner, 0.33), sine = std::sin (pi * mid), phi = sine * sine, m = std::tan (0.5 * pi * mid), m4 = m * m * m * m;
+    const double d0 = 256.0 * t4, d1 = 16.0 * (1.0 + t4);
+    const double d2 = (16.0 * phi * phi * (1.0 + t4 / m4) - d0 * (1.0 - phi) - d1 * phi) / (4.0 * phi * (1.0 - phi));
+    const double root0 = 16.0 * t2, root1 = std::sqrt (d1), half = 0.5 * (root0 + root1);
+    const double g = 2.0 / (half + std::sqrt (std::max (0.0, half * half + d2)));
+    c.a1 = static_cast<float> (0.5 * (root0 - root1) * g);
+    c.a2 = static_cast<float> (-0.25 * d2 * g * g);
+    if (fa > 0.0)
     {
-        // The classic noise low-pass uses Q=0.7071 with 2x-oversampled analog-like Nyquist response (fc = 20.1 * 2^(22.15 * col)).
-        // Matched 1x Vicanek Butterworth biquad reproduces 0.07..0.32 dB RMSE across 100 Hz..20 kHz without extra noise draws.
-        const float fc = 20.1f * std::exp2 (22.15f * col);
-        if (fc > 0.36f * srf)
-        {
-            // Above this the matched design rises into a hump of up to 10 dB (dial 0.46 .. 0.5, where the reference passes the noise unfiltered): the bilinear Butterworth
-            // stays monotone and tends to the identity as the corner nears Nyquist
-            const float wc = kTwoPif * std::min (fc, 0.4995f * srf) / srf;
-            const float cwc = std::cos (wc), swc = std::sin (wc);
-            const float alphaLp = swc * 0.70710678f;
-            const float invA = 1.0f / (1.0f + alphaLp);
-            c.b0 = (1.0f - cwc) * 0.5f * invA;
-            c.b1 = (1.0f - cwc) * invA;
-            c.b2 = c.b0;
-            c.a1 = -2.0f * cwc * invA;
-            c.a2 = (1.0f - alphaLp) * invA;
-            return;
-        }
-        const float fcClamped = std::min (fc, 0.495f * srf);
-        const float w0 = kTwoPif * fcClamped / srf;
-        const float k = w0 * 0.70710678f;
-        const float r = std::exp (-k);
-        const float a1 = -2.0f * r * std::cos (k);
-        const float a2 = r * r;
-        const float nyqTan = 1.0f / std::tan (static_cast<float> (3.14159265358979323846 * 0.5) * fc / srf);
-        const float hNyq2 = 1.0f / (1.0f + nyqTan * nyqTan * nyqTan * nyqTan);
-        const float s0 = 1.0f + a1 + a2;
-        const float s1 = std::sqrt (hNyq2) * (1.0f - a1 + a2);
-        const float phi0 = std::sin (0.5f * w0);
-        const float p0 = phi0 * phi0;
-        const float cw0 = 1.0f - 2.0f * p0;
-        const float d2w0 = 1.0f + a1 * a1 + a2 * a2 + 2.0f * a1 * (1.0f + a2) * cw0 + 2.0f * a2 * (2.0f * cw0 * cw0 - 1.0f);
-        const float linW0 = s0 * (1.0f - p0) - s1 * p0;
-        const float diff = std::max (0.0f, 0.5f * d2w0 - linW0 * linW0);
-        const float delta = std::sqrt (diff / std::max (1.0e-12f, 4.0f * p0 * (1.0f - p0)));
-        c.b0 = 0.25f * (s0 + s1) + 0.5f * delta;
-        c.b2 = 0.25f * (s0 + s1) - 0.5f * delta;
-        c.b1 = 0.5f * (s0 - s1);
-        c.a1 = a1;
-        c.a2 = a2;
+        c.b0 = c.b2 = static_cast<float> (g);
+        c.b1 = static_cast<float> (-2.0 * g);
         return;
     }
-    const float fc = 20.0f * std::exp2 (22.05f * (col - 0.5f));
-    const float nyqLimit = 0.495f * srf;
-    const float fcClamped = std::min (fc, nyqLimit);
-    const float w0 = kTwoPif * fcClamped / srf;
-    const float cw = std::cos (w0), sw = std::sin (w0);
-    // The classic noise high-pass uses a 2-pole Butterworth Q=0.7071 with extra attenuation when fc exceeds Nyquist.
-    const float alpha = sw * 0.70710678f;
-    const float invA0 = 1.0f / (1.0f + alpha);
-    const float nyqScale = fc > nyqLimit ? std::pow (nyqLimit / fc, 4.0f) : 1.0f;
-    c.b0 = ((1.0f + cw) * 0.5f) * invA0 * nyqScale;
-    c.b1 = -(1.0f + cw) * invA0 * nyqScale;
-    c.b2 = c.b0;
-    c.a1 = (-2.0f * cw) * invA0;
-    c.a2 = (1.0f - alpha) * invA0;
+    const double sum = 10.0 * t2, first = 0.5 * (sum + std::sqrt (std::max (0.0, sum * sum + d2 + 4.0)));   // what the high pass leaves: d1 - 16, d2 + 4
+    c.b0 = static_cast<float> (first * g);
+    c.b1 = static_cast<float> (6.0 * t2 * g);
+    c.b2 = static_cast<float> ((sum - first) * g);
 }
 
-inline NoiseCoeffs computeNoiseCoeffs (float pitchSemis, float filterAmount, double sampleRate, bool classicBiquad = false) noexcept
+inline NoiseCoeffs computeNoiseCoeffs (float pitchSemis, float filterAmount, double sampleRate) noexcept
 {
     NoiseCoeffs c;
     computeNoisePitchCoeffs (pitchSemis, c.pitchGain, c.lpC);
-    if (classicBiquad)
-        computeClassicNoiseBiquad (filterAmount, sampleRate, c);
-    else
-        c.fC = computeNoiseFilterCoeff (filterAmount, sampleRate);
+    computeNoiseBiquad (filterAmount, sampleRate, c);
     return c;
 }
 
@@ -138,7 +91,7 @@ inline NoiseCoeffs computeNoiseCoeffs (float pitchSemis, float filterAmount, dou
 class NoiseCoeffCache
 {
 public:
-    const NoiseCoeffs& get (float pitchSemis, float filterAmount, double sampleRate, bool classicBiquad = false) noexcept
+    const NoiseCoeffs& get (float pitchSemis, float filterAmount, double sampleRate) noexcept
     {
         if (!pitchOk || !same (pitch, pitchSemis))
         {
@@ -146,15 +99,11 @@ public:
             pitch = pitchSemis;
             pitchOk = true;
         }
-        if (!filterOk || !same (filter, filterAmount) || rate != sampleRate || classic != classicBiquad)
+        if (!filterOk || !same (filter, filterAmount) || rate != sampleRate)
         {
-            if (classicBiquad)
-                computeClassicNoiseBiquad (filterAmount, sampleRate, coeffs);
-            else
-                coeffs.fC = computeNoiseFilterCoeff (filterAmount, sampleRate);
+            computeNoiseBiquad (filterAmount, sampleRate, coeffs);
             filter = filterAmount;
             rate = sampleRate;
-            classic = classicBiquad;
             filterOk = true;
         }
         return coeffs;
@@ -162,7 +111,7 @@ public:
 
 private:
     static bool same (float a, float b) noexcept { uint32_t x, y; std::memcpy (&x, &a, 4); std::memcpy (&y, &b, 4); return x == y; }
-    bool pitchOk = false, filterOk = false, classic = false;
+    bool pitchOk = false, filterOk = false;
     float pitch = 0.0f, filter = 0.0f;
     double rate = 0.0;
     NoiseCoeffs coeffs;
@@ -176,11 +125,11 @@ private:
 struct NoiseColour
 {
     float white = 1.0f;                                              // gain of the white noise (colour 0)
-    float pinkA[3] = { 0.99765f, 0.96300f, 0.57000f };               // pink: the three poles
-    float pinkB[3] = { 0.0990460f, 0.2965164f, 1.0526913f };         //       their input gains
-    float pinkDirect = 0.1848f;                                      //       the unfiltered part
-    float brownIn = 0.02f, brownA = 1.0f / 1.02f;                    // brown: s = (s + in * w) * a
-    float geigerP = 0.0008f, geigerAmp = 6.3f;                       // Geiger: click probability per sample, click height
+    float pinkA[3] = { 0.99759f, 0.96518f, 0.61664f };               // pink: the three poles
+    float pinkB[3] = { 0.0789971f, 0.2572882f, 0.9806376f };         //       their input gains
+    float pinkDirect = 0.28870f;                                     //       the unfiltered part
+    float brownIn = 0.03305f, brownA = 0.98571f;                     // brown: s = (s + in * w) * a
+    float geigerRate = 1.05f / 44100.0f, geigerAmp = 20.1f;          // Geiger: clicks per sample and height of a click at the lowest Color (geigerClicks ())
     int tapeDelay = 1;                                               // tape hiss: w (t) - w (t - 1 / 44100 s), the delay in whole samples ...
     float tapeFrac = 0.0f, tapeGain = 0.5f;                          //            ... and its fraction (linear between two samples); the gain
     float vinylClickP = 0.0004f, vinylDecay = 0.96f;                 // vinyl: click probability, decay per sample
@@ -219,7 +168,7 @@ inline NoiseColour makeNoiseColour (double sampleRate) noexcept
         c.brownA = static_cast<float> (a);
         c.brownIn = static_cast<float> (b / a);
     }
-    c.geigerP = static_cast<float> (static_cast<double> (ref.geigerP) * r);
+    c.geigerRate = static_cast<float> (static_cast<double> (ref.geigerRate) * r);
     c.geigerAmp = static_cast<float> (static_cast<double> (ref.geigerAmp) / r);
     {
         const double d = std::min (1.0 / r, static_cast<double> (kNoiseTapeMax));
@@ -239,8 +188,18 @@ inline NoiseColour makeNoiseColour (double sampleRate) noexcept
     return c;
 }
 
+/** The clicks of the Geiger noise at a Color `c` (0 .. 1): their probability per sample and their height. Color has no filter here: it makes the clicks denser, from one per second to about 15 000,
+    and lower. Two clicks cannot share a sample, which thins them out at the dense end. */
+struct GeigerClicks { float probability = 0.0f, height = 0.0f; };
+inline GeigerClicks geigerClicks (const NoiseColour& k, float c) noexcept
+{
+    const float d = 1.0f + 10.0f * std::clamp (c, 0.0f, 1.0f), d2 = d * d;
+    const float q = k.geigerRate * d2 * d2;
+    return { q / (1.0f + 0.7f * q), k.geigerAmp / (9.7f + c * (12.7f + 3.5f * c)) };
+}
+
 /** One sample of the noise generator of `colour` (noise.type 0 .. 8); `s`: kNoiseStateSize floats of state, zero at a note start. */
-inline float noiseSample (int colour, float* s, Rng& r, const NoiseColour& c, bool fast) noexcept
+inline float noiseSample (int colour, float* s, Rng& r, const NoiseColour& c, bool fast, const GeigerClicks& geiger) noexcept
 {
     // approximately Gaussian white noise (sum of six uniform numbers), level matched to the reference engine by measurement
     float w;
@@ -267,8 +226,8 @@ inline float noiseSample (int colour, float* s, Rng& r, const NoiseColour& c, bo
         case 2: // brown
             s[0] = (s[0] + c.brownIn * w) * c.brownA;
             return s[0] * 3.5f * 1.12f;
-        case 3: // Geiger counter: sparse clicks
-            return r.uni() < c.geigerP ? r.bi() * c.geigerAmp : 0.0f;
+        case 3: // Geiger counter: single clicks of one height and either sign
+            return r.uni() < geiger.probability ? (r.next() & 1u ? geiger.height : -geiger.height) : 0.0f;
         case 4: // tape hiss: high passed white noise, w (t) - w (t - 1 / 44100 s); s[j] is the sample j + 1 periods ago
         {
             const int k = c.tapeDelay;

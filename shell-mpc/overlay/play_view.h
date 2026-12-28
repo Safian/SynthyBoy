@@ -1,7 +1,7 @@
 // SynthyBoy - MPC overlay: the PLAY view, one composite picture of three panels side by side: the oscillator cycle, the envelope curve with the live dot and the
 // LFO shape with the live cursor of the instances the three plugin parameters "Play Osc", "Play Env" and "Play LFO" select (IInstanceView::playSelection). The same picture is on the three
 // sub-tabs of the Play function key; the panel of the sub-tab that is on screen (the view's `index`: 1 oscillator, 2 envelope, 3 LFO) has a frame. Every panel has a small title with the
-// selected instance ("OSC 2", "ENV 3", "LFO 10"). The picture is drawn once through a sink (CpuSink: the canvas, SceneSink: the GPU helper's display list), so the two renderers
+// selected instance ("OSC B", "ENV 3", "LFO 10"). The picture is drawn once through a sink (CpuSink: the canvas, SceneSink: the GPU helper's display list), so the two renderers
 // cannot drift apart.
 // Every choice list of the page (the oscillator and envelope selectors, the oscillator's source, type, route, the Sub's wave and octave, the noise sound, the LFO / RND selector, the LFO shape, division, style
 // and sync, the standard LFO) is the page's own paged native list (one row tap applies and closes): a skin radio Button writes a code into the "Play List" handle (native_choice_list.h,
@@ -45,7 +45,7 @@ constexpr int kOscSelections = playosc::kInstances;   // A through D, then Noise
 constexpr int kPlotW = 380;
 constexpr int kEnvPoints = 256;
 constexpr int kLfoPoints = 300;
-constexpr int kNativeSelectorY = 10, kNativeSelectorH = 56;     // the host-owned compact Play header row (tab coordinates; 82_play.py)
+constexpr int kNativeSelectorY = 0, kNativeSelectorH = 56;     // the host-owned compact Play header row (tab coordinates; 82_play.py)
 constexpr int kRegionW = 1280, kRegionH = 800, kTabY = 110, kTabH = 628;   // the region of the view: the whole screen (every coordinate of the pages and of the touch is a screen pixel); the Play tab (the compact oscillator view, the full screen, the Env and LFO panels) is its rows kTabY .. kTabY + kTabH
 constexpr int kDisplayPoints = 256;                              // the points of a min / max overview (two polylines of this many vertices)
 
@@ -68,8 +68,7 @@ class PlayView final : public IView
 public:
     static constexpr int kW = play::kRegionW, kH = play::kRegionH;
 
-    /** ONE Play page (the sub-tabs Play Env and Play LFO are gone). `highlight`: the third whose Q group is the active one at first (1 oscillator, 2 envelope, 3 LFO; the page starts with 1; a touch on a control
-        of a third makes it the active one: on the 4 knob device it moves to Q 1 .. 4 with the others following in reading order, on the 16 knob device the slots stay where they are). The view is named "play1". */
+    /** ONE Play page (the sub-tabs Play Env and Play LFO are gone). `highlight`: the third the graphs mark at first (1 oscillator, 2 envelope, 3 LFO; the page starts with 1; a touch in a third marks it). The view is named "play1". */
     PlayView (int highlight, double fixedCostMs) : osd_ (fixedCostMs), highlight_ (std::clamp (highlight, 1, 3)), name_ ("play1")
     {
         for (ComputeBudget& b : budget_)
@@ -99,6 +98,7 @@ public:
                                            std::clamp (inst.playSelection (2), 1, play::kLfos) };
         std::shared_ptr<const synthyboy::StateContent> content = inst.content();
         names_.load (content.get());   // the names of the macros the chips of the knobs show (macro_names.h)
+        names_.loadFx ([&] (int p) { return inst.param (p); });
         const NamesScope scope (names_);
         const double bpm = std::round (inst.bpm() * 10.0) / 10.0;
         const bool usePageUi = io != nullptr && in.ui != nullptr;
@@ -288,7 +288,7 @@ public:
         {
             const bool clockFrozen = (in.nowMs == lastUpdateMs_);
             lastUpdateMs_ = in.nowMs;
-            const bool mustBuild = changed || ! scratchValid_ || forceBuild_ || clockFrozen;
+            const bool mustBuild = changed || ! scratchValid_ || forceBuild_ || clockFrozen || in.freshState;
             forceBuild_ = false;
             if (scheduler_.shouldRebuild (in.nowMs, mustBuild, fingerDown(), inst.tablesLoading()))
             {
@@ -380,6 +380,8 @@ public:
     }
     void onShown() override
     {
+        forceBuild_ = true;
+        scheduler_.reset();
         osd_.onShown();
         qs_.forget();
         if (osc_)
@@ -480,8 +482,8 @@ public:
     int highlight() const noexcept { return highlight_; }
     static constexpr int kGroups = 4;   // oscillator, envelope, LFO, and the extra group (extraTargets)
     static constexpr int kVirtPlayOsc = QRouter::kPlayOsc, kVirtPlayEnv = QRouter::kPlayEnv, kVirtPlayLfo = QRouter::kPlayLfo;
-    /** The four groups of the page in reading order (oscillator, envelope, LFO, extra), mapped to the sixteen Q slots together while all three thirds show their compact views: the active third's group on Q 1 .. 4, the next ones on 5 .. 8,
-        9 .. 12 and 13 .. 16 (wrapping); on the 16 knob device the order never changes (QRouter::wide). While a full screen is open its own page publishes, and this view publishes again when it closes. */
+    static_assert (QRouter::virtualStepsOf (kVirtPlayOsc) == playosc::kInstances && QRouter::virtualStepsOf (kVirtPlayEnv) == uibind::kSelEnvs && QRouter::virtualStepsOf (kVirtPlayLfo) == nativeui::playenvlfo::kSources);
+    /** The four groups of the page in reading order (oscillator, envelope, LFO, extra), one bank each, while all three thirds show their compact views. While a full screen is open its own page publishes, and this view publishes again when it closes. */
     void publishQ (const ViewInput& in)
     {
         IInstanceView* const io = ioOf (in);
@@ -492,9 +494,9 @@ public:
             qs_.forget();
             return;
         }
-        const int active = highlight_ - 1;
-        osc_->setCompactBlock (QRouter::blockOfGroup (kGroups, active, 0));
-        qs_.publish (*io, kGroups, active, [&] (int g, int* t)
+
+        io->setIgnored (nativeui::ignored::PlayLfoRate, lfo_->compactNativeTarget (nativeui::playenvlfo::Rate) < 0);
+        qs_.publish (*io, kGroups, [&] (int g, int* t)
         {
             if (g == 0) osc_->compactTargets (t);
             else if (g == 1) env_->compactTargets (t);
@@ -508,7 +510,7 @@ public:
             }
         });
     }
-    /** The fourth group of the page, on Q 13 .. 16 of the XL and the bank 4 of the Key 61: the four top Play dropdowns [PLAY OSC, OSC FILTER, PLAY ENV, PLAY LFO]. */
+    /** The fourth group of the page, bank 4: the four top Play dropdowns [PLAY OSC, OSC FILTER, PLAY ENV, PLAY LFO]. */
     void extraTargets (int* t) const
     {
         t[0] = QRouter::encode (kVirtPlayOsc, QRouter::kVirtual);
@@ -626,11 +628,11 @@ private:
     static bool lfoList (int code) noexcept
     {
         using CL = nativeui::choicelist::ChoiceList;
-        return code == CL::PlayLfoShape || code == CL::PlayLfoStyle || code == CL::PlayLfoSync || code == CL::PlayLfoRetrig;
+        return code == CL::PlayLfoShape || code == CL::PlayLfoStyle || code == CL::PlayLfoRetrig;
     }
     /** The parameter a list of a field edits while that field is active for the shown oscillator or LFO (the NativeActive gates of the compact cells: the oscillator is on; the field exists for this
-        oscillator or LFO), -1 otherwise: the Type of an oscillator A .. D, the route of A .. D and Noise, the Noise's sound, the shape of a standard LFO, the style and sync of a random LFO,
-        the retrig of an LFO (the division of an LFO in BPM mode has no list: the RATE dial sets it). */
+        oscillator or LFO), -1 otherwise: the Type of an oscillator A .. D, the route of A .. D and Noise, the Noise's sound, the shape of a standard LFO, the style of a random LFO,
+        the mode of an LFO (the division of an LFO in BPM mode has no list: the RATE dial sets it). */
     int fieldListParam (int code) const noexcept
     {
         using CL = nativeui::choicelist::ChoiceList;
@@ -643,7 +645,6 @@ private:
             case CL::PlayOscRoute: return abc || noise ? osc_->compactFieldParam (n::Route) : -1;
             case CL::PlayLfoShape: return lfo_->random() ? -1 : lfo_->compactNativeTarget (playenvlfo::Shape);
             case CL::PlayLfoStyle: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Style) : -1;
-            case CL::PlayLfoSync: return lfo_->random() ? lfo_->compactNativeTarget (playenvlfo::Sync) : -1;
             case CL::PlayLfoRetrig: return lfo_->compactNativeTarget (playenvlfo::Retrig);
             default: return -1;
         }
@@ -682,7 +683,7 @@ private:
                 current = std::clamp (io.playSelection (1), 1, CL::kEnvSelectRows) - 1;
                 break;
             case CL::PlayNoiseSound: case CL::PlayOscRoute:
-            case CL::PlayLfoShape: case CL::PlayLfoStyle: case CL::PlayLfoSync:
+            case CL::PlayLfoShape: case CL::PlayLfoStyle:
             case CL::PlayLfoRetrig:
                 listParam_ = fieldListParam (code);
                 if (listParam_ < 0 || ! fieldListNames (code, io, current))
@@ -795,7 +796,6 @@ private:
                 break;
             case CL::PlayLfoShape: lfo_->applyCompactNative (io, playenvlfo::Shape, value); break;
             case CL::PlayLfoStyle: lfo_->applyCompactNative (io, playenvlfo::Style, value); break;
-            case CL::PlayLfoSync: lfo_->applyCompactNative (io, playenvlfo::Sync, value); break;
             case CL::PlayLfoRetrig: lfo_->applyCompactNative (io, playenvlfo::Retrig, value); break;
             default: break;
         }
@@ -847,10 +847,7 @@ private:
             sb.clip (0.0f, 0.0f, static_cast<float> (edgeX_), static_cast<float> (play::kRegionH));
         const bool compact = osc_ != nullptr && osc_->isMain();
         if (compact)
-        {
-            ui::Cell markers (sb, { 0, play::kTabY, play::kRegionW, play::kNativeSelectorY }, 0);
             drawNativeMarkerCovers (sb, "play1");
-        }
         if (osc_ == nullptr || osc_->isMain())
             paintPanels (sb, false);   // the Env and LFO panels (not drawn while a full screen covers them): cached cells
         if (osc_ == nullptr)
@@ -863,7 +860,8 @@ private:
         const ui::Rect r = osc_->displayRect();
         osc_->drawPage (sb);
         const auto& nativeHeader = osc_->compactNativeHeader();
-        const auto* apertures = compact && ! nativeHeader[0].empty() ? &nativeHeader : nullptr;
+        static constexpr std::array<ui::Rect, 2> kNoHoles {};   // the header cells stand above the display: its frame stays whole
+        const auto* apertures = compact && ! nativeHeader[0].empty() ? &kNoHoles : nullptr;
         if (! r.empty())
             osd_.draw (sb, r, false, osc_->plotArea(), apertures);
         if (osc_ == nullptr || osc_->isMain())
@@ -879,14 +877,6 @@ private:
             drawCompactPanLevelLive (sb);
         if (osc_->isMain() && env_ && lfo_)
             nativeEnvLfo_.drawApertures (sb, *env_, *lfo_);
-        if (osc_->isMain() && ! ui::QGroup::wideDevice() && highlight_ >= 1 && highlight_ <= 3)
-        {
-            const int x = highlight_ == 1 ? 8 : (highlight_ == 2 ? 431 : 854);
-            const ui::Rect frame { x, play::kTabY + 4, 418, play::kTabH - 8 };
-            ui::Pen pen (sb, true);
-            ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
-            pen.qFocus (frame);
-        }
         loader_.draw (sb, play::kRegionW, play::kTabY);
     }
 
@@ -928,7 +918,7 @@ private:
         const float diameter = ui::theme::kStandardDialDiameter;
         const float radius = diameter * (25.5f / 56.0f);
         const float arcWidth = diameter * (2.5f / 56.0f);
-        const auto layout = oscmodel::layoutCompact ({ OscUi::kCompactX, play::kTabY + 4, OscUi::kCompactW, play::kTabH - 8 }, oscmodel::Instance::A);
+        const auto layout = oscmodel::layoutCompact (ui::playrows::third (0, play::kTabY), oscmodel::Instance::A);
         const float cy = layout.level.y + layout.level.h * 0.5f;
         const auto drawDial = [&] (float cx, bool active, float base, float live)
         {

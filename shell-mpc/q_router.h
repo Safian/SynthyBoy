@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The page's targets are up to sixteen SLOTS (four groups of four, mapGroups): slots 1-4 are the ACTIVE group, 5-8 / 9-12 / 13-16 the next groups of the page in reading order. Each slot is the table index of an engine parameter or "none" (setGroup, called by the UI: the overlay thread). A Q proxy has no value of its own:
+// The page's targets are up to sixteen SLOTS (four groups of four, mapGroups): bank n of the page holds its group n (slots 4n-3 .. 4n); a page whose groups move puts the touched group in every bank of the four-knob device (overlay/q_publish.h). Each slot is the table index of an engine parameter or "none" (setGroup, called by the UI: the overlay thread). A Q proxy has no value of its own:
 //   - getParameter on Q n: the normalised value of the target now, 0 when it has none (value);
 //   - setParameter on Q n: the same write as the host's own write to the target (hostWrite -> the plugin's writeRealParam); nothing when the target is none, when the value is the one the target has
 //     (an echo of a report) or inside the restore window (the chunk wins; the same rule as the Play proxies);
@@ -43,7 +43,10 @@ public:
     // Page-local editors share the low IDs. Selectors with host-visible text need distinct
     // slot codes so a page switch also invalidates pending writes and requests a new name.
     static constexpr int kLocalVirtualCount = 10;
-    enum VirtualSelector : int { kPlayOsc = kLocalVirtualCount, kPlayEnv, kPlayLfo, kVoiceStep, kVoiceRow, kNumVirtual };
+    enum VirtualSelector : int { kPlayOsc = kLocalVirtualCount, kPlayEnv, kPlayLfo, kVoiceStep, kVoiceRow, kSeqStep, kSeqNote, kSeqVelocity, kSeqLength, kSeqOffset, kSeqChance, kSeqRandom, kSeqStrum, kSeqStrumRandom, kNumVirtual };
+    /** The virtual id of dial k of the step editor (nativeui::seqeditor::kKnobs), and back (-1: another id). */
+    static constexpr int seqKnob (int k) noexcept { return k < 4 ? kSeqStep + k : kSeqOffset + k - 4; }
+    static constexpr int seqKnobOf (int id) noexcept { return id >= kSeqStep && id <= kSeqLength ? id - kSeqStep : id >= kSeqOffset && id <= kSeqStrumRandom ? id - kSeqOffset + 4 : -1; }
     static constexpr int encode (int tableIndex, int mode) noexcept { return tableIndex < 0 ? kNone : (tableIndex | (mode << kModeShift)); }
     static int indexOf (int encoded) noexcept { return encoded < 0 ? kNone : (encoded & kIndexMask); }
     static int modeOf (int encoded) noexcept { return encoded < 0 ? kPlain : (encoded >> kModeShift); }
@@ -66,20 +69,13 @@ public:
         return static_cast<float> (std::clamp (nt, -48, 48) + 48) / kTransposeRange;
     }
 
-    /** The slot block (0: the active group, 1 .. 3: the next groups in reading order, wrapping, each group once) a group of a page with `nGroups` groups gets when group `active` is the active one; -1 when the
-        group has no block (more than four groups) or the arguments are out of range. Slots 4 * block .. 4 * block + 3 are its four knobs. */
-    /** The device has 16 Q-Link knobs (the MPC XL): a page whose groups all fit (at most four) keeps its slots where they are whatever group a touch made the active one: nothing re-orders under the player's hand. The
-        probe is the UI library's device flag (ui::QGroup::wideDevice, set once at start; q_publish.h connects the two): the router itself has no state of a device. A page of more than four groups pages as before. */
-    using Probe = bool (*) ();
-    static Probe& wideProbe() noexcept { static Probe p = nullptr; return p; }
-    static bool wide() noexcept { return wideProbe() != nullptr && wideProbe()(); }
+    /** The bank (0 .. 3) of a group: a page with at most four groups keeps every group on its bank, whichever was touched last; a page with more pages through them from group `active`. -1: the group has no
+        bank now, or the arguments are out of range. Slots 4 * bank .. 4 * bank + 3 are its four knobs. */
     static int blockOfGroup (int nGroups, int active, int group) noexcept
     {
         if (nGroups <= 0 || active < 0 || active >= nGroups || group < 0 || group >= nGroups)
             return -1;
-        if (wide() && nGroups <= kGroups)
-            active = 0;
-        const int k = (group - active + nGroups) % nGroups;
+        const int k = nGroups <= kGroups ? group : (group - active + nGroups) % nGroups;
         return k < kGroups ? k : -1;
     }
     /** The 16 slots of a page: `targetsOf (group, int* four)` fills the four targets of a group (table indices, encoded or -1). Fewer than four groups leave the rest of the slots without a target.
@@ -91,8 +87,8 @@ public:
             out[i] = kNone;
         if (nGroups <= 0 || active < 0 || active >= nGroups)
             return 0;
-        if (wide() && nGroups <= kGroups)
-            active = 0;   // the XL: the groups of a page that fits the sixteen knobs stay on their knobs
+        if (nGroups <= kGroups)
+            active = 0;
         const int blocks = std::min (nGroups, kGroups);
         for (int k = 0; k < blocks; ++k)
             targetsOf ((active + k) % nGroups, out + k * kGroupSize);
@@ -137,6 +133,8 @@ public:
     int target (int q) const noexcept { return targetOfCode (encoded (q)); }
     static int targetOfCode (int e) noexcept { return modeOf (e) == kVirtual ? kNone : indexOf (e); }
     static int virtualIdOfCode (int e) noexcept { return e >= 0 && modeOf (e) == kVirtual && indexOf (e) < kNumVirtual ? indexOf (e) : -1; }
+    /** The number of values of a virtual target that is a short choice, driven in steps as a stepped parameter (kStepTravelDefault); 0: absolute. */
+    static constexpr int virtualStepsOf (int id) noexcept { return id == kPlayOsc ? 5 : id == kPlayEnv ? 6 : id == kPlayLfo ? 14 : 0; }
     /** The virtual id of the target of Q q (0 .. kNumVirtual - 1), -1 when it has none or a real one. */
     int virtualId (int q) const noexcept { return virtualIdOfCode (encoded (q)); }
     /** The page: the value (0 .. 1) virtual id has now; the host is told when it differs from what it last heard (the poll). */
@@ -210,7 +208,7 @@ public:
 
     /** As hostWrite below, with `stepsOf (tableIndex)`: the number of values of a stepped target (a toggle 2, a list its entries), 0 for a continuous one. A stepped plain target is driven relatively (see kStepTravelDefault):
         steps happen in the direction of the turn, a change of direction starts the travel again, at the ends nothing happens; the poll then reports the target's real position to the host, so the host's own value never
-        runs into its limit while steps are left. The virtual targets have no step count here and stay absolute (setVirtualSteps gives one). */
+        runs into its limit while steps are left. A virtual target steps when virtualStepsOf names its values, the others stay absolute. */
     template <class Read, class WriteFn, class StepsOf>
     Write hostWrite (int q, float host, bool restoring, Read&& readNorm, WriteFn&& write, StepsOf&& stepsOf) noexcept
     {
@@ -218,7 +216,8 @@ public:
             return hostWrite (q, host, restoring, readNorm, write);
         const uint64_t slot = slot_[q].load (std::memory_order_relaxed);   // the slot is read ONCE for the whole call: the target, its view and its generation are one moment
         const int e = codeOf (slot), t = targetOfCode (e);
-        const int n = (t == kNone || modeOf (e) != kPlain || virtualIdOfCode (e) >= 0) ? 0 : stepsOf (t);
+        const int vid = virtualIdOfCode (e);
+        const int n = vid >= 0 ? virtualStepsOf (vid) : (t == kNone || modeOf (e) != kPlain) ? 0 : stepsOf (t);
         if (n < 2)
             return writeSlot (q, slot, host, restoring, readNorm, write);
         writes_.fetch_add (1, std::memory_order_relaxed);
@@ -261,7 +260,7 @@ public:
         dbgDelta_[q].store (delta, std::memory_order_relaxed);
         dbgSum_[q].store (dbgSum_[q].load (std::memory_order_relaxed) + delta, std::memory_order_relaxed);   // for the calibration of a quarter turn: the sum of every move the host made on this knob
         base_[q].store (v, std::memory_order_relaxed);
-        float cur = readNorm (t);
+        float cur = valueOfCode (e, readNorm);
         if (std::fabs (v - cur) <= kTolerance)   // an echo of what was reported
         {
             acc_[q].store (0.0f, std::memory_order_relaxed);
@@ -306,13 +305,16 @@ public:
             else
             {
                 cur = static_cast<float> (next) / static_cast<float> (n - 1);
-                write (t, cur);
+                if (vid >= 0)
+                    storeVirtual (slot, vid, cur);
+                else
+                    write (t, cur);
                 wrote = true;
             }
         }
         acc_[q].store (acc, std::memory_order_relaxed);
         last_[q].store (v, std::memory_order_relaxed);   // the host holds v: the poll tells it the real position (it differs from v), so the host's value follows the target
-        if (wrote)
+        if (wrote && vid < 0)
             realDue_[q].store (t, std::memory_order_release);
         return wrote ? Write::written : Write::none;
     }
@@ -336,12 +338,7 @@ public:
                 return Write::echo;
             if (restoring)
                 return Write::restoring;
-            // Preserve the originating slot and binding in the same atomic word as the
-            // value. Normalized values need no sign bit, so it marks a pending zero too.
-            uint32_t bits;
-            std::memcpy (&bits, &v, sizeof bits);
-            vPending_[vid].store ((slot & 0xffffffff00000000ull) | bits | 0x80000000u, std::memory_order_release);
-            vValue_[vid].store (v, std::memory_order_relaxed);   // the host knows this value: it is the value of the target until the page says another
+            storeVirtual (slot, vid, v);   // the host knows this value
             last_[q].store (v, std::memory_order_relaxed);
             return Write::written;
         }
@@ -409,6 +406,16 @@ public:
     }
 
 private:
+    /** Keeps a host write for the page (takeVirtual); it is the value of the target until the page says another. The originating slot and binding stay in the same
+        atomic word as the value. Normalised values need no sign bit, so it marks a pending zero too. */
+    void storeVirtual (uint64_t slot, int vid, float v) noexcept
+    {
+        uint32_t bits;
+        std::memcpy (&bits, &v, sizeof bits);
+        vPending_[vid].store ((slot & 0xffffffff00000000ull) | bits | 0x80000000u, std::memory_order_release);
+        vValue_[vid].store (v, std::memory_order_relaxed);
+    }
+
     // Each slot generation advances by kCount, preserving its physical knob index modulo kCount.
     std::atomic<uint64_t> slot_[kCount];    // per slot: the generation of the target (high word) and its code (low word), see setGroup
     std::atomic<uint32_t> seenGen_[kCount] = {};   // the generation the stepping state (base_, rep_, acc_) belongs to (host thread)

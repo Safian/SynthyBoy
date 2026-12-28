@@ -9,7 +9,7 @@
 
 using namespace synthyboy;
 
-TEST (alias_shaper_tables_sample_the_drawn_curves_and_their_integrals)
+TEST (alias_shaper_tables_sample_the_drawn_curves)
 {
     StateContent c;
     c.shaperA = { ContentPoint (0.0f, 0.0f), ContentPoint (0.5f, 0.8f), ContentPoint (1.0f, 1.0f) };
@@ -19,13 +19,8 @@ TEST (alias_shaper_tables_sample_the_drawn_curves_and_their_integrals)
     CHECK_EQ (set->shaper[0][256], 0.8f);
     CHECK_EQ (set->shaper[0][512], 1.0f);
     CHECK_NEAR (set->shaper[0][128], 0.4, 1e-6);
-    CHECK_EQ (set->shaperInt[0].size(), 513u);
-    CHECK_NEAR (set->shaperInt[0][256], 0.2, 1e-6);  // 0.5 * 0.5 * 0.8
-    CHECK_NEAR (set->shaperInt[0][512], 0.65, 1e-6); // 0.2 + 0.5 * (0.8 + 1) / 2
-    CHECK_EQ (set->shaperInt[0][0], 0.0f);
     // B is not drawn: the identity (empty)
     CHECK (set->shaper[1].empty());
-    CHECK (set->shaperInt[1].empty());
 }
 
 TEST (alias_shaper_tables_one_point_curve_is_the_identity)
@@ -34,5 +29,4 @@ TEST (alias_shaper_tables_one_point_curve_is_the_identity)
     c.shaperB = { ContentPoint (0.5f, 0.5f) };
     const auto set = synth::ContentSet::build (c, nullptr);
     CHECK (set->shaper[1].empty());
-    CHECK (set->shaperInt[1].empty());
 }

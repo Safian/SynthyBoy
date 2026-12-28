@@ -700,7 +700,7 @@ bool Helper::renderLayers (const SceneData& s, const Plan& plan)
     {
         if (! plan.layer[l])
         {
-            cache_.forget (l);
+            cache_.drop (l, layerDamage_);   // its old cells are still in the picture: paint their places again
             continue;
         }
         if (! ensureLayer (l))
@@ -754,6 +754,35 @@ bool Helper::renderLayers (const SceneData& s, const Plan& plan)
     api_.glDisable (GL_SCISSOR_TEST);
     buildTarget_ = -3;
     return true;
+}
+
+void Helper::warmDraws()
+{
+    verts_.clear();
+    draws_.clear();
+    drawBox_.clear();
+    const auto into = [this] (int target)
+    {
+        Draw clear;
+        clear.type = 1;
+        clear.target = target;
+        draws_.push_back (clear);
+        for (int kind : { 0, 1, 8, 7, 10 })   // one of each program (programFor)
+        {
+            Draw& d = beginDraw (GL_TRIANGLES, kind, 0u, 0.5f, false);
+            d.target = target;
+            d.tex = kind == 10 ? 3 : 0;
+            quad (0.0f, 0.0f, 2.0f, 2.0f, 0.0f, 1.0f, 0.0f, 1.0f);
+            end();
+        }
+    };
+    for (int l = 0; l < 2; ++l)
+        if (layersOk_ && ensureLayer (l))
+            into (2 + l);
+    ensureGlow (4);   // the divisor of the curves' glow (ui/display.h)
+    into (-1);
+    runDraws();
+    bindTarget (-1);
 }
 
 void Helper::runDraws (bool upload)
@@ -990,6 +1019,9 @@ bool Helper::renderAndPresent()
         api_.gbm_surface_release_buffer (gsurf_, prevBo_);   // the previous picture is off the screen now (SETPLANE waited for the vblank)
     prevBo_ = bo;
     ++frames_;
+    if (frames_ == 1)
+        std::fprintf (stderr, "helper %d: first picture: read %.1f build %.1f submit %.1f finish %.1f tail %.1f slot %.1f setplane %.1f ms\n", static_cast<int> (getpid()), tGen - t0, tBuilt - tGen, tSubmitted - tBuilt,
+                      tFinished - tSubmitted, t1 - tFinished, tCall - t1, t2 - tCall);
     // statistics: a SETPLANE longer than 1.5 vblanks is late; the vblanks beyond the stride between two pictures of a run are skipped ones
     if (t2 - tCall > 1.5 * periodMs_)
         ++late_;

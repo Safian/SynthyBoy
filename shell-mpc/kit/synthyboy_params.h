@@ -9,6 +9,7 @@
 #include "synthyboy/params.h"
 
 #include "../q_step_rule.h"
+#include "../ui/osc_names.h"
 #include "param_source.h"
 
 namespace mpckit { namespace synthyboy_adapter {
@@ -20,7 +21,7 @@ static_assert (static_cast<int> (synthyboy::Unit::voices) == static_cast<int> (U
 inline ParamDesc descOf (const synthyboy::ParamInfo& i) noexcept
 {
     ParamDesc d;
-    d.key = i.key; d.name = i.name; d.group = i.group;
+    d.key = i.key; d.name = synthyboy_mpc::ui::shownOscName (i.name); d.group = i.group;
     d.min = i.min; d.max = i.max; d.def = i.def; d.skew = i.skew; d.interval = i.interval;
     d.scale = static_cast<Scale> (i.scale);
     d.unit = static_cast<Unit> (i.unit);
@@ -50,7 +51,7 @@ public:
     float fromNormalised (int index, float normalised) const noexcept override { return synthyboy::fromNormalised (info (index), normalised); }
     float constrain (int index, float plain) const noexcept override { return synthyboy::constrainValue (info (index), plain); }
     void valueText (int index, float plain, char* out, size_t cap) const noexcept override { formatValue (desc (index), plain, out, cap); }   // = uibind::formatValue (ui_bind.h), same algorithm
-    size_t hostText (int index, float plain, char* out, size_t cap) const noexcept override { return synthyboy::valueToText (info (index), plain, out, cap); }
+    size_t hostText (int index, float plain, char* out, size_t cap) const noexcept override { return synthyboy_mpc::ui::shownValueText (info (index), plain, out, cap); }
     int stepCount (int index) const noexcept override { return synthyboy_mpc::stepCountOf (info (index)); }
 
 private:
@@ -61,7 +62,7 @@ private:
         for (size_t i = 0; i < descs_.size(); ++i)
         {
             ParamDesc& d = descs_[i];
-            d.key = t[i].key; d.name = t[i].name; d.group = t[i].group;
+            d.key = t[i].key; d.name = synthyboy_mpc::ui::shownOscName (t[i].name); d.group = t[i].group;
             d.min = t[i].min; d.max = t[i].max; d.def = t[i].def; d.skew = t[i].skew; d.interval = t[i].interval;
             d.scale = static_cast<Scale> (t[i].scale);
             d.unit = static_cast<Unit> (t[i].unit);

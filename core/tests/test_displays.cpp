@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "synthyboy/content_state.h"
+#include "synthyboy/env_curve.h"
 #include "synthyboy/env_display.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/lfo_display.h"
@@ -230,18 +231,13 @@ TEST (lfo_point_modulation_covers_all_source_ids)
         std::fill_n (sources, kNumSourceIds, value);
         for (int id = 1; id < kNumSourceIds; ++id)
         {
-            bool bipolar = false;
-            for (int i = 0; i < 10; ++i)
-                bipolar |= id == srcLfo (i);
-            for (int i = 0; i < 4; ++i)
-                bipolar |= id == srcRlfo (i) || id == srcRlfoY (i);
-            const float delta = 0.25f * (bipolar ? 2.0f * value - 1.0f : value);
+            const float delta = 0.25f * value;   // every source on the engine's scale, 0 .. 1
             shape.points[0].y = { id, 0.25f };
             shape.points[1].x = shape.points[1].y = shape.points[1].curve = { id, 0.25f };
             evaluateCustomShape (shape, sources, scratch, 0.5f);
             CHECK (std::fabs (scratch.points[1].x - (0.5f + delta)) < 1e-6f);
             CHECK (std::fabs (scratch.points[1].y - (0.5f + delta)) < 1e-6f);
-            CHECK (std::fabs (scratch.points[1].curve - 10.0f * delta) < 1e-6f);
+            CHECK (std::fabs (scratch.points[1].curve - synth::segmentBendOfKnob (0.5f + delta)) < 1e-4f);
             CHECK (std::fabs (evaluateCustomStartY (shape, sources) - (0.5f + delta)) < 1e-6f);
         }
     }
@@ -427,17 +423,17 @@ TEST (osc_cycle_is_the_wavetable_cycle_and_follows_frame_and_warp)
 {
     OscCycle oc;
     OscCycle::Kind kind;
-    // a built-in single frame table: the saw. The cycle is the saw (a rising ramp that falls at the end), phase 0 at the start.
+    // a built-in single frame table: the saw. The cycle rises from 0 and falls in the middle.
     const auto saw = cycleOf (oc, oscPatch (kWavetableSaw, 0.0f), {}, &kind);
     CHECK (kind == OscCycle::Kind::wavetable);
     CHECK (peak (saw) > 0.7f && peak (saw) < 1.3f);
     int lag = 0;
     std::vector<float> ideal (OscCycle::kSamples);
     for (int i = 0; i < OscCycle::kSamples; ++i)
-        ideal[static_cast<size_t> (i)] = 2.0f * static_cast<float> (i) / OscCycle::kSamples - 1.0f; // the saw of the table is rising, up to its sign
+        ideal[static_cast<size_t> (i)] = 2.0f * static_cast<float> ((i + OscCycle::kSamples / 2) % OscCycle::kSamples) / OscCycle::kSamples - 1.0f;
     float c = bestCorrelation (ideal, saw, 8, lag);
     std::printf ("    saw: correlation with an ideal ramp %.4f at shift %d\n", static_cast<double> (c), lag);
-    CHECK (std::fabs (c) > 0.97f);
+    CHECK (c > 0.97f);
     CHECK (std::abs (lag) <= 1);
     // determinism and no state between calls
     CHECK (cycleOf (oc, oscPatch (kWavetableSaw, 0.0f)) == saw);
@@ -456,7 +452,7 @@ TEST (osc_cycle_is_the_wavetable_cycle_and_follows_frame_and_warp)
     live.framePercent = 100.0f;
     CHECK (cycleOf (oc, oscPatch (basic, 0.0f), live) == f1);
     // warp: a warp with amount 0 is the cycle itself (the oversampled path's delay is taken out); a warp with an amount changes it
-    for (int warp : { 4 /*Bend*/, 1 /*Sync*/ })
+    for (int warp : { 11 /*Bend +/-*/, 1 /*Sync*/ })
     {
         const auto w0 = cycleOf (oc, oscPatch (basic, 30.0f, warp, 0.0f));
         const auto plain = cycleOf (oc, oscPatch (basic, 30.0f));
@@ -464,8 +460,8 @@ TEST (osc_cycle_is_the_wavetable_cycle_and_follows_frame_and_warp)
         const float cc = bestCorrelation (plain, w0, 8, l);
         const auto w1 = cycleOf (oc, oscPatch (basic, 30.0f, warp, 70.0f));
         std::printf ("    warp %d: amount 0 vs none: correlation %.5f at shift %d; amount 70 differs: %d\n", warp, static_cast<double> (cc), l, w1 != plain);
-        CHECK (cc > 0.98f); // the oversampled path band-limits a little differently (4x, the two stage decimator)
-        CHECK (l == 0);
+        CHECK (cc > 0.97f); // the oversampled path reads a table level up to the host rate, the plain one up to its half
+        CHECK (warp == 1 ? std::abs (l) <= 1 : l == 0); // Sync sounds half a sample before the others
         CHECK (w1 != plain);
         OscCycle::Request liveAmount;
         liveAmount.warpAmountPercent[0] = 70.0f;
@@ -502,7 +498,7 @@ TEST (osc_cycle_is_the_wavetable_cycle_and_follows_frame_and_warp)
         ParamValues subType = oscPatch (kWavetableSaw, 0.0f);
         setv (subType, "osc1.type", static_cast<float> (kOscTypeSub));
         setv (subType, "osc1.frame", 60.0f); // frame 3 (Saw) of Sub table
-        setv (subType, "osc1.warp.type", 4.0f); // Bend ignored for Sub type
+        setv (subType, "osc1.warp.type", 4.0f); // a warp is ignored for the Sub type
         setv (subType, "osc1.warp.amount", 90.0f);
         OscCycle::Kind sk = OscCycle::Kind::other;
         const auto subCycle = cycleOf (oc, subType, {}, &sk);
@@ -577,7 +573,8 @@ float runEnv (synth::Envelope& e, const synth::EnvSettings& s, double seconds)
 TEST (env_display_follows_the_engine_envelope_with_curvature)
 {
     struct Case { float delay, attack, hold, decay, sustain, release, ac, dc, rc; };
-    const Case cases[] = { { 0, 50, 0, 400, 60, 300, 0, 0, 0 }, { 120, 800, 200, 1500, 25, 2500, 8, -6, 12 }, { 0, 5, 0, 4000, 0, 100, -10, 14, -3 }, { 300, 2000, 1000, 500, 100, 800, 20, -20, 5 } };
+    // the last three: the curve knobs in percent, 50 is a straight line
+    const Case cases[] = { { 0, 50, 0, 400, 60, 300, 50, 50, 50 }, { 120, 800, 200, 1500, 25, 2500, 20, 70, 0 }, { 0, 5, 0, 4000, 0, 100, 80, 10, 66.6f }, { 300, 2000, 1000, 500, 100, 800, 0, 100, 30 } };
     for (int env = 1; env <= 6; ++env)
         for (const Case& c : cases)
         {
@@ -597,8 +594,9 @@ TEST (env_display_follows_the_engine_envelope_with_curvature)
                 CHECK (g.end[i] <= g.end[i + 1] + 1e-12);
             // the engine's own envelope, sampled inside every stage
             synth::EnvSettings s;
-            s.delay = c.delay * 0.001f; s.attack = c.attack * 0.001f; s.hold = c.hold * 0.001f; s.decay = c.decay * 0.001f; s.sustain = c.sustain * 0.01f; s.release = c.release * 0.001f;
-            s.attackCurve = -c.ac; s.decayCurve = c.dc; s.releaseCurve = c.rc;
+            s.delay = c.delay * 0.001f; s.attack = c.attack * 0.001f; s.hold = c.hold * 0.001f; s.decay = c.decay * 0.001f; s.release = c.release * 0.001f;
+            s.sustain = (c.sustain * 0.01f) * (c.sustain * 0.01f); // the level it holds is the square of the knob
+            s.attackCurve = synth::envCurveOfKnob (c.ac); s.decayCurve = synth::envCurveOfKnob (c.dc); s.releaseCurve = synth::envCurveOfKnob (c.rc);
             for (double f : { 0.2, 0.5, 0.8 })
             {
                 if (c.attack >= 100)   // (a shorter attack is not resolved by the engine's 32 sample control period)

@@ -5,6 +5,7 @@
 #include "synthyboy/shapes/shape.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace synthyboy::shapes
@@ -27,8 +28,8 @@ float powerScale (float t, float power) noexcept
         return t;
 
     float p = power;
-    if (p > 25.0f) p = 25.0f;
-    if (p < -25.0f) p = -25.0f;
+    if (p > 56.0f) p = 56.0f;
+    if (p < -56.0f) p = -56.0f;
 
     const float num = std::expm1 (p * t);
     const float den = std::expm1 (p);
@@ -119,7 +120,7 @@ void ShapeData::sanitize() noexcept
             points[i].curve = 0.0f;
 
         points[i].x = std::clamp (points[i].x, 0.0f, 1.0f);
-        points[i].curve = std::clamp (points[i].curve, -25.0f, 25.0f);
+        points[i].curve = std::clamp (points[i].curve, -56.0f, 56.0f);
     }
 
     // In-place stable insertion sort (numPoints <= 128): strictly zero heap allocation (noexcept safe) and O(N) on already-sorted shapes.

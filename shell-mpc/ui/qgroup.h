@@ -1,4 +1,4 @@
-// SynthyBoy - MPC plugin-drawn layer: QGroup, the four values of one Q-Link set (the frame around the group, the index at each member, the routing of the four hardware knobs, the adjacency check).
+// SynthyBoy - MPC plugin-drawn layer: QGroup, the four values of one Q-Link set (the index at each member, the routing of the four hardware knobs, the adjacency check).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -12,8 +12,7 @@
 namespace synthyboy_mpc { namespace ui {
 
 /** The four values of one Q-Link set (the four hardware knobs Q-Link 1 .. 4 control them at a time). Four slots, each a component (a leaf, or a composite whose turn goes to its primary
-    child); the rectangle of the group is the union of the members' rectangles. Active: the members get the accent frame colour and their index 1 .. 4 (setQ), the group draws ONE
-    frame around the union, and turn (knobIndex, delta) is routed to the member. Members must be adjacent in the layout: `check` reports every component of the layout that is not a
+    child); the rectangle of the group is the union of the members' rectangles. Active: the members get the accent frame colour and their index 1 .. 4 (setQ), and turn (knobIndex, delta) is routed to the member. Members must be adjacent in the layout: `check` reports every component of the layout that is not a
     member (or a part of one) but lies in the union. */
 class QGroup
 {
@@ -21,12 +20,9 @@ public:
     static constexpr int kSlots = 4;
     static constexpr int kMaxCheck = 64;
 
-    /** The sixteen-knob device maps all four banks at once. The four-knob device has one active bank. */
+    /** The sixteen-knob device has the four banks of a page at once. The four-knob device turns one of them. */
     static void setWideDevice (bool wide) noexcept { wideFlag().store (wide, std::memory_order_relaxed); }
     static bool wideDevice() noexcept { return wideFlag().load (std::memory_order_relaxed); }
-    /** The frame and marker follow the inactive look of a switched-off oscillator. */
-    void setInactive (bool i) noexcept { inactive_ = i; }
-    bool inactive() const noexcept { return inactive_; }
     int block() const noexcept { return block_; }
 
     /** Puts a member into slot 0 .. 3 (null empties it). The frame of the group follows the members' rectangles when it is drawn. */
@@ -63,28 +59,6 @@ public:
                 u = Rect::unite (u, c->rect());
         return u;
     }
-    /** The one frame around the whole group (nothing when not active), inside the union, and a single unnumbered
-        Q marker in its top-left corner (Pen::qFocus). Zero visible Q-Link serial numbers or individual numbered chips.
-        On sixteen-knob devices all four banks are available at once. */
-    void draw (gpu::SceneBuilder& sb, const Rect* around = nullptr) const
-    {
-        if (! active_ || wideDevice())
-            return;
-        const Rect m = frameRect_.empty() ? rect() : frameRect_;
-        if (m.empty())
-            return;
-        // Keep the frame outside any cards surrounding the members.
-        const Rect u = around && ! around->empty() ? Rect::unite (*around, m) : m;
-        Pen pen (sb, true, inactive_);
-        if (! frameless_)
-        {
-            Cell cell (sb, Rect::unite (u, Pen::qMarkerRect (u)));
-            pen.qFocus (u);
-        }
-    }
-    static void drawMappedMembers (gpu::SceneBuilder&, int, const ControlModel* const*, int) {}
-    static void drawMappedMembers (gpu::SceneBuilder&, int, const Component* const*, int) {}
-
     /** Route a hardware turn to the active group's member at the same index. */
     Change turn (int knobIndex, double delta)
     {
@@ -94,12 +68,6 @@ public:
     /** The adjacency check: how many models/components of `all` (the leaves of the layout) that are not members, and not parts of a member, overlap the union; `first` gets the first such one. */
     int check (ControlModel* const* all, int n, const ControlModel** first = nullptr) const
     {
-        if (frameless_)
-        {
-            if (first)
-                *first = nullptr;
-            return 0;
-        }
         const Rect u = frameRect_.empty() ? rect() : frameRect_;
         ControlModel* own[kSlots * kMaxCheck];
         int nOwn = 0;
@@ -128,12 +96,6 @@ public:
     }
     int check (Component* const* all, int n, const Component** first = nullptr) const
     {
-        if (frameless_)
-        {
-            if (first)
-                *first = nullptr;
-            return 0;
-        }
         const Rect u = frameRect_.empty() ? rect() : frameRect_;
         ControlModel* own[kSlots * kMaxCheck];
         int nOwn = 0;
@@ -166,7 +128,6 @@ private:
     static std::atomic<bool>& wideFlag() noexcept { static std::atomic<bool> f { false }; return f; }
     Rect frameRect_ = {};
     int block_ = -1;
-    bool frameless_ = false, inactive_ = false;
     ControlModel* slot_[kSlots] = {};
     bool active_ = false;
 };

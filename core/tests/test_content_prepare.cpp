@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "sha256.h"
 #include "osc/content_set.h"
 #include "osc/wavetable_registry.h"
 #include "synthyboy/content_state.h"
@@ -133,4 +134,82 @@ TEST (content_ready_for_says_not_ready_for_content_the_caller_would_build)
     attachImpulse (withImpulse, ref);
     CHECK (! e->contentReadyFor (withImpulse, values.plain, count));
     CHECK (! e->contentReadyFor (none, nullptr, count));   // no values: nothing can be said, so the caller must not build inline
+}
+
+TEST (content_set_build_reuses_unchanged_from_previous)
+{
+    struct CountingStore final : IContentStore
+    {
+        MemoryContentStore inner;
+        mutable int reads = 0;
+        mutable int boundedReads = 0;
+        bool readFile (const ContentFileRef& ref, std::vector<uint8_t>& out) const override
+        {
+            ++reads;
+            return inner.readFile (ref, out);
+        }
+        bool readFileBounded (const ContentFileRef& ref, std::vector<uint8_t>& out, size_t maxBytes, bool* tooLarge) const override
+        {
+            ++boundedReads;
+            return inner.readFileBounded (ref, out, maxBytes, tooLarge);
+        }
+    };
+
+    CountingStore store;
+    store.inner.add ("test", "imp.wav", toneWav());
+    store.inner.add ("test", "t1.wav", tableWav (1));
+    store.inner.add ("test", "t2.wav", tableWav (2));
+    const std::string sfzText = "<region> sample=tone.wav\n";
+    store.inner.add ("test", "inst.sfz", std::vector<uint8_t> (sfzText.begin(), sfzText.end()));
+    store.inner.add ("test", "tone.wav", toneWav());
+
+    const auto sha = [&store] (const char* file)
+    {
+        std::vector<uint8_t> bytes;
+        store.inner.readFile (ContentFileRef { "test", file, "", "" }, bytes);
+        return Sha256::hashBufferHex (bytes.data(), bytes.size());
+    };
+    ContentFileRef impRef { "test", "imp.wav", sha ("imp.wav"), "imp" };
+    ContentFileRef instRef { "test", "inst.sfz", sha ("inst.sfz"), "inst" };
+    ContentFileRef smpRef { "test", "tone.wav", sha ("tone.wav"), "tone" };
+    ContentFileRef t1Ref { "test", "t1.wav", sha ("t1.wav"), "t1" };
+    ContentFileRef t2Ref { "test", "t2.wav", sha ("t2.wav"), "t2" };
+
+    StateContent c1;
+    attachImpulse (c1, impRef);
+    attachInstrument (c1, 1, instRef, 1);
+    attachSample (c1, 2, smpRef, 44100, 44100, 1);
+    attachWavetable (c1, 1, t1Ref, "t1", 8);
+
+    const auto set1 = synth::ContentSet::build (c1, &store, 0u);
+    CHECK (set1 != nullptr);
+    CHECK (set1->impulse[0] != nullptr);
+    CHECK (set1->instrument[0] != nullptr);
+    CHECK (set1->userTable[0] != nullptr);
+    CHECK (store.reads == 4);         // imp.wav, inst.sfz and its tone.wav, tone.wav of the sample
+    CHECK (store.boundedReads == 1);  // t1.wav
+
+    store.reads = 0;
+    store.boundedReads = 0;
+
+    StateContent c2;
+    attachImpulse (c2, impRef);
+    attachInstrument (c2, 1, instRef, 1);
+    attachSample (c2, 2, smpRef, 44100, 44100, 1);
+    attachWavetable (c2, 1, t2Ref, "t2", 8);
+
+    const auto set2 = synth::ContentSet::build (c2, &store, 0u, set1.get());
+    CHECK (set2 != nullptr);
+    CHECK (set2->impulse[0].get() == set1->impulse[0].get());
+    CHECK (set2->instrument[0].get() == set1->instrument[0].get());
+    CHECK (set2->userTable[0] != nullptr && set2->userTable[0].get() != set1->userTable[0].get());
+    CHECK (set2->sample[1].valid && &set2->sample[1] == &set1->sample[1]);
+    CHECK (store.reads == 0);         // unchanged impulse, instrument and sample were not re-read or re-decoded
+    CHECK (store.boundedReads == 1);  // only the changed wavetable was read
+
+    // an oscillator that turns to Spectral needs the analysis: that sample is decoded again, once
+    const auto set3 = synth::ContentSet::build (c2, &store, 0xFu, set2.get());
+    CHECK (store.reads == 1 && set3->sample[1].analysis.valid());
+    const auto set4 = synth::ContentSet::build (c2, &store, 0xFu, set3.get());
+    CHECK (store.reads == 1 && &set4->sample[1] == &set3->sample[1]);
 }

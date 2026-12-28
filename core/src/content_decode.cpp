@@ -10,9 +10,9 @@
 
 namespace synthyboy
 {
-std::shared_ptr<const synth::ContentSet> decodeContent (const StateContent& content, const IContentStore* store)
+std::shared_ptr<const synth::ContentSet> decodeContent (const StateContent& content, const IContentStore* store, const synth::ContentSet* previous)
 {
-    return std::shared_ptr<const synth::ContentSet> (synth::ContentSet::build (content, store));
+    return std::shared_ptr<const synth::ContentSet> (synth::ContentSet::build (content, store, 0xFu, previous));
 }
 
 bool contentSlotUsable (const synth::ContentSet& set, ContentSlotKind kind, int slot)
@@ -25,17 +25,15 @@ bool contentSlotUsable (const synth::ContentSet& set, ContentSlotKind kind, int 
         case ContentSlotKind::wavetable: return index < std::size (set.userTable) && set.userTable[index] != nullptr;
         case ContentSlotKind::sample: return index < std::size (set.sample) && set.sample[index].valid;
         case ContentSlotKind::multisample: return index < std::size (set.instrument) && set.instrument[index] && set.instrument[index]->numMissing() == 0;
+        case ContentSlotKind::impulse: return index < std::size (set.impulse) && set.impulse[index] != nullptr;
     }
     return false;
 }
 
-bool contentImpulse (const synth::ContentSet& set, int& frames, double& rate)
+const float* contentShaper (const synth::ContentSet& set, int curve)
 {
-    if (! set.impulse)
-        return false;
-    frames = set.impulse->frames;
-    rate = set.impulse->rate;
-    return true;
+    const auto& points = set.shaper[curve == 0 ? 0 : 1];
+    return points.empty() ? nullptr : points.data();
 }
 
 std::size_t contentBytes (const synth::ContentSet& set)
@@ -43,11 +41,12 @@ std::size_t contentBytes (const synth::ContentSet& set)
     return set.bytes;
 }
 
-void configureWavetableCache (const std::string& directory, bool asyncWrites, uint64_t maxBytes)
+void configureWavetableCache (const std::string& directory, bool asyncWrites, uint64_t maxBytes, std::size_t retainedBytes)
 {
     auto& reg = synth::WavetableRegistry::instance();
     reg.setCacheMaxBytes (maxBytes);
     reg.setAsyncCacheWrites (asyncWrites);
     reg.setCacheDirectory (directory);
+    reg.setRetainedBytes (retainedBytes);
 }
 } // namespace synthyboy

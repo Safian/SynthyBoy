@@ -14,6 +14,7 @@ namespace synth
 struct EnvSettings
 {
     float delay = 0, attack = 0, hold = 0, decay = 0, sustain = 1, release = 0; // seconds / 0 .. 1
+    float start = 0, end = 0; // 0 .. 1
     float attackCurve = 0, decayCurve = 0, releaseCurve = 0;
     /** With `dens` (settings that a voice keeps for many periods): expm1 () of each curve, the constant denominator of powerShape (), computed once (unused for a
         curve below 1e-4 in size, which powerShape () treats as linear); and a decay to a sustain of exactly 1 is 1 without its shape. Without `dens` the stages compute as before. */
@@ -44,16 +45,34 @@ class Envelope
 public:
     enum Stage : int { idle, delay, attack, hold, decay, sustain, release, done };
 
-    void noteOn (float startValue = 0.0f) noexcept
+    void noteOn() noexcept
+    {
+        stage = Stage::delay;
+        pos = 0.0;
+        value = 0.0f;
+        startLevel = 0.0f;
+        fromStart = true;
+        killed = false;
+        gate = true;
+        delayStarted = false;
+        delayProgress = 0.0;
+        delaySteps = 0;
+        cutLength = 0.0f;
+    }
+
+    void noteOn (float startValue) noexcept
     {
         stage = Stage::delay;
         pos = 0.0;
         value = startValue;
         startLevel = startValue;
+        fromStart = false;
+        killed = false;
         gate = true;
         delayStarted = false;
         delayProgress = 0.0;
         delaySteps = 0;
+        cutLength = 0.0f;
     }
 
     void noteOff() noexcept { noteOff (value); }
@@ -70,6 +89,20 @@ public:
             value = releaseFrom = atLevel;
         }
     }
+
+    /** A running release ends early: it stays at the part of its stage it has reached, and the stage lasts only the time since the note off plus kCutSeconds (never longer than its own
+        time). A release that starts now lasts kCutSeconds. */
+    static constexpr double kCutSeconds = 0.02;
+    void cutRelease (float releaseSeconds) noexcept
+    {
+        const double full = releaseLength (releaseSeconds), length = std::min (full, pos + kCutSeconds);
+        if (stage != Stage::release || ! (full > 0.0))
+            return;
+        pos *= length / full;
+        cutLength = static_cast<float> (length);
+    }
+    /** The length of the release stage: `seconds` as it is set, or what cutRelease () left of it. */
+    float releaseLength (float seconds) const noexcept { return cutLength > 0.0f ? cutLength : seconds; }
 
     bool finished() const noexcept { return stage == Stage::done || stage == Stage::idle; }
     bool held() const noexcept { return gate; }
@@ -112,13 +145,17 @@ public:
             switch (stage)
             {
                 case Stage::idle:
-                case Stage::done:
                     value = 0.0f;
+                    return value;
+                case Stage::done:
+                    value = killed ? 0.0f : s.end;
                     return value;
                 case Stage::delay:
                 {
                     if (!delayStarted)
                     {
+                        if (fromStart)
+                            startLevel = s.start;
                         // whether there is a delay stage at all is decided at the note start: exactly 0 means the attack starts at once
                         if (!(s.delay > 0.0f))
                         {
@@ -133,13 +170,15 @@ public:
                     else if (left > 0.0 && (delaySteps & 3) == 0)
                         heldDelay = std::max (static_cast<double> (s.delay), 1.0e-7);
                     delayProgress += left / heldDelay;
-                    value = startLevel;
+                    value = fromStart ? s.start : startLevel;
                     if (left > 0.0)
                     {
                         const bool chunkEnd = (delaySteps & 3) == 3;
                         ++delaySteps;
                         if (chunkEnd && delayProgress >= 1.0)
                         {
+                            if (fromStart)
+                                startLevel = s.start;
                             stage = Stage::attack;
                             pos = 0.0;
                         }
@@ -156,10 +195,13 @@ public:
                         break;
                     }
                     pos += left;
-                    if (s.dens && startLevel == 1.0f && std::fabs (s.attackCurve) <= 80.0f)
-                        value = 1.0f;
-                    else
-                        value = lerp (startLevel, 1.0f, s.shape (static_cast<float> (pos / s.attack), s.attackCurve, s.attackDen));
+                    {
+                        const float atkStart = fromStart ? s.start : startLevel;
+                        if (s.dens && atkStart == 1.0f && std::fabs (s.attackCurve) <= 80.0f)
+                            value = 1.0f;
+                        else
+                            value = lerp (atkStart, 1.0f, s.shape (static_cast<float> (pos / s.attack), s.attackCurve, s.attackDen));
+                    }
                     return value;
                 case Stage::hold:
                     if (!(s.hold > 0.0f) || pos + left >= s.hold)
@@ -193,18 +235,23 @@ public:
                     value = s.sustain; // follows the (modulated) sustain level
                     return value;
                 case Stage::release:
-                    if (!(s.release > 0.0f) || pos + left >= s.release)
+                {
+                    const float length = releaseLength (s.release);
+                    if (!(length > 0.0f) || pos + left >= length)
                     {
                         stage = Stage::done;
-                        value = 0.0f;
+                        value = s.end;
                         return value;
                     }
                     pos += left;
-                    if (s.dens && releaseFrom == 0.0f && std::fabs (s.releaseCurve) <= 80.0f)
+                    if (s.dens && releaseFrom == s.end && std::fabs (s.releaseCurve) <= 80.0f)
                         value = releaseFrom;
+                    else if (s.end == 0.0f)
+                        value = releaseFrom * (1.0f - s.shape (static_cast<float> (pos / length), s.releaseCurve, s.releaseDen));
                     else
-                        value = releaseFrom * (1.0f - s.shape (static_cast<float> (pos / s.release), s.releaseCurve, s.releaseDen));
+                        value = lerp (releaseFrom, s.end, s.shape (static_cast<float> (pos / length), s.releaseCurve, s.releaseDen));
                     return value;
+                }
             }
         }
         return value;
@@ -214,6 +261,7 @@ public:
     {
         stage = Stage::done;
         gate = false;
+        killed = true;
         pos = 0.0;
         value = 0.0f;
     }
@@ -221,10 +269,12 @@ public:
 private:
     Stage stage = Stage::idle;
     bool gate = false;
+    bool fromStart = false;
+    bool killed = false;
     double pos = 0.0, delayProgress = 0.0, heldDelay = 1.0e-7;
     bool delayStarted = false;
     int delaySteps = 0;
-    float value = 0.0f, startLevel = 0.0f, releaseFrom = 0.0f;
+    float value = 0.0f, startLevel = 0.0f, releaseFrom = 0.0f, cutLength = 0.0f;
 };
 } // namespace synth
 } // namespace synthyboy

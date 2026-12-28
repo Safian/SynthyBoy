@@ -15,6 +15,9 @@ inline constexpr float kOwn[7] = { 1.0000f, 1.1286f, 1.3315f, 1.6955f, 2.0925f, 
 inline constexpr float kOther[7] = { 1.0000f, 0.8766f, 0.7010f, 0.4346f, 0.2011f, 0.0764f, 0.0000f };
 inline constexpr float kBlendAt[11] = { 0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f };
 
+/** The gain of a voice at U voices; a multisample keeps the same gain for every count above two (m-1258). */
+inline float voiceGain (int U, bool multisample) noexcept { return ! multisample || U <= 1 ? kG[U] : U == 2 ? 0.6788f : 0.96f; }
+
 inline float interp (const float* tab, const float* xs, int n, float x) noexcept
 {
     int i = 0;
@@ -24,8 +27,7 @@ inline float interp (const float* tab, const float* xs, int n, float x) noexcept
     return tab[i] + (tab[i + 1] - tab[i]) * f;
 }
 
-/** The sum of the squared channel gains of all voices of the law at U voices (the power of independent voices): the centre voice (odd U) or the inner pair, then the outer pairs. */
-/** The oscillator pan of the imported mode: the gain of the channel the pan moves toward and of the one it moves away from, at the pan magnitudes 0, 0.1 .. 1 (centre 1 / 1; the
+/** The oscillator pan: the gain of the channel the pan moves toward and of the one it moves away from, at the pan magnitudes 0, 0.1 .. 1 (centre 1 / 1; the
     channel it moves toward reaches 1.6557 at the end, the other falls to 0 near the sine of the constant power law). */
 inline constexpr float kPanAway[11] = { 1.0000f, 0.9155f, 0.8275f, 0.7362f, 0.6413f, 0.5430f, 0.4413f, 0.3362f, 0.2275f, 0.1155f, 0.0000f };
 inline constexpr float kPanToward[11] = { 1.0000f, 1.0811f, 1.1587f, 1.2329f, 1.3036f, 1.3709f, 1.4347f, 1.4951f, 1.5521f, 1.6056f, 1.6557f };
@@ -41,7 +43,8 @@ inline float panLeft (float pan) noexcept
 }
 inline float panRight (float pan) noexcept { return panLeft (-pan); }
 
-inline float voicePower (int U, float blend, float spread) noexcept
+/** The sum of the squared channel gains of all voices of the law at U voices (the power of independent voices): the centre voice (odd U) or the inner pair, then the outer pairs. */
+inline float voicePower (int U, float blend, float spread, bool multisample) noexcept
 {
     if (U <= 1)
         return 1.0f;
@@ -49,7 +52,7 @@ inline float voicePower (int U, float blend, float spread) noexcept
     const float own = interp (kOwn, kSpreadAt, 7, std::clamp (spread, 0.0f, 1.0f)), other = interp (kOther, kSpreadAt, 7, std::clamp (spread, 0.0f, 1.0f));
     const float total = own + other, sa = own / total, sb = other / total;
     const bool odd = (U & 1) != 0;
-    const float g = kG[U];
+    const float g = voiceGain (U, multisample);
     const float ac = g * (U == 2 ? 1.0f : interp (kCentre, kBlendAt, 11, std::clamp (blend, 0.0f, 1.0f))) * (odd ? 1.0f : total);
     const float ad = g * interp (kOuter, kBlendAt, 11, std::clamp (blend, 0.0f, 1.0f)) * total;
     const int pairs = (U + 1) / 2;
@@ -63,10 +66,10 @@ inline float voicePower (int U, float blend, float spread) noexcept
 }
 
 /** The gain that makes an oscillator that plays `capped` voices as loud as one with `wanted` voices (the tier cap): the square root of the power ratio of the law. */
-inline float capGain (int wanted, int capped, float blend, float spread) noexcept
+inline float capGain (int wanted, int capped, float blend, float spread, bool multisample = false) noexcept
 {
     if (wanted <= capped || capped < 1)
         return 1.0f;
-    return std::sqrt (voicePower (wanted, blend, spread) / std::max (voicePower (capped, blend, spread), 1.0e-12f));
+    return std::sqrt (voicePower (wanted, blend, spread, multisample) / std::max (voicePower (capped, blend, spread, multisample), 1.0e-12f));
 }
 } // namespace synthyboy::synth::classicunison

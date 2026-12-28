@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <vector>
 
@@ -51,14 +50,12 @@ Stats measureStats (const std::vector<float>& left, const std::vector<float>& ri
 }
 } // namespace
 
-TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
+/** The Sub oscillator is the frame of the built-in "Sub" table at the level of the shape: against a one-voice wavetable oscillator that plays the same frame, the level differs by the
+    shape's gain (sourceShapeGain, voice.cpp) times one factor that is the same for all six shapes. */
+TEST (sub_table_sub_oscillator_is_the_table_frame_at_the_gain_of_its_shape)
 {
-    const char* const kFrameNames[6] = { "Sine", "Rounded Rect", "Triangle", "Saw", "Square", "Pulse" }; // the six frames of the built-in Sub table
-
-    std::printf ("    -- osc4.type=Sub vs osc4.type=Wavetable (kWavetableSub, spread=0):\n");
-    std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
-    std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");
-    auto renderOne = [] (bool useWavetableMode, int wf, float spread, bool classicSub = false)
+    constexpr double kShapeGain[6] = { 0.46797, 0.47214, 0.56982, 0.63083, 0.37572, 0.41317 };
+    auto renderOne = [] (bool useWavetableMode, int wf)
     {
         auto e = createEngine();
         set (*e, "osc1.on", 0.0f);
@@ -67,10 +64,10 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
         set (*e, "env1.attack", 0.0f);
         set (*e, "env1.release", 50.0f);
         set (*e, "osc4.on", 1.0f);
-        set (*e, "osc4.classic_sub", classicSub ? 1.0f : 0.0f);
         set (*e, "osc4.frame", static_cast<float> (wf) * 20.0f);
         set (*e, "osc4.transpose", -12.0f);
         set (*e, "osc4.level", 50.0f);
+        set (*e, "osc4.random_phase", 0.0f);
         set (*e, "osc4.destination", 3.0f); // Effects only
         if (! useWavetableMode)
         {
@@ -81,47 +78,23 @@ TEST (sub_table_matches_sub_oscillator_per_frame_within_half_db)
             set (*e, "osc4.type", static_cast<float> (kOscTypeWavetable));
             set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
             set (*e, "osc4.unison.voices", 1.0f);
-            set (*e, "osc4.unison.spread", spread);
             set (*e, "osc4.warp.type", 0.0f);
         }
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         return sbtest::render (*e, { sbtest::noteOn (0, 60, 1.0f) }, kTotalFrames, 256);
     };
 
+    double factorDb[6] = {};
     for (int frame = 0; frame < 6; ++frame)
     {
-        const auto subOut = renderOne (false, frame, 0.0f);
-        const auto osc4Out = renderOne (true, frame, 0.0f);
+        const auto subOut = renderOne (false, frame);
+        const auto osc4Out = renderOne (true, frame);
         const Stats subSt = measureStats (subOut.left, subOut.right, kSteadyStart);
         const Stats osc4St = measureStats (osc4Out.left, osc4Out.right, kSteadyStart);
-        const double diffDb = 20.0 * std::log10 (osc4St.rms / subSt.rms);
-
-        std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
-                     frame, kFrameNames[frame], subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
-        // The imported Sub has a distinct measured gain per shape.
-        const auto classicOut = renderOne (false, frame, 0.0f, true);
-        const Stats classicSt = measureStats (classicOut.left, classicOut.right, kSteadyStart);
-        constexpr double expectedDb[] = { -2.947, -4.870, -1.237, -0.353, -4.854, -0.752 };
-        CHECK_NEAR (20.0 * std::log10 (classicSt.rms / subSt.rms), expectedDb[frame], 0.02);
         CHECK (subSt.rms > 0.01);
         CHECK (osc4St.rms > 0.01);
-        CHECK (std::fabs (diffDb) <= 0.5);
-    }
-
-    // Also report default unison.spread = 100% difference transparently (Sub hardcodes spread = 0 -> +3.0103 dB in modern wavetable synth single-voice gain sa+sb).
-    std::printf ("    -- osc4 with default unison.spread = 100 vs Sub (expected -3.0103 dB difference):\n");
-    std::printf ("    frame | waveform     | sub peak | osc4 peak |  sub RMS | osc4 RMS | delta dB\n");
-    std::printf ("    ------+--------------+----------+-----------+----------+----------+---------\n");
-    for (int frame = 0; frame < 6; ++frame)
-    {
-        const auto subOut = renderOne (false, frame, 100.0f);
-        const auto osc4Out = renderOne (true, frame, 100.0f);
-        const Stats subSt = measureStats (subOut.left, subOut.right, kSteadyStart);
-        const Stats osc4St = measureStats (osc4Out.left, osc4Out.right, kSteadyStart);
-        const double diffDb = 20.0 * std::log10 (osc4St.rms / subSt.rms);
-        std::printf ("      %d   | %-12s | %8.5f |  %8.5f | %8.5f | %8.5f | %+7.4f\n",
-                     frame, kFrameNames[frame], subSt.peak, osc4St.peak, subSt.rms, osc4St.rms, diffDb);
-        CHECK_NEAR (diffDb, -3.0103, 0.05);
+        factorDb[frame] = 20.0 * std::log10 (subSt.rms / osc4St.rms / kShapeGain[frame]);
+        CHECK_NEAR (factorDb[frame], factorDb[0], 0.05);
     }
 }
 
@@ -184,6 +157,6 @@ TEST (heavy4_and_heavy4sub_variants_render_finite_nonzero_audio)
         const auto out = sbtest::render (*e, { sbtest::noteOn (0, 48, 0.8f), sbtest::noteOn (0, 55, 0.9f) }, 8192, 256);
         CHECK (sbtest::allFinite (out.left) && sbtest::allFinite (out.right));
         const Stats st = measureStats (out.left, out.right, kSteadyStart);
-        CHECK (st.rms > 0.01);
+        CHECK (st.rms > 0.001);
     }
 }

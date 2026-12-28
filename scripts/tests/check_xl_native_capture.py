@@ -58,7 +58,7 @@ def check_filter(directory, extended):
 
 
 def check_fx(directory):
-    geometry = require_gesture(directory, "input-results.json", "fx", "chorus.on")["geometry"]
+    geometry = require_gesture(directory, "input-results.json", "fx", "fxi01.on")["geometry"]
     rect = geometry["rect"]
     if not isinstance(rect, list) or len(rect) != 4 or any(type(n) is not int for n in rect):
         raise ValueError(f"invalid FX Chorus rectangle {rect!r}")

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Skin: every choice opener definition holds a transparent Button (handle ListOpen, id 1 of 2) (a tap writes the opener handle; the plugin opens the list panel of the page); each instance maps ListOpen to
-// "ResetOnGestureEnd/Parameter <slotParameter(slot)>", where slot is the index of the instance's Data handle in kSlotTable (choice_list_slots.h). scripts/validate_synthyboy_skin.py checks that pairing.
-// Screen-owned lists (Play via kPlayList, Osc browsers / +ADD, Env / Filter / Macro / Mod target & source pickers) open the same host popup (`nativeListOverlay`) and publish into the
+// Skin: a list cell (components/style.py list_open_actions) shows and steps its Data handle; a tap (its transparent Button) or a press of the wheel writes its ListOpen handle, which the instance maps to
+// "ResetOnGestureEnd/Parameter <openerParameter (Data)>" (choice_list_slots.h): the opener of the slot of the Data handle, or of a list a page owns. scripts/validate_synthyboy_skin.py checks that pairing.
+// Screen-owned lists (Play, Osc browsers / +ADD, Env / Filter / Macro / Mod target & source pickers) open the same host popup (`nativeListOverlay`) and publish into the
 // same 10-row cell bank (nativeui::modboard layout 2 + nativeui::liststate + nativeui::nativetext::ListText) through ChoiceList.
 #pragma once
 
@@ -34,14 +34,9 @@ void copyRowName (char* out, size_t cap, const char* text) noexcept;
 
 namespace synthyboy_mpc::nativeui::choicelist
 {
-/** The opener slots of the plugin's choice lists: the first block, the tail block (after liststate) and the late block (so no earlier handle ever moves). The handle each slot opens
-    the list of is the table `kSlotTable` of shell-mpc/choice_list_slots.h (it names parameters, which needs the host parameter layout). */
-constexpr int kFirstBlockSlots = 93;
-constexpr int kTailBlockSlots = 19;
-constexpr int kLateBlockSlots = 5;
-constexpr int kSetupBlockSlots = 8;
-constexpr int kFilterCurveBlockSlots = 6;
-constexpr int kSlots = kFirstBlockSlots + kTailBlockSlots + kLateBlockSlots + kSetupBlockSlots + kFilterCurveBlockSlots;
+/** The opener slots of the plugin's choice lists. The handle each slot opens the list of is the table `kSlotTable` of shell-mpc/choice_list_slots.h (it names parameters, which needs the host
+    parameter layout). */
+constexpr int kSlots = 36;
 
 using press::kDebounceMs;   // m-688
 /** The rows of a page: ten on a flat list or Level 1, nine below the back arrow row 0 on a deeper level (modboard::rowsPerPage). */
@@ -60,36 +55,29 @@ constexpr int kMaxOpenerIds = 256;
 inline constexpr const char* kModSourceGroupNames[] = { "ALL SOURCES", "ENVELOPES", "LFOS", "MACROS", "PLAYER", "SOUND" };
 inline constexpr const char* kModDestinationGroupNames[] = { "ALL MODULES", "OSC A", "OSC B", "OSC C", "OSC D / NOISE", "FILTER 1", "FILTER 2", "ENVELOPES", "LFOS", "FX", "MASTER", "EXTERNAL MPC" };
 
-/** The ONE native list driver of the plugin: debounced opener port (slot indices and Play radio codes), owned or borrowed list rows, flat 10-row / deeper 9-row paging,
+/** The ONE native list driver of the plugin: debounced opener port (slot indices and Play codes), owned or borrowed list rows, flat 10-row / deeper 9-row paging,
     cell-bank & state-flag publication, and cell gesture consumption. */
 class ChoiceList
 {
 public:
-    /** Stepped codes of the Play page's shared "Play List" radio opener (`nativeui::kPlayList`): the code is the radio `buttonId` of the opener in skin/defs_play.json, `numButtonsInGroup` is kLastPlayCode + 1 (the rows of `selector.skin_list_cells`, components/sizes.json). */
+    /** The lists of the Play page: list `code` has the opener nativeui::kScreenOpener + screenlist::Play + code - 1. */
     enum PlayCode
     {
         PlayNone = 0,
         PlaySource = 1,
         PlayLfoChoose = 2,
-        PlayNoiseSound = 3,
+        PlayLfoRetrig = 3,
         PlayLfoShape = 4,
         PlayLfoStandard = 5,
         PlayOscSelect = 6,
         PlayEnvSelect = 7,
         PlayOscRoute = 8,
         PlayLfoStyle = 9,
-        PlayLfoSync = 10,
-        PlayLfoRetrig = 11,
-        kLastPlayCode = PlayLfoRetrig
+        kLastPlayCode = PlayLfoStyle,
+        PlayNoiseSound   // PlaySource while the Noise is shown: no opener of its own
     };
     static constexpr int kLfoChooseRows = 14, kLfoStandardRows = 10, kOscSelectRows = 5, kEnvSelectRows = 6;
 
-    static int playCodeOfValue (float value) noexcept
-    {
-        if (! (value > 0.0f) || value > 1.0f)
-            return PlayNone;
-        return std::clamp (static_cast<int> (std::lround (value * static_cast<float> (kLastPlayCode))), 0, static_cast<int> (kLastPlayCode));
-    }
     static const char* playTitle (int code) noexcept
     {
         switch (code)
@@ -102,8 +90,7 @@ public:
             case PlayEnvSelect: return "ENVELOPE";
             case PlayOscRoute: return "ROUTE";
             case PlayLfoStyle: return "LFO STYLE";
-            case PlayLfoSync: return "LFO SYNC";
-            case PlayLfoRetrig: return "LFO RETRIG";
+            case PlayLfoRetrig: return "LFO MODE";
             default: return "";
         }
     }

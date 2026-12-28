@@ -38,6 +38,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from components.native.focus_stops.focus_order import strip_plain  # noqa: E402
+
 SEP = " > "
 
 
@@ -62,7 +65,7 @@ class Skin:
             path = self.dir / name
             if not path.is_file():
                 fail(f"skin file {name!r} not found")
-            self.files[name] = json.loads(path.read_text(encoding="utf-8"))
+            self.files[name] = strip_plain(json.loads(path.read_text(encoding="utf-8")))
         return self.files[name]
 
     def local(self, name):

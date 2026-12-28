@@ -1,151 +1,32 @@
 # Filter catalogue
 
-[Filter names, families and Var labels](src/filter_types.cpp) follow library order. Row numbers start at 1. [Filter DSP](src/filter.cpp) uses logarithmic cutoff (20–20000 Hz), normalized resonance, drive and blend (0–1) and a model-specific Var control.
+The library has 85 filter types in five families. [Names, families, Var labels and the styles of every model](src/filter_types.cpp) are in one table there; this page says what runs behind them. The laws and measurements are in the [DSP filter facts](../../docs/dsp-knowledge/filters.md).
 
-## 1. Normal Family (18 Types)
+| Family | Types | Contents |
+|---|---|---|
+| Normal | 18 | Transistor ladder low passes (6, 12, 18, 24 dB) and state variable low, high, band, peak and notch types |
+| Multi | 21 | Twelve pairs of two stages in series (Var: the frequency of the second), `LH 6`, and four morphs (Var: the response) in 12 and 24 dB |
+| Flanges | 9 | Comb, flanger and phaser with a low pass, a high pass or both on the loop (Var: its corner or width) |
+| Misc | 26 | EQ shelves and bell, ring modulators, sample and hold, combs, all-passes, small reverb, formants, band reject, distorted combs and character low passes |
+| New | 11 | Wasp style, DJ mixer, diffusor, ladder variants, PZ SVF, Comb 2 and two multimode state variable types |
 
-All Normal filters feature the **FAT** Var parameter, which injects tanh/polynomial saturation into the resonance feedback path, taming peak excursion and adding warm harmonics.
+## What renders a type
 
-| # | Name | Topology | Cutoff | Resonance | Drive | Var (FAT) Meaning | Blend |
-|---|-------------------|----------------------|----------------|-------------------|---------------|-------------------|---------------|
-| 1 | `MG Low 6` | 1-pole sub-stage of Moog transistor ladder | 6 dB/oct cutoff frequency | Peak resonance at cutoff | Pre-ladder drive / saturation | Feedback path saturation | Pass-through blend |
-| 2 | `MG Low 12` | 2-pole sub-stage of Moog transistor ladder | 12 dB/oct cutoff frequency | Resonance Q | Pre-ladder drive | Feedback path saturation | Pass-through blend |
-| 3 | `MG Low 18` | 3-pole sub-stage of Moog transistor ladder | 18 dB/oct cutoff frequency | Resonance Q | Pre-ladder drive | Feedback path saturation | Pass-through blend |
-| 4 | `MG Low 24` | 4-pole classic Moog transistor ladder (ZDF) | 24 dB/oct cutoff frequency | Resonance Q (self-oscillation) | Pre-ladder drive | Feedback path saturation | Pass-through blend |
-| 5 | `Low 6` | 1-pole State-Variable Low-Pass (TPT) | 6 dB/oct corner frequency | High-frequency damping | Pre-filter saturation | N/A | Blend to flat |
-| 6 | `Low 12` | 2-pole State-Variable Low-Pass (TPT SVF) | 12 dB/oct corner frequency | Q factor | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 7 | `Low 18` | 3-pole cascade: 1-pole LP + 2-pole SVF LP | 18 dB/oct corner frequency | Q factor | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 8 | `Low 24` | 4-pole cascade: dual 2-pole SVF LP | 24 dB/oct corner frequency | Q factor | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 9 | `High 6` | 1-pole State-Variable High-Pass (TPT) | 6 dB/oct corner frequency | High-frequency resonance | Pre-filter saturation | N/A | Blend to flat |
-| 10 | `High 12` | 2-pole State-Variable High-Pass (TPT SVF) | 12 dB/oct corner frequency | Q factor | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 11 | `High 18` | 3-pole cascade: 1-pole HP + 2-pole SVF HP | 18 dB/oct corner frequency | Q factor | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 12 | `High 24` | 4-pole cascade: dual 2-pole SVF HP | 24 dB/oct corner frequency | Q factor | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 13 | `Band 12` | 2-pole State-Variable Band-Pass (6 dB skirts) | Center frequency | Q / Bandwidth sharpness | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 14 | `Band 24` | 4-pole cascade: dual 2-pole SVF Band-Pass | Center frequency | Q / Bandwidth sharpness | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 15 | `Peak 12` | 2-pole State-Variable Bell / Peak | Center frequency | Bell peak gain & Q | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 16 | `Peak 24` | 4-pole cascade: dual 2-pole SVF Peak | Center frequency | Bell peak gain & Q | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 17 | `Notch 12` | 2-pole State-Variable Notch (LP + HP) | Notch center frequency | Notch depth & sharpness | Pre-filter saturation | Feedback saturation | Blend to flat |
-| 18 | `Notch 24` | 4-pole cascade: dual 2-pole SVF Notch | Notch center frequency | Notch depth & sharpness | Pre-filter saturation | Feedback saturation | Blend to flat |
+`FilterUnit` ([filter_unit.h](../engine/voice/filter_unit.h)) asks the classes in this order. The first one that covers the type runs it.
 
----
+| Class | Types |
+|---|---|
+| [`StageFilter`](include/synthyboy/filters/stage_filter.h) | All of Normal and Multi; all EQ types; `Bandreject`, `Add Bass`, `German LP`; `New Wsp`, `DJ Mixer Xfer`, `MG Ladder`, `Acid Ladder`, `EMS Ladder`, `MG Dirty`, `Exp MM`, `Exp BPF` |
+| [`LoopFilter`](include/synthyboy/filters/loop_filter.h) | All of Flanges |
+| [`SpaceFilter`](include/synthyboy/filters/space_filter.h) | `Combs`, `Allpasses`, `Reverb`, `Comb 2`, `Diffusor`, `Formant-I`, `Formant-II`, `Formant-III`, `Ring Mod`, `Ring Mod x2`, `SampHold`, `SampHold-`, the four `Dist.Comb` types, `French LP`, `Scream LP`, `Scream BP`, `K35`, `PZ SVF` (four drawn graphs of eight pole and zero pairs, blended on an X / Y pad: [`pole_zero.h`](include/synthyboy/filters/pole_zero.h)) |
 
-## 2. Multi Family (16 Types)
+They run voice filters at twice the sample rate below 64 kHz and the filter effect at the rate of the host. The controls they share:
 
-### Dual SVF Cascades (12 Types)
-Two 2-pole SVF filters in series. Resonance applies equally to both filters.
-Var parameter = **FREQ**: sets the cutoff frequency of the second SVF filter relative to the primary cutoff (spanning from -4 octaves to +4 octaves around primary cutoff).
+- **Cutoff:** 8.18 Hz to 22.1 kHz on a logarithmic knob.
+- **Drive:** a gain of 1 to 16. The shapes that saturate do so behind it. Clean moves the start of the saturation up by 24 dB.
+- **Var:** the label in the table names it. A type with a null label has no Var control.
+- **Mix:** the wet part.
 
-| # | Name | Topology | Cutoff | Resonance | Drive | Var (FREQ) Meaning | Blend |
-|---|-------------------|----------------------|----------------|-------------------|---------------|--------------------|---------------|
-| 19 | `LH` | SVF1 Low-Pass + SVF2 High-Pass in series | Primary LP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 HP cutoff frequency | Balance between stages |
-| 20 | `LB` | SVF1 Low-Pass + SVF2 Band-Pass in series | Primary LP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 BP cutoff frequency | Balance between stages |
-| 21 | `LP` | SVF1 Low-Pass + SVF2 Peak in series | Primary LP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 Peak frequency | Balance between stages |
-| 22 | `LN` | SVF1 Low-Pass + SVF2 Notch in series | Primary LP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 Notch frequency | Balance between stages |
-| 23 | `HB` | SVF1 High-Pass + SVF2 Band-Pass in series | Primary HP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 BP cutoff frequency | Balance between stages |
-| 24 | `HP` | SVF1 High-Pass + SVF2 Peak in series | Primary HP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 Peak frequency | Balance between stages |
-| 25 | `HN` | SVF1 High-Pass + SVF2 Notch in series | Primary HP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 Notch frequency | Balance between stages |
-| 26 | `BP` | SVF1 Band-Pass + SVF2 Peak in series | Primary BP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 Peak frequency | Balance between stages |
-| 27 | `BN` | SVF1 Band-Pass + SVF2 Notch in series | Primary BP cutoff | Dual resonance Q | Pre-filter saturation | SVF2 Notch frequency | Balance between stages |
-| 28 | `PP` | SVF1 Peak + SVF2 Peak in series | Primary Peak 1 frequency | Dual resonance Q | Pre-filter saturation | Peak 2 frequency | Balance between stages |
-| 29 | `PN` | SVF1 Peak + SVF2 Notch in series | Primary Peak frequency | Dual resonance Q | Pre-filter saturation | Notch frequency | Balance between stages |
-| 30 | `NN` | SVF1 Notch + SVF2 Notch in series | Primary Notch 1 frequency | Dual resonance Q | Pre-filter saturation | Notch 2 frequency | Balance between stages |
+Models 0 to 7 are the classic filters of [`ClassicFilter`](../engine/voice/classic_filters.h), outside this library.
 
-### Morphing SVF Filters (4 Types)
-A single SVF engine where the Var parameter (**MORPH**) transitions smoothly between filter responses.
-
-| # | Name | Topology | Cutoff | Resonance | Drive | Var (MORPH) Meaning | Blend |
-|---|-------------------|----------------------|----------------|-------------------|---------------|---------------------|---------------|
-| 31 | `LBH` | Continuous SVF response morph | Center/Corner frequency | Resonance Q | Saturation | LP (0.0) -> BP (0.5) -> HP (1.0) | Secondary mix |
-| 32 | `LPH` | Continuous SVF response morph | Center/Corner frequency | Resonance Q | Saturation | LP (0.0) -> Peak (0.5) -> HP (1.0) | Secondary mix |
-| 33 | `LNH` | Continuous SVF response morph | Center/Corner frequency | Resonance Q | Saturation | LP (0.0) -> Notch (0.5) -> HP (1.0) | Secondary mix |
-| 34 | `BPN` | Continuous SVF response morph | Center/Corner frequency | Resonance Q | Saturation | BP (0.0) -> Peak (0.5) -> Notch (1.0) | Secondary mix |
-
----
-
-## 3. Flanges Family (9 Types)
-
-Comb, Flanger, and Phaser topologies containing an integrated filter inside the feedback loop.
-- **Comb**: Delay line tuned to period $T = 1 / f_{\text{cutoff}}$.
-- **Flanger**: Short tuned delay (0.2 ms to 10 ms) with high resonance.
-- **Phaser**: 6-pole allpass cascade with feedback.
-Var controls feedback filter frequency:
-- `LP FREQ`: low-pass corner in feedback path.
-- `HP FREQ`: high-pass corner in feedback path.
-- `HL WID`: passband width around cutoff (HP + LP in feedback).
-
-| # | Name | Topology | Cutoff | Resonance | Drive | Var Meaning | Blend |
-|---|-------------------|----------------------|----------------|-------------------|---------------|-------------|---------------|
-| 35 | `Cmb L` | Comb delay line with 1-pole LP in feedback | Delay tuning (pitch) | Feedback gain / decay | Saturation | `LP FREQ`: Feedback LP cutoff | Delay polarity / fine blend |
-| 36 | `Flg L` | Short delay flanger with 1-pole LP in feedback | Flange center pitch | Flanger feedback depth | Saturation | `LP FREQ`: Feedback LP cutoff | Flange depth blend |
-| 37 | `Phs L` | 6-stage APF phaser with 1-pole LP in feedback | Phaser notch frequencies | Phaser feedback depth | Saturation | `LP FREQ`: Feedback LP cutoff | Dry/wet balance |
-| 38 | `Cmb H` | Comb delay line with 1-pole HP in feedback | Delay tuning (pitch) | Feedback gain / decay | Saturation | `HP FREQ`: Feedback HP cutoff | Delay polarity / fine blend |
-| 39 | `Flg H` | Short delay flanger with 1-pole HP in feedback | Flange center pitch | Flanger feedback depth | Saturation | `HP FREQ`: Feedback HP cutoff | Flange depth blend |
-| 40 | `Phs H` | 6-stage APF phaser with 1-pole HP in feedback | Phaser notch frequencies | Phaser feedback depth | Saturation | `HP FREQ`: Feedback HP cutoff | Dry/wet balance |
-| 41 | `Cmb HL` | Comb delay line with bandpass (HP+LP) in feedback | Delay tuning (pitch) | Feedback gain / decay | Saturation | `HL WID`: Feedback passband width | Delay polarity / fine blend |
-| 42 | `Flg HL` | Short delay flanger with bandpass in feedback | Flange center pitch | Flanger feedback depth | Saturation | `HL WID`: Feedback passband width | Flange depth blend |
-| 43 | `Phs HL` | 6-stage APF phaser with bandpass in feedback | Phaser notch frequencies | Phaser feedback depth | Saturation | `HL WID`: Feedback passband width | Dry/wet balance |
-
----
-
-## 4. Misc Family (26 Types)
-
-| # | Name | Topology | Cutoff | Resonance | Drive | Var Meaning | Blend |
-|---|-------------------|----------------------|----------------|-------------------|---------------|-------------|---------------|
-| 44 | `Low EQ 6` | 1-pole low-shelving EQ | Shelf transition freq | Unused (6 dB/oct fixed) | Saturation | `DB +/-`: Passband boost/cut | Curve morphing |
-| 45 | `Low EQ 12` | 2-pole low-shelving biquad | Shelf transition freq | Shelf resonance / overshoot | Saturation | `DB +/-`: Passband boost/cut | Curve morphing |
-| 46 | `Band EQ 6` | 1-pole band EQ / tilt-peak | Center frequency | Unused (fixed bandwidth) | Saturation | `DB +/-`: Peak boost/cut | Symmetry |
-| 47 | `Band EQ 12` | 2-pole parametric bell EQ | Center frequency | Bandwidth Q | Saturation | `DB +/-`: Peak boost/cut | Symmetry |
-| 48 | `High EQ 6` | 1-pole high-shelving EQ | Shelf transition freq | Unused (6 dB/oct fixed) | Saturation | `DB +/-`: Passband boost/cut | Curve morphing |
-| 49 | `High EQ 12` | 2-pole high-shelving biquad | Shelf transition freq | Shelf resonance / overshoot | Saturation | `DB +/-`: Passband boost/cut | Curve morphing |
-| 50 | `Ring Mod` | Single carrier ring modulator | Carrier frequency | Carrier waveshape (sine to tri) | Input gain | N/A | Carrier mix |
-| 51 | `Ring Mod x2` | Dual carrier ring modulator | Carrier 1 frequency | Carrier waveshape | Input gain | `SPREAD`: Carrier 2 freq offset | Balance carrier 1/2 |
-| 52 | `SampHold` | Sample-and-hold rate reducer | Sampling clock frequency | Jitter / smoothing | Drive distortion | N/A | Bit depth reduction |
-| 53 | `SampHold-` | S&H difference distortion ($\text{in} - \text{held}$) | Sampling clock frequency | Jitter / smoothing | Drive distortion | N/A | Blend with dry |
-| 54 | `Combs` | Parallel comb filter phase smearer | Base delay frequency | Feedback resonance | Input drive | `DAMP`: HF feedback damping | Comb spacing spread |
-| 55 | `Allpasses` | Six all-pass stages in series | APF center frequency | APF feedback gain | Input drive | N/A | Diffusion decay rate |
-| 56 | `Reverb` | Schroeder-Moorer mini reverb tank | Reverb pre-filter cutoff | Room size / decay time | Input drive | `DAMP`: HF damping in tank | Early/late reflections balance |
-| 57 | `French LP` | Diode-clamped non-linear LP (Steiner-Parker) | Low-pass cutoff | Primary resonance | Non-linear drive | `BOEUF`: Secondary resonance | Saturation character |
-| 58 | `German LP` | Clean ZDF Low-Pass filter | Low-pass cutoff | Resonance Q | Input saturation | N/A | Sub-bass compensation |
-| 59 | `Add Bass` | Driven LP with phase-rotated dry signal | Low-pass cutoff | Low-frequency resonance | Bass overdrive | `THRU`: Phase-rotated dry level | Dry/wet balance |
-| 60 | `Formant-I` | Triple parallel vowel resonator (Set 1: A-E-I-O-U) | Vowel sweep morph | Formant peak Q | Resonator drive | `FORMNT`: Formant shift/transpose | Vowel formant spread |
-| 61 | `Formant-II` | Triple parallel vowel resonator (Set 2: A-I-U-O) | Vowel sweep morph | Formant peak Q | Resonator drive | `FORMNT`: Formant shift/transpose | Vowel formant spread |
-| 62 | `Formant-III` | Vocal tract model formant filter | Vocal tract aperture / vowel | Formant peak Q | Resonator drive | `FORMNT`: Formant shift/transpose | Nasal tract resonance |
-| 63 | `Bandreject` | Variable-bandwidth band-reject filter | Center frequency | Notch depth | Drive saturation | `WIDTH`: Notch attenuation width | Skirt steepness |
-| 64 | `Dist.Comb 1 LP` | Comb filter + LP with positive feedback | Comb frequency | Feedback depth | Saturation drive | `COMBFRQ`: Comb delay frequency | LP corner frequency |
-| 65 | `Dist.Comb 1 BP` | Comb filter + BP with positive feedback | Comb frequency | Feedback depth | Saturation drive | `COMBFRQ`: Comb delay frequency | BP bandwidth |
-| 66 | `Dist.Comb 2 LP` | Comb filter + LP with negative feedback | Comb frequency | Feedback depth | Saturation drive | `COMBFRQ`: Comb delay frequency | LP corner frequency |
-| 67 | `Dist.Comb 2 BP` | Comb filter + BP with negative feedback | Comb frequency | Feedback depth | Saturation drive | `COMBFRQ`: Comb delay frequency | BP bandwidth |
-| 68 | `Scream LP` | Low-pass with screamed non-linear feedback | LP cutoff frequency | Resonance feedback | Drive (screams when > 50%) | `SCREAM`: Feedback loop cutoff | Feedback asymmetry |
-| 69 | `Scream BP` | Band-pass with screamed non-linear feedback | BP center frequency | Resonance feedback | Drive (screams when > 50%) | `SCREAM`: Feedback loop cutoff | Feedback asymmetry |
-
----
-
-## 5. New Family (11 Types)
-
-| # | Name | Topology | Cutoff | Resonance | Drive | Var Meaning | Blend |
-|---|-------------------|----------------------|----------------|-------------------|---------------|-------------|---------------|
-| 70 | `New Wsp` | EDP Wasp CMOS inverting OTA filter | Cutoff frequency | Wasp buzzy resonance | CMOS overdrive | `MORPH`: LP -> Notch -> HP | Sub-oscillator buzz |
-| 71 | `DJ Mixer Xfer` | DJM-style bipolar lowpass/highpass filter | Neutral at center, LP left, HP right | Filter resonance peak | Output saturation | N/A | Slope steepness |
-| 72 | `Diffusor` | Multi-stage all-pass diffusion cascade | APF center frequency | Diffusion feedback | Saturation drive | `STAGES`: Number of APF stages (1..8) | Dry/wet diffuse balance |
-| 73 | `MG Ladder` | Precision transistor ladder model | Ladder cutoff frequency | Ladder resonance | Symmetrical overdrive | N/A | Thermal drift amount |
-| 74 | `Acid Ladder` | TB-303 diode ladder model with HP feedback | 303 cutoff frequency | 303 squealy resonance | Diode distortion | N/A | Bass roll-off compensation |
-| 75 | `EMS Ladder` | EMS VCS3 diode matrix ladder filter | EMS cutoff frequency | Saturated resonance | Matrix overdrive | N/A | Resonator asymmetry |
-| 76 | `MG Dirty` | Overdriven Moog ladder with thermal clipping | Overdriven cutoff | Screaming resonance | Core saturation | `PAIN`: Circuit temperature / overdrive | Asymmetry bias |
-| 77 | `PZ SVF` | Pole-Zero state-variable filter | Pole frequency | Pole resonance Q | Input saturation | N/A | Zero frequency / placement |
-| 78 | `Comb 2` | Dual-tap resonant comb filter | Primary comb tuning | Feedback gain | Non-linear drive | `FRQ2`: Secondary comb frequency | Tap 1 / Tap 2 balance |
-| 79 | `Exp MM` | Oberheim SEM multimode filter | SEM cutoff frequency | SEM resonance | OTA input drive | `MIX`: LP -> Notch -> HP | Blend curve |
-| 80 | `Exp BPF` | Oberheim SEM bandpass filter | SEM center frequency | SEM bandpass Q | OTA input drive | N/A | Skirt symmetry |
-
----
-
-## 6. Implementation Summary
-
-- **Total Types**: 80
-- **Namespace**: `synthyboy::filters`
-- **Classes**: `FilterParams`, `Filter`
-- **Safety guarantees**:
-  - No heap allocation in `process()`.
-  - Denormal-safe arithmetic (`denormal-safe`).
-  - Strict bounding against `NaN` and `Inf`.
-  - Stable across full sample rate range (22,050 Hz to 192,000 Hz) and block sizes (1 to 4096 samples).
-  - [Cutoff and resonance smoothing](../../docs/dsp-knowledge/filters.md#cutoff-smoother).
+No type allocates memory while it renders. The delay lines use memory that the caller attaches.

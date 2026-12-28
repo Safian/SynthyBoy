@@ -38,6 +38,7 @@ struct WavLayout
     int clmFrameSamples = -1;              // Last recognized clm frame size
     int minClmFrameSamples = -1;           // Range of all recognized values, or -1 when absent
     int maxClmFrameSamples = -1;
+    int clmInterpolation = 0;              // The digit after the frame size of the last clm chunk: 0 the frames step, else they are crossfaded
     bool hasFormat = false;
     bool hasData = false;                  // Includes a truncated data chunk, for diagnostics
     bool invalidFormat = false;

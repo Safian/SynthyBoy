@@ -65,7 +65,6 @@ struct SampleOscParams
     QualityTier quality = QualityTier::high;
 
     float level = 1.0f;              // Linear output level [0.0, 2.0]
-    float pan = 0.0f;                // Stereo pan [-1.0 = left, 0.0 = center, +1.0 = right]
 };
 
 /** UI overview min/max envelope per pixel column. */

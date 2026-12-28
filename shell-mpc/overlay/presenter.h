@@ -23,6 +23,15 @@ public:
 
     bool disabled() const noexcept { return disabled_; }
     const std::string& reason() const noexcept { return reason_; }
+    /** The failure is forgotten: the next open () or show () opens the backend again. */
+    void retry() noexcept
+    {
+        hide();
+        backend_.close();
+        opened_ = false;
+        disabled_ = false;
+        reason_.clear();
+    }
     bool shown() const noexcept { return shown_; }
     bool opened() const noexcept { return opened_; }
     bool planeOn() const noexcept { return planeOn_; }

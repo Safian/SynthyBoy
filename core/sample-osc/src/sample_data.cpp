@@ -391,6 +391,25 @@ void SampleData::updateViews() noexcept
     }
 }
 
+void SampleData::halveRate()
+{
+    if (numMipLevels_ < 2)
+        return;
+    for (int m = 0; m + 1 < numMipLevels_; ++m)
+    {
+        leftData_[m] = std::move (leftData_[m + 1]);
+        rightData_[m] = std::move (rightData_[m + 1]);
+    }
+    --numMipLevels_;
+    leftData_[numMipLevels_] = {};
+    rightData_[numMipLevels_] = {};
+    numFrames_ = static_cast<int64_t> (leftData_[0].size());
+    sampleRate_ *= 0.5;
+    if (loopStart_ > 0) loopStart_ /= 2;
+    if (loopEnd_ > 0) loopEnd_ = std::min (numFrames_, (loopEnd_ + 1) / 2);
+    updateViews();
+}
+
 SampleView SampleData::view() const noexcept
 {
     SampleView v;

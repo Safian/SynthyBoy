@@ -66,8 +66,8 @@ int main()
         check ((nu::isPzToolbarOffset (offset) || offset == nu::kFilterDualAvailable) == is (W::PzToolbar), at + ": PzToolbar");
         check ((PluginInstance::nativeOscSettingField (offset) >= 0) == is (W::OscSettings), at + ": OscSettings");
         check (offset == nu::kTextEditKey ? is (W::TextKey) : ! is (W::TextKey), at + ": TextKey");
-        check ((offset == nu::kPlayList) == is (W::PlayList), at + ": PlayList");
-        check ((offset == nu::kListClose) == is (W::ListClose), at + ": ListClose");
+        check (nu::isScreenOpenerOffset (offset) == is (W::ScreenOpener), at + ": ScreenOpener");
+        check (nu::isActionButtonOffset (offset) == is (W::ActionButton), at + ": ActionButton");
         check ((offset == nu::kContentUndoRev) == is (W::ContentUndoRev), at + ": ContentUndoRev");
         check ((offset == nu::kOscWaveView) == is (W::OscWaveView), at + ": OscWaveView");
         check ((offset == nu::kMasterScaleInput) == is (W::MasterScaleInput), at + ": MasterScaleInput");
@@ -79,7 +79,7 @@ int main()
             || (nu::isTextEditOffset (offset) && offset != nu::kTextEditKey) || nu::isTextGateOffset (offset) || nu::isMixerStereoOffset (offset)
             || nu::isMixerSoloVisualOffset (offset) || nu::isMixerMuteVisualOffset (offset) || nu::listFlagBit (offset) >= 0 || nu::isFxCpuOffset (offset)
             || nu::isOscWarpEnabledOffset (offset) || offset == nu::kMasterView || offset == nu::kPlayLfoStandard || offset == nu::kChoiceListOpen
-            || offset == nu::kListTitle || offset == nu::kFxEditorPower || offset == nu::kOscWaveViewShown || offset == nu::kOscSettingsView
+            || offset == nu::kOscWaveViewShown || offset == nu::kOscSettingsView
             || (offset >= nu::kOscAbcTitle && offset < nu::kFxHeader);
         check (! pluginOnly || is (W::Ignored), at + ": a handle only the plugin writes is Ignored");
     }

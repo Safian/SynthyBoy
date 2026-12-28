@@ -5,15 +5,15 @@
 
 namespace synthyboy_mpc::nativeui::mod
 {
-enum View { Hidden = 0, Matrix, MatrixScroll, DetailDelay, DetailBeats };
-constexpr int kLastView = DetailBeats;
+enum View { Hidden = 0, Matrix, MatrixScroll, Detail };
+constexpr int kLastView = Detail + 1;   // one above the last view: no gate of the skin opens on the top step of the handle
 constexpr int kRows = 7;
 constexpr int kLastSlot = 64;
 enum RowField { Amount, Polarity, Bypass, kRowFields };
 enum DetailField
 {
     DetailAmount, DetailPolarity, DetailBypass,
-    AuxScale, AuxInvert, AuxCurve, ShapeCurve, Stereo, Rise, Fall, Delay, DelaySync, kDetailFields
+    AuxInvert, AuxCurve, ShapeCurve, Stereo, Rise, Fall, Delay, kDetailFields
 };
 constexpr int kDetail = kRows * kRowFields;
 constexpr int kFields = kDetail + kDetailFields;
@@ -31,8 +31,8 @@ constexpr const char* kNavigationNames[] {"Mode", "Source Group", "Destination G
 constexpr const char* kRowNavigationNames[] {"Source", "Target", "More"};
 constexpr const char* kRowNames[] { "Amount", "Polarity", "Bypass" };
 constexpr const char* kDetailNames[] {
-    "Amount", "Polarity", "Bypass", "Aux Scale", "Aux Invert", "Aux Curve", "Shape Curve",
-    "Stereo", "Rise", "Fall", "Delay", "Delay Sync"
+    "Amount", "Polarity", "Bypass", "Aux Invert", "Aux Curve", "Shape Curve",
+    "Stereo", "Rise", "Fall", "Delay"
 };
 }
 
@@ -44,14 +44,13 @@ constexpr const char* kNavigationNames[] { "Back", "Delete", "Source", "Target",
 
 namespace synthyboy_mpc::nativeui::modboard
 {
-// Rows of a list page: ten rows of 62 px (a flat list shows ten item rows, a list on a deeper level keeps its back arrow row as row 0 and shows nine). The cells of rows 1 .. kBaseRows keep their place
-// inside the host block (nativeui::kModBoardControl, kBaseHandles cells), the cells of rows 8 .. 10 sit in the appended tail (nativeui::kModBoardMore, kExtraHandles cells), so no skin Parameter N of another cell
-// renumbers. A Field is the LOGICAL number (rows contiguous); baseSlot / extraSlot map it to the host block. The tail holds rows 8 and 9 first (the nine-row page: kMidRows, choice cells then gates, the kModBoardMore handles 0 ..
+// Rows of a list page: ten rows of 62 px (a flat list shows ten item rows, a list on a deeper level keeps its back arrow row as row 0 and shows nine). The cells of rows 1 .. kBaseRows are
+// inside the block (nativeui::kModBoardControl, kBaseHandles cells), the cells of rows 8 .. 10 sit in the tail block (nativeui::kModBoardMore, kExtraHandles cells). A Field is the LOGICAL number (rows contiguous); baseSlot / extraSlot map it to its block. The tail holds rows 8 and 9 first (the nine-row page: kMidRows, choice cells then gates, the kModBoardMore handles 0 ..
 // 3) and row 10 after them (kLateRows, its choice cell and its gate, handles 4, 5).
 constexpr int kListRows = 10;
 constexpr int kBaseRows = 7;
 constexpr int kExtraRows = kListRows - kBaseRows;
-constexpr int kNineRows = 9;                                   // the page of the earlier build: rows 8 and 9 are the first appended rows
+constexpr int kNineRows = 9;                                   // rows 8 and 9 are the first rows of the tail
 constexpr int kMidRows = kNineRows - kBaseRows;
 constexpr int kLateRows = kListRows - kNineRows;
 enum Field { Source, Group, Gate, ListRow, ListBack = ListRow + kListRows,
@@ -71,7 +70,7 @@ constexpr int baseSlot (int field) noexcept
     if (field < ListRowGate + kBaseRows) return field - kExtraRows;
     return -1;
 }
-/** The slot of a further-row field inside the appended tail (rows 8, 9: choice cells then gates; row 10: choice cell, gate), or -1. */
+/** The slot of a further-row field inside the tail (rows 8, 9: choice cells then gates; row 10: choice cell, gate), or -1. */
 constexpr int extraSlot (int field) noexcept
 {
     if (field >= ListRow + kBaseRows && field < ListBack)

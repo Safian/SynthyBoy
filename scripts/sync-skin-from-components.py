@@ -13,6 +13,7 @@ Kind "tabs" ("kind": "tabs", "target": "skin/TUI.json"): the builders return {ta
 Registry key "gate_strings" ({"gate": "function", "strings": "function", "in": "skin/TUI.json"}): sets the `replacementStrings` entry of the key `gate()` returns to the value `strings()` returns (the popup gate of `components/native/choice_list`).
 Registry key "opener_definitions" ({"keys": [definition key, ...], "actions": "function"}): hand-kept definitions (nobody generates them) that open a list: their `actions` are set to what the component
 function `actions(definition as plain JSON)` returns, in whichever skin file they live.
+Last, over the whole skin: the stops of the hardware cursor (components/native/focus_stops/focus_stops.py), the dimmed twins of the controls without effect (components/native/ignored/ignored.py), the Q-Link banks (components/native/qlink/qlink.py): the bank areas of every tab and the action that chooses the bank of a touched cell, and the containers of the stops, spread over the page so the cursor goes in rows (components/native/focus_stops/focus_order.py).
 Builders write their pictures into the `skins_dir` they get; only pictures whose pixels differ are copied into skin/.
 Only the registered keys of `componentDefinitions.localComponentDefinitions` are replaced (same list position, appended when new); the file is
 dumped with skin-format.py's own formatter, so every other byte stays. Instances placed by hand inside larger definitions are only checked.
@@ -32,6 +33,10 @@ ROOT = Path(__file__).resolve().parent.parent
 for path in (ROOT, ROOT / "scripts"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
+
+from components.native.focus_stops import focus_order, focus_stops  # noqa: E402
+from components.native.ignored import ignored  # noqa: E402
+from components.native.qlink import qlink  # noqa: E402
 
 REGISTRY = ROOT / "components/native/skin-sync.json"
 
@@ -73,7 +78,10 @@ def text_of(value, indent=0):
 
 
 def load_skin(path):
-    return FORMAT.loads(Path(path).read_text(encoding="utf-8"))
+    """A skin file without the Q-Link banks, the dimmed twins and the wrappers of single buttons (components/native/qlink, ignored and focus_stops write them after everything else)."""
+    path = Path(path)
+    wrappers = focus_stops.wrappers_of(FORMAT.loads((path.parent / focus_stops.DEFINITIONS).read_text(encoding="utf-8")))
+    return focus_stops.strip(ignored.strip(qlink.strip(focus_order.strip(FORMAT.loads(path.read_text(encoding="utf-8"))))), wrappers)
 
 
 def get(obj, key):
@@ -217,6 +225,13 @@ def run(skin_dir, check, tmp):
             if not old or old != list(range(old[0], old[-1] + 1)):
                 raise ValueError("Expected a contiguous Play oscillator panel")
             parts[old[0]:old[-1] + 1] = [to_obj(part) for part in module.play_osc_controls()]
+            # The Mod tab is hand placed except for the page of one slot.
+            mod = next(tab for tab in get(get(data, "pageData"), "tabs") if get(tab, "tabName") == "Mod")
+            parts = get(get(mod, "componentDefinition"), "componentsData")
+            old = [i for i, part in enumerate(parts) if get(get(part, "componentData"), "name").startswith(module.MOD_SLOT_PREFIX)]
+            if not old or old != list(range(old[0], old[-1] + 1)):
+                raise ValueError("Expected a contiguous modulation slot page")
+            parts[old[0]:old[-1] + 1] = [to_obj(part) for part in module.mod_slot_controls()]
         problems += check_instances(entry, module, data, skin_dir)
         for image in sorted(out.glob("*.png")):
             current = skin_dir / image.name
@@ -238,7 +253,7 @@ def run(skin_dir, check, tmp):
             for path in sorted(skin_dir.glob("defs_*.json")):
                 if path not in targets:
                     targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
-                set_opener_actions(targets[path][1], entry["opener_definitions"], getattr(module, entry["opener_definitions"]["actions"]))
+                set_opener_definitions(targets[path][1], entry["opener_definitions"], getattr(module, entry["opener_definitions"]["definition"]))
     merged = registry.get("merged_definitions", {})
     owner = {}   # a generated definition lives in ONE file: the registered target; a stray copy of its key in another file is deleted
     for entry, _, built, _ in generated(registry, tmp):
@@ -248,6 +263,11 @@ def run(skin_dir, check, tmp):
         if path not in targets:
             targets[path] = (path.read_text(encoding="utf-8"), load_skin(path))
         merge_definitions(targets[path][1], merged, {key for key, target in owner.items() if target != path})   # byte-equal duplicates: dropped definitions go, their instances point at the kept one
+    files = {target.name: data for target, (_, data) in targets.items()}
+    focus_stops.apply(files, to_obj, skin_dir)
+    ignored.apply(files, to_obj)
+    qlink.apply(files, to_obj)
+    focus_order.apply(files, to_obj)
     for target, (before, data) in targets.items():
         after = text_of(data) + "\n"
         if after == before:
@@ -266,15 +286,12 @@ def run(skin_dir, check, tmp):
 
 
 
-def set_opener_actions(data, spec, actions_of):
-    """Registry key `opener_definitions`: the `actions` of the listed hand-kept definitions of `data`."""
+def set_opener_definitions(data, spec, definition_of):
+    """Registry key `opener_definitions`: the `actions` and parts of the listed hand-kept definitions of `data`."""
     for item in definitions_list(data):
         if get(item, "key") in spec["keys"]:
             value = get(item, "value")
-            actions = to_obj(actions_of(json.loads(text_of(value), object_pairs_hook=dict)))
-            for index, (k, _) in enumerate(value):
-                if k == "actions":
-                    value[index] = ("actions", actions)
+            value[:] = to_obj(definition_of(json.loads(text_of(value), object_pairs_hook=dict)))
 
 
 def apply_gate_strings(entry, module, data):

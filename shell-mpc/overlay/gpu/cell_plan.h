@@ -43,7 +43,8 @@ struct CellPlan
     }
 };
 
-/** Finds the cells. A drawing op that is not in a cell, after the first cell of a layer, starts the next layer (at most two: a cell after a second such group makes the whole scene uncached). false (and an
+/** Finds the cells. A cell over an area that a Clear op emptied after the first cell of its layer starts the next layer: a layer goes onto the picture at its first cell, so that Clear would
+    wipe the later cell. A drawing op that is not in a cell, after the first cell of a layer, starts the next layer (at most two: a cell after a second such group makes the whole scene uncached). false (and an
     empty plan): no cells, or a cell that is not closed, nested, empty or with a bad rectangle - the scene is then drawn whole, as it always was. */
 namespace detail
 {
@@ -53,6 +54,10 @@ inline bool planCellsImpl (const SceneData& s, CellPlan& plan)
     plan.inCell.assign (n, 0);
     int layer = 0;
     bool seen[2] = { false, false };
+    const float all[4] = { 0.0f, 0.0f, static_cast<float> (s.w), static_cast<float> (s.h) };
+    float clip[4] = { all[0], all[1], all[2], all[3] };   // the area of the next Clear
+    float cleared[4] = {};                                 // the union of the areas emptied since the first cell of the layer
+    bool anyCleared = false;
     for (uint32_t k = 0; k < n; ++k)
     {
         const SceneOp& o = s.ops[k];
@@ -63,6 +68,11 @@ inline bool planCellsImpl (const SceneData& s, CellPlan& plan)
                 uint32_t e = k + 1;
                 while (e < n && s.ops[e].op != kOpCellEnd && s.ops[e].op != kOpCellBegin)
                     ++e;
+                if (anyCleared && o.f[0] < cleared[2] && o.f[2] > cleared[0] && o.f[1] < cleared[3] && o.f[3] > cleared[1])
+                {
+                    ++layer;
+                    anyCleared = false;
+                }
                 if (e >= n || s.ops[e].op != kOpCellEnd || layer >= 2)
                     return false;
                 for (int i = 0; i < 4; ++i)
@@ -97,11 +107,31 @@ inline bool planCellsImpl (const SceneData& s, CellPlan& plan)
                 k = e;
                 break;
             }
-            case kOpNone: case kOpClear: case kOpClip: case kOpStyle: case kOpPaint: case kOpCurve: case kOpCellEnd:
+            case kOpClip:
+            {
+                const bool on = o.f[2] > o.f[0] && o.f[3] > o.f[1];
+                std::copy_n (on ? o.f : all, 4, clip);
+                break;
+            }
+            case kOpClear:
+                if (layer < 2 && seen[layer])
+                {
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        cleared[i] = anyCleared ? std::min (cleared[i], clip[i]) : clip[i];
+                        cleared[i + 2] = anyCleared ? std::max (cleared[i + 2], clip[i + 2]) : clip[i + 2];
+                    }
+                    anyCleared = true;
+                }
+                break;
+            case kOpNone: case kOpStyle: case kOpPaint: case kOpCurve: case kOpCellEnd:
                 break;
             default:
                 if (layer < 2 && seen[layer])
+                {
                     ++layer;
+                    anyCleared = false;
+                }
                 break;
         }
     }

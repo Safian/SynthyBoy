@@ -12,6 +12,7 @@ from pathlib import Path
 
 from components.style import (
     argb as _style_argb,
+    color as _style_color,
     host_font_height as _host_font_height,
     size as _style_size,
 )
@@ -39,6 +40,19 @@ def _child(name, kind, rect, data=None):
         "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show",
                    "whenVisible": "Always", "boundsType": "Absolute", "bounds": "%d %d %d %d" % tuple(rect)},
     }
+
+
+def window_frame(width, height, radius=None, border=None):
+    """The picture of a drawn window: the ground `surface.canvas` and the keyline `panel.border`, transparent corners. The radius and the line width are those of the frame the plugin
+    draws (`theme.neon`: rBlock, frame), so the two cover each other. Drawn at 4x and reduced."""
+    look = _style_size("theme.neon")
+    radius, border = int(look["rBlock"]) if radius is None else radius, int(look["frame"]) if border is None else border
+    scale = 4
+    big = Image.new("RGBA", (width * scale, height * scale), (0, 0, 0, 0))
+    ink = ImageDraw.Draw(big)
+    ink.rounded_rectangle((0, 0, width * scale - 1, height * scale - 1), radius=radius * scale, fill=_style_color("panel.border"))
+    ink.rounded_rectangle((border * scale, border * scale, (width - border) * scale - 1, (height - border) * scale - 1), radius=max(0, radius - border) * scale, fill=_style_color("surface.canvas"))
+    return big.resize((width, height), Image.LANCZOS)
 
 
 def flat_definition(colour):
@@ -78,7 +92,9 @@ def picture_frames(skins_dir, file):
 
 
 def build_skin_definitions(skins_dir):
-    """The definitions the skin carries: the two flat shapes of `inset_panel_parts` / `framed_definition` (no picture)."""
+    """The definitions the skin carries: the two flat shapes of `inset_panel_parts` / `framed_definition` (no picture); and the pictures of the drawn windows (`panel.window_pictures`)."""
+    for name, (width, height) in _style_size("panel.window_pictures").items():
+        window_frame(width, height).save(Path(skins_dir) / name)
     return {LINE_KIND: keyline_definition(), FILL_KIND: fill_definition()}
 
 
@@ -119,30 +135,20 @@ def panel_definition(size, title=None, *, subtitle=None, keyline=LINE_KIND, rule
             "ignoreMousePresses": True, "disableCoarseDataWheel": True, "componentsData": children}
 
 
-def panel_definitions(panels, *, keyline=LINE_KIND):
-    """{kind: definition} for [(kind, size, title, subtitle)], plus the keyline they share (one per page:
-    a skin registers each definition name once)."""
-    definitions = {keyline: keyline_definition()}
-    for kind, size, title, subtitle in panels:
-        definitions[kind] = panel_definition(size, title, subtitle=subtitle, keyline=keyline)
-    return definitions
-
-
 def group_card_definition(size, title):
-    """The header of a control group over a block of `size`: the group caption and, under it, a keyline that ends at the right edge of the block's controls
-    (`panel.group_card`: the controls stand `inset` px inside the block, the caption `caption_inset` px inside the first control). No fill and no frame: a group is marked by its header alone."""
+    """The header of a control group over a block of `size`: the group caption and, under it, a keyline over the whole width of the block. The text of the caption starts
+    exactly on the line (`text.label_inset`: the space the host puts before the text of a label). No fill and no frame: a group is marked by its header alone."""
     from components.native.name_value.name_value import _label_component
     from components.style import host_font_height
 
     width, _ = size
     geometry = _style_size("panel.group_card")
-    x = geometry["inset"] + geometry["caption_inset"]
-    right = width - geometry["inset"]
-    caption = _label_component("title", "Text", "Data", (x, 0, right - x, _style_size("panel.group_caption.height")),
+    inset = _style_size("text.label_inset")
+    caption = _label_component("title", "Text", "Data", (-inset, 0, width + inset, _style_size("panel.group_caption.height")),
                                host_font_height(_style_size("panel.group_caption.font")), _style_argb("text.muted"), "left verticallyCentred")
     caption["componentData"]["data"]["text"] = title
     return {"version": 2, "actions": [], "backgroundData": _fill("0"), "ignoreMousePresses": True, "disableCoarseDataWheel": True,
-            "componentsData": [caption, _child("rule", LINE_KIND, (x, geometry["rule_y"], right - x, _style_size("panel.keyline")))]}
+            "componentsData": [caption, _child("rule", LINE_KIND, (0, geometry["rule_y"], width, _style_size("panel.keyline")))]}
 
 
 def block_cards(skins_dir, file):
@@ -184,7 +190,8 @@ def page_titles(skins_dir, file):
 
 def group_header_parts(prefix, index, title, x, right, *, caption_y, rule_y, caption_width, gate, gate_index="IndexedEnabling/1/2"):
     """A group header: a caption label and a keyline rule under it that ends at the right edge of the group's last control."""
-    caption = _group_caption(prefix, index, title, x, caption_y, caption_width, gate, gate_index)
+    inset = _style_size("text.label_inset")   # the text of the caption starts on the line
+    caption = _group_caption(prefix, index, title, x - inset, caption_y, caption_width + inset, gate, gate_index)
     rule = _group_rule(prefix, index, x, right, rule_y, gate, gate_index)
     return [caption, rule]
 
@@ -322,15 +329,6 @@ def group_pages(skins_dir, file):
     return result
 
 
-def panel_entry(name, kind, rect, *, gates=(), model="Parameter 0"):
-    """Place a panel on a tab. The Key 61 needs a valid model even for a passive component."""
-    entry = _child(name, kind, rect)
-    entry["handle remapping"]["map"] = [{"key": "Data", "value": model}]
-    if gates:
-        entry["bounds"].update(version=2, showWhenDataModelInvalid="Hide", additionalInvalidatingHandles=list(gates))
-    return entry
-
-
 def inset_panel_parts(rect, title=None, *, title_handle=None, title_case="Upper Case", gates=()):
     """A titled panel as TWO shapes and one label (3 nodes, the page-loading rule: fewer nodes): a border-coloured rectangle (`nativePanelKeyline`,
     panel.border) with the ground (`nativePanelFill`, surface.panel) inset by panel.keyline on top of it, then the title at osc.panel (18 px em,
@@ -395,7 +393,7 @@ def render_panel_preview(size=(360, 160), title="OUTPUT", subtitle=None, output_
     return image
 
 
-__all__ = ["LINE_KIND", "FILL_KIND", "build_skin_definitions", "fill_definition", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", "panel_definitions", "panel_entry",
+__all__ = ["LINE_KIND", "FILL_KIND", "build_skin_definitions", "fill_definition", "inset_panel_parts", "framed_definition", "keyline_definition", "panel_definition", 
            "render_panel_preview", "title_rect", "group_header_parts", "group_pages", "group_card_definition"]
 
 

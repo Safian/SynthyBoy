@@ -67,12 +67,12 @@ bool exportWav(const Wavetable& wt, const ExportOptions& options, std::vector<ui
     outBytes.resize(wavheader::kRiffFmtBytes);
     wavheader::putRiffFmt(outBytes.data(), 0, numChannels, sampleRate, bitsPerSample);
 
-    // classic wavetable synth compatibility 'clm ' chunk
+    // classic wavetable synth compatibility 'clm ' chunk; the first digit 0: the frames are the table, nothing between them (synthyboy/wavetable_file.h)
     // Note: classic wavetable synth manual (pages 285-286) documents "extra header information" without publishing
     // the binary specification of the 'clm ' chunk. We write the widely supported "<!>2048" text chunk.
     if (options.writeClmChunk && !isSingleCycle)
     {
-        const char clmText[] = "<!>2048 10000000 wavetable (created in SynthyBoy)";
+        const char clmText[] = "<!>2048 00000000 wavetable (created in SynthyBoy)";
         const uint32_t clmLen = static_cast<uint32_t>(sizeof(clmText)); // includes null terminator
         writeBytes(outBytes, "clm ", 4);
         writeU32(outBytes, clmLen);

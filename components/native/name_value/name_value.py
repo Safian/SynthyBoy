@@ -17,6 +17,7 @@ from pathlib import Path
 
 from components.style import (
     NUMBER_POPUP,
+    NUMBER_POPUP_BIPOLAR,
     focus_ring_data,
     number_actions,
     argb as _style_argb,
@@ -360,7 +361,7 @@ def _inline_field_geometry(width, *, cell_height=None, divider_x=None, box_heigh
     cell_height = height + field["caption_height"] if cell_height is None else cell_height
     y = (cell_height - height) // 2
     divider_x = style["divider_x"] if divider_x is None else divider_x
-    name_x, value_x = style["name_x"], divider_x + style["value_gap"]
+    name_x, value_x = style["name_x"], divider_x + style["value_gap"]   # divider 0: no caption and no rule, the value starts at the left
     return ((0, y, width, height),
             (name_x, y, divider_x - name_x, height),
             (value_x, y, width - value_x - style["end_pad"], height))
@@ -370,6 +371,8 @@ def _inline_field_face(width, height, divider_x=None):
     style = _style_size("name_value.skin_inline_field")
     face = render_name_value_box_face(width, height)
     x = style["divider_x"] if divider_x is None else divider_x
+    if not x:
+        return face
     inset = style["divider_inset"]
     ImageDraw.Draw(face).line((x, inset, x, height - inset - 1), fill=_style_color("field.border"))
     return face
@@ -392,19 +395,8 @@ def render_inline_field_preview(caption="OCT", value="+0", width=None):
     return image
 
 
-def _number_list_opener(definition):
-    from components.native.selector.selector import button
-    from components.style import list_open_actions
-
-    definition["actions"] = list_open_actions(button="ListOpen")
-    opener = button("list open", (0, 0, 1, 1), "native_button_hit.png", index=1, count=2)
-    opener["componentData"]["data"]["handleName"] = "ListOpen"
-    opener["bounds"]["boundsType"] = "Proportional"
-    definition["componentsData"].append(opener)
-
-
-def inline_field_definition(width, skins_dir=None, *, disabled=False, cell_height=None, divider_x=None, caption_font=None, integer_list=False, popup=POPUP_NUMBER_MENU, box_height=None, background=False):
-    """A full-width number box containing a caption, rule and live value; `popup`: the number menu it opens; `box_height`: a box lower than `osc.field` `box_height`."""
+def inline_field_definition(width, skins_dir=None, *, disabled=False, cell_height=None, divider_x=None, caption_font=None, popup=POPUP_NUMBER_MENU, box_height=None, background=False):
+    """A full-width number box containing a caption, rule and live value (`divider_x` 0: the value alone, under a heading); `popup`: the number menu it opens; `box_height`: a box lower than `osc.field` `box_height`."""
     from components.style import host_font_height, veil_artwork
 
     face, name, value = _inline_field_geometry(width, cell_height=cell_height, divider_x=divider_x, box_height=box_height)
@@ -431,8 +423,8 @@ def inline_field_definition(width, skins_dir=None, *, disabled=False, cell_heigh
         filename, face, value, host_font_height(style["value_font"]),
         name, host_font_height(caption_font), "text.label", "left verticallyCentred", "Name",
         focus_rect=face, value_justification="left verticallyCentred", popup=popup)
-    if integer_list:
-        _number_list_opener(definition)
+    if divider_x == 0:
+        definition["componentsData"] = [part for part in definition["componentsData"] if part["componentData"]["name"] != "name"]
     if disabled:
         definition = disabled_cell_definition(definition)
         for part in definition["componentsData"]:
@@ -532,8 +524,8 @@ def number_cells(skins_dir, file):
     """The number cells that live in skin/`file`: {definition key: definition}, each with its disabled twin when the row names one (derived by `disabled_cell_definition`).
     A row of `name_value.skin_number_cells` holds `file`, `variant` (a key of `name_value.skin_number_variants`, which owns every look value), the cell `width` and the placement:
     variants are "above" (caption above the box), "side" (caption beside the box) and "inline" (caption and value within the same box);
-    `inactive` names the twin. The box picture is drawn at its real size
-    (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`. Variant "header" is the side cell with the text sizes of the 40 px header row."""
+    `inactive` names the twin; `signed` marks a value with a minus side: its number menu draws the arc from the centre. The box picture is drawn at its real size
+    (`write_number_box`); the caption colour is `text.muted`, the value colour `field.value`."""
     cells = {}
     variants = _style_size("name_value.skin_number_variants")
     for key, row in _style_size("name_value.skin_number_cells").items():
@@ -542,7 +534,7 @@ def number_cells(skins_dir, file):
         variant, width = variants[row["variant"]], row["width"]
         if row["variant"].startswith("inline"):
             layout = {"cell_height": row["height"], "divider_x": variant["divider_x"], "background": file == "defs_lfo.json",
-                      "caption_font": variant["caption_font"], "integer_list": row.get("integer_list", False), "box_height": row.get("box_height")}
+                      "caption_font": variant["caption_font"], "box_height": row.get("box_height"), "popup": NUMBER_POPUP_BIPOLAR if row.get("signed") else variant.get("popup", POPUP_NUMBER_MENU)}
             cells[key] = inline_field_definition(width, skins_dir, **layout)
             if row.get("inactive"):
                 cells[row["inactive"]] = inline_field_definition(width, skins_dir, disabled=True, **layout)
@@ -561,8 +553,6 @@ def number_cells(skins_dir, file):
             write_number_box(skins_dir, box_w, box_h, disabled=True)
         cells[key] = number_cell_definition(image, face, face, sizes["value_height"], name, sizes["name_height"], "text.muted", variant["name_justification"],
                                             variant["name_type"])
-        if row.get("integer_list"):
-            _number_list_opener(cells[key])
         if row.get("inactive"):
             cells[row["inactive"]] = disabled_cell_definition(cells[key])
     return cells
@@ -610,10 +600,6 @@ def build_skin_definitions_lfo(skins_dir):
 
 def build_skin_definitions_osc(skins_dir):
     return number_cells(skins_dir, "defs_osc.json")
-
-
-def build_skin_definitions_tuning(skins_dir):
-    return number_cells(skins_dir, "defs_tuning.json")
 
 
 def build_skin_definitions_voice(skins_dir):

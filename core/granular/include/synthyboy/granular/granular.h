@@ -31,13 +31,57 @@ enum class SpawnPattern : uint8_t { together, even, exponential, random };
 /** A pointwise warp that is applied to every grain (the distortion group of the warp list): shape (type, x, amount) -> y. May be null. */
 using ShapeFn = float (*) (int type, float x, float amount);
 
-/** The window value at x (0 .. 1 across the grain): `amount` 0 is a rectangle (with a 1/64 edge ramp that keeps a grain from clicking),
-    1 the full shape; `skew` (-1 .. 1) moves the peak of the shape towards the start (< 0) or the end (> 0). Never NaN, in 0 .. 1. */
+/** The window of one grain, made once at its spawn: the skew moves the middle of the shape to `peak`, the position in the shape picks a point of the shape's table by c = c0 + c1 u + c2 |u - 0.5|. */
+struct GrainWindow
+{
+    const float* table = nullptr;
+    float peak = 0.5f, k1 = 1.0f, k2 = 1.0f, c0 = 0.0f, c1 = 0.0f, c2 = 0.0f, blend = 1.0f, invLength = 1.0f;
+};
+GrainWindow makeWindow (WindowShape shape, float amount, float skew) noexcept;
+
+/** The window value at x (0 .. 1 across the grain). `amount` 0 is a rectangle. Above 0 it blends Hann, Welch, Blackman-Harris and Triangle in; for the others it is the share of the grain that the
+    slopes take (Tukey, Trapezoid) or how narrow the shape is (Gaussian, Sinc, Exp). `skew` (-1 .. 1) moves the peak to the start (< 0) or the end (> 0); the one sided shapes ignore it. */
 float windowValue (WindowShape shape, float x, float amount, float skew) noexcept;
 
 /** a[i] = isfinite (a[i]) ? max (-16, min (16, a[i])) : 0 for i < n: the output stage of the voice. `neon`: four at a time, the same operations in every lane (a non finite value is masked to 0 as the scalar
     test does): the same bits for every normal sample (NEON on 32 bit ARM flushes subnormals, as the other vector forms of the engine do). */
 void clampFinite (float* a, int n, bool neon) noexcept;
+
+/** The musical divisions of oscN.gran.density_sync / length_sync in quarter notes: 32, 16, 8, 4, 2 bars, 1/1 to 1/128 straight, triplet and dotted, 1/256, 1/512. */
+constexpr int kNumGrainDivisions = 31;
+inline float grainDivisionBeats (int idx) noexcept
+{
+    idx = idx < 0 ? 0 : (idx >= kNumGrainDivisions ? kNumGrainDivisions - 1 : idx);
+    if (idx < 5)
+        return static_cast<float> (128 >> idx);
+    if (idx >= 29)
+        return idx == 29 ? 1.0f / 64.0f : 1.0f / 128.0f;
+    const float whole = 4.0f / static_cast<float> (1 << ((idx - 5) / 3));
+    const int m = (idx - 5) % 3;
+    return whole * (m == 1 ? 2.0f / 3.0f : (m == 2 ? 1.5f : 1.0f));
+}
+
+/** The keys oscN.gran.density_* and length_* and what they give together: grains per second and the length of a grain. */
+struct GrainRates
+{
+    int densityMode = 2, lengthMode = 0;      // 0 free, 1 division; density 2: grains at the same time, length 2: percent of the time between two grains
+    float densityHz = 3.90625f, grains = 7.5f, lengthSec = 0.625f, lengthPercent = 200.0f, bpm = 120.0f;
+    int densityDivision = 0, lengthDivision = 0;
+
+    void resolve (float& hz, float& seconds) const noexcept
+    {
+        const float beat = 60.0f / (bpm > 1.0f ? bpm : 1.0f);
+        seconds = lengthMode == 1 ? grainDivisionBeats (lengthDivision) * beat : lengthSec;
+        seconds = seconds < 0.001f ? 0.001f : (seconds > 10.0f ? 10.0f : seconds);
+        hz = densityMode == 1 ? 1.0f / (grainDivisionBeats (densityDivision) * beat) : (densityMode == 2 ? grains / seconds : densityHz);
+        hz = hz < 0.01f ? 0.01f : (hz > 1000.0f ? 1000.0f : hz);
+        if (lengthMode == 2)
+        {
+            seconds = lengthPercent * 0.01f / hz;
+            seconds = seconds < 0.001f ? 0.001f : (seconds > 64.0f ? 64.0f : seconds);
+        }
+    }
+};
 
 /** The settings of a cloud. The oscillator fills the struct once per block (from the keys and the modulation) and hands it to process (). */
 struct GrainParams
@@ -47,6 +91,7 @@ struct GrainParams
     LoopMode loopMode = LoopMode::none;       // how the play head behaves at the ends of the region
     float loopLo = 0.0f, loopHi = 1.0f;       // loop markers, fractions of the file (loopHi < loopLo reverses the direction)
     bool loopGrains = false;                  // the grains respect the loop markers (Loop Grains)
+    const double* shift = nullptr;            // file frames that a phase distortion moves the read head of every grain by, one per sample of the block
     float loopCrossfade = 0.0f;               // fraction of the loop length, only with loopGrains
     bool manual = false;                      // the play head does not scan: `position` places it
     float position = 0.0f;                    // 0 .. 1 of the region, manual mode
@@ -55,23 +100,23 @@ struct GrainParams
     float pitchRatio = 1.0f;                  // playback rate of the grains relative to the original (the pitch of the note)
     float densityHz = 20.0f;                  // grains spawned per second per cloud
     float lengthSec = 0.1f;                   // duration of a grain
-    int maxGrains = kMaxGrains;               // the most grains of this cloud that play at the same time (1 .. kMaxGrains)
+    int unison = 1;                           // the clouds of the note, for the level of a grain
+    int maxGrains = kMaxGrains;               // the most grains of this cloud that play at the same time (0 .. kMaxGrains)
+    int maxTogether = 1 << 20;                // the most grains of all clouds of the note, for the level of a grain
     WindowShape shape = WindowShape::hann;
     float windowAmount = 0.5f;                // 0 .. 1
     float windowSkew = 0.0f;                  // -1 .. 1
     // per grain randomisation, all 0 = off
-    float randOffset = 0.0f;                  // 0 .. 1: +- half the region
+    float randOffset = 0.0f;                  // 0 .. 1: +- 0.135 of the file by its fourth power, round the ends
     float randDir = 0.0f;                     // 0 .. 1: probability that a grain plays backwards
-    bool reverseGrains = false;               // inverts the direction of every grain
-    bool classicOverlapNorm = false;          // imported mode: measured overlap gain curve (-4.5 dB at 2x .. -6 dB at 8x)
     float randPitch = 0.0f;                   // semitones, +-
-    float randLength = 0.0f;                  // 0 .. 1: shortens a grain by up to that share
+    float randLength = 0.0f;                  // 0 .. 1: +- that share to the fourth power
     float randPan = 0.0f;                     // 0 .. 1
     float randGain = 0.0f;                    // 0 .. 1: lowers a grain by up to that share
-    float randWindow = 0.0f;                  // 0 .. 1: +- on the window amount
+    float randWindow = 0.0f;                  // 0 .. 1: +- half of it on the window amount
     float randSkew = 0.0f;                    // 0 .. 1: +- on the window skew
-    float randWarp[2] = { 0.0f, 0.0f };       // 0 .. 1: +- on the amount of the pointwise warps
-    // pointwise warps of the grains (Quantize and the distortion group), slot 1 and 2
+    float randWarp[2] = { 0.0f, 0.0f };       // 0 .. 1: +- half of it on the amount of the pointwise warps
+    // pointwise warps of the grains (the Dist group), slot 1 and 2
     ShapeFn shapeFn = nullptr;
     int shapeType[2] = { -1, -1 };            // < 0: slot not used
     float shapeAmount[2] = { 0.0f, 0.0f };    // 0 .. 1
@@ -87,15 +132,17 @@ public:
     void reset() noexcept;
 
     /** Starts a cloud on `sample` (null or invalid: silent). `spawnFraction` (0 .. 1) delays the first spawn by that share of the spawn period (the
-        spawn pattern of the unison voices); `jumpStart` spawns the grains of the full density at once; `startFraction` (0 .. 1) moves the play head
+        spawn pattern of the unison voices); `jumpStart` starts with the grains of the full density, as if the cloud had run before; `startFraction` (0 .. 1) moves the play head
         by that share of the region (unison start / span). */
     void noteOn (const SampleView* sample, const GrainParams& p, uint32_t seed, float spawnFraction, bool jumpStart, float startFraction) noexcept;
 
     /** The key was released: Tailed plays on past the loop end to the end of the region. */
     void releaseLoop() noexcept { released_ = true; }
 
-    /** Renders `numFrames` samples into left / right (overwritten). `rateMod` (optional) multiplies the grain read rate per sample (FM). */
-    void process (const GrainParams& p, float* left, float* right, int numFrames, const float* rateMod) noexcept;
+    /** Renders `numFrames` samples into left / right (overwritten). `stepMod` (optional): file frames that a frequency modulation adds to the step of each sample.
+        `tapLeft` / `tapRight` (optional, both or none; overwritten): the cloud as another oscillator's modulator. That is one grain, with its pan and without the level the density
+        gives it: the first of the note until it ends, then the next one that starts. */
+    void process (const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod, float* tapLeft = nullptr, float* tapRight = nullptr) noexcept;
 
     /** Measurements only (the bench's --scalar-content): the grains run through the per sample reference loop instead of the kernel (the same bits, see core/granular/tests). */
     void setReferenceKernels (bool on) noexcept { reference_ = on; }
@@ -117,17 +164,21 @@ private:
         double pos = 0.0;       // read position in frames of the file
         double inc = 1.0;       // frames per output sample (signed)
         float gl = 1.0f, gr = 1.0f;
+        float tapL = 1.0f, tapR = 1.0f;   // the gains as a modulator: pan and level, without what the density does
         float windowAmount = 0.5f, windowSkew = 0.0f;
         float warpAmount[2] = { 0.0f, 0.0f };
-        // what the kernel needs of a grain that does not change while it plays, made once at the spawn (the window's peak and slopes, 1 / length, the mip level of the read)
-        float winPeak = 0.5f, winK1 = 1.0f, winK2 = 1.0f, winAmount = 0.5f, invLength = 1.0f;
+        // what the kernel needs of a grain that does not change while it plays, made once at the spawn (the window, 1 / length, the mip level of the read)
+        GrainWindow window;
         int mip = 0;
+        float windowAt = 0.0f;   // the window at the age windowAge (-1: not known), where the last run of the kernel ended
+        int windowAge = -1;
+        int windowLine = 0;      // samples between two computed values of the window (0: every sample is computed)
     };
 
     void spawn (const GrainParams& p, int delay, int age, double headFraction) noexcept;
-    /** Renders the playing grains of the block into left / right (added). Returns true if any grain was playing. The kernel and the reference loop give the same bits. */
-    bool renderGrains (const GrainParams& p, float* left, float* right, int numFrames, const float* rateMod) noexcept;
-    bool renderGrainsReference (const GrainParams& p, float* left, float* right, int numFrames, const float* rateMod) noexcept;
+    /** Renders the playing ones of `count` grains into left / right (added). Returns true if any grain was playing. The kernel and the reference loop give the same bits. */
+    bool renderGrains (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept;
+    bool renderGrainsReference (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept;
     /** What advanceHead needs of `p` that does not change during a call of process (the divisions, the loop bounds, the sign of the step). */
     struct HeadStep
     {
@@ -148,6 +199,7 @@ private:
     int headDirection_ = 1;     // ping pong state
     double spawnTimer_ = 0.0;   // samples until the next spawn
     uint32_t rng_ = 0x2545F491u;
+    int followed_ = -1;         // the grain a modulator output reads (see process)
     Grain grains_[kMaxGrains];
 };
 } // namespace granular

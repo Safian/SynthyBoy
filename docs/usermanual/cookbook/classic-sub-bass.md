@@ -12,7 +12,7 @@ Start with **PRESET → Init**. Route Osc A to **F1**. Turn Filter 1 on, choose 
 
 1. Choose **Osc A → SUB → Sine**. Keep **OCT** at 0. Leave the other oscillators silent.
 2. Turn on **MONO** on the SUB page. This selects the lowest held note for this oscillator.
-3. In **Env 1**, use **ATTACK** 10 ms, **DECAY** 250 ms, **SUSTAIN** 100% and **RELEASE** 80 ms.
+3. In **Env 1**, use **ATTACK** 10 ms, **DECAY** 250 ms, **SUSTAIN** 0 dB and **RELEASE** 80 ms.
 4. Play A at MIDI note 45, then add the A an octave below it (33). Lift the lower key while holding the higher one.
 
 ## What you should hear

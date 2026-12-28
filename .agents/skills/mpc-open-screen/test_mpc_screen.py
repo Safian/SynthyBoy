@@ -5,6 +5,7 @@
 
 No device is contacted: a fake device object stands in for the real one. Usage: python3 .agents/skills/mpc-open-screen/test_mpc_screen.py
 """
+import contextlib
 import importlib.util
 import io
 import os
@@ -12,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +56,9 @@ class FakeDevice:
         return ["<"] + keys + [None] * (4 - len(keys)) + [">" if self.start + 4 < n else None]
 
     # ---- what mpc-screen.py may call
+    def open_session(self):
+        return contextlib.nullcontext()
+
     def status(self):
         if self.on_selector or self.unknown or self.host:
             return (None, None)
@@ -187,11 +191,11 @@ class RemoteCommandTimeout(unittest.TestCase):
     def test_stalled_touch_fails_without_resending_it(self):
         alive = subprocess.CompletedProcess("ssh", 0, stdout="", stderr="")
         failure = subprocess.TimeoutExpired("ssh", ms.SSH_COMMAND_TIMEOUT_S)
-        with patch.object(ms.subprocess, "run", side_effect=[alive, failure]) as run:
+        with patch.object(ms.subprocess, "run", side_effect=[alive, alive, failure]) as run:
             with self.assertRaisesRegex(SystemExit, "touch failed: SSH command timed out"):
                 self.device.tap(187, 640)
         self.assertEqual([call.args[0][-1] for call in run.call_args_list],
-                         ["test -x /tmp/xtouch", "/tmp/xtouch tap 187 640"])
+                         ["test -x /tmp/xtouch", f"test -x {ms.UIWAIT}", f"{ms.UIWAIT} still {ms.ROUTE_STILL_MS} /tmp/xtouch tap 187 640"])
 
     def test_interrupted_upload_does_not_mark_helper_ready(self):
         missing = subprocess.CompletedProcess("ssh", 1, stdout="", stderr="")
@@ -213,7 +217,7 @@ class NumericOverlayTap(unittest.TestCase):
     def test_numeric_tap_requires_the_confirmed_keypad(self):
         for recognized in (False, True):
             with self.subTest(recognized=recognized):
-                device = Mock()
+                device = MagicMock()
                 device.status.return_value = ("hidden", None)
                 device.on_host_numeric_overlay.return_value = recognized
                 args = ["--device", "xl", "tap", "1142", "742", "--page", "numeric"]
@@ -229,7 +233,7 @@ class NumericOverlayTap(unittest.TestCase):
 
 class ChoicePopupTap(unittest.TestCase):
     def test_select_popup_can_be_tapped_after_plugin_markers_hide(self):
-        device = Mock()
+        device = MagicMock()
         device.status.return_value = ("hidden", None)
         device.list_state.return_value = None
         device.on_host_choice_popup.return_value = True
@@ -238,7 +242,7 @@ class ChoicePopupTap(unittest.TestCase):
         device.tap.assert_called_once_with(88, 206)
 
     def test_unknown_screen_is_never_tapped(self):
-        device = Mock()
+        device = MagicMock()
         device.status.return_value = ("hidden", None)
         device.list_state.return_value = None
         device.on_host_choice_popup.return_value = False

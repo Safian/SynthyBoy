@@ -26,8 +26,8 @@ public:
     /** Targets: the rows of the matrix whose source is one envelope / LFO / filter source (the names are the host's in the native mode). Modulations: the rows that modulate one control (the names are the sources, in their colour). */
     enum class Kind : uint8_t { Targets, Modulations };
 
-    static constexpr int kPerPage = 6, kRowH = 72, kCtlH = 56, kBarH = 92, kNameW = 340;
-    static constexpr int kToolbarY = 32, kToolbarAddW = 200, kPageW = 208, kGap = 4, kNameLen = 40;
+    static constexpr int kPerPage = 6, kRowH = 90, kRowPad = 12, kCtlH = 56, kBarH = 62, kNameW = 310;   // the rows start under the keyline of the header; a row's cells stand kRowPad under its top
+    static constexpr int kToolbarY = 3, kToolbarAddW = 200, kPageW = 200, kNameLen = 40;
 
     /** The id and the rectangle of one native cell. */
     struct Cell
@@ -99,19 +99,17 @@ public:
     }
     bool nativeControls() const noexcept { return nativeControls_; }
 
-    void setSourceAddRow (bool inRows, bool hasCapacity)
+    /** ADD stands in the header while the matrix has a free slot. */
+    void setSourceAdd (bool hasCapacity)
     {
-        sourceAddInRows_ = inRows;
         sourceAddHasCapacity_ = hasCapacity;
         layout();
-    }
-    bool sourceAddVisible() const noexcept
-    {
-        return sourceAddHasCapacity_ && page.state.index == page.state.count - 1;
     }
 
     int numRows() const noexcept { return nRows_; }
     int activeRow() const noexcept { return activeRow_; }
+    /** The route of a row is on; a row that is not there counts as off. */
+    bool isOn (int row) const noexcept { return row >= 0 && row < nRows_ && rows[row].on; }
     int pageIndex() const noexcept { return page.state.index; }
     int total() const noexcept { return total_; }
     const char* title() const noexcept { return title_; }
@@ -137,6 +135,8 @@ public:
         if (activeRow_ < 0 || delta == 0.0)
             return ui::Change::none();
         const Row& r = rows[activeRow_];
+        if (! r.on && knobIndex != 2)   // a route that is switched off takes no edit but ON
+            return ui::Change::none();
         if (knobIndex == 0)
         {
             const double v = std::clamp (r.depthNorm + delta, 0.0, 1.0);
@@ -158,8 +158,8 @@ public:
         rows[row].bypass.setId (bypass);
         rows[row].remove.setId (remove);
     }
-    int rowY (int i) const noexcept { return rect_.y + kBarH + 8 + i * kRowH; }
-    ui::Rect nameRect (int row) const noexcept { return { rect_.x + 8, rowY (row) + kRowH - kCtlH, kNameW - 16, kCtlH }; }
+    int rowY (int i) const noexcept { return rect_.y + kBarH + i * kRowH; }
+    ui::Rect nameRect (int row) const noexcept { return { rect_.x + 20, rowY (row) + kRowPad, kNameW, kCtlH }; }
     /** The row whose lane contains y (-1: none). */
     int rowAt (int x, int y) const noexcept
     {
@@ -219,36 +219,24 @@ public:
             std::snprintf (count, countCap, total_ == 1 ? "%d TARGET" : "%d TARGETS", total_);
         else
             std::snprintf (count, countCap, "%s", target_);
-        std::snprintf (empty, emptyCap, "%s", nRows_ > 0 ? "" : ! sourceAddHasCapacity_ ? "MATRIX FULL" : sourceAddInRows_ ? "" : kind_ == Kind::Targets ? "NO TARGETS YET: PRESS ADD" : "NO MODULATORS: PRESS ADD");
+        std::snprintf (empty, emptyCap, "%s", nRows_ > 0 ? "" : ! sourceAddHasCapacity_ ? "MATRIX FULL" : kind_ == Kind::Targets ? "NO TARGETS YET: TAP ADD TARGET" : "NO SOURCES YET: TAP ADD SOURCE");
     }
 
 private:
     void layout()
     {
         const int toolbarY = rect_.y + kToolbarY;
-        back.rect_ = { rect_.x + 4, toolbarY, 120, kCtlH };
-        const int toolbarAddX = rect_.right() - 4 - kToolbarAddW;
-        if (! sourceAddHasCapacity_)
-            add.rect_ = {};
-        else if (sourceAddInRows_)
-            add.rect_ = sourceAddVisible() ? ui::Rect {rect_.x + 8, rowY (nRows_) + kRowH - kCtlH, kToolbarAddW, kCtlH} : ui::Rect {};
-        else
-            add.rect_ = {toolbarAddX, toolbarY, kToolbarAddW, kCtlH};
-        page.rect_ = {toolbarAddX - kGap - kPageW, toolbarY, kPageW, kCtlH};
+        back.rect_ = { rect_.x + 8, toolbarY, 120, kCtlH };
+        add.rect_ = sourceAddHasCapacity_ ? ui::Rect { rect_.x + 1072, toolbarY, kToolbarAddW, kCtlH } : ui::Rect {};
+        page.rect_ = { rect_.x + 760, toolbarY, kPageW, kCtlH };
         for (int i = 0; i < kPerPage; ++i)
         {
             Row& r = rows[i];
-            const ui::Rect lane { rect_.x + 4 + kNameW, rowY (i) + kRowH - kCtlH, rect_.w - 8 - kNameW, kCtlH };
-            const int polW = 72, byW = 72, remW = 64;
-            const int depthW = std::max (0, lane.w - polW - byW - remW - 3 * kGap);
-            int x = lane.x;
-            r.depth.rect_ = { x, lane.y, depthW, lane.h };
-            x += depthW + kGap;
-            r.polarity.rect_ = { x, lane.y, polW, lane.h };
-            x += polW + kGap;
-            r.bypass.rect_ = { x, lane.y, byW, lane.h };
-            x += byW + kGap;
-            r.remove.rect_ = { x, lane.y, remW, lane.h };
+            const int y = rowY (i) + kRowPad;
+            r.depth.rect_ = { rect_.x + 340, y, 620, kCtlH };
+            r.polarity.rect_ = { rect_.x + 977, y, 90, kCtlH };
+            r.bypass.rect_ = { rect_.x + 1077, y, 90, kCtlH };
+            r.remove.rect_ = { rect_.x + 1208, y, 64, kCtlH };
         }
     }
 
@@ -258,7 +246,7 @@ private:
     uint32_t colour_ = 0xffffff;
     int nRows_ = 0, activeRow_ = -1, total_ = 0;
     bool nativeControls_ = false;
-    bool sourceAddInRows_ = false, sourceAddHasCapacity_ = true;
+    bool sourceAddHasCapacity_ = true;
 };
 
 }} // namespace synthyboy_mpc::overlay

@@ -42,8 +42,8 @@ struct Rig
         set ("master.polyphony", static_cast<float> (polyphony));
         e->prepare (kSr, 256, qualityForTier (tier));
         set ("master.polyphony", static_cast<float> (polyphony));
-        set ("master.voice.same_note", static_cast<float> (sameNote));
-        set ("master.voice.steal_priority", static_cast<float> (steal));
+        set ("master.same_note", static_cast<float> (sameNote));
+        set ("master.steal_priority", static_cast<float> (steal));
         set ("osc1.wavetable", 1);
         set ("filter1.on", 0);
         set ("env1.attack", 30);

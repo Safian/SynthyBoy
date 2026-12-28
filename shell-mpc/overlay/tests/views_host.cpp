@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <thread>
@@ -66,6 +67,26 @@ struct PickerInstance : FakeInstance
     }
 };
 
+// A page that reports one change, once.
+struct OneChangePage
+{
+    static constexpr int kElementPage = 1;
+    static inline int value = 0;
+    static inline bool report = false;
+    int shown = 0;
+    template <class I, class S, class In> bool update (I&, S&, double, const In&) { shown = value; return std::exchange (report, false); }
+    void draw (gpu::SceneBuilder& sb) const { sb.rect (0, 0, 10.0f + static_cast<float> (shown), 10, 0xffffffffu); }
+    int qt[4] { -1, -1, -1, -1 };
+    const int* qTargets() const noexcept { return qt; }
+    template <class I> bool touch (const TouchEvent&, UiStack&, I&, double) { return false; }
+    template <class I> bool wheel (int, int, int, UiStack&, I&, double) { return false; }
+    template <class I> void tick (double, UiStack&, I&) {}
+    bool fingerDown() const noexcept { return false; }
+    void dropGesture() noexcept {}
+    void forgetQGroup() noexcept {}
+    int topPage() const noexcept { return 0; }
+};
+
 int main()
 {
     synthyboy_mpc::nativeui::choicelist::ChoiceList::openGuardMs() = 0.0;   // the views are tapped right after they publish a list: no opening guard in these tests (the guard has its own check in choice_list_host)
@@ -92,10 +113,10 @@ int main()
         PickerInstance inst;
         const auto sp = synthyboy::modSlotParams (0);
         uibind::writePlain (inst, sp.source, 1);
-        uibind::writePlain (inst, sp.auxOutput, 0);
+        uibind::writePlain (inst, sp.auxPower, 0);
         check (uibind::freeSlot (inst) == 0, "Mod incomplete route is reusable");
         uibind::resetModSlot (inst, 0);
-        check (inst.param (sp.source) == 0 && inst.param (sp.auxOutput) == uibind::info (sp.auxOutput).def,
+        check (inst.param (sp.source) == 0 && inst.param (sp.auxPower) == uibind::info (sp.auxPower).def,
                "Mod reset restores auxiliary scale and removes route");
     }
     {
@@ -131,7 +152,7 @@ int main()
             for (int p : sp.indices())
                 reset &= std::abs (inst.param (p) - synthyboy::paramTable()[p].def) < 0.001f;
         }
-        check (valid && unique.size() == 64 * 16, "Mod all 1024 slot fields have unique valid engine indices");
+        check (valid && unique.size() == 64 * 13, "Mod all 832 slot fields have unique valid engine indices");
         check (reset, "Mod every field in every slot resets to its declared default");
         const auto sp = synthyboy::modSlotParams (0);
         uibind::writePlain (inst, sp.source, 1);
@@ -146,12 +167,9 @@ int main()
             if (inst.fields[n::kDetail + i].target >= 0) bound.insert (inst.fields[n::kDetail + i].target);
         for (int field : {nd::Source, nd::Target, nd::AuxSource})
             bound.insert (inst.nav[field].target);
-        uibind::writePlain (inst, sp.delaySync, 1);
-        mod.update (inst, stack, 30.0, in);
-        bound.insert (inst.fields[n::kDetail + n::Delay].target);
         const auto indices = sp.indices();
         check (std::all_of (indices.begin(), indices.end(), [&] (int p) { return bound.count (p) != 0; }),
-               "Mod all sixteen engine fields bind through native detail and both delay modes");
+               "Mod all engine fields of a route bind through native detail");
         bool hostBindings = true;
         for (int i = 0; i < n::kDetailFields; ++i)
             hostBindings &= host::internalToHost (host::kNativeUiBase + synthyboy_mpc::nativeui::kModFields + n::kDetail + i) >= 0;
@@ -335,8 +353,18 @@ int main()
         namespace nb=synthyboy_mpc::nativeui::modboard;
         struct ExternalPicker:PickerInstance
         {
-            bool local=false;
+            bool local=false,addPressed=false;
             std::shared_ptr<const synthyboy_mpc::BridgeCatalog> catalog;
+            synthyboy_mpc::nativeui::targets::State targetsPage;
+            bool nativeModTargetsSupported() const noexcept override { return true; }
+            void publishNativeModTargets (const synthyboy_mpc::nativeui::targets::State& s) noexcept override { targetsPage = s; }
+            bool takeNativeModTarget (const synthyboy_mpc::nativeui::targets::State&, int field, float& value) noexcept override
+            {
+                if (field != synthyboy_mpc::nativeui::targets::Add || ! std::exchange (addPressed, false))
+                    return false;
+                value = 1.0f;
+                return true;
+            }
             void requestExternalCatalog(int track,const std::string& target) override
             {auto c=std::make_shared<synthyboy_mpc::BridgeCatalog>();c->track=track;c->target=target;c->ready=true;c->project=track&&local?1:7;c->entries=track?std::vector<synthyboy_mpc::BridgeEntry>{{4,"Cutoff",""}}:local?std::vector<synthyboy_mpc::BridgeEntry>{{129,"SynthyBoy #1 Init 123-129:129:0","local"}}:std::vector<synthyboy_mpc::BridgeEntry>{{2,"Test FX","plugin"}};catalog=c;}
             std::shared_ptr<const synthyboy_mpc::BridgeCatalog> externalCatalog() const override{return catalog;}
@@ -349,6 +377,8 @@ int main()
             ModUi mod;UiStack stack;stack.openFull(ModUi::kElementPage);page::Input in;in.instance=1;double now=0;
             auto update=[&]{mod.update(inst,stack,now+=50,in);};
             update();inst.injectModBoardTap(nb::Source,1.0f/static_cast<float>(synthyboy::modSourceCount()));update();update();
+            check(inst.targetsPage.owner==synthyboy_mpc::nativeui::targets::Mod&&inst.targetsPage.subject==1&&!inst.listState.active,"a chip of the board opens the targets page of its source at once, without a list");
+            inst.addPressed=true;update();update();
             auto tapRow=[&](const char* label){for(int page=0;page<12;++page){for(int r=0;r<nb::kListRows;++r)if(std::strcmp(inst.listPage.rows[r],label)==0){inst.injectModBoardTap(nb::ListRow+r);update();update();return true;}if(!inst.listState.hasNext)break;inst.injectModBoardTap(nb::ListNext);update();update();}return false;};
             check(tapRow("EXTERNAL MPC"),"Mod target list offers external MPC branch");
             check(tapRow(local?"SynthyBoy #1 Init":"2  Test FX"),"native item selects host track or explicit local instance");
@@ -555,6 +585,7 @@ int main()
             {
                 inst.set ("filter1.on", 1.0f);
                 inst.set ("filter1.model", static_cast<float> (model));
+                inst.set ("filter2.on", 1.0f);   // ROUTING applies
                 stack.openFull (FilterUi::kElementFilter);
                 refresh();
             }
@@ -577,7 +608,7 @@ int main()
                         return false;
                 return true;
             }
-            bool qIs (const int (&slots)[4], int first = 0) const   // the targets on Q 1 .. 4 (first = 0): the active group; the wide device keeps every group on its own four knobs (first = 4 * group)
+            bool qIs (const int (&slots)[4], int first) const   // group g is always on Q 4g+1 .. 4g+4 (first = 4 * g); a dimmed control has no target (none in `slots`)
             {
                 for (int k = 0; k < 4; ++k)
                     if (page.qTargets()[first + k] !=(slots[k] < 0 ? -1 : paramOf (slots[k])))
@@ -587,24 +618,24 @@ int main()
         };
         const auto encloses = [] (const ui::Rect& frame, const ui::Rect& cell) { return ! frame.empty() && ! cell.empty() && frame.contains (cell.x, cell.y) && frame.contains (cell.right() - 1, cell.bottom() - 1); };
         const int none = -1;
-        const int main4[4] = { nu::FilterCutoff, nu::FilterResonance, nu::FilterDrive, nu::FilterMix };
-        const int trackPlain[4] = { nu::FilterKeytrack, nu::FilterEnv1, none, nu::FilterBlend };
-        const int trackVar[4] = { nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterBlend };
-        const int mainComb[4] = { nu::FilterCutoff, nu::FilterResonance, none, nu::FilterMix };
+        const int main4[4] = { nu::FilterCutoff, nu::FilterResonance, nu::FilterMix, nu::FilterDrive };
+        const int shape[4] = { nu::FilterBlend, nu::FilterVar, none, none };
+        const int shapeComb[4] = { nu::FilterBlend, nu::FilterCombOffset, none, none };
         const int mainFormant[4] = { nu::FilterFormantResonance, nu::FilterMix, none, none };
-        const int trackComb[4] = { nu::FilterKeytrack, nu::FilterEnv1, none, nu::FilterCombOffset };
-        const int outPlain[4] = { none, nu::FilterRouting, nu::FilterModel, nu::FilterStyle };
-        const int outComb[4] = { nu::FilterBlend, nu::FilterRouting, nu::FilterModel, nu::FilterStyle };
+        const int track[4] = { nu::FilterKeytrack, nu::FilterEnv1, none, none };
+        const int out[4] = { nu::FilterRouting, nu::FilterModel, nu::FilterStyle, none };
         const int formant4[4] = { nu::FilterFormantX, nu::FilterFormantY, nu::FilterFormantTranspose, nu::FilterFormantSpread };
 
-        // the members of every group per model
+        // the members of every group per model (a dial the model ignores keeps its place, dimmed)
         {
             FilterPageFixture plain (0), formant (FilterUi::kModelFormant), comb (FilterUi::kModelComb);
-            check (plain.membersAre (0, main4) && plain.membersAre (1, trackPlain) && plain.membersAre (2, outPlain), "Filter Q groups, plain model: MAIN, TRACK [.., BLEND], OUT [-, ROUTING, MODEL, STYLE]");
-            check (formant.membersAre (0, formant4) && formant.membersAre (1, mainFormant) && formant.membersAre (2, outPlain), "Filter Q groups, Formant model: FORMANT [X, Y, TRANSPOSE, SPREAD], MAIN [RESONANCE, MIX], OUT");
+            check (plain.membersAre (0, main4) && plain.membersAre (1, shape) && plain.membersAre (2, track) && plain.membersAre (3, out),
+                   "Filter Q groups, plain model: MAIN, SHAPE [BLEND, VAR], TRACK, OUT [ROUTING, MODEL, STYLE]");
+            check (formant.membersAre (0, formant4) && formant.membersAre (1, mainFormant) && formant.membersAre (2, track) && formant.membersAre (3, out),
+                   "Filter Q groups, Formant model: FORMANT [X, Y, TRANSPOSE, SPREAD], MAIN [RESONANCE, MIX], TRACK, OUT");
             FilterPageFixture slope (9);   // MG Low 6 uses VAR for FAT
-            check (slope.membersAre (0, main4) && slope.membersAre (1, trackVar), "Filter Q groups: Slope keeps DRIVE and FAT");
-            check (comb.membersAre (0, mainComb) && comb.membersAre (1, trackComb) && comb.membersAre (2, outComb), "Filter Q groups, Comb model: TRACK [.., COMB], OUT [BLEND, ROUTING, MODEL, STYLE]");
+            check (slope.membersAre (0, main4) && slope.membersAre (1, shape), "Filter Q groups: Slope keeps DRIVE and FAT");
+            check (comb.membersAre (0, main4) && comb.membersAre (1, shapeComb) && comb.membersAre (2, track) && comb.membersAre (3, out), "Filter Q groups, Comb model: SHAPE [BLEND, COMB]");
         }
         // Subscribe the production target range, then draw both Formant views from actual engine output.
         {
@@ -620,6 +651,7 @@ int main()
             {
                 set ((std::string (prefix) + ".on").c_str(), 1);
                 set ((std::string (prefix) + ".model").c_str(), FilterUi::kModelFormant);
+                set ((std::string (prefix) + ".formant.y").c_str(), 50);   // the default is 0: a negative amount needs room below
             }
             int fixed = 0;
             for (size_t i = 0; i < synthyboy::modSourceCount(); ++i)
@@ -664,89 +696,81 @@ int main()
                    "Filter 1 X increases and Filter 2 Y decreases in the real Formant page");
             check (puck (2, nullptr).first < 0.0f, "Formant live puck clears when readout is unavailable");
         }
-        // the Q frame of every group that holds a dial; BLEND sits inside the frame of its group
+        // the place of every group that holds a dial (the host draws the Q-Link frames); BLEND sits inside the block of its group
         {
             FilterPageFixture plain (0), formant (FilterUi::kModelFormant), comb (FilterUi::kModelComb);
             for (FilterPageFixture* f : { &plain, &formant, &comb })
             {
                 const FilterGeometry& geo = f->page.geometry();
                 bool framed = true;
-                for (int g = 0; g < 3; ++g)
+                for (int g = 0; g < FilterGeometry::kGroups; ++g)
                     for (int k = 0; k < 4; ++k)
                     {
                         const int s = f->page.qMember (g, k);
-                        const bool dial = s >= 0 && s != nu::FilterRouting && s != nu::FilterModel && s != nu::FilterStyle;
-                        if (dial && ! encloses (geo.qFrame (g), geo.cell (s)))
+                        const bool dial = s >= 0 && s != nu::FilterRouting && s != nu::FilterModel && s != nu::FilterStyle && ! geo.cell (s).empty();
+                        if (dial && ! encloses (geo.block (g), geo.cell (s)))
                             framed = false;
                     }
-                check (framed, "Filter page: every dial of MAIN, TRACK and OUT lies inside the Q frame of its group");
+                check (framed, "Filter page: every shown dial of MAIN, SHAPE and TRACK lies inside the block of its group");
             }
-            check (encloses (plain.page.geometry().qFrame (1), plain.page.geometry().cell (nu::FilterBlend)) && plain.page.geometry().qFrame (2).empty(), "Filter page, plain model: the TRACK frame encloses BLEND, OUT holds no dial and has no frame");
+            check (encloses (plain.page.geometry().block (1), plain.page.geometry().cell (nu::FilterBlend)) && encloses (plain.page.geometry().block (2), plain.page.geometry().cell (nu::FilterKeytrack)),
+                   "Filter page, plain model: the SHAPE block encloses BLEND, the TRACK block KEY TRACK");
             {
                 const FilterGeometry& fg = formant.page.geometry();
                 bool hidden = true;
-                for (const int s : { nu::FilterCutoff, nu::FilterResonance, nu::FilterDrive, nu::FilterKeytrack, nu::FilterEnv1, nu::FilterVar, nu::FilterBlend })
+                for (const int s : { nu::FilterCutoff, nu::FilterResonance, nu::FilterDrive, nu::FilterVar, nu::FilterBlend })
                     hidden = hidden && fg.cell (s).empty();
                 check (hidden
-                           && ! fg.cell (nu::FilterFormantResonance).empty() && ! fg.cell (nu::FilterMix).empty() && ! fg.cell (nu::FilterFormantX).empty() && fg.cell (nu::FilterFormantX).y == fg.cell (nu::FilterMix).y,
-                       "Filter page, Formant model: the controls its filter ignores are hidden, the six it reads stand in the bottom band");
+                           && ! fg.cell (nu::FilterFormantResonance).empty() && ! fg.cell (nu::FilterMix).empty() && ! fg.cell (nu::FilterFormantX).empty() && fg.cell (nu::FilterFormantX).y == fg.cell (nu::FilterMix).y
+                           && ! fg.cell (nu::FilterKeytrack).empty() && ! fg.cell (nu::FilterEnv1).empty(),
+                       "Filter page, Formant model: its own dials take the places of the plain ones, TRACK stays");
             }
             const FilterGeometry& cg = comb.page.geometry();
-            check (encloses (cg.qFrame (2), cg.cell (nu::FilterBlend)) && ! encloses (cg.qFrame (2), cg.cell (nu::FilterRouting)) && ! encloses (cg.qFrame (1), cg.cell (nu::FilterBlend))
-                   && encloses (cg.qFrame (1), cg.cell (nu::FilterCombOffset)),
-                   "Filter page, Comb model: OUT has a Q frame around the BLEND cell only, TRACK frames COMB");
-            check (plain.page.geometry().cell (nu::FilterCombOffset).empty() && plain.page.geometry().cell (nu::FilterBlend).x == comb.page.geometry().cell (nu::FilterCombOffset).x
-                       && plain.page.geometry().cell (nu::FilterBlend).w == comb.page.geometry().cell (nu::FilterCombOffset).w,
-                   "Filter page: BLEND takes the place of COMB in the models without Comb");
+            check (encloses (cg.block (1), cg.cell (nu::FilterBlend)) && encloses (cg.block (1), cg.cell (nu::FilterCombOffset)) && cg.cell (nu::FilterVar).empty(),
+                   "Filter page, Comb model: SHAPE holds BLEND and COMB, no VAR");
+            check (plain.page.geometry().cell (nu::FilterCombOffset).empty() && plain.page.geometry().cell (nu::FilterVar).x == cg.cell (nu::FilterCombOffset).x
+                       && plain.page.geometry().cell (nu::FilterVar).w == cg.cell (nu::FilterCombOffset).w,
+                   "Filter page: COMB takes the place of VAR in the Comb model");
         }
-        // a touch on BLEND selects the group it belongs to; the Q bank follows
+        // a touch on a control selects the group it belongs to; every group keeps its own four knobs
         {
             FilterPageFixture plain (0), formant (FilterUi::kModelFormant), comb (FilterUi::kModelComb);
+            const int shapePlain[4] = { nu::FilterBlend, none, none, none };   // this style reads no VAR
+            const int shapeCombShown[4] = { none, nu::FilterCombOffset, none, none };   // Comb reads no BLEND
             plain.touch (nu::FilterMix);
             check (plain.page.activeGroup() == 0, "Filter page: a touch on MIX selects MAIN");
             plain.touch (nu::FilterBlend);
-            check (plain.page.activeGroup() == 1 && plain.qIs (trackPlain), "Filter page, plain model: a touch on BLEND selects TRACK and Q 1 .. 4 are its members");
+            check (plain.page.activeGroup() == 1 && plain.qIs (shapePlain, 4), "Filter page, plain model: a touch on BLEND selects SHAPE, on Q 5 .. 8");
             formant.touch (nu::FilterMix);
-            check (formant.page.activeGroup() == 1 && formant.qIs (mainFormant), "Filter page, Formant model: a touch on MIX selects MAIN [RESONANCE, MIX]");
+            check (formant.page.activeGroup() == 1 && formant.qIs (mainFormant, 4), "Filter page, Formant model: a touch on MIX selects MAIN [RESONANCE, MIX]");
             comb.touch (nu::FilterBlend);
-            check (comb.page.activeGroup() == 2 && comb.qIs (outComb), "Filter page, Comb model: a touch on BLEND selects OUT and Q 1 .. 4 are its members");
+            check (comb.page.activeGroup() == 0, "Filter page, Comb model: the dimmed BLEND takes no touch");
             comb.touch (nu::FilterCombOffset);
-            check (comb.page.activeGroup() == 1 && comb.qIs (trackComb), "Filter page, Comb model: a touch on COMB selects TRACK");
+            check (comb.page.activeGroup() == 1 && comb.qIs (shapeCombShown, 4), "Filter page, Comb model: a touch on COMB selects SHAPE, on Q 5 .. 8");
+            comb.touch (nu::FilterKeytrack);
+            check (comb.page.activeGroup() == 2 && comb.qIs (track, 8), "Filter page, Comb model: a touch on KEY TRACK selects TRACK");
             plain.touch (nu::FilterStyle);
-            check (plain.page.activeGroup() == 2 && plain.qIs (outPlain), "Filter page, plain model: a touch on STYLE selects OUT (ROUTING, STYLE)");
+            check (plain.page.activeGroup() == 3 && plain.qIs (out, 12), "Filter page, plain model: a touch on STYLE selects OUT (ROUTING, STYLE)");
         }
-        // knob 4 of TRACK and knob 1 of OUT
-        for (const int model : { 0, static_cast<int> (FilterUi::kModelComb) })   // (the Formant model has no TRACK block)
+        // knob 1 of SHAPE is BLEND, knob 2 is COMB in the Comb model
+        for (const int model : { 0, static_cast<int> (FilterUi::kModelComb) })
         {
             FilterPageFixture f (model);
             const bool comb = model == FilterUi::kModelComb;
+            f.touch (comb ? nu::FilterCombOffset : nu::FilterBlend);
             const float blend0 = f.inst.get ("filter1.blend"), combOffset0 = f.inst.get ("filter1.comb_offset");
-            f.touch (nu::FilterKeytrack);
-            f.page.turnQ (3, 8.0, f.stack, f.inst);
+            f.page.turnQ (comb ? 1 : 0, 8.0, f.stack, f.inst);
             const bool blendMoved = f.inst.get ("filter1.blend") != blend0, combMoved = f.inst.get ("filter1.comb_offset") != combOffset0;
-            check (comb ? (combMoved && ! blendMoved) : (blendMoved && ! combMoved), comb ? "Filter page, Comb model: knob 4 of TRACK turns COMB, not BLEND" : "Filter page: knob 4 of TRACK turns BLEND, not COMB");
-            if (comb)
-            {
-                const float blend1 = f.inst.get ("filter1.blend");
-                f.touch (nu::FilterBlend);
-                f.page.turnQ (0, 8.0, f.stack, f.inst);
-                check (f.inst.get ("filter1.blend") != blend1, "Filter page, Comb model: knob 1 of OUT turns BLEND");
-            }
-            else
-            {
-                f.touch (nu::FilterStyle);
-                const float blend1 = f.inst.get ("filter1.blend");
-                f.page.turnQ (0, 8.0, f.stack, f.inst);
-                check (f.inst.get ("filter1.blend") == blend1 && f.page.qTargets()[0] == -1, "Filter page: knob 1 of OUT is empty without the Comb model");
-            }
+            check (comb ? (combMoved && ! blendMoved) : (blendMoved && ! combMoved), comb ? "Filter page, Comb model: knob 2 of SHAPE turns COMB, not BLEND" : "Filter page: knob 1 of SHAPE turns BLEND, not COMB");
         }
-        // the wide device takes the same membership in its Q-Links
+        // the wide device takes the same banks
         {
             ui::QGroup::setWideDevice (true);
             FilterPageFixture f (0), c (FilterUi::kModelComb);
             f.touch (nu::FilterBlend);
-            c.touch (nu::FilterBlend);
-            check (f.page.activeGroup() == 1 && f.qIs (trackPlain, 4) && c.page.activeGroup() == 2 && c.qIs (outComb, 8), "Filter page, wide device: BLEND is on Q 8 (TRACK) without Comb and on Q 9 (OUT) with Comb");
+            c.touch (nu::FilterCombOffset);
+            check (f.page.activeGroup() == 1 && f.page.qTargets()[4] == f.paramOf (nu::FilterBlend) && c.page.activeGroup() == 1 && c.page.qTargets()[5] == c.paramOf (nu::FilterCombOffset),
+                   "Filter page, wide device: BLEND is on Q 5, COMB on Q 6");
             ui::QGroup::setWideDevice (false);
         }
     }
@@ -775,16 +799,19 @@ int main()
     // ---- the point modulation cells stand in the left column of the editor, one under the other
     {
         synthyboy_mpc::ui::PointModModel model;
-        model.place ({ 972, 100, 164, 174 });
+        model.place ({ 972, 100, 150, 174 });
         const auto source = model.sourceRect();
-        model.load (1, "", 0., 0, -1);
-        check (source.x == 972 && source.y == 160 && source.w == 164 && source.h == 56
+        model.load (1, "", 0., 0);
+        check (source.x == 972 && source.y == 226 && source.w == 152 && source.h == 56
                && ! model.nativeHit (source.x + 10, source.y + 10), "point SOURCE uses its exact native aperture and is inactive without a point");
-        model.load (1, "", 0., 1, 0);
+        model.load (1, "", 0., 1);
         check (model.nativeHit (source.x + 10, source.y + 10), "point SOURCE is passed through even before a source is assigned");
         check (model.rect (synthyboy_mpc::ui::PointModModel::kTarget).bottom() <= source.y
                && source.bottom() <= model.rect (synthyboy_mpc::ui::PointModModel::kAmount).y
-               && model.rect (synthyboy_mpc::ui::PointModModel::kAmount).bottom() <= model.rect (synthyboy_mpc::ui::PointModModel::kRemove).y, "MODULATE, SOURCE, AMOUNT and REMOVE stand one under the other");
+               && model.rect (synthyboy_mpc::ui::PointModModel::kRemove).y == model.rect (synthyboy_mpc::ui::PointModModel::kAmount).y
+               && model.rect (synthyboy_mpc::ui::PointModModel::kRemove).x >= model.rect (synthyboy_mpc::ui::PointModModel::kAmount).right()
+               && model.rect (synthyboy_mpc::ui::PointModModel::kAmount).bottom() <= model.rect (synthyboy_mpc::ui::PointModModel::kOffset).y,
+               "MODULATE, SOURCE, AMOUNT and OFFSET stand one under the other, REMOVE beside AMOUNT");
     }
     // ---- custom point sources follow the expected domain in the compact Play preview
     {
@@ -817,7 +844,7 @@ int main()
                 now += 40.0;
                 compact.update (inst, stack, now, &live);
                 const auto& d = compact.displayData();
-                check (d.y != nullptr && std::fabs (d.y[0] - 0.5f * bipolar) < 1e-4f,
+                check (d.y != nullptr && std::fabs (d.y[0] - 0.25f * (bipolar + 1.0f)) < 1e-4f,   // every source counts from 0 to 1, an LFO too (m-1281)
                        std::string ("Play point level follows ") + sourceName);
             }
             now += 40.0;
@@ -840,7 +867,7 @@ int main()
         p.inst.set ("osc2.wavetable", 1.0f);   // the saw
         p.inst.set ("osc2.frame", 0.0f);
         check (upd (nullptr, 0.0) && v.valid() && v.kind() == synthyboy::OscCycle::Kind::wavetable, "oscillator display: first update computes a wavetable cycle");
-        check (std::fabs (v.cycle()[synthyboy::OscCycle::kSamples / 16] - v.cycle()[synthyboy::OscCycle::kSamples * 15 / 16]) > 1.0f, "the saw's cycle is a ramp: far apart at the two ends");
+        check (v.cycle()[synthyboy::OscCycle::kSamples * 7 / 16] - v.cycle()[synthyboy::OscCycle::kSamples * 9 / 16] > 1.0f, "the saw's cycle is a ramp: it rises from 0 and falls in the middle");
         // A preset may replace only its content snapshot while all normalized
         // parameters stay equal.  A budget miss must leave that identity dirty
         // so the next due update really refreshes the OscCycle.
@@ -1054,10 +1081,16 @@ int main()
         check (dStack.stackFrameCount() == dth::D().stackFrames, "STACK computes the stack frames");
         const Picture picStack = pictureOf (dStack);
         check (picStack.curves == dth::D().stackFrames + 1 && picStack.inside, "STACK draws " + std::to_string (dth::D().stackFrames) + " frames + the current wave (" + std::to_string (picStack.curves) + ")");
-        bool sameX = true;
-        for (const auto& sp : picStack.spans)
-            sameX = sameX && sp.first == picStack.spans[0].first && sp.second == picStack.spans[0].second;
-        check (sameX, "STACK frames cover the same x range as the current wave");
+        // the frames are an axonometric row, drawn from the last (up and to the right) to the first (lower left); the current wave is drawn last, at its place in the row
+        bool row = ! picStack.spans.empty();
+        for (size_t i = 0; row && i < picStack.spans.size(); ++i)
+        {
+            row = picStack.spans[i].second == picStack.spans[0].second;
+            if (row && i > 0 && i + 1 < picStack.spans.size())
+                row = picStack.spans[i].first < picStack.spans[i - 1].first;
+        }
+        row = row && picStack.spans.back().first >= picStack.spans[picStack.spans.size() - 2].first && picStack.spans.back().first <= picStack.spans.front().first;
+        check (row, "STACK frames step from back to front with one width, the current wave stands inside the row");
 
         check (dStack.hash() != d2d.hash(), "STACK display hash differs from 2D");
         std::printf ("INFO  osc_display STACK scene: numOps=%u, numPoints=%u\n", picStack.ops, picStack.points);
@@ -1557,6 +1590,7 @@ int main()
             inst.set ("lfo3.sync", 0.0f);
             inst.set ("lfo3.sync_type", 0.0f);
             inst.set ("lfo3.fade_in", 250.0f);
+            inst.set ("lfo3.smooth", 0.0f);   // FADE IN is left out while SMOOTH is on (the default)
             lfoQ.update (inst, lfoStack, now, nullptr);
             lfoQ.compactTargets (ct);
             check (ct[0] == keyIdx ("lfo3.shape") && ct[1] == keyIdx ("lfo3.sync_type")
@@ -1582,6 +1616,7 @@ int main()
             } nInst;
             uibind::chooseLfo (nInst, 3);
             nInst.set ("lfo3.sync_type", 0.0f);
+            nInst.set ("lfo3.smooth", 0.0f);
             UiStack pageStack;
             pageStack.openFull (LfoUi::kElementLfo);
             LfoUi pageLfo;
@@ -1717,7 +1752,7 @@ int main()
                    "compact standard LFO retrig rect fits without overlap");
             check (rndC.retrig.w > 0 && rndC.retrig.h > 0 && rndC.retrig.right() <= third.right()
                    && ! overlaps (rndC.retrig, rndC.style) && ! overlaps (rndC.retrig, rndC.rateKnob)
-                   && ! overlaps (rndC.retrig, rndC.sync) && ! overlaps (rndC.retrig, rndC.stereo),
+                   && ! overlaps (rndC.retrig, rndC.modeCells) && ! overlaps (rndC.retrig, rndC.voices),
                    "compact random LFO retrig rect fits without overlap");
 
             LfoUi lfoUi;
@@ -1755,13 +1790,13 @@ int main()
             listInst.req = nu::choicelist::ChoiceList::PlayLfoRetrig;
             ViewInput lin; lin.instance = &listInst; lin.io = &listInst; lin.ui = &listUi; lin.nowMs = 100.0;
             pv.update (lin);
-            check (listInst.lastRowCount >= 2 && listInst.lastTitle == "LFO RETRIG",
+            check (listInst.lastRowCount >= 2 && listInst.lastTitle == "LFO MODE",
                    "PlayView::openList(PlayLfoRetrig) populates rows for standard LFO");
             listInst.playSel[2] = uibind::kRndBase + 1;
             listInst.req = nu::choicelist::ChoiceList::PlayLfoRetrig;
             lin.nowMs = 200.0;
             pv.update (lin);
-            check (listInst.lastRowCount >= 2 && listInst.lastTitle == "LFO RETRIG",
+            check (listInst.lastRowCount >= 2 && listInst.lastTitle == "LFO MODE",
                    "PlayView::openList(PlayLfoRetrig) populates rows for random LFO");
         }
     }
@@ -1802,9 +1837,9 @@ int main()
         const auto level = synthyboy::findParamIndex (synthyboy::findParamByKey ("osc1.level")->id);
         check (! osc.listOpen() && osc.modsPage().numRows() == 0 && inst.page.mode == targets::Modulations
                && inst.page.subject == static_cast<int> (synthyboy::modDestinationChoiceOf (level))
-               && inst.page.bindings[targets::Add].source == 1
-               && osc.modsPage().add.rect().y == osc.modsPage().nameRect (0).y,
-               "holding Osc A LEVEL puts ADD SOURCE in the first row of the empty modulation page");
+               && inst.page.bindings[targets::Add].source == targets::kAddInToolbar
+               && osc.modsPage().add.rect().y == osc.modsPage().back.rect().y,
+               "holding Osc A LEVEL offers ADD SOURCE in the header of the empty modulation page");
         inst.addPressed = true;
         osc.syncNativeModulations (inst, stack, targets::Osc);
         osc.update (inst, 1, stack, 100.0, 1, 1);
@@ -1821,9 +1856,9 @@ int main()
         synthyboy_mpc::overlay::uibind::writePlain (inst, first.source, uibind::lfoSource (1));
         osc.update (inst, 1, stack, 500.0, 1, 1);
         osc.syncNativeModulations (inst, stack, targets::Osc);
-        check (osc.modsPage().numRows() == 1 && inst.page.bindings[targets::Add].source == 2
-               && osc.modsPage().add.rect().y == osc.modsPage().nameRect (1).y,
-               "one oscillator route moves ADD SOURCE below the route");
+        check (osc.modsPage().numRows() == 1 && inst.page.bindings[targets::Add].source == targets::kAddInToolbar
+               && osc.modsPage().add.rect().y == osc.modsPage().back.rect().y,
+               "one oscillator route keeps ADD SOURCE in the header");
         check (! inst.captions[0].empty() && inst.captions[0] == uibind::sourceName (uibind::lfoSource (1))
                && inst.captions[1].empty(), "native modulation row publishes its source caption and clears unused captions");
         synthyboy_mpc::overlay::uibind::writePlain (inst, first.source, uibind::lfoSource (2));
@@ -1849,12 +1884,8 @@ int main()
         ModRowsPage::Entry rows[ModRowsPage::kPerPage];
         page.place ({0, 110, 1280, 628});
         page.load (rows, ModRowsPage::kPerPage, "LEVEL", 0xffffffu, 12, 0);
-        page.setSourceAddRow (true, true);
-        check (page.add.rect().empty(), "ADD SOURCE is hidden on earlier pages");
-        page.load (rows, ModRowsPage::kPerPage, "LEVEL", 0xffffffu, 12, 1);
-        check (page.add.rect().y == page.nameRect (ModRowsPage::kPerPage).y
-               && page.add.rect().bottom() <= page.rect().bottom(),
-               "ADD SOURCE fits below a full final page");
+        page.setSourceAdd (true);
+        check (! page.add.rect().empty() && page.rowY (ModRowsPage::kPerPage) <= page.rect().bottom(), "ADD SOURCE stands in the header over a full page of rows");
     }
     // ---- tab_view.h + OscPageUi 2D/STACK toggle ----------------------------------------------------------------------------------------------------------------------------
     {
@@ -1968,7 +1999,7 @@ int main()
         pin.instance = 1;
         page.update (inst, stack, (now += 300.0), pin);
         check (page.hasWaveViewToggle() && inst.waveViewShown, "group visible again on Osc A root");
-        stack.openDetail (OscUi::kPageSetup);
+        stack.openDetail (OscUi::pageId (OscUi::DetailPage::SetupVoice));
         page.update (inst, stack, (now += 300.0), pin);
         check (! page.hasWaveViewToggle() && ! inst.waveViewShown, "group hidden on detail pages");
     }
@@ -2081,133 +2112,54 @@ int main()
             input.instance = 1;
             update();
         }
-        stack.openDetail (OscUi::kPageSetup);
+        stack.openDetail (OscUi::pageId (OscUi::DetailPage::SetupSnap));
         update();
-        check (inst.shown && inst.detail.fields[15].source == n::snap::Off, "the inline piano is available with snapping off");
-        check (inst.detail.fields[0].kind == n::RadioPitchMode && inst.detail.fields[4].kind == n::RadioSetup
-               && inst.detail.fields[25].kind == n::RadioSetup, "pitch, phase memory and unison law use live Setup radio fields");
-        inst.pressedField = 0;
-        inst.pressedValue = 1.0f;
-        update();
-        check (inst.get ("osc1.pitch_mode") == 2.0f, "the last pitch button writes Ratio");
-        inst.pressedField = 0;
-        inst.pressedValue = 0.0f;
-        update();
+        check (inst.shown && inst.detail.fields[0].source == n::snap::Off, "the inline piano is available with snapping off");
         inst.pressedNote = 1;
         inst.pressedValue = 1.0f;
         update();
         update();
-        check (inst.get ("osc1.transpose_snap") == 4098.f && inst.detail.fields[15].source == n::snap::Custom,
+        check (inst.get ("osc1.transpose_snap") == 4098.f && inst.detail.fields[0].source == n::snap::Custom,
                "pressing C sharp selects it in a custom scale and preserves Snap Note");
         inst.pressedNote = 1;
         inst.pressedValue = 0.0f;
         update();
         update();
-        check (inst.get ("osc1.transpose_snap") == 4096.f && inst.detail.fields[15].source == n::snap::Off && inst.shown,
+        check (inst.get ("osc1.transpose_snap") == 4096.f && inst.detail.fields[0].source == n::snap::Off && inst.shown,
                "clearing the last key turns snapping off while the keyboard stays visible");
-        const auto bound = [&] (int field) { return inst.detail.fields[field].target >= 0; };
+        // what the rules of the table leave out, dim and let through
+        const auto cellOf = [&] (const char* key) { for (const auto& c : synthyboy_mpc::ui::oscdetail::kControls) if (c.page == page.ui().detailPage() && std::strcmp (c.key, key) == 0) return c.slot; return -1; };
+        const auto works = [&] (const char* key) { const int slot = cellOf (key); return slot >= 0 && inst.detail.fields[slot].target == synthyboy::findParamIndex (synthyboy::hashKey ((std::string ("osc1.") + key).c_str())); };
+        const auto dimmed = [&] (const char* key) { const int slot = cellOf (key); return slot >= 0 && inst.detail.fields[slot].target < 0 && inst.detail.readout[slot] > 0; };
         inst.set ("osc1.wavetable", static_cast<float> (synthyboy::kWavetableSaw));
         inst.set ("osc1.warp.type", 1.0f);
-        inst.set ("osc1.unison.voices", 2.0f);
-        update();
-        check (! bound (26) && ! bound (27) && ! bound (n::kSetupSpreadPanelSlot), "a single-frame table and a single warp pair have no spread controls");
-        inst.set ("osc1.unison.voices", 3.0f);
-        update();
-        check (! bound (26) && bound (27) && ! bound (28) && inst.detail.fields[n::kSetupSpreadPanelSlot].kind == n::Action,
-               "only the active warp publishes its spread and shows the shared card once there is a second pair");
-        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
         inst.set ("osc1.unison.voices", 1.0f);
+        stack.openDetail (OscUi::pageId (OscUi::DetailPage::SetupUnison));
         update();
-        check (bound (29) && ! bound (30) && inst.detail.fields[n::kSetupSpreadPanelSlot].kind == n::Action,
-               "the first sample voice keeps Start randomization and shows the shared card");
+        check (! inst.shown, "the piano is on the SNAP page only");
+        check (! works ("frame_spread") && ! works ("warp.spread"), "a single-frame table and a single voice have no spread to set");
         inst.set ("osc1.unison.voices", 2.0f);
         update();
-        check (bound (29) && bound (30), "Span is published when the sample has multiple voices");
-        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSub));
-        update();
-        check (! inst.shown, "the piano is hidden for a source without transpose snap");
-        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeGranular));
-        inst.set ("osc1.gran.length_mode", 1.0f);
-        stack.openDetail (oscspec::kGrain);
-        update();
-        constexpr int lengthField = n::slot (5, 1);
-        const int lengthSync = synthyboy::findParamIndex (synthyboy::hashKey ("osc1.gran.length_sync"));
-        check (inst.detail.fields[lengthField].target == lengthSync
-               && inst.detail.fields[lengthField].kind == n::kFirstMenuKind + 1,
-               "tempo-synced Grain Length publishes its Division menu in the second LENGTH tile");
-        inst.set ("osc1.gran.length_mode", 2.0f);
-        update();
-        check (inst.detail.fields[lengthField].target == synthyboy::findParamIndex (synthyboy::hashKey ("osc1.gran.length_percent")),
-               "Grain Length Percent reuses the same tile");
-        const auto checkRadio = [&] (int field, int kind, const char* key, float gesture, float expected)
-        {
-            check (inst.detail.fields[field].target == synthyboy::findParamIndex (synthyboy::hashKey (key))
-                   && inst.detail.fields[field].kind == kind, "detail radio publishes its own native kind and engine target");
-            inst.pressedField = field;
-            inst.pressedValue = gesture;
-            update();
-            check (inst.get (key) == expected, "native radio gesture writes the selected value directly");
-        };
-        checkRadio (n::slot (0, 1), n::RadioDensityMode, "osc1.gran.density_mode", 0.5f, 1.0f);
-        checkRadio (n::slot (4, 1), n::RadioLengthMode, "osc1.gran.length_mode", 0.0f, 0.0f);
-        checkRadio (n::slot (0, 2), n::RadioSpawnPattern, "osc1.gran.spawn_pattern", 2.0f / 3.0f, 2.0f);
-
+        check (! works ("frame_spread") && works ("warp.spread") && ! works ("warp2.spread"), "from two voices only the active warp spreads");
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
-        stack.openDetail (oscspec::kSampleSlice);
+        stack.openDetail (OscUi::pageId (OscUi::DetailPage::SampleSlices));
         update();
-        checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 0.5f, 1.0f);
+        check (works ("sample.slice_mode") && dimmed ("sample.slice_play") && dimmed ("sample.slice"), "slicing off dims what needs slices");
+        inst.pressedField = cellOf ("sample.slice_mode");
+        inst.pressedValue = 0.5f;
         update();
-        check (inst.detail.fields[n::slot (1, 1)].kind == n::Uni &&
-               std::string_view (inst.detail.labels[n::slot (1, 1)]) == "THRESHOLD", "Auto mode publishes its threshold caption");
-        checkRadio (n::slot (0, 2), n::RadioScanRange, "osc1.sample.scan_range", 1.0f, 3.0f);
         update();
-        checkRadio (n::slot (4, 1), n::RadioSlicePlay, "osc1.sample.slice_play", 1.0f, 1.0f);
-        const auto checkField = [&] (int field, int kind, const char* key, const char* what)
-        {
-            check (inst.detail.fields[field].target == synthyboy::findParamIndex (synthyboy::hashKey (key)) && inst.detail.fields[field].kind == kind, what);
-        };
-        checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 1.0f, 2.0f);
-        update();
-        checkField (n::slot (1, 1), n::Bi, "osc1.sample.slice", "the manual slice select is a bipolar dial");
-        check (std::string_view (inst.detail.labels[n::slot (1, 1)]) == "SLICE SELECT", "Manual slice selector publishes its caption");
-        checkRadio (n::slot (0, 1), n::RadioSliceMode, "osc1.sample.slice_mode", 0.0f, 0.0f);
-        update();
-        check (! bound (n::slot (1, 1)) && ! bound (n::slot (4, 1)) && bound (n::slot (0, 1)), "Off hides slice body, keeps mode selector");
-        checkField (n::slot (1, 2), n::Toggle, "osc1.sample.scan_reverse", "Scan reverse stays available when slicing is off");
-        checkField (n::slot (4, 2), n::Toggle, "osc1.sample.scan_lock_tempo", "Tempo lock stays available when slicing is off");
-        checkField (n::slot (5, 2), n::Toggle, "osc1.sample.scan_to_bpm", "To BPM stays available when slicing is off");
-        for (int option = 0; option < 4; ++option)
-            checkRadio (n::slot (0, 2), n::RadioScanRange, "osc1.sample.scan_range", option / 3.0f, static_cast<float> (option));
-        checkRadio (n::slot (1, 2), n::Toggle, "osc1.sample.scan_reverse", 1.0f, 1.0f);
-        checkRadio (n::slot (1, 2), n::Toggle, "osc1.sample.scan_reverse", 0.0f, 0.0f);
-        checkRadio (n::slot (4, 2), n::Toggle, "osc1.sample.scan_lock_tempo", 1.0f, 1.0f);
-        update();
-        check (! bound (n::slot (6, 2)), "Lock scales scan speed without exposing Beats");
-        checkRadio (n::slot (5, 2), n::Toggle, "osc1.sample.scan_to_bpm", 1.0f, 1.0f);
-        update();
-        checkField (n::slot (6, 2), n::Uni, "osc1.sample.length_beats", "To BPM reveals the Beats control");
-        checkRadio (n::slot (4, 2), n::Toggle, "osc1.sample.scan_lock_tempo", 0.0f, 0.0f);
-        update();
-        check (bound (n::slot (6, 2)), "Beats stays available with To BPM alone");
-        checkRadio (n::slot (5, 2), n::Toggle, "osc1.sample.scan_to_bpm", 0.0f, 0.0f);
-        update();
-        check (! bound (n::slot (6, 2)), "Beats is hidden when both tempo switches are off");
-        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSpectral));
-        stack.openDetail (oscspec::kSpecScan);
-        update();
-        checkField (n::slot (1, 1), n::Toggle, "osc1.spec.scan_keytrack", "Spectral SCAN publishes KEY TRACK as a switch");
+        check (inst.get ("osc1.sample.slice_mode") == 1.0f && works ("sample.slice_play") && works ("sample.slice_threshold"), "the radio writes AUTO and its controls work");
         inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeMultisample));
-        stack.openDetail (OscUi::kPageEnvelope);
+        inst.set ("osc1.multi.override", 1.0f);
+        stack.openDetail (OscUi::pageId (OscUi::DetailPage::MultiEnv));
         update();
-        checkField (n::kEnvelopeFields[1][2], n::Toggle, "osc1.multi.override", "the Multisample envelope page publishes OVERRIDE as a switch");
-        checkField (n::kEnvelopeFields[0][0], n::Uni, "osc1.multi.attack", "the Multisample envelope page opens with ATTACK in the first cell of the Env band");
-        check (inst.detail.fields[n::kEnvelopeBand].kind == n::Action && ! bound (n::slot (0, 1)), "the Multisample envelope page raises the gate of the Env band and leaves the grid tiles empty");
-        check (inst.detail.fields[n::kEnvelopeFit].kind == n::Action && ! page.ui().nativeDetailRect (n::kEnvelopeFit).empty(), "the Multisample envelope page publishes the fit button of its header as an action");
+        check (works ("multi.attack"), "the envelope page works while the oscillator uses its own envelope");
         {
             inst.set ("osc1.multi.attack", 500.0f);
             update();
             const synthyboy_mpc::ui::EnvGraph& graph = page.ui().envelopeGraph();
-            check (! graph.state.curves && graph.state.shape.maxMs[2] == 10000.0 && graph.state.shape.maxMs[0] == 2000.0,
+            check (! graph.state.curves && graph.state.shape.maxMs[2] == 32000.0 && graph.state.shape.maxMs[0] == 2000.0,
                    "the Multisample envelope graph takes its ranges from the multi.* parameters  and offers no curve handles");
             double hx = 0.0, hy = 0.0;
             graph.handlePoint (synthyboy_mpc::ui::envgraph::Attack, hx, hy);
@@ -2219,16 +2171,6 @@ int main()
             check (inst.get ("osc1.multi.attack") > before + 1.0f, "dragging the ATTACK handle of the Multisample envelope graph lengthens osc1.multi.attack");
             inst.set ("osc1.multi.attack", 0.0f);
         }
-        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
-
-        inst.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeWavetable));
-        inst.set ("osc1.remap.on", 0.0f);
-        stack.openDetail (oscspec::kWtMap);
-        update();
-        check (! bound (n::slot (1, 2)), "the curve selector is hidden when remap is off");
-        inst.set ("osc1.remap.on", 1.0f);
-        update();
-        checkRadio (n::slot (1, 2), n::RadioCurve, "osc1.remap.slot", 2.0f / 3.0f, 2.0f);
     }
     // ---- native two-level lists: row arrows, deeper level flag, pager flags, and returning to the left row's page
     {
@@ -2318,6 +2260,23 @@ int main()
             for (const std::string& g : groups)
                 oscNames = oscNames && g.rfind ("Oscillator", 0) != 0 && ! (g.size() == 5 && g.rfind ("Osc ", 0) == 0 && g[4] >= '0' && g[4] <= '9');
             check (oscNames, "the target groups name each oscillator once, as its page tab (Osc A .. Osc D)");
+        }
+        {
+            // the parameters of the effect slots as targets: the name comes from the effect in the slot, an empty slot is not offered
+            std::map<int, float> plain;
+            const auto put = [&] (int slot, int type, float order) { const auto& k = synthyboy::fxInstanceKeys (slot); plain[k.type] = static_cast<float> (type); plain[k.order] = order; };
+            put (0, synthyboy::kFxTypeEq, 64.0f);
+            put (2, synthyboy::kFxTypeEq, 32.0f);
+            MacroNames names;
+            check (names.loadFx ([&] (int p) { return plain.count (p) ? plain[p] : 0.0f; }) && ! names.loadFx ([&] (int p) { return plain.count (p) ? plain[p] : 0.0f; }), "the slots report a change once");
+            const NamesScope scope (names);
+            const int n = synthyboy::fxSchemaNumber (synthyboy::kFxTypeEq, "eq.level");
+            const std::string first = uibind::shownName (synthyboy::fxInstanceKeys (2).p[n]), second = uibind::shownName (synthyboy::fxInstanceKeys (0).p[n]);
+            check (first.rfind ("EQ ", 0) == 0 && second == "EQ 2" + first.substr (2), "two effects of one type are told apart by their place in the chain");
+            const auto& groups = uibind::DestIndex::get().groups;
+            const auto shown = uibind::shownTargets (static_cast<size_t> (std::find (groups.begin(), groups.end(), "FX") - groups.begin()));
+            const auto has = [&] (int slot) { return std::count (shown.begin(), shown.end(), static_cast<int> (synthyboy::modDestinationChoiceOf (static_cast<size_t> (synthyboy::fxInstanceKeys (slot).p[n])))) == 1; };
+            check (has (0) && has (2) && ! has (1), "the target list holds the filled slots only");
         }
         EnvUi env;
         UiStack stack;
@@ -2449,6 +2408,8 @@ int main()
         inst2.contentState = sc;
         inst2.set ("osc1.on", 1.0f);
         inst2.playSel[0].store (1);
+        inst2.set ("osc1.unison.voices", 2.0f);   // one voice leaves DETUNE out
+        inst2.set ("osc1.sample.manual", 1.0f);
         OscUi osc;
         osc.setPage (1);
         UiStack stack;
@@ -2464,10 +2425,12 @@ int main()
                 check (src->cell.count == 5 && src->cell.index == 3 && ! src->cell.wrap, "q2 source: multisample leaf count/index/wrap");
             else
                 check (src->cell.count == 3 && src->cell.index == 1 && ! src->cell.wrap, "q2 source: sample/granular/spectral leaf count/index/wrap");
-            if (t == synthyboy::kOscTypeGranular)
-                check (osc.qTargets()[0] == uibind::indexOfKey ("osc1.gran.position"), "q1 granular: Q1 bound to osc1.gran.position");
-            else
-                check (osc.qTargets()[0] == uibind::indexOfKey ("osc1.unison.detune"), "q1 unison: Q1 bound to osc1.unison.detune");
+            // bank 1 leads with the position of the type (dimmed, and so without a target, unless the player sets it), bank 3 with the detune, a granular cloud's with its density
+            const char* position = t == synthyboy::kOscTypeSample ? "osc1.sample.scan" : t == synthyboy::kOscTypeGranular || t == synthyboy::kOscTypeSpectral ? "osc1.sample.position"
+                                 : "osc1.multi.timbre";
+            const char* lead = t == synthyboy::kOscTypeGranular ? "osc1.gran.density_grains" : "osc1.unison.detune";
+            check (osc.qTargets()[0] == uibind::indexOfKey (position), std::string ("q1: Q1 bound to ") + position);
+            check (osc.qTargets()[8] == uibind::indexOfKey (lead), std::string ("q1: Q9 bound to ") + lead);
         }
         inst2.set ("osc1.type", static_cast<float> (synthyboy::kOscTypeSample));
         osc.update (inst2, 1, stack, (now += 50.0), 1, 1);
@@ -2758,8 +2721,8 @@ int main()
         inst.set ("osc1.wavetable", 1.0f);
         inst.set ("filter1.on", 1.0f);
         inst.set ("filter1.cutoff", 1200.0f);
-        inst.set ("distortion.on", 1.0f);
-        inst.set ("fx.order.1", 3.0f);
+        inst.set ("fxi01.type", synthyboy::kFxTypeDistortion);
+        inst.set ("fxi01.on", 1.0f);
         auto content = std::make_shared<synthyboy::StateContent>();
         inst.setContent (content);
 
@@ -2968,9 +2931,9 @@ int main()
                 if (list[i] == s1) return true;
             return false;
         };
-        constexpr int kUni[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-        constexpr int kBi[]  = { 1, 2, 3, 4, 5, 6, 7, 9, 10 };
-        constexpr int kTog[] = { 4, 8, 9, 10 };
+        constexpr int kUni[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+        constexpr int kBi[]  = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+        constexpr int kTog[] = { 4, 6, 7, 8, 9, 10 };
         FxEditorModel ed;
         int checked = 0;
         for (int kind = 0; kind < synthyboy::kNumFxInstanceTypes; ++kind)
@@ -2993,11 +2956,11 @@ int main()
                     const int sk = nu::fxSlotKind (ed.nativeKindOf (p));
                     const int s1 = slot + 1;
                     if (sk == nu::kFxSlotUniDial)
-                        check (inList (s1, kUni, 9), "UniDial slot allowed in fx_dial_pill.slot_kinds");
+                        check (inList (s1, kUni, 10), "UniDial slot allowed in fx_dial_pill.slot_kinds");
                     else if (sk == nu::kFxSlotBiDial)
-                        check (inList (s1, kBi, 9), "BiDial slot allowed in fx_dial_pill.slot_kinds");
+                        check (inList (s1, kBi, 10), "BiDial slot allowed in fx_dial_pill.slot_kinds");
                     else if (sk == nu::kFxSlotToggle)
-                        check (inList (s1, kTog, 4), "Toggle slot allowed in fx_dial_pill.slot_kinds");
+                        check (inList (s1, kTog, 6), "Toggle slot allowed in fx_dial_pill.slot_kinds");
                     ++checked;
                 }
             }
@@ -3025,7 +2988,7 @@ int main()
         fx.update (inst, stack, 1000.0, in);
         fx.openBand (1);
         fx.update (inst, stack, 1010.0, in);
-        check (inst.inBand && ! inst.hasSelection && inst.path == "MAIN CHAIN  >  SPLITTER L/M/H  >  MID BAND",
+        check (inst.inBand && ! inst.hasSelection && inst.path == "SPLITTER L/M/H  >  MID BAND",
                "FX empty mid band retains its breadcrumb");
     }
     // FX long-chain range follows the window as the edge cards are selected.
@@ -3087,70 +3050,6 @@ int main()
         check (cleared && inst.get ("fxi01.type") == 0.0f && inst.param (second.destination) == other,
                "FX trash clears all fields of only the removed pool slot's matrix routes");
     }
-    // FX graphics read hidden algorithm parameters from the actual selected module or pool instance.
-    {
-        FakeInstance inst;
-        inst.set ("reverb.on", 1.0f);
-        inst.set ("reverb.type", 3.0f);
-        inst.set ("reverb.classic_mix", 1.0f);
-        FxUi fx;
-        UiStack stack;
-        page::Input in {};
-        fx.update (inst, stack, 1000.0, in);
-        check (fx.editor().display.kind == synthyboy_mpc::ui::FxDisplay::Kind::Reverb && fx.editor().display.reverb.classic
-               && ! synthyboy_mpc::ui::fxdisp::ReverbTailTarget (fx.editor().display.reverb).supported,
-               "FX Reverb reads the hidden classic algorithm flag");
-    }
-    {
-        FakeInstance inst;
-        const int type = synthyboy::kFxTypeChorus;
-        const auto& keys = synthyboy::fxInstanceKeys (0);
-        const auto& desc = synthyboy::fxTypeDescriptor (type);
-        inst.set ("fxi01.type", static_cast<float> (type));
-        inst.set ("fxi01.on", 1.0f);
-        const auto set = [&] (const char* key, float value) {
-            for (int p = 0; p < desc.count; ++p)
-                if (std::strcmp (synthyboy::paramTable()[desc.source[p]].key, key) == 0)
-                    inst.writeParam (keys.p[p], synthyboy::fxInstanceNormalise (type, p, value));
-        };
-        set ("chorus.sync", 2.0f);
-        set ("chorus.division", 8.0f);
-        set ("chorus.classic_phase", 10.0f);
-        FxUi fx;
-        UiStack stack;
-        page::Input in {};
-        fx.update (inst, stack, 1000.0, in);
-        check (fx.editor().display.kind == synthyboy_mpc::ui::FxDisplay::Kind::Chorus && fx.editor().display.chorus.classic
-               && std::abs (fx.editor().display.chorus.rateHz - 4.0f / 3.0f) < 0.0001f,
-               "FX Chorus reads the selected pool's classic flag and dotted tempo rate");
-        set ("chorus.classic_phase", -1.0f);
-        fx.update (inst, stack, 1010.0, in);
-        check (!fx.editor().display.chorus.classic, "FX Chorus returns to the native model when the pool flag changes");
-    }
-    {
-        FakeInstance inst;
-        inst.set ("convolve.on", 1.0f);
-        inst.set ("convolve.ir", 1.0f);
-        inst.set ("convolve.sync", 2.0f);
-        inst.set ("convolve.division", 4.0f);
-        auto prepared = std::make_shared<synthyboy::synth::ContentSet>();
-        auto impulse = std::make_shared<synthyboy::synth::ContentSet::Impulse>();
-        impulse->frames = 24000;
-        impulse->rate = 48000.0;
-        prepared->impulse = impulse;
-        inst.preparedOsc = prepared;
-        FxUi fx;
-        UiStack stack;
-        page::Input in {};
-        fx.update (inst, stack, 1000.0, in);
-        const auto& state = fx.editor().display.convolve;
-        check (fx.editor().display.kind == synthyboy_mpc::ui::FxDisplay::Kind::Convolve && state.irSelected
-               && state.sourceFrames == 24000 && state.sourceRate == 48000.0 && std::abs (state.predelayMs - 750.0f) < 0.01f,
-               "FX Convolve graph uses the prepared IR duration and synchronized predelay");
-        inst.preparedOsc.reset();
-        fx.update (inst, stack, 1010.0, in);
-        check (state.sourceFrames == 0 && state.sourceRate == 0.0, "FX Convolve graph clears a missing impulse");
-    }
     // FX CPU budget markers: the page publishes the exact 0/1 flags the skin gates its pictures on and draws nothing of its own for them
     {
         struct FxBudgetFakeInstance : FakeInstance
@@ -3161,7 +3060,8 @@ int main()
             void setNativeFxCpu (uint32_t bits) noexcept override { cpuBits = bits; }
         };
         FxBudgetFakeInstance inst;
-        inst.writeParam (synthyboy::findParamIndex (synthyboy::hashKey ("reverb.on")), 1.0f);
+        inst.set ("fxi01.type", synthyboy::kFxTypeReverb);
+        inst.set ("fxi01.on", 1.0f);
         FxUi fx;
         fx.setHostBackground (true);
         UiStack stack;
@@ -3178,14 +3078,36 @@ int main()
         };
         uint32_t clearOps = 0, clearText = 0, overOps = 0, overText = 0;
         drawCount (clearOps, clearText);
-        inst.budget.overModules = synthyboy::kFxReverb;
+        inst.budget.overSlots = 1u;
         drawCount (overOps, overText);
         check (overOps == clearOps && overText == clearText, "FX over-budget draws nothing of its own on the plane (the markers are skin Images)");
         check ((inst.cpuBits & 1u) != 0u && (inst.cpuBits >> synthyboy_mpc::nativeui::fxcpu::kHandles) == 0u,
                "FX over-budget raises the flag of chain tile 0 (the reverb) and no flag beyond the handles");
-        inst.budget.overModules = 0u;
+        inst.budget.overSlots = 0u;
         fx.update (inst, stack, 1100.0, pin);
-        check ((inst.cpuBits & ~(1u << synthyboy_mpc::nativeui::fxcpu::kOneRow)) == 0u, "FX within budget publishes no CPU marker flag");
+        check (inst.cpuBits == 0u, "FX within budget publishes no CPU marker flag");
+    }
+    {
+        // The page reports its change while the scheduler holds back the idle rebuild: the picture must follow on a later update.
+        Plain f;
+        UiStack stack;
+        OneChangePage::value = 0;
+        BasicPageView<OneChangePage> view ("one", 0);
+        ViewInput in;
+        in.io = &f.inst;
+        in.ui = &stack;
+        const auto at = [&] (double ms) { in.nowMs = ms; return view.update (in); };
+        at (1000);
+        OneChangePage::report = true;
+        at (1300);                       // idle: built, and the picture is the same, so the page stays idle
+        const uint32_t before = view.hash();
+        OneChangePage::value = 1;
+        OneChangePage::report = true;
+        check (! at (1310), "a rebuild right after another one is held back on an idle page");
+        bool drawn = false;
+        for (double t = 1314; t < 1400; t += 4)
+            drawn = at (t) || drawn;
+        check (drawn && view.hash() != before, "the change reported meanwhile is drawn when the rebuild is due");
     }
     std::printf (g_fails ? "views_host: FAILED (%d)\n" : "views_host: OK\n", g_fails);
     return g_fails ? 1 : 0;

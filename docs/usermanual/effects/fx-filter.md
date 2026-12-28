@@ -11,10 +11,16 @@ Sweep the combined sound at a chosen point in an effect rack.
 ## How it works
 
 - Choose a model and style under **STYLE**. **CUTOFF** sets the frequency and **RESO** emphasizes the surrounding range. **DRIVE**, **BLEND**, **KEY TRACK** and **COMB OFF** depend on the style.
-- Formant replaces the usual cutoff controls with **FORMANT X/Y**, **F. TRANS**, **F. SPREAD** and **F. RESO**. These move, transpose, separate and sharpen the vowel peaks. The response graph has no draggable cutoff point in Formant mode.
-- **MIX** sets the filtered proportion. **SHAPE** offers **LEVEL**, **PAN** and, on supported models, **VAR** and **CLEAN**.
+- Formant replaces the usual cutoff controls with **FORMANT X/Y**, **F. TRANS**, **F. SPREAD** and **F. RESO**. These move, transpose, separate and sharpen the vowel peaks.
+- **MIX** sets the filtered proportion. **SHAPE** offers **LEVEL**, **PAN**, **CLEAN** and, on models that use it, **VAR**.
 
 The panel hides DRIVE and VAR when the selected algorithm does not use them. Their Q-Link slots stay empty. If you switch racks or change the filter mode during a drag, release and start a new drag on the new graph.
+
+## What the graph shows
+
+The curve shows which frequencies pass, from 20 Hz on the left to 20 kHz on the right. Where it drops, the sound is removed. A peak is the resonance.
+
+Drag sideways to set CUTOFF and up or down to set RESO. In Formant mode the graph cannot be dragged.
 
 ## Try it · Make a chord speak
 

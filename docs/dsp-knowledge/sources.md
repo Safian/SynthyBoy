@@ -128,3 +128,31 @@ suggests combining it with modest (2x) oversampling. See [the engine policy and 
   name. Used with the actual XL host RTTI to distinguish `NameSetterDataAdapter`
   from the submitted-text path. Exact binary identity and offsets are in
   [native-text-entry.md](native-text-entry.md).
+
+## Formant tables of the Formant I and Formant II filters
+
+- [Csound manual, Appendix D "Formant Values"](https://csound.com/docs/manual/MiscFormants.html): frequency, level and bandwidth of five formants for the vowels
+  a e i o u of a bass, tenor, countertenor, alto and soprano. Used by `space_filter.cpp` (`kSung`; frequencies and bandwidths, not the levels).
+- [Handbook for Acoustic Ecology, "Formant"](https://www.sfu.ca/sonic-studio-webdav/handbook/Formant.html) (Simon Fraser University): the average formants of men, women and
+  children after Peterson and Barney, JASA 24, 1952, pp. 175-184 (a second hand table with six vowels). `kSpoken` has rounded values of this kind.
+
+## Wavetable cycle length
+
+- [Surge XT, WT fileformat.txt](https://github.com/surge-synthesizer/surge/blob/main/resources/data/wavetables/WT%20fileformat.txt) and its `Wavetable.h`: a wave has 2 to 4096 samples (a power of two), a table up to 512 waves.
+- [EDMProd, How to use Serum](https://www.edmprod.com/how-to-use-serum-tutorial/): at a flanger or phaser rate of 0 Hz the depth knob moves the sweep by hand (`Flanger::process`, m-1263).
+- [EarLevel Engineering, A wavetable oscillator, part 3](https://www.earlevel.com/main/2012/05/09/a-wavetable-oscillator%E2%80%94part-3/): 2048 samples per subtable, the lowest table built for 40 Hz and up.
+- [SciPy, `scipy.signal.resample`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.resample.html): the Fourier method of resampling, meant for periodic signals; the import of a cycle of another length uses it.
+
+## Stepped parameters
+
+- [VST 3 Developer Portal, Parameters and Automation](https://steinbergmedia.github.io/vst3_dev_portal/pages/Technical+Documentation/Parameters+Automation/Index.html): normalized = value / stepCount, value = min (stepCount, normalized * (stepCount + 1)).
+
+## Phase vocoder pitch shift
+
+- [Laroche, Dolson, US 6,549,884 B1](https://patents.google.com/patent/US6549884B1/en) (read in part; the text of their 1999 paper was not reachable): the region around a peak moves as a whole, its phase turns by the frequency shift times the hop, no phase unwrapping. A shift by a fraction of a bin interpolates the complex spectrum linearly; sidebands 21 dB below the tone at half overlap, 51 dB at 75 %.
+
+## Transistor ladder
+- Antti Huovilainen, *"Non-Linear Digital Implementation of the Moog Ladder Filter"*, DAFx-04, Naples 2004, https://dafx.de/paper-archive/2004/P_061.PDF (found by search, read as a search extract): the ladder with its nonlinear stages for real-time use. Used for the form of German LP ([filters.md](filters.md)); the constants there are measured.
+
+## clm chunk
+- *"Wavetable information and formats"*, https://gist.github.com/iicaras/f63dc9fcc3f9a83ccaf2de3fbc9fbb5a, and *"Wavetable file format?"*, KVR Audio, https://www.kvraudio.com/forum/viewtopic.php?t=517146 (community notes, read as search extracts): first digit 0 = no interpolation, 1 = linear crossfade, 2 to 4 = spectral morph; second digit = factory table.

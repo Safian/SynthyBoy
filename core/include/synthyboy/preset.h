@@ -35,10 +35,10 @@ struct PresetEntry
 };
 
 /** Deterministic text of a .sbpreset container:
-    {"format":"synthyboy-preset","version":1,"meta":{...},"state":{"format":"synthyboy-state","version":6,"params":{...}}} */
+    {"format":"synthyboy-preset","version":1,"meta":{...},"state":{"format":"synthyboy-state","version":1,"params":{...}}} */
 std::string savePreset (const PresetMeta& meta, const ParamValues& values);
 
-/** The same with the \`content\` section of state version 3 (custom LFO shapes, content references, ...) inside the state object. */
+/** The same with the \`content\` section (custom LFO shapes, content references, ...) inside the state object. */
 std::string savePreset (const PresetMeta& meta, const ParamValues& values, const StateContent& content);
 
 /** Overload that allows keeping an empty author empty (when allowEmptyAuthor is true). */

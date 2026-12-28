@@ -27,6 +27,7 @@
 
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
+#include "synthyboy/filter_drawing.h"
 #include "synthyboy/filter_response.h"
 #include "synthyboy/params.h"
 #include "synthyboy/readout.h"
@@ -81,6 +82,7 @@ public:
         stats_.resonancePercent = resonance;
 
         bool structural = ! haveCurve_ || std::fabs (resonance - fullResonance_) > 0.01f;
+        structural |= readDrawing (view);
         for (size_t k = 0; ! structural && k < fullValues_.size(); ++k)
             structural = fullValues_[k] != values_.plain[relevant_[k]] && relevant_[k] != cutoffIdx_;
         const bool moved = haveCurve_ && std::fabs (std::log2 (static_cast<double> (cutoff) / static_cast<double> (fullCutoff_))) > kEpsilonOctaves;
@@ -133,6 +135,26 @@ public:
     const float* exactCurve() const noexcept { return exact_; }
 
 private:
+    /** Takes over the drawing of the PZ SVF; true when it is not the one of the last full computation. */
+    bool readDrawing (const IInstanceView& view)
+    {
+        const auto content = view.content();
+        const synthyboy::ContentFilterDrawing* found = nullptr;
+        if (content != nullptr)
+            for (const auto& d : content->filterDrawings)
+                if (synthyboy::filterDrawingIndex (d.filter) == (config_.filter == 2 ? 1 : 0))
+                    found = &d;
+        const bool changed = found != nullptr ? graphs_.serial == 0 || drawing_.graphs != found->graphs : graphs_.serial != 0;
+        if (changed && found != nullptr)
+        {
+            drawing_ = *found;
+            synthyboy::poleZeroGraphsOf (drawing_, graphs_);
+        }
+        else if (changed)
+            graphs_ = {};
+        return graphs_.serial != shownSerial_;
+    }
+
     void findIndices()
     {
         const synthyboy::ParamInfo* table = synthyboy::paramTable();
@@ -157,6 +179,8 @@ private:
         req.resonancePercent = resonance;
         req.fMin = static_cast<float> (kFMin);
         req.fMax = static_cast<float> (kFMax);
+        req.drawing = &graphs_;
+        shownSerial_ = graphs_.serial;
         const auto t0 = std::chrono::steady_clock::now();
         response_->compute (values_, req, exact_, kPoints);   // false (filter off): 0 dB everywhere, which is what the picture shows
         const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
@@ -192,6 +216,9 @@ private:
     Config config_;
     std::unique_ptr<synthyboy::FilterResponse> response_;
     std::vector<int> relevant_;
+    synthyboy::ContentFilterDrawing drawing_;
+    synthyboy::filters::PoleZeroGraphs graphs_;
+    uint64_t shownSerial_ = 0;
     std::vector<float> fullValues_;
     synthyboy::ParamValues values_;
     int cutoffIdx_ = 0, resonanceIdx_ = 0;

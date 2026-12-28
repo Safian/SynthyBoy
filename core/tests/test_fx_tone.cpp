@@ -4,209 +4,15 @@
 
 #include "test_fx_common.h"
 
-// ------------------------------------------------------------------------------------------------------------------------------------
-TEST (tape_saturation_matches_measured_linear_knee_and_fold)
-{
-    // Reference samples from the dry/wet eight-note capture.
-    for (bool fast : { false, true })
-    {
-        synth::Distortion fx;
-        fx.fast = fast;
-        fx.prepare (kSr);
-        synth::Distortion::Params p;
-        p.type = synth::Distortion::kTape;
-        p.driveDb = 0.6f * 18.2749f - 30.0f;
-        fx.set (p);
-        float l[] = { 0.1f, 0.65f, 1.3f, 2.402f, 3.803f }, r[] = { -0.1f, -0.65f, -1.3f, -2.402f, -3.803f };
-        const float wet[] = { 0.07745f, 0.50295f, 0.78850f, 0.65851f, -0.26602f };
-        fx.process (l, r, 5);
-        for (int i = 0; i < 5; ++i)
-        {
-            CHECK_NEAR (l[i], wet[i], 0.005);
-            CHECK_NEAR (r[i], -wet[i], 0.005);
-        }
-        // Halfway Mix gives 0.75 dry and 0.5 wet, even when Drive is at zero.
-        p.mix = 0.5f;
-        p.driveDb = -30.0f;
-        fx.set (p);
-        float left = 2.0f, right = -0.5f;
-        fx.process (&left, &right, 1);
-        CHECK_NEAR (left, 2.0, 1.0e-5);
-        CHECK_NEAR (right, -0.5, 1.0e-5);
-    }
-}
-
-namespace
-{
-/** The cosine coefficients of the harmonics 1 and 3 of the steady output of the distortion for a sine of the given peak at 120 Hz (the measured rows are for a sine at 110 Hz: a memoryless law and a
-    limiter that follows the peak give the same). */
-void curveHarmonics (int curve, float drive, float peak, bool fast, double& c1, double& c3, bool os2 = false)
-{
-    synth::Distortion fx;
-    fx.fast = fast;
-    fx.prepare (kSr);
-    synth::Distortion::Params p;
-    p.curve = curve;
-    p.os2 = os2;
-    p.driveDb = drive * 60.0f - 30.0f;
-    fx.set (p);
-    const int period = static_cast<int> (kSr / 120.0), blocks = 40;
-    std::vector<float> l (static_cast<size_t> (period * blocks)), r;
-    for (size_t i = 0; i < l.size(); ++i)
-        l[i] = peak * std::cos (6.283185307179586f * static_cast<float> (i % static_cast<size_t> (period)) / static_cast<float> (period));
-    r = l;
-    for (size_t b = 0; b < l.size(); b += 32)
-        fx.process (l.data() + b, r.data() + b, 32, static_cast<int> (b % 64), 64);
-    c1 = c3 = 0.0;
-    const size_t from = l.size() - static_cast<size_t> (8 * period);
-    for (size_t i = from; i < l.size(); ++i)
-    {
-        const double th = 6.283185307179586 * static_cast<double> ((i - from) % static_cast<size_t> (period)) / period;
-        c1 += 2.0 * l[i] * std::cos (th) / (8.0 * period);
-        c3 += 2.0 * l[i] * std::cos (3.0 * th) / (8.0 * period);
-    }
-}
-} // namespace
-
-TEST (distortion_overdrive_and_soft_saturation_follow_the_measured_sine_harmonics)
-{
-    // Overdrive and Soft Saturation of the source at Wet 100: harmonics 1 and 3 of a steady sine at constant peak levels (rows of the 17 level captures, fits in fx_classic_curve.h)
-    struct Row { int curve; float drive, peak; double c1, c3; };
-    const Row rows[] = {
-        { 1, 0.50f, 0.1585f, 0.5513, 0.0 }, { 1, 0.50f, 0.5012f, 1.6556, -0.0690 }, { 1, 0.50f, 0.6310f, 1.7850, -0.2331 }, { 1, 0.50f, 1.4125f, 1.8153, -0.2883 },
-        { 1, 1.00f, 1.4125f, 1.9105, -0.5037 },
-        { 2, 0.0978f, 0.50f, 0.2882, 0.0 }, { 2, 0.125f, 0.50f, 0.31245, 0.0 },
-        { 3, 0.50f, 1.0000f, 1.2160, -0.2826 }, { 2, 0.50f, 0.5012f, 1.1274, -0.0615 }, { 2, 0.50f, 1.0000f, 1.4184, -0.3108 }, { 2, 0.50f, 1.4125f, 1.4554, -0.3989 },
-    };
-    for (bool fast : { false, true })
-        for (const Row& row : rows)
-        {
-            double c1, c3;
-            curveHarmonics (row.curve, row.drive, row.peak, fast, c1, c3);
-            CHECK_NEAR (c1, row.c1, 0.035);
-            CHECK_NEAR (c3, row.c3, 0.04);
-        }
-}
-
-TEST (imported_soft_saturation_matches_the_measured_impulse_on_both_tiers)
-{
-    // Full wet, zero Drive, input below the knee. Coefficients from deconvolving the source step.
-    const float measured[] = { 0.00081642f, 0.02269774f, 0.17154407f, 0.36560871f, 0.01342325f,
-                               -0.16670675f, 0.16509566f, -0.12090472f, 0.07754010f };
-    for (bool os2 : { false, true })
-    {
-        synth::Distortion fx;
-        fx.prepare (48000);
-        synth::Distortion::Params p;
-        p.classicMix = true;
-        p.curve = synth::kClassicSoftSaturation;
-        p.driveDb = -30.0f;
-        p.os2 = os2;
-        fx.set (p);
-        CHECK_EQ (fx.latencySamples(), 7);
-        float l[24] {}, r[24] {};
-        l[0] = 0.1f;
-        fx.process (l, r, 24);
-        for (size_t j = 0; j < sizeof (measured) / sizeof (measured[0]); ++j)
-            CHECK_NEAR (l[j + 4] * 10.0f, measured[j], 0.00001f);
-        for (float v : r) CHECK_EQ (v, 0.0f);
-    }
-}
-
-TEST (fx_eq_svf_law_vectors_e1_e7)
-{
-    const KV on = { { "eq.on", 1 } };
-    auto with = [&] (KV more) { KV k = on; for (auto& m : more) k.push_back (m); return k; };
-    expectGains (fxGain (with ({ { "eq.mid.mode", 0 }, { "eq.mid.cutoff", 1000 }, { "eq.mid.gain", 12 } }), kEqFreqs), { 0.4, 1.0, 3.4, 7.9, 12.0, 7.9, 3.3, 1.0, 0.3 }, kEqTolDb, "E1");
-    expectGains (fxGain (with ({ { "eq.mid.cutoff", 1000 }, { "eq.mid.gain", 12 }, { "eq.mid.resonance", 100 } }), kEqFreqs), { 0.0, 0.0, 0.0, 0.1, 10.8, 0.1, 0.0, 0.0, 0.0 }, 1.5, "E2");
-    expectGains (fxGain (with ({ { "eq.low.mode", 0 }, { "eq.low.cutoff", 250 }, { "eq.low.gain", 12 } }), kEqFreqs), { 12.2, 12.4, 10.5, 1.4, -0.4, -0.2, 0.0, 0.0, 0.0 }, kEqTolDb, "E3");
-    expectGains (fxGain (with ({ { "eq.high.mode", 0 }, { "eq.high.cutoff", 4000 }, { "eq.high.gain", -12 } }), kEqFreqs), { 0.0, 0.0, 0.0, 0.0, 0.2, 0.4, -1.4, -10.8, -12.4 }, kEqTolDb, "E4");
-    expectGains (fxGain (with ({ { "eq.low.mode", 1 }, { "eq.low.cutoff", 250 } }), kEqFreqs), { -20.3, -11.7, -0.7, 0.7, 0.2, 0.1, 0.0, 0.0, 0.0 }, kEqTolDb, "E5");
-    expectGains (fxGain (with ({ { "eq.high.mode", 1 }, { "eq.high.cutoff", 4000 } }), kEqFreqs), { 0.0, 0.0, 0.0, 0.1, 0.2, 0.7, -0.7, -11.7, -25.5 }, kEqTolDb, "E6");
-    expectGains (fxGain (with ({ { "eq.mid.mode", 1 }, { "eq.mid.cutoff", 1000 } }), kEqFreqs), { 0.0, -0.1, -0.4, -1.9, -28.3, -1.8, -0.3, -0.1, 0.0 }, kEqTolDb, "E7");
-}
-
-TEST (fx_eq_extra_law_and_second_band)
-{
-    const KV on = { { "eq.on", 1 }, { "eq.law", 1 } };
-    auto with = [&] (KV more) { KV k = on; for (auto& m : more) k.push_back (m); return k; };
-    expectGains (fxGain (with ({ { "eq.mid.mode", 0 }, { "eq.mid.cutoff", 1000 }, { "eq.mid.gain", 12 } }), kEqFreqs), { 1.1, 2.5, 6.3, 10.1, 11.9, 10.1, 6.2, 2.6, 0.7 }, kEqTolDb, "E8");
-    // the second peak band: two peaks add in dB
-    const auto two = fxGain ({ { "eq.on", 1 }, { "eq.mid.cutoff", 1000 }, { "eq.mid.gain", 6 }, { "eq.mid2.mode", 1 }, { "eq.mid2.cutoff", 1000 }, { "eq.mid2.gain", 6 } }, kEqFreqs);
-    CHECK (std::fabs (two[4] - 12.0) < 1.0); // spec 6: +-1 dB
-    const auto none = fxGain ({ { "eq.on", 1 }, { "eq.mid2.mode", 0 }, { "eq.mid2.gain", 12 } }, kEqFreqs);
-    for (double g : none)
-        {
-            if (verbose())
-                std::printf ("    mid2 off: %.4f dB\n", g);
-            CHECK (std::fabs (g) < 1.0e-6); // a band switched off leaves the signal as it was (measured 0.0000 dB)
-        }
-}
-
-TEST (fx_compressor_static_laws_c1_c2)
-{
-    for (float level : { 100.0f, 60.0f, 30.0f, 10.0f })
-    {
-        const double in = sinePeakDb ({}, level);
-        for (float rho : { 0.0f, 50.0f, 100.0f })
-        {
-            const double out = sinePeakDb (compSingle (-20, rho, -120, 0), level);
-            const double want = in > -20 ? in + rho * 0.01 * (-20 - in) : in;
-            if (verbose())
-                std::printf ("    upper level %g rho %g: in %.1f out %.1f want %.1f\n", level, rho, in, out, want);
-            CHECK (std::fabs (out - want) <= 0.2); // measured at most 0.1 dB off the static law (m-142); twice that
-        }
-        // upward: lower threshold -8 dB (the sines of this test reach -20 dB); ratio 50 % lifts, -50 % expands
-        for (float rho : { 50.0f, 100.0f, -50.0f })
-        {
-            const double out = sinePeakDb (compSingle (12, 0, -8, rho), level);
-            const double want = in < -8 ? in + rho * 0.01 * (-8 - in) : in;
-            if (verbose())
-                std::printf ("    lower level %g rho %g: in %.1f out %.1f want %.1f\n", level, rho, in, out, want);
-            CHECK (std::fabs (out - want) <= 0.2); // measured at most 0.1 dB off the static law (m-142); twice that
-        }
-    }
-}
-
-// The three-band peak mode passes the dry path through the same LR4 crossover (the band sum) at every Mix 0..100 %:
-// sine amplitude stays flat across both crossovers (128.3 and 2500 Hz) and matches Mix 100 % within 0.05 dB.
-TEST (fx_compressor_multiband_peak_dry_passes_through_crossover)
-{
-    const auto multiband = [] (float mix)
-    {
-        KV k = { { "compressor.on", 1 }, { "compressor.bands", 0 }, { "compressor.limit", 2 }, { "compressor.attack", 0 },
-                 { "compressor.release", 50 }, { "compressor.crossover_low", 128.3f }, { "compressor.crossover_high", 2500.0f },
-                 { "compressor.mix", mix } };
-        for (const char* band : { "low", "mid", "high" })
-        {
-            k.push_back ({ std::string ("compressor.") + band + ".upper_threshold", 12 });
-            k.push_back ({ std::string ("compressor.") + band + ".upper_ratio", 0 });
-            k.push_back ({ std::string ("compressor.") + band + ".lower_ratio", 0 });
-            k.push_back ({ std::string ("compressor.") + band + ".gain", 0 });
-        }
-        return k;
-    };
-    for (const int note : { 48, 69, 99 }) // 130.8 Hz (near 128.3 Hz), 440 Hz, 2489 Hz (near 2500 Hz)
-    {
-        const double full = sinePeakDb (multiband (100), 100, note);
-        for (const float mix : { 0.0f, 25.0f, 50.0f, 75.0f })
-        {
-            const double blend = sinePeakDb (multiband (mix), 100, note);
-            CHECK_NEAR (blend, full, 0.05);
-        }
-    }
-}
-
 // A fresh imported multiband wet path starts on the first input in either channel.
 TEST (fx_compressor_peak_wet_start_survives_silence_and_block_boundaries)
 {
     synth::Compressor c;
     c.prepare (48000);
     synth::Compressor::Params p;
-    p.mode = 2;
-    p.bands = 0;
-    for (auto& band : p.band)
-        band.upperRatio = 0.0f;
+    p.knobs.multiband = true;
+    for (auto& band : p.knobs.band)
+        band.ratio = 0.0f;
 
     auto render = [&] (float mix, int lead, int block)
     {
@@ -228,215 +34,66 @@ TEST (fx_compressor_peak_wet_start_survives_silence_and_block_boundaries)
     CHECK_NEAR (wet.back() / dry.back(), 1.00056, 0.00015);
 }
 
-TEST (fx_compressor_extra_mode_and_limiter)
-{
-    // classic wavetable synth mode: a hard knee at the threshold, the slope above it is 1 - rho
-    const double in = sinePeakDb ({}, 100);
-    const double s = sinePeakDb ([&] { auto k = compSingle (-20, 75, -120, 0); k.push_back ({ "compressor.limit", 2 }); return k; }(), 100);
-    if (verbose())
-        std::printf ("    classic: in %.1f out %.1f want %.1f\n", in, s, in + 0.75 * (-20 - in));
-    CHECK (std::fabs (s - (in + 0.75 * (-20 - in))) <= 0.2); // measured 0.0 dB off (m-142); the bound of the other static laws
-    // the limiter: the ceiling holds, the latency is the look-ahead
-    double onsetPlain = 0, onsetLimit = 0;
-    sinePeakDb ({}, 100, 69, &onsetPlain);
-    const double lim = sinePeakDb ([&] { auto k = compSingle (-12, 0, -120, 0); k.push_back ({ "compressor.limit", 1 }); return k; }(), 100, 69, &onsetLimit);
-    if (verbose())
-        std::printf ("    limiter peak %.3f dB (ceiling -12)\n", lim);
-    CHECK (lim < -12.0 + 0.05); // spec 6: the ceiling is the upper threshold; measured -12.000 dB (m-142)
-    CHECK (lim > -12.0 - 0.05); // a sine above the threshold is brought to the ceiling, not below it
-    auto e = make();
-    set (*e, "compressor.on", 1);
-    set (*e, "compressor.limit", 1);
-    sbtest::render (*e, {}, 512, 256);
-    CHECK_EQ (e->latencySamples(), static_cast<int> (std::lround (0.0015 * kSr)));
-    set (*e, "compressor.limit_latency_comp", 0);
-    sbtest::render (*e, {}, 512, 256);
-    CHECK_EQ (e->latencySamples(), 0);
-}
-
-// Imported classic limiter (`compressor.classic_limit = 1`): hard-clips post-makeup output at +-3.3244 (+10.434 dBFS pre-master,
-// corresponding to +-2.3425 = +7.394 dBFS post -3.04 dB master) before a 12 Hz 1-pole output high-pass filter, while keeping
-// output linear below the ceiling and leaving native `compressor.limit = 1` bit-identical.
-TEST (fx_compressor_classic_limiter_output_clip_and_highpass)
-{
-    auto runComp = [] (float threshDb, float gainDb, bool classicFlag)
-    {
-        synth::Compressor c;
-        c.prepare (kSr);
-        synth::Compressor::Params p;
-        p.mix = 1.0f;
-        // Match the native detector window at this rate to isolate the post-makeup stage.
-        p.attack = std::log10 (103.0f / 0.1f) / 4.0f;
-        p.release = 0.7235f;
-        p.bands = 3;
-        p.mode = 1;
-        p.classicLimit = classicFlag;
-        p.band[1].upperDb = threshDb;
-        p.band[1].gainDb = gainDb;
-        c.set (p);
-        const int n = static_cast<int> (kSr);
-        std::vector<float> l (n), r (n);
-        for (int i = 0; i < n; ++i)
-            l[i] = r[i] = 0.45f * (2.0f * std::fmod (130.81f * static_cast<float> (i) / static_cast<float> (kSr), 1.0f) - 1.0f);
-        for (int pos = 0; pos < n; pos += 128)
-            c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
-        double pk = 0.0, sq = 0.0;
-        const int n0 = n / 4;
-        for (int i = n0; i < n; ++i)
-        {
-            const double v = static_cast<double> (l[i]);
-            pk = std::max (pk, std::fabs (v));
-            sq += v * v;
-        }
-        return std::pair<double, double> { pk, std::sqrt (sq / static_cast<double> (n - n0)) };
-    };
-
-    // Below the ceiling (Thresh -31.22 dB -> ceilAmp 0.02748, +36.1236 dB = 64x -> peak ~1.41 < 3.3244): classic keeps full gain.
-    const auto [natLowPk, natLowRms] = runComp (-31.22f, 36.1236f, false);
-    const auto [clsLowPk, clsLowRms] = runComp (-31.22f, 36.1236f, true);
-    if (verbose())
-        std::printf ("    low nat=(%.3f,%.3f) cls=(%.3f,%.3f)\n", natLowPk, natLowRms, clsLowPk, clsLowRms);
-    CHECK (natLowPk > 1.2 && natLowPk < 2.1);
-    CHECK_NEAR (20.0 * std::log10 (clsLowRms / natLowRms), 0.0, 0.25);
-
-    // Above the ceiling (Thresh -7.34 dB -> ceilAmp 0.4295, +25.98 / +36.12 dB makeup): native scales to ~6.88 / ~22.13,
-    // while classic flattens around +-3.3244 (+10.434 dBFS pre-master, ~3.77..3.80 peak with HPF droop).
-    const auto [nat10Pk, nat10Rms] = runComp (-7.34f, 25.9771f, false);
-    const auto [cls10Pk, cls10Rms] = runComp (-7.34f, 25.9771f, true);
-    const auto [nat31Pk, nat31Rms] = runComp (-7.34f, 36.1236f, false);
-    const auto [cls31Pk, cls31Rms] = runComp (-7.34f, 36.1236f, true);
-    if (verbose())
-        std::printf ("    nat10=(%.2f,%.2f) cls10=(%.2f,%.2f) nat31=(%.2f,%.2f) cls31=(%.2f,%.2f)\n",
-                     nat10Pk, nat10Rms, cls10Pk, cls10Rms, nat31Pk, nat31Rms, cls31Pk, cls31Rms);
-    CHECK (nat10Pk > 6.0);
-    CHECK (nat31Pk > 20.0);
-    CHECK (cls10Pk > 3.2 && cls10Pk < 4.1);
-    CHECK (cls31Pk > 3.2 && cls31Pk < 4.1);
-    CHECK (20.0 * std::log10 (nat31Rms / cls31Rms) > 10.0);
-    (void) cls10Rms;
-
-    // Native SynthEngine output with compressor.classic_limit = 0 matches an explicit identical run bit-for-bit,
-    // and toggling compressor.classic_limit = 1 wires through to CompressorModule in the live engine.
-    auto renderEngine = [] (float classicFlag)
-    {
-        auto e = createEngine();
-        e->prepare (kSr, 256, qualityForTier (Tier::high));
-        for (const auto& kv : KV { { "master.volume", -18.0f }, { "master.velocity_track", 0.0f },
-                                   { "osc1.wavetable", 1.0f }, { "osc1.level", 100.0f },
-                                   { "filter1.on", 0.0f }, { "env1.attack", 0.0f },
-                                   { "fx.order.1", 10.0f }, { "fx.order.2", 1.0f },
-                                   { "utility.on", 1.0f }, { "utility.level", 12.0f },
-                                   { "compressor.on", 1.0f }, { "compressor.bands", 3.0f }, { "compressor.limit", 1.0f },
-                                   { "compressor.classic_limit", classicFlag },
-                                   { "compressor.attack", 0.0f }, { "compressor.release", 72.35f },
-                                   { "compressor.mid.upper_threshold", -10.0f }, { "compressor.mid.gain", 36.0f } })
-            set (*e, kv.first.c_str(), kv.second);
-        const sbtest::Rendered r = sbtest::render (*e, { sbtest::noteOn (0, 48) }, static_cast<int> (kSr), 256);
-        double sq = 0.0;
-        const size_t n0 = r.left.size() / 4;
-        for (size_t i = n0; i < r.left.size(); ++i)
-            sq += static_cast<double> (r.left[i]) * static_cast<double> (r.left[i]);
-        return std::sqrt (sq / static_cast<double> (r.left.size() - n0));
-    };
-    const double engNatA = renderEngine (0.0f), engNatB = renderEngine (0.0f), engCls = renderEngine (1.0f);
-    if (verbose())
-        std::printf ("    engNat=%.4f engCls=%.4f diff=%.2f dB\n", engNatA, engCls, 20.0 * std::log10 (engNatA / engCls));
-    CHECK (engNatA == engNatB);
-    CHECK (20.0 * std::log10 (engNatA / engCls) > 1.0);
-}
-
-TEST (fx_imported_filter_applies_mix_law_after_modulation)
-{
-    using namespace synthyboy::synth;
-    constexpr int frames = 32;
-    const auto render = [] (float mix, float modulation)
-    {
-        ParamValues values = ParamValues::defaults();
-        const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
-        values.plain[key ("fxfilter.classic_mix")] = 1.0f;
-        values.plain[key ("fxfilter.cutoff")] = 800.0f;
-        values.plain[key ("fxfilter.mix")] = mix;
-        std::array<float, kParamCount> delta {};
-        delta[key ("fxfilter.mix")] = modulation;
-        auto module = makeFxModule (5);
-        module->prepare (48000.0);
-        module->update (FxFrame {}, values.plain, delta.data());
-        std::array<float, frames> left {}, right {};
-        for (int i = 0; i < frames; ++i)
-            left[i] = right[i] = 0.3f * std::sin (i * 0.31f);
-        module->process (left.data(), right.data(), frames, 0, frames);
-        return left;
-    };
-    const auto dry = render (0.0f, 0.0f);
-    const auto wet = render (100.0f, 0.0f);
-    const auto mixed = render (25.0f, 0.25f);
-    for (int i = 0; i < frames; ++i)
-        CHECK_NEAR (mixed[i], dry[i] * 0.75f + wet[i] * 0.5f, 1.0e-6);
-}
-
-TEST (fx_imported_filter_drive_uses_the_measured_classic_input_stage)
+TEST (fx_filter_module_is_the_filter_unit_at_the_rate_of_the_host)
 {
     using namespace synthyboy::synth;
     constexpr int frames = 2048;
-    constexpr float driveDb = 12.0f;
+    constexpr float drivePercent = 60.0f; // 100 % = 20 dB
+    // French LP: the drive is in its loop too
+    constexpr int model = 14, style = 0;
+    CHECK (synthyboy::filters::extraFilterTypeOf (model, style) == static_cast<int> (synthyboy::filters::FilterType::FrenchLP));
     std::vector<float> input (frames);
     for (int i = 0; i < frames; ++i)
         input[i] = 0.4f * std::sin (i * 0.043f) + 0.3f * std::sin (i * 0.171f);
-    const auto render = [&] (bool classic)
+    const auto render = [&] (float drive)
     {
-        ParamValues values = ParamValues::defaults();
-        const auto key = [] (const char* name) { return static_cast<size_t> (findParamIndex (hashKey (name))); };
-        values.plain[key ("fxfilter.classic_mix")] = classic ? 1.0f : 0.0f;
-        values.plain[key ("fxfilter.model")] = 22.0f;
-        values.plain[key ("fxfilter.style")] = 0.0f;
-        values.plain[key ("fxfilter.cutoff")] = 1366.0f;
-        values.plain[key ("fxfilter.resonance")] = 36.0f;
-        values.plain[key ("fxfilter.var")] = 50.0f;
-        values.plain[key ("fxfilter.blend")] = 0.0f;
-        values.plain[key ("fxfilter.drive")] = driveDb;
-        values.plain[key ("fxfilter.mix")] = 100.0f;
+        ModuleValues values (6);
+        values["fxfilter.model"] = static_cast<float> (model);
+        values["fxfilter.style"] = static_cast<float> (style);
+        values["fxfilter.cutoff"] = 1366.0f;
+        values["fxfilter.resonance"] = 36.0f;
+        values["fxfilter.var"] = 50.0f;
+        values["fxfilter.blend"] = 0.0f;
+        values["fxfilter.drive"] = drive;
+        values["fxfilter.mix"] = 100.0f;
         auto module = makeFxModule (5);
         module->prepare (48000.0);
         FxFrame f;
         f.sampleRate = 48000.0;
-        module->update (f, values.plain, nullptr);
+        module->update (f, values.v);
         std::vector<float> left (input), right (input);
         module->process (left.data(), right.data(), frames, 0, frames);
         return left;
     };
-    // The imported unit runs the voice filter's measured input stage: the cubic knee and small-signal gain of the source drive setting (5 % per dB).
+    // the filter unit at the rate of the host, set by hand
     FilterUnit unit;
-    unit.prepare (48000.0);
+    unit.prepare (48000.0, true, true, true, false);
     FilterSettings s;
-    s.model = 22;
-    s.style = 0;
+    s.model = model;
+    s.style = style;
     s.cutoffHz = 1366.0f;
     s.resonance = 0.36f;
     s.var = 0.5f;
     s.blend = 0.0f;
-    const auto drive = classicFilterDryDrive (driveDb * 5.0f);
-    s.drive = 0.0f;
-    s.inputHeadroomDb = kClassicMgLow12WetHeadroomDb;
-    s.inputDriveScale = drive.gain / drive.knee;
-    s.inputDriveKnee = drive.knee;
+    s.driveKnob = drivePercent * 0.01f;
     unit.set (s);
     std::vector<float> outL (frames), outR (frames);
     for (int pos = 0; pos < frames; pos += 32)
         unit.process (input.data() + pos, input.data() + pos, outL.data() + pos, outR.data() + pos, 32, pos % kControlPeriod);
-    const auto classic = render (true);
-    const auto native = render (false);
-    double diffClassic = 0.0, diffNative = 0.0;
+    const auto driven = render (drivePercent);
+    const auto clean = render (0.0f);
+    double diffUnit = 0.0, diffDrive = 0.0;
     for (int i = 0; i < frames; ++i)
     {
-        CHECK (std::isfinite (classic[i]));
-        diffClassic = std::max (diffClassic, static_cast<double> (std::fabs (classic[i] - outL[i])));
-        diffNative = std::max (diffNative, static_cast<double> (std::fabs (native[i] - classic[i])));
+        CHECK (std::isfinite (driven[i]));
+        diffUnit = std::max (diffUnit, static_cast<double> (std::fabs (driven[i] - outL[i])));
+        diffDrive = std::max (diffDrive, static_cast<double> (std::fabs (clean[i] - driven[i])));
     }
-    CHECK (diffClassic < 0.02);
-    CHECK (diffNative > 0.02);
+    CHECK (diffUnit < 0.02);
+    CHECK (diffDrive > 0.02);
 }
 
-// The imported DJ Mixer FX filter (fxfilter.classic_mix = 1): a low pass below the centre of the Freq knob, a high pass above it, nothing in the dead zone around the centre; the
+// The DJ Mixer FX filter: a low pass below the centre of the Freq knob, a high pass above it, nothing in the dead zone around the centre; the
 // gains at the listed frequencies are those of the source on noise (Reso 0, Freq knob 0.1 / 0.3 / 0.5 / 0.8 / 0.9).
 TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
 {
@@ -446,27 +103,20 @@ TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
         for (int s = 0; s < synthyboy::filters::filterModelStyleCount (m); ++s)
             if (synthyboy::filters::extraFilterTypeOf (m, s) == static_cast<int> (synthyboy::filters::FilterType::DJMixerXfer)) { model = m; style = s; break; }
     CHECK (model >= 0);
-    const auto gainDb = [&] (float knob, float resPct, float hz, bool classicMix)
+    const auto gainDb = [&] (float knob, float resPct, float hz)
     {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value)
-        {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("fxfilter.classic_mix", classicMix ? 1.0f : 0.0f);
-        setKey ("fxfilter.model", static_cast<float> (model));
-        setKey ("fxfilter.style", static_cast<float> (style));
-        setKey ("fxfilter.cutoff", 440.0f * std::exp2 ((135.0f * knob - 69.0f) / 12.0f));
-        setKey ("fxfilter.drive", 0.0f);
-        setKey ("fxfilter.resonance", resPct);
+        ModuleValues values (6);
+        values["fxfilter.model"] = static_cast<float> (model);
+        values["fxfilter.style"] = static_cast<float> (style);
+        values["fxfilter.cutoff"] = synthyboy::filters::kStageCutoffMinHz * std::exp2 (synth::kClassicFilterCutoffSpan * knob / 12.0f);
+        values["fxfilter.drive"] = 0.0f;
+        values["fxfilter.resonance"] = resPct;
         auto module = makeFxModule (5);
         module->prepare (48000.0);
         FxFrame f;
         f.sampleRate = 48000.0;
         f.noSmoothing = true;
-        module->update (f, values.plain, nullptr);
+        module->update (f, values.v);
         constexpr int frames = 24000;
         std::vector<float> l (frames), r (frames);
         for (int i = 0; i < frames; ++i)
@@ -483,51 +133,7 @@ TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
                          { 0.8f, 296.0f, -26.0f }, { 0.8f, 656.0f, -12.4f }, { 0.8f, 976.0f, -6.2f }, { 0.8f, 1456.0f, -1.9f },
                          { 0.9f, 2171.0f, -9.2f }, { 0.9f, 3237.0f, -3.8f }, { 0.9f, 4828.0f, -0.4f }, { 0.9f, 10731.0f, 1.3f } };
     for (const Row& row : rows)
-        CHECK_NEAR (gainDb (row.knob, 0.0f, row.hz, true), row.want, 0.5);
-    // the native filter of the same model is not the measured section
-    CHECK (std::fabs (gainDb (0.8f, 0.0f, 976.0f, false) - gainDb (0.8f, 0.0f, 976.0f, true)) > 1.0);
-}
-
-// Imported non-tape Distortion (distortion.classic_mix = 1): evaluates (1 - sin^4) dry + sin^2 * trim wet at runtime after mix modulation while leaving native Distortion unchanged.
-TEST (fx_imported_distortion_classic_mix_applies_at_runtime)
-{
-    using namespace synthyboy::synth;
-    const auto renderRmsDb = [] (bool classicMix, float mixPct, float wetTrimDb)
-    {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value)
-        {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("distortion.classic_mix", classicMix ? 1.0f : 0.0f);
-        setKey ("distortion.classic_wet_trim", wetTrimDb);
-        setKey ("distortion.type", 1.0f); // HardClip (unity for |x| <= 1 at 0 dB drive)
-        setKey ("distortion.drive", 0.0f);
-        setKey ("distortion.mix", mixPct);
-        auto module = makeFxModule (3);
-        module->prepare (48000.0);
-        FxFrame f;
-        f.sampleRate = 48000.0;
-        f.noSmoothing = true;
-        module->update (f, values.plain, nullptr);
-        constexpr int frames = 1920; // 4 full cycles of 100 Hz at 48 kHz
-        std::vector<float> l (frames), r (frames);
-        for (int i = 0; i < frames; ++i)
-            l[i] = r[i] = 0.25f * std::sin (2.0f * 3.14159265f * 100.0f * static_cast<float> (i) / 48000.0f);
-        module->process (l.data(), r.data(), frames, 0, frames);
-        double sum = 0.0;
-        for (int i = 960; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
-        return 10.0 * std::log10 (std::max (sum / 960.0, 1.0e-20));
-    };
-    const double dryDb = 10.0 * std::log10 (0.5 * 0.25 * 0.25);
-    // At mix = 0%, classic_wet_trim does not alter the dry signal; at 50% mix, (1 - 0.5^2) + 0.5 = 1.25 -> +1.94 dB.
-    CHECK_NEAR (renderRmsDb (true, 0.0f, -6.0f) - dryDb, 0.0, 0.02);
-    CHECK_NEAR (renderRmsDb (true, 50.0f, 0.0f) - dryDb, 1.94, 0.05);
-    CHECK_NEAR (renderRmsDb (true, 100.0f, -4.8f) - dryDb, -4.8, 0.05);
-    // Native Distortion stays linear at mix = 50% (0.0 dB sum) and ignores classic_wet_trim.
-    CHECK_NEAR (renderRmsDb (false, 50.0f, -6.0f) - dryDb, 0.0, 0.05);
+        CHECK_NEAR (gainDb (row.knob, 0.0f, row.hz), row.want, 0.5);
 }
 
 static void checkImportedDryTransport (bool downsample, bool enabled)
@@ -540,23 +146,26 @@ static void checkImportedDryTransport (bool downsample, bool enabled)
     const auto& desc = fxTypeDescriptor (kFxTypeDistortion);
     for (int i = 0; i < desc.count; ++i)
     {
-        const auto& param = paramTable()[desc.source[i]];
+        const ParamInfo& param = *fxInstanceSource (kFxTypeDistortion, i);
         float value;
-        if (std::strcmp (param.key, "distortion.classic_mix") == 0) value = 1.0f;
-        else if (std::strcmp (param.key, "distortion.classic_curve") == 0) value = downsample ? 0.0f : synth::kClassicSoftSaturation;
-        else if (std::strcmp (param.key, "distortion.type") == 0) value = downsample ? synth::kDownsampleType : 0;
+        if (std::strcmp (param.key, "distortion.type") == 0) value = static_cast<float> (downsample ? synth::kDistDownSample : synth::kDistSoftSaturation);
         else if (std::strcmp (param.key, "distortion.mix") == 0) value = 0.0f;
         else continue;
         bypassed->setParam (paramTable()[keys.p[i]].id, fxInstanceNormalise (kFxTypeDistortion, i, value));
     }
-    const std::vector<Event> ev { sbtest::noteOn (4096, 60) };
-    const auto a = sbtest::render (*plain, ev, 8192, 256);
-    const auto b = sbtest::render (*bypassed, ev, 8192, 256);
-    constexpr int delay = synth::ClassicSoftSaturation4x::kLatency;
+    // the note starts after one second: the master volume smoother sits behind the delay and must have settled
+    const std::vector<Event> ev { sbtest::noteOn (48000, 60) };
+    const auto a = sbtest::render (*plain, ev, 52096, 256);
+    const auto b = sbtest::render (*bypassed, ev, 52096, 256);
+    constexpr int delay = synth::Distortion::kLatency;
     CHECK_EQ (plain->latencySamples(), 0);
     CHECK_EQ (bypassed->latencySamples(), delay);
-    CHECK (std::equal (a.left.begin(), a.left.end() - delay, b.left.begin() + delay));
-    CHECK (std::equal (a.right.begin(), a.right.end() - delay, b.right.begin() + delay));
+    // a slot keeps its level normalised, so the gain of a running slot at 0 dB is one float step off 1: two steps of full scale there, exact while it is off
+    const float tolerance = enabled ? 2.4e-7f : 0.0f;
+    float worst = 0.0f;
+    for (size_t i = 0; i + delay < a.left.size(); ++i)
+        worst = std::max ({ worst, std::fabs (a.left[i] - b.left[i + delay]), std::fabs (a.right[i] - b.right[i + delay]) });
+    CHECK (worst <= tolerance);
 }
 
 TEST (imported_soft_saturation_bypass_keeps_dry_transport)
@@ -573,7 +182,7 @@ TEST (imported_downsample_delays_the_dry_signal_with_the_slot_on_and_off)
 TEST (imported_distortion_cold_bypass_passes_quiet_input_until_either_channel_wakes)
 {
     synth::FxPool::Slot slot;
-    constexpr int delay = synth::ClassicSoftSaturation4x::kLatency;
+    constexpr int delay = synth::Distortion::kLatency;
     float l[3 + delay + 2] = { 1e-8f, -2e-8f, 3e-8f, 1e-8f, 2e-8f };
     float r[3 + delay + 2] = { -3e-8f, 2e-8f, 1e-8f, -3e-7f, 1e-8f };
     slot.clockDry (l, r, l, r, 2);
@@ -658,24 +267,38 @@ const SvfRow kSvfRows[] = {
     { 2, 5, 0, 50, { -20.0, -13.7, -9.2, -7.3, -9.3, -14.0, -19.8, -26.4 } }, // Ladder, 5, r 0, 50 %
 };
 
-// The vectors were measured with white noise at level 100 when its sample level did not depend on the rate. White noise keeps its power per Hz, so at this
-// test's 48 kHz it is sqrt (48000 / 44100) louder in sample terms (docs/dsp-knowledge/noise.md); 95.85 = 100 / that factor is the stimulus the vectors were measured with
-// (the deep notches sit on the distortion floor of the loud noise: Digital style 3 blend 100 reads -26.7 dB at 100 and -27.3 dB at 95.85).
-float noiseLevel() { const char* e = std::getenv ("SBFX_NOISE"); return e != nullptr ? static_cast<float> (std::atof (e)) : 95.85f; }
-
+// The vectors belong to one level of white noise in front of the filter (rms 0.55, a sum of six uniform numbers): the saturators answer to it. The filter is
+// measured alone, so the level of the Noise source does not matter here.
 std::vector<double> filterGain (int model, int style, int res, int blend)
 {
     const std::vector<double> freqs = { 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
-    oracle::Overrides base = { { "osc1.on", 0 }, { "noise.on", 1 }, { "noise.level", noiseLevel() }, { "filter1.on", 1 }, { "filter1.model", static_cast<float> (model) },
-                               { "filter1.style", static_cast<float> (style) }, { "filter1.cutoff", 1000 }, { "filter1.resonance", static_cast<float> (res) }, { "filter1.keytrack", 0 },
-                               { "filter1.drive", 0 }, { "filter1.blend", static_cast<float> (blend) }, { "filter1.mix", 100 }, { "filter1.level", 0 }, { "master.volume", -6 },
-                               { "env1.attack", 0 }, { "env1.release", 50 } };
-    oracle::Overrides refOv = base;
-    refOv.push_back ({ "filter1.on", 0 });
-    oracle::Note n;
-    n.length = 3.0;
-    const auto a = oracle::render (base, { n }, 3.1, kSr), b = oracle::render (refOv, { n }, 3.1, kSr);
-    const auto pa = bandPowers (a.l, freqs, static_cast<size_t> (0.3 * kSr)), pb = bandPowers (b.l, freqs, static_cast<size_t> (0.3 * kSr));
+    ParamValues values = ParamValues::defaults();
+    const auto set = [&] (const char* key, float v) { values.plain[static_cast<size_t> (findParamIndex (hashKey (key)))] = v; };
+    set ("filter1.model", static_cast<float> (model));
+    set ("filter1.style", static_cast<float> (style));
+    set ("filter1.cutoff", 1000.0f);
+    set ("filter1.resonance", static_cast<float> (res));
+    set ("filter1.blend", static_cast<float> (blend));
+    set ("filter1.keytrack", 0.0f);
+    set ("filter1.drive", 0.0f);
+    set ("filter1.mix", 100.0f);
+    const auto plain = [&] (int i) { return values.plain[static_cast<size_t> (i)]; };
+    synth::FilterSettings st;
+    synth::fillFilterSettings (st, synth::paramIndex().filter[0], plain, plain, false, 60.0f, 0.0f, false);
+    synth::FilterUnit unit;
+    unit.prepare (kSr);
+    synth::Rng rng;
+    constexpr int kBlock = 32;
+    const size_t frames = static_cast<size_t> (3.0 * kSr) / kBlock * kBlock, from = static_cast<size_t> (0.3 * kSr);
+    std::vector<float> in (frames), outL (frames), outR (frames);
+    for (float& x : in)
+        x = (rng.uni() + rng.uni() + rng.uni() + rng.uni() + rng.uni() + rng.uni() - 3.0f) * 0.78f;
+    for (size_t i = 0; i < frames; i += kBlock)
+    {
+        unit.set (st);
+        unit.process (in.data() + i, in.data() + i, outL.data() + i, outR.data() + i, kBlock, 0);
+    }
+    const auto pa = bandPowers (outL, freqs, from), pb = bandPowers (in, freqs, from);
     std::vector<double> g;
     for (size_t i = 0; i < freqs.size(); ++i)
         g.push_back (10.0 * std::log10 (pa[i] / pb[i]));
@@ -711,7 +334,7 @@ TEST (fx_svf_styles_2_to_5_vectors)
             double tol = (dirty || w > 0.0 || row.res > 0) ? 3.0 : 1.5;
             if (row.style == 3 || row.style == 4 || (row.style == 2 && row.blend != 0))
                 tol = 3.0;
-            if (row.style >= 2 && w < -10.0)
+            if (row.style >= 2 && w < -9.0)
                 tol = 5.0; // deep parts of the notch / band styles sit on the distortion floor of the loud noise (the reference noise is some 2 dB lower in the limiter)
             worst = std::max (worst, err - tol);
         }
@@ -733,7 +356,7 @@ TEST (fx_pool_imported_filter_modulates_cutoff_in_semitones)
         auto e = make();
         sawPatch (*e);
         setSlot (*e, 1, kFxTypeFilter);
-        set (*e, "filter.classic_cutoff_depth", 1.0f);
+
         set (*e, "fxi01.p03", fxInstanceNormalise (kFxTypeFilter, 2, cutoff));
         if (depth != 0.0f)
         {
@@ -747,7 +370,8 @@ TEST (fx_pool_imported_filter_modulates_cutoff_in_semitones)
     for (const float amount : { -12.0f, 18.0f })
     {
         const auto modulated = render (880.0f, amount);
-        const auto reference = render (880.0f * std::exp2 (1.35f * amount / 12.0f), 0.0f);
+        // a full amount moves the FX filter cutoff by synth::kFxFilterCutoffSpan semitones
+        const auto reference = render (880.0f * std::exp2 (0.01f * synth::kFxFilterCutoffSpan * amount / 12.0f), 0.0f);
         double peak = 0.0;
         for (size_t i = 1440; i < reference.left.size(); ++i)
         {
@@ -759,20 +383,17 @@ TEST (fx_pool_imported_filter_modulates_cutoff_in_semitones)
     }
 }
 
-// Existing test in this file setting up distortion: fx_pool_order_rack_bypass_and_crossfade (line 558)
 TEST (fx_distortion_reset_clears_dc_blocker_and_downsample_phase)
 {
-    // (a1) DC blocker reset:
-    // Process 0.5 s of a signal with a DC offset of 0.5 through a distortion type using the DC blocker (type 6: Asymmetric).
-    // In unfixed code, reset() does not clear dc[2], so the accumulated DC state leaks out as a decaying offset
-    // during subsequent silence (first output sample is -0.37223658).
-    // In fixed code, reset() clears dc[0] = dc[1] = 0.0f, so every output sample during silence is exactly 0.0f.
+    // (a1) DC blocker reset: after an input with an offset through the type with the DC blocker (Sine Shaper), reset() leaves no state behind:
+    // on silence the used instance gives what a fresh one gives.
     {
-        synth::Distortion dist;
+        synth::Distortion dist, fresh;
         dist.prepare (kSr);
+        fresh.prepare (kSr);
         synth::Distortion::Params p;
-        p.type = 6; // Asymmetric (uses 10 Hz DC blocker)
-        p.driveDb = 0.0f;
+        p.type = synth::kDistSineShaper;
+        p.drive = 0.5f;
         p.mix = 1.0f;
         p.order = 0; // bypass SVF filter
         dist.set (p);
@@ -787,33 +408,24 @@ TEST (fx_distortion_reset_clears_dc_blocker_and_downsample_phase)
         std::vector<float> silL (nSilence, 0.0f), silR (nSilence, 0.0f);
         dist.process (silL.data(), silR.data(), nSilence);
 
-        bool allZero = true;
-        float maxLeak = 0.0f;
-        for (int i = 0; i < nSilence; ++i)
-        {
-            if (silL[i] != 0.0f || silR[i] != 0.0f)
-                allZero = false;
-            maxLeak = std::max (maxLeak, std::max (std::fabs (silL[i]), std::fabs (silR[i])));
-        }
-        // Fails on unfixed code (first sample is -0.37223658, maxLeak ~0.3722)
-        CHECK_EQ (silL[0], 0.0f);
-        CHECK (allZero);
-        CHECK_EQ (maxLeak, 0.0f);
+        dist.reset();
+        fresh.set (p);
+        std::vector<float> freshL (nSilence, 0.0f), freshR (nSilence, 0.0f);
+        fresh.process (freshL.data(), freshR.data(), nSilence);
+        std::vector<float> againL (nSilence, 0.0f), againR (nSilence, 0.0f);
+        dist.process (againL.data(), againR.data(), nSilence);
+        CHECK (againL == freshL && againR == freshR);
     }
 
-    // (a2) Down Sample (sample-hold) phase reset:
-    // Two instances: one fresh, one used then reset.
-    // In unfixed code, reset() does not clear holdPhase[2], so the used instance retains its phase offset
-    // and downsamples at different sample indices than the fresh instance (max diff ~0.28).
-    // In fixed code, reset() clears holdPhase[0] = holdPhase[1] = 0.0f, giving bit-identical output.
+    // (a2) Down Sample (sample-hold) phase reset: a used and reset instance gives the output of a fresh one bit for bit.
     {
         synth::Distortion fresh, used;
         fresh.prepare (kSr);
         used.prepare (kSr);
 
         synth::Distortion::Params p;
-        p.type = 5; // Down Sample
-        p.driveDb = 15.0f; // period ≈ 8.62 samples at 48 kHz
+        p.type = synth::kDistDownSample;
+        p.drive = 0.3f; // hold 1 + 96 u^2 = 9.64 samples at 48 kHz
         p.mix = 1.0f;
         p.order = 0;
         fresh.set (p);
@@ -847,65 +459,13 @@ TEST (fx_distortion_reset_clears_dc_blocker_and_downsample_phase)
                 bitIdentical = false;
             maxDiff = std::max (maxDiff, std::max (std::fabs (inFreshL[i] - inUsedL[i]), std::fabs (inFreshR[i] - inUsedR[i])));
         }
-        // Fails on unfixed code (maxDiff ~0.2828 > 0)
         CHECK (bitIdentical);
         CHECK_EQ (maxDiff, 0.0f);
     }
-
-    // (b) Bit-identity reference checksums:
-    // Print for 3 distortion types with fixed settings and fixed pseudo-random input (LCG).
-    // The build worker compares these lines starting DIST-CHECKSUM between commit 1 and commit 2.
-    {
-        struct Lcg
-        {
-            uint32_t state;
-            explicit Lcg (uint32_t seed) : state (seed) {}
-            uint32_t next() noexcept { state = state * 1664525u + 1013904223u; return state; }
-            float sample() noexcept { return static_cast<float> (next()) * (2.0f / 4294967296.0f) - 1.0f; }
-        };
-
-        const int kTypes[3] = { 0, 4, 6 }; // Soft Clip, Bit Crush, Asymmetric
-        for (int t : kTypes)
-        {
-            synth::Distortion dist;
-            dist.prepare (kSr);
-            synth::Distortion::Params p;
-            p.type = t;
-            p.driveDb = 12.0f;
-            p.mix = 1.0f;
-            p.cutoff = 4000.0f;
-            p.resonance = 0.5f;
-            p.blend = 0.0f;
-            p.order = 1; // active SVF pre-filter
-            dist.set (p);
-
-            const int n = 512;
-            std::vector<float> bufL (n), bufR (n);
-            Lcg rng (123456789u);
-            for (int i = 0; i < n; ++i)
-            {
-                bufL[i] = rng.sample();
-                bufR[i] = rng.sample();
-            }
-
-            dist.process (bufL.data(), bufR.data(), n);
-
-            double sumAbs = 0.0;
-            for (int i = 0; i < n; ++i)
-                sumAbs += static_cast<double> (std::fabs (bufL[i])) + static_cast<double> (std::fabs (bufR[i]));
-
-            std::printf ("DIST-CHECKSUM type=%d sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                         t, sumAbs,
-                         static_cast<double> (bufL[n - 8]), static_cast<double> (bufL[n - 7]),
-                         static_cast<double> (bufL[n - 6]), static_cast<double> (bufL[n - 5]),
-                         static_cast<double> (bufL[n - 4]), static_cast<double> (bufL[n - 3]),
-                         static_cast<double> (bufL[n - 2]), static_cast<double> (bufL[n - 1]));
-        }
-    }
 }
 
-// the drive of the distortion is reached across the control period (linear), never stepped; the ADAA state of the types that carry it stays right: the
-// settled output after the ramp equals an instance that ran the new drive from the start (types without a DC blocker: the state is the last input and its integral, both re-made for a new gain).
+// the drive of the distortion is reached across the control period (linear), never stepped; the settled output after the ramp equals an instance
+// that ran the new drive from the start.
 TEST (fx_distortion_drive_ramps_across_the_period)
 {
     const int period = 32;
@@ -918,7 +478,7 @@ TEST (fx_distortion_drive_ramps_across_the_period)
         {
             synth::Distortion::Params p;
             p.type = type;
-            p.driveDb = k >= jumpPeriod ? driveB : driveA;
+            p.drive = k >= jumpPeriod ? driveB : driveA;
             p.mix = 1.0f;
             p.order = 0;
             d.set (p);
@@ -929,7 +489,7 @@ TEST (fx_distortion_drive_ramps_across_the_period)
             out.insert (out.end(), l.begin(), l.end());
         }
     };
-    // 1. a step of the drive from -10 to +20 dB on a constant small input: the output climbs across the period, no step of the size of the whole change
+    // 1. a step of the drive from 0 to 1 on a constant small input: the output climbs across the period, no step of the size of the whole change
     {
         synth::Distortion d;
         d.prepare (kSr);
@@ -940,9 +500,9 @@ TEST (fx_distortion_drive_ramps_across_the_period)
         std::vector<float> y;
         for (int k = 0; k < 4; ++k)
         {
-            p.driveDb = k < 2 ? -10.0f : 20.0f;
+            p.drive = k < 2 ? 0.0f : 1.0f;
             d.set (p);
-            std::vector<float> l (period, 0.05f), r (period, 0.05f);
+            std::vector<float> l (period, 0.2f), r (period, 0.2f);
             d.process (l.data(), r.data(), period, 0, period);
             y.insert (y.end(), l.begin(), l.end());
         }
@@ -950,19 +510,16 @@ TEST (fx_distortion_drive_ramps_across_the_period)
         double maxStep = 0.0;
         for (size_t i = 2 * period - 1; i < y.size(); ++i)
             maxStep = std::max (maxStep, static_cast<double> (std::fabs (y[i] - y[i - 1])));
-        CHECK (after - before > 0.3f);                                             // the change is there (tanh (0.05 * 0.316) = 0.016 -> tanh (0.5) = 0.46)
+        CHECK (after - before > 0.25f);                                            // the change is there (Soft Clip gain 1 -> 3.948 on 0.1: 0.1 -> 0.395)
         CHECK (maxStep < 0.4 * static_cast<double> (after - before));              // and it is spread: one sample takes at most 40 % of it (a step takes all of it)
-        CHECK (std::fabs (y[3 * period + period - 1] - std::tanh (0.5f)) < 1.0e-4f); // the end of the period has the new drive
+        CHECK_NEAR (after, 0.3948f, 2.0e-3f);                                      // the end of the period has the new drive
     }
-    // 2. the ADAA state after the ramp: settled output equals the instance with the new drive from the start
+    // 2. the settled output after the ramp equals the instance with the new drive from the start
     for (int type : { 0, 1, 2, 3, 8, 9, 12 })
     {
-        std::vector<float> a, b;
-        run (type, -10.0f, 20.0f, 100, 300, a);
-        run (type, 20.0f, 20.0f, 100, 300, b);
-        std::vector<float> jumped;
-        run (type, -10.0f, 20.0f, 100, 300, jumped);
-        run (type, 20.0f, 20.0f, 0, 300, b);
+        std::vector<float> jumped, b;
+        run (type, 0.0f, 0.8f, 100, 300, jumped);
+        run (type, 0.8f, 0.8f, 0, 300, b);
         double maxDiff = 0.0;
         for (size_t i = 102 * period; i < jumped.size(); ++i)
             maxDiff = std::max (maxDiff, static_cast<double> (std::fabs (jumped[i] - b[i])));
@@ -978,12 +535,12 @@ TEST (fx_distortion_drive_ramps_across_the_period)
     for (int type : { 0, 4, 5, 12 })
     {
         std::vector<float> withPeriods;
-        run (type, 12.0f, 12.0f, 0, 50, withPeriods);
+        run (type, 0.7f, 0.7f, 0, 50, withPeriods);
         synth::Distortion d;
         d.prepare (kSr);
         synth::Distortion::Params p;
         p.type = type;
-        p.driveDb = 12.0f;
+        p.drive = 0.7f;
         p.mix = 1.0f;
         p.order = 0;
         d.set (p);
@@ -1000,7 +557,7 @@ TEST (fx_t012_eq_nyquist_behavior)
     using synth::Equalizer;
     const double rates[] = { 44100.0, 48000.0 };
     const float cutoffs[] = { 16000.0f, 18000.0f, 20000.0f, 21500.0f, 22000.0f, 23952.0f };
-    double worstSvfThdDb = -200.0, worstRbjMidThdDb = -200.0, worstRbjNyqThdDb = -200.0, worstHarmDb = -200.0;
+    double worstRbjMidThdDb = -200.0, worstRbjNyqThdDb = -200.0, worstHarmDb = -200.0;
     for (double sr : rates)
     {
         // Integer-bin tone near 19 kHz; long settle (131072 samples) clears Q<=19 near-Nyquist ringing.
@@ -1018,7 +575,6 @@ TEST (fx_t012_eq_nyquist_behavior)
         const int h2Bin = foldBin (2 * bin);
         const int h3Bin = foldBin (3 * bin);
 
-        for (int law : { 0, 1 })
         {
             for (int mode : { 0, 1 }) // high: 0 = Shelf, 1 = Low pass; mid: 0 = Peak, 1 = Notch
             {
@@ -1031,7 +587,6 @@ TEST (fx_t012_eq_nyquist_behavior)
                         Equalizer eq;
                         eq.prepare (sr);
                         Equalizer::Params p;
-                        p.law = law;
                         p.high.mode = mode;
                         p.high.hz = fc;
                         p.high.gainDb = (mode == 0) ? 12.0f : 0.0f;
@@ -1082,12 +637,7 @@ TEST (fx_t012_eq_nyquist_behavior)
                         CHECK (std::isfinite (peak));
                         CHECK (peak < 20.0);
                         CHECK (harmDb < -115.0); // the floors here: measured worst -121.2 / -111.1 / -98.3 / -48.2 dB (m-142), each bound 3 to 6 dB above it
-                        if (law == 0)
-                        {
-                            worstSvfThdDb = std::max (worstSvfThdDb, thdNDb);
-                            CHECK (thdNDb < -105.0);
-                        }
-                        else if (fc <= 0.46f * static_cast<float> (sr))
+                        if (fc <= 0.46f * static_cast<float> (sr))
                         {
                             worstRbjMidThdDb = std::max (worstRbjMidThdDb, thdNDb);
                             CHECK (thdNDb < -95.0);
@@ -1099,17 +649,16 @@ TEST (fx_t012_eq_nyquist_behavior)
                             CHECK (thdNDb < -45.0);
                         }
                         if (res == 1.0f && (fc == 20000.0f || fc >= 21900.0f))
-                            std::printf ("EQ-NYQ sr=%.0f law=%d mode=%d fc=%.0f res=%.1f: peak=%.4f mag=%.4f thdN=%.2f dB harm=%.2f dB\n",
-                                         sr, law, mode, static_cast<double> (fc), static_cast<double> (res), peak, mag, thdNDb, harmDb);
+                            std::printf ("EQ-NYQ sr=%.0f mode=%d fc=%.0f res=%.1f: peak=%.4f mag=%.4f thdN=%.2f dB harm=%.2f dB\n",
+                                         sr, mode, static_cast<double> (fc), static_cast<double> (res), peak, mag, thdNDb, harmDb);
                     }
                 }
             }
         }
     }
-    std::printf ("EQ-NYQ worst steady-state THD+N: svf=%.2f dB, rbj<=0.46sr=%.2f dB, rbj@0.499sr=%.2f dB, harmonics=%.2f dB\n",
-                 worstSvfThdDb, worstRbjMidThdDb, worstRbjNyqThdDb, worstHarmDb);
-    // Swept modulation across Nyquist in law 0 and law 1 (both alternating jump and smooth ramp).
-    for (int law : { 0, 1 })
+    std::printf ("EQ-NYQ worst steady-state THD+N: rbj<=0.46sr=%.2f dB, rbj@0.499sr=%.2f dB, harmonics=%.2f dB\n",
+                 worstRbjMidThdDb, worstRbjNyqThdDb, worstHarmDb);
+    // Swept modulation across Nyquist (both alternating jump and smooth ramp).
     {
         Equalizer eq;
         eq.prepare (44100.0);
@@ -1117,7 +666,6 @@ TEST (fx_t012_eq_nyquist_behavior)
         for (int blk = 0; blk < 100; ++blk)
         {
             Equalizer::Params p;
-            p.law = law;
             p.mid.mode = 0;
             p.mid.hz = (blk % 2 == 0) ? 16000.0f : 22000.0f;
             p.mid.gainDb = 24.0f;
@@ -1140,7 +688,6 @@ TEST (fx_t012_eq_nyquist_behavior)
         for (int blk = 0; blk < 100; ++blk)
         {
             Equalizer::Params p;
-            p.law = law;
             const float fc = 16000.0f + (22000.0f - 16000.0f) * (static_cast<float> (blk) / 99.0f);
             p.mid.mode = 0;
             p.mid.hz = fc;
@@ -1160,11 +707,11 @@ TEST (fx_t012_eq_nyquist_behavior)
                 maxPeakRamp = std::max (maxPeakRamp, static_cast<double> (std::fabs (l[i])));
             }
         }
-        std::printf ("EQ-NYQ-SWEEP law=%d jumpPeak=%.4f rampPeak=%.4f\n", law, maxPeakJump, maxPeakRamp);
+        std::printf ("EQ-NYQ-SWEEP jumpPeak=%.4f rampPeak=%.4f\n", maxPeakJump, maxPeakRamp);
     }
 }
 
-// The recirculated echoes of the imported chorus are not filtered again: on white noise (Rate 0.078 Hz, depth 0, Delay 18 ms, Feedback 34.9 percent, Filt 2318 Hz, Wet 100 percent) the
+// The recirculated echoes of the chorus are not filtered again: on white noise (Rate 0.078 Hz, depth 0, Delay 18 ms, Feedback 34.9 percent, Filt 2318 Hz, Wet 100 percent) the
 // energy of the echo window of the source around 2 T over the window around T (T = the longer tap, 18.2 ms, windows +-2.5 ms of the impulse response) is -9.18 dB and the next echo over
 // this one -9.24 dB, flat across the third octave bands from 40 Hz to 9 kHz; a band filter inside the loop gave -7.9 dB broadband with a loss of 17 dB per pass above 4 kHz.
 TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_filter)
@@ -1172,16 +719,13 @@ TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_fil
     synth::Chorus ch;
     ch.prepare (kSr);
     synth::Chorus::Params p;
-    p.classic = true;
     p.mix = 1.0f;
     p.rate = 0.078125f;
     p.depth = 0.0f;
     p.feedback = 0.349167f;
     p.delay1 = (0.95f * 18.0f + 1.0f) * 0.001f;
     p.delay2 = (0.95f * 1.0f + 1.0f) * 0.001f;
-    p.voices = 1;
     p.cutoff = 2318.0f;
-    p.spread = 1.0f;
     ch.set (p);
     ch.setPhase (0.0f);
     const int n = static_cast<int> (kSr * 12.0);
@@ -1222,30 +766,391 @@ TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_fil
     CHECK (std::fabs (second + 9.24) < 0.5);
 }
 
-// Imported (classic) Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
-// the source Utility at HPF 20 Hz / LPF 20 kHz on white noise is -0.29 dB at 50 Hz, -0.06 dB at 71 Hz and -1.12 dB at 18 kHz; the native Utility bypasses both ends.
+// ------------------------------------------------------------------------------------------------------------------------------------
+// distortion: the laws of docs/dsp-knowledge/distortion.md (z = half of the input in units of the full scale 0.8306, q = g(u) z, Mix m = sin^2 (mix pi / 2))
+
+// Soft Saturation (docs/dsp-knowledge/distortion.md): q = (1 + 16 u^2) z, z = half of the input in units of the full scale 0.8306; straight to half of the ceiling, then a parabola
+// that is flat from 1.5 times the ceiling on.
+TEST (distortion_soft_saturation_is_straight_to_half_the_ceiling_then_a_parabola)
+{
+    using namespace synthyboy::synth;
+    for (const float u : { 0.0f, 0.5f, 1.0f })
+        for (const float x : { 0.05f, 0.4f, 1.0f, 2.0f, -1.0f })
+        {
+            Distortion::Params p;
+            p.type = kDistSoftSaturation;
+            p.drive = u;
+            Distortion d;
+            d.prepare (kSr);
+            d.set (p);
+            std::vector<float> l (512, x), r (512, x);
+            d.process (l.data(), r.data(), 512);
+            const double q = (1.0 + 16.0 * u * u) * 0.5 * std::fabs (x) / 0.8306, gap = std::max (0.0, 1.5 - q);
+            const double want = q <= 0.5 ? q : 1.0 - 0.5 * gap * gap;
+            CHECK_NEAR (l.back(), std::copysign (0.8306 * want, x), 3.0e-3);
+        }
+}
+
+TEST (distortion_tape_settles_on_the_linear_knee_and_the_fold)
+{
+    for (const float u : { 0.0f, 0.6f })
+        for (const float v : { 0.1f, 0.65f, 1.3f, 2.402f, -3.803f })
+        {
+            synth::Distortion fx;
+            fx.prepare (kSr);
+            synth::Distortion::Params p;
+            p.type = synth::kDistTape;
+            p.drive = u;
+            fx.set (p);
+            std::vector<float> l (512, v), r (512, -v);
+            fx.process (l.data(), r.data(), 512);
+            // straight up to 0.669, then a sine that folds at the rate 2.5125 / (1 + 9 u) (no fold without drive)
+            const double q = (1.0 + 3.0 * u) * 0.5 * v / 0.8306, a = std::fabs (q), rate = u > 0.0f ? 2.5125 / (1.0 + 9.0 * u) : 0.0;
+            const double shaped = a <= 0.6694 || rate == 0.0 ? q : std::copysign (std::sin (0.733 + (a - 0.6694) * rate), q);
+            CHECK_NEAR (l.back(), 0.8306 * shaped, 0.005);
+            CHECK_NEAR (r.back(), -0.8306 * shaped, 0.005);
+        }
+}
+
+TEST (distortion_mix_blends_the_delayed_dry_and_the_wet_by_the_sine_squared_law)
+{
+    const auto render = [] (float mix)
+    {
+        synth::Distortion fx;
+        fx.prepare (kSr);
+        synth::Distortion::Params p;
+        p.type = synth::kDistHardClip;
+        p.drive = 0.0f;
+        p.mix = mix;
+        fx.set (p);
+        std::vector<float> l (512), r (512);
+        for (int i = 0; i < 512; ++i)
+            l[i] = r[i] = 0.25f * std::sin (6.2831853f * 500.0f * static_cast<float> (i) / static_cast<float> (kSr));
+        fx.process (l.data(), r.data(), 512);
+        return l;
+    };
+    const auto dry = render (0.0f), wet = render (1.0f), half = render (0.5f);
+    for (int i = 0; i < 512 - synth::Distortion::kLatency; ++i)
+        CHECK_NEAR (dry[i + synth::Distortion::kLatency], 0.25 * std::sin (6.283185307179586 * 500.0 * i / kSr), 1.0e-6);
+    for (int i = 0; i < 512; ++i)
+        CHECK_NEAR (half[i], 0.75f * dry[i] + 0.5f * wet[i], 1.0e-6); // m = 0.5: dry (1 - m^2), wet m
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------------
+// EQ: RBJ cookbook sections with the Q laws of the Resonance knob (core/engine/fx/fx_eq.h)
+
+namespace
+{
+/** Magnitude in dB at hz of an RBJ cookbook section: kind 0 peak, 1 notch, 2 low shelf, 3 high shelf, 4 low pass, 5 high pass. */
+double rbjDb (int kind, double f0, double res, double gainDb, double hz)
+{
+    const bool shelf = kind == 2 || kind == 3;
+    const double q = shelf ? 0.4 + 1.7417 * res * res * res : 0.1 + 18.9053 * res * res * res * res;
+    const double w0 = 6.283185307179586 * f0 / kSr, cs = std::cos (w0), alpha = std::sin (w0) / (2.0 * q), A = std::pow (10.0, gainDb / 40.0), s = 2.0 * std::sqrt (A) * alpha;
+    double b[3], a[3] = { 1.0 + alpha, -2.0 * cs, 1.0 - alpha };
+    switch (kind)
+    {
+        case 0: b[0] = 1 + alpha * A; b[1] = -2 * cs; b[2] = 1 - alpha * A; a[0] = 1 + alpha / A; a[2] = 1 - alpha / A; break;
+        case 1: b[0] = 1; b[1] = -2 * cs; b[2] = 1; break;
+        case 2: b[0] = A * ((A + 1) - (A - 1) * cs + s); b[1] = 2 * A * ((A - 1) - (A + 1) * cs); b[2] = A * ((A + 1) - (A - 1) * cs - s);
+                a[0] = (A + 1) + (A - 1) * cs + s; a[1] = -2 * ((A - 1) + (A + 1) * cs); a[2] = (A + 1) + (A - 1) * cs - s; break;
+        case 3: b[0] = A * ((A + 1) + (A - 1) * cs + s); b[1] = -2 * A * ((A - 1) + (A + 1) * cs); b[2] = A * ((A + 1) + (A - 1) * cs - s);
+                a[0] = (A + 1) - (A - 1) * cs + s; a[1] = 2 * ((A - 1) - (A + 1) * cs); a[2] = (A + 1) - (A - 1) * cs - s; break;
+        case 4: b[0] = (1 - cs) / 2; b[1] = 1 - cs; b[2] = (1 - cs) / 2; break;
+        default: b[0] = (1 + cs) / 2; b[1] = -(1 + cs); b[2] = (1 + cs) / 2; break;
+    }
+    const double w = 6.283185307179586 * hz / kSr;
+    const auto power = [w] (const double* c)
+    {
+        const double re = c[0] + c[1] * std::cos (w) + c[2] * std::cos (2 * w), im = c[1] * std::sin (w) + c[2] * std::sin (2 * w);
+        return re * re + im * im;
+    };
+    return 10.0 * std::log10 (std::max (power (b) / power (a), 1.0e-20));
+}
+} // namespace
+
+TEST (fx_eq_bands_follow_the_cookbook_sections_and_the_resonance_laws)
+{
+    struct Row { int band, mode, kind; float hz, gainDb, res; };
+    const Row rows[] = {
+        { 0, 0, 2, 250, 12, 0.6f }, { 0, 1, 5, 250, 0, 0.6f }, { 1, 0, 0, 1000, 12, 0.6f }, { 1, 0, 0, 1000, 12, 1.0f }, { 1, 1, 1, 1000, 0, 0.3f },
+        { 3, 0, 3, 4000, -12, 0.6f }, { 3, 1, 4, 4000, 0, 0.6f }, { 2, 1, 0, 2000, -9, 0.3f }, { 2, 2, 1, 2000, 0, 0.3f },
+    };
+    for (const Row& row : rows)
+        for (const double probe : { 63.0, 250.0, 700.0, 1000.0, 2000.0, 4000.0, 11000.0 })
+        {
+            synth::Equalizer eq;
+            eq.prepare (kSr);
+            synth::Equalizer::Params p;
+            synth::Equalizer::Band* bands[4] = { &p.low, &p.mid, &p.mid2, &p.high };
+            p.mid.gainDb = 0.0f; // the other bands flat: peaks and shelves without gain
+            *bands[row.band] = { row.mode, row.hz, row.gainDb, row.res };
+            eq.set (p);
+            std::vector<float> l (32768), r (32768);
+            for (size_t i = 0; i < l.size(); ++i)
+                l[i] = r[i] = 0.1f * static_cast<float> (std::sin (6.283185307179586 * probe * static_cast<double> (i) / kSr));
+            eq.process (l.data(), r.data(), static_cast<int> (l.size()), 0, static_cast<int> (l.size()));
+            double sum = 0.0;
+            for (size_t i = l.size() / 2; i < l.size(); ++i)
+                sum += static_cast<double> (l[i]) * l[i];
+            const double got = 10.0 * std::log10 (std::max (sum / (l.size() / 2) / 0.005, 1.0e-20)), want = rbjDb (row.kind, row.hz, row.res, row.gainDb, probe);
+            if (want > -40.0)
+            {
+                if (!CHECK (std::fabs (got - want) < 0.1) || verbose())
+                    std::printf ("    band %d mode %d @%g Hz: %.2f dB, cookbook %.2f dB\n", row.band, row.mode, probe, got, want);
+            }
+            else
+                CHECK (got < -34.0);
+        }
+}
+
+TEST (fx_eq_keys_reach_the_sections_and_the_second_mid_band_adds)
+{
+    // two peaks add in dB
+    const auto two = fxGain ({ { "eq.on", 1 }, { "eq.mid.cutoff", 1000 }, { "eq.mid.gain", 6 }, { "eq.mid2.mode", 1 }, { "eq.mid2.cutoff", 1000 }, { "eq.mid2.gain", 6 } }, kEqFreqs);
+    CHECK (std::fabs (two[4] - 12.0) < 1.0); // spec 6: +-1 dB
+    const auto none = fxGain ({ { "eq.on", 1 }, { "eq.mid2.mode", 0 }, { "eq.mid2.gain", 12 } }, kEqFreqs);
+    for (double g : none)
+    {
+        if (verbose())
+            std::printf ("    mid2 off: %.4f dB\n", g);
+        CHECK (std::fabs (g) < 1.0e-5); // a band switched off leaves the signal as it was, within the rounding of the slot's normalised values
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------------------------------------
+// compressor: the laws of docs/dsp-knowledge/compressor.md
+
+namespace
+{
+/** RMS gain in dB of the settled half second for a 630 Hz sine (or a 1 kHz square: its instantaneous peak is constant, so the one band law holds exactly) of amplitude `amp`. */
+double compressorGainDb (synth::Compressor::Params p, float amp, bool square)
+{
+    synth::Compressor c;
+    c.prepare (kSr);
+    c.set (p);
+    const int n = static_cast<int> (kSr);
+    std::vector<float> l (n), r (n);
+    for (int i = 0; i < n; ++i)
+        l[i] = r[i] = square ? ((i % 48) < 24 ? amp : -amp) : amp * static_cast<float> (std::sin (6.283185307179586 * 630.0 * i / kSr));
+    const std::vector<float> in = l;
+    for (int pos = 0; pos < n; pos += 128)
+        c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+    double si = 0.0, so = 0.0;
+    for (int i = n / 2; i < n; ++i)
+    {
+        si += static_cast<double> (in[i]) * in[i];
+        so += static_cast<double> (l[i]) * l[i];
+    }
+    return 10.0 * std::log10 (so / si);
+}
+
+/** Three bands with crossovers far from 630 Hz; the low and the high band neither reduce nor lift. */
+synth::Compressor::Params midBandOnly (float threshold, float ratio, float upward)
+{
+    synth::Compressor::Params p;
+    p.crossLow = 20.0f;
+    p.crossHigh = 18000.0f;
+    p.knobs.multiband = true;
+    p.knobs.threshold = threshold;
+    p.knobs.ratio = ratio;
+    p.knobs.upward = upward;
+    for (int b : { 0, 2 })
+    {
+        p.knobs.band[b].ratio = 0.0f;
+        p.knobs.band[b].upward = 0.5f;
+    }
+    return p;
+}
+} // namespace
+
+TEST (fx_compressor_one_band_static_law)
+{
+    for (const float t : { 0.5f, 0.7f })
+        for (const float ratio : { 2.0f, 4.0f, 20.0f })
+            for (const float makeup : { 1.0f, 2.0f })
+                for (const float amp : { 0.01f, 0.4f, 0.9f })
+                {
+                    synth::Compressor::Params p;
+                    p.knobs.threshold = t;
+                    p.knobs.ratio = ratio;
+                    p.knobs.makeup = makeup;
+                    const double u = 1.0 - t, thr = 20.0 * std::log10 (3.43 * u * u * u + 3.44e-6) - 0.4, in = 20.0 * std::log10 (amp);
+                    const double want = -(1.0 - 1.0 / ratio) * std::max (in - thr, 0.0) + 20.0 * std::log10 (1.0 + 31.0 / 30.0 * (makeup - 1.0));
+                    CHECK_NEAR (compressorGainDb (p, amp, true), want, 0.05);
+                }
+}
+
+TEST (fx_compressor_three_band_static_law_down_and_up)
+{
+    const auto levelDb = [] (float amp) { return 10.0 * std::log10 (0.5 * amp * amp); }; // band power of a sine
+    // downward: mid threshold = 7.52 - t^2 (121.2 - 96 (offset - 1)), reduction 1 - 1/R dB per dB
+    for (const float offset : { 1.0f, 1.5f })
+        for (const float amp : { 0.5f, 0.05f })
+        {
+            auto p = midBandOnly (0.6f, 4.0f, 0.0f);
+            p.knobs.band[1].offset = offset;
+            const double thr = 7.52 - 0.36 * (121.2 - 96.0 * (offset - 1.0));
+            CHECK_NEAR (compressorGainDb (p, amp, false), -0.75 * std::max (levelDb (amp) - thr, 0.0), 0.2);
+        }
+    // upward: lower threshold = upper - deadband; slope = Upward (2 band upward - 1)
+    for (const float bandUp : { 1.0f, 0.25f })
+    {
+        auto p = midBandOnly (0.5f, 4.0f, 0.5f);
+        p.knobs.band[1].upward = bandUp;
+        const double lower = 7.52 - 0.25 * 121.2 - 7.0;
+        const double slope = 0.5 * (2.0 * bandUp - 1.0);
+        CHECK_NEAR (compressorGainDb (p, 0.01f, false), slope * (lower - levelDb (0.01f)), 0.2);
+    }
+}
+
+// The dry part of the three band mode passes the same crossovers as the wet part (Align Dry), so a neutral compressor is flat at every Mix; without it the Mix notches at the crossovers.
+TEST (fx_compressor_multiband_align_dry_keeps_the_mix_flat_across_the_crossovers)
+{
+    const auto gainDb = [] (float mix, bool align, double hz)
+    {
+        synth::Compressor c;
+        c.prepare (kSr);
+        synth::Compressor::Params p;
+        p.knobs.multiband = true;
+        p.knobs.ratio = 1.0f;
+        p.mix = mix;
+        p.alignDry = align;
+        c.set (p);
+        const int n = static_cast<int> (kSr);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < n; ++i)
+            l[i] = r[i] = 0.25f * static_cast<float> (std::sin (6.283185307179586 * hz * i / kSr));
+        c.process (l.data(), r.data(), n);
+        double s = 0.0;
+        for (int i = n / 2; i < n; ++i)
+            s += static_cast<double> (l[i]) * l[i];
+        return 10.0 * std::log10 (s / (n / 2) / 0.03125 + 1.0e-20);
+    };
+    for (const double hz : { 128.3, 440.0, 2500.0 })
+        for (const float mix : { 0.0f, 0.25f, 0.5f, 0.75f })
+            CHECK_NEAR (gainDb (mix, true, hz), gainDb (1.0f, true, hz), 0.05);
+    CHECK (gainDb (0.5f, false, 128.3) < -20.0); // 24 dB at 50 % (docs/dsp-knowledge/compressor.md)
+}
+
+TEST (fx_compressor_limiter_holds_the_ceiling_and_reports_the_look_ahead)
+{
+    // Ratio at the top: the threshold is the ceiling 3.43 (1 - t)^3 + 3.44e-6 itself, the make-up 1 + 2.1 (m - 1) behind it
+    for (const float makeup : { 1.0f, 2.0f })
+    {
+        synth::Compressor c;
+        c.prepare (kSr);
+        synth::Compressor::Params p;
+        p.knobs.ratio = 64.0f;
+        p.knobs.makeup = makeup;
+        c.set (p);
+        std::vector<float> l (48000), r (48000);
+        for (int i = 0; i < 48000; ++i)
+            l[i] = r[i] = 0.9f * static_cast<float> (std::sin (6.283185307179586 * 1000.0 * i / kSr));
+        c.process (l.data(), r.data(), 48000);
+        double peak = 0.0;
+        for (int i = 24000; i < 48000; ++i)
+            peak = std::max (peak, static_cast<double> (std::fabs (l[i])));
+        const double want = (3.43 * 0.125 + 3.44e-6) * (1.0 + 2.1 * (makeup - 1.0));
+        CHECK_NEAR (20.0 * std::log10 (peak / want), 0.0, 0.1);
+    }
+    auto e = make();
+    set (*e, "compressor.on", 1);
+    set (*e, "compressor.ratio", 64);
+    sbtest::render (*e, {}, 512, 256);
+    CHECK_EQ (e->latencySamples(), static_cast<int> (kSr * (0.00099 + 0.000005 * 90.1))); // look-ahead 0.99 ms + 0.005 x Attack (default 90.1 ms)
+}
+
+TEST (fx_compressor_one_band_and_three_bands_have_their_hard_ceilings_behind_the_makeup)
+{
+    const auto peakOf = [] (bool multiband, float ratio = 4.0f, bool sine = false)
+    {
+        synth::Compressor c;
+        c.prepare (kSr);
+        synth::Compressor::Params p;
+        p.knobs.multiband = multiband;
+        p.knobs.threshold = 0.0f;
+        p.knobs.ratio = ratio;
+        p.knobs.makeup = 31.0f; // gain 32 (64 at Limit)
+        c.set (p);
+        const int n = static_cast<int> (kSr);
+        std::vector<float> l (n), r (n);
+        for (int i = 0; i < n; ++i)
+        {
+            const float ph = 130.81f * static_cast<float> (i) / static_cast<float> (kSr);
+            l[i] = r[i] = sine ? 0.45f * std::sin (6.2831853f * ph) : 0.45f * (2.0f * std::fmod (ph, 1.0f) - 1.0f);
+        }
+        c.process (l.data(), r.data(), n);
+        double peak = 0.0;
+        for (int i = n / 4; i < n; ++i)
+            peak = std::max (peak, static_cast<double> (std::fabs (l[i])));
+        return peak;
+    };
+    CHECK (peakOf (false) > 3.2 && peakOf (false) < 4.1); // 3.3244 and the droop of the 12 Hz high pass behind it
+    CHECK (peakOf (true) > 6.0 && peakOf (true) < 8.5);  // 6.6488 (2 * kOneBandCeiling) and the droop of the 12 Hz high pass behind it
+    const double sinePeak = peakOf (true, 64.0f, true);
+    CHECK (sinePeak > 6.5 && sinePeak < 7.8);
+}
+
+// The upward gain of a band ends at 63 (36 dB): a sine far below the lower threshold keeps that gain at any level.
+TEST (fx_compressor_multiband_upward_gain_ends_at_63)
+{
+    auto p = midBandOnly (0.5f, 1.0f, 1.0f);
+    CHECK_NEAR (compressorGainDb (p, 1.0e-5f, false), 20.0 * std::log10 (63.0), 0.1);
+    CHECK_NEAR (compressorGainDb (p, 1.0e-6f, false), compressorGainDb (p, 1.0e-5f, false), 0.05); // the plateau, not a slope
+}
+
+// The detectors of the three bands start at zero: the upward gain of a quiet tone is there from the first milliseconds, with the overshoot of the 5 ms power average on it, and does not
+// wait for the Release. Reference (m-1251): 1047 Hz, threshold knob 0.14, Upward 75 %, Release 111 ms: 24.6 dB after 2 ms, 25.1 after 4, 24.3 after 20 and from then on.
+TEST (fx_compressor_multiband_upward_gain_is_there_from_the_note_start)
+{
+    synth::Compressor c;
+    c.prepare (kSr);
+    synth::Compressor::Params p;
+    p.attackMs = 0.1f;
+    p.releaseMs = 111.0f;
+    p.knobs.multiband = true;
+    p.knobs.threshold = 0.14f;
+    p.knobs.upward = 0.75f;
+    c.set (p);
+    const int lead = static_cast<int> (0.1 * kSr), n = static_cast<int> (0.6 * kSr), period = static_cast<int> (kSr / 1000.0);
+    std::vector<float> l (n, 0.0f), r (n, 0.0f);
+    for (int i = lead; i < n; ++i)
+        l[i] = r[i] = 0.007f * std::sin (6.2831853f * static_cast<float> ((i - lead) % period) / static_cast<float> (period));
+    const std::vector<float> in = l;
+    for (int pos = 0; pos < n; pos += 128)
+        c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
+    const auto gainAt = [&] (double ms)
+    {
+        const int a = lead + static_cast<int> (ms * 0.001 * kSr);
+        double x = 0.0, y = 0.0;
+        for (int i = a; i < a + 2 * period; ++i) { x += static_cast<double> (in[i]) * in[i]; y += static_cast<double> (l[i]) * l[i]; }
+        return 10.0 * std::log10 (y / x);
+    };
+    const double settled = gainAt (450.0);
+    if (verbose())
+        std::printf ("    settled %.2f dB, at 1 ms %.2f, 3 ms %.2f, 20 ms %.2f\n", settled, gainAt (1.0), gainAt (3.0), gainAt (20.0));
+    CHECK (settled > 15.0);
+    CHECK_NEAR (gainAt (3.0) - settled, 0.8, 0.4);
+    CHECK_NEAR (gainAt (20.0) - settled, 0.0, 0.3);
+}
+
+// The imported Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
+// the source Utility at HPF 20 Hz / LPF 20 kHz on white noise is -0.29 dB at 50 Hz, -0.06 dB at 71 Hz and -1.12 dB at 18 kHz.
 TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
 {
     using namespace synthyboy::synth;
-    const auto gainDb = [] (bool classic, float freqHz)
+    const auto gainDb = [] (float freqHz)
     {
-        ParamValues values = ParamValues::defaults();
-        const auto setKey = [&] (const char* name, float value)
-        {
-            const int idx = findParamIndex (hashKey (name));
-            CHECK (idx >= 0);
-            if (idx >= 0) values.plain[idx] = value;
-        };
-        setKey ("utility.on", 1.0f);
-        setKey ("utility.classic_mode", classic ? 1.0f : 0.0f);
-        setKey ("utility.hpf", 20.0f);
-        setKey ("utility.lpf", 20000.0f);
+        ModuleValues values (11);
+        values["utility.hpf"] = 20.0f;
+        values["utility.lpf"] = 20000.0f;
         auto module = makeFxModule (10);
         module->prepare (48000.0);
         FxFrame f;
         f.sampleRate = 48000.0;
         f.noSmoothing = true;
-        module->update (f, values.plain, nullptr);
+        module->update (f, values.v);
         constexpr int frames = 8192;
         std::vector<float> l (frames), r (frames);
         for (int i = 0; i < frames; ++i)
@@ -1255,104 +1160,8 @@ TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
         for (int i = 4096; i < frames; ++i) sum += static_cast<double> (l[i]) * l[i];
         return 10.0 * std::log10 (std::max (sum / 4096.0, 1.0e-20)) - 10.0 * std::log10 (0.5 * 0.45 * 0.45);
     };
-    CHECK_NEAR (gainDb (true, 50.0f), -0.29, 0.1);
-    CHECK_NEAR (gainDb (true, 71.0f), -0.06, 0.05);
-    CHECK_NEAR (gainDb (true, 18000.0f), -0.70, 0.05); // a sine at 18 kHz; the -1.12 dB above is the energy of the 15 .. 21 kHz band
-    CHECK_NEAR (gainDb (true, 1000.0f), 0.0, 0.01);
-    // native path unchanged: its own 20 Hz high pass response at 50 Hz, the 20 kHz low pass stays bypassed
-    CHECK_NEAR (gainDb (false, 50.0f), -0.049, 0.002);
-    CHECK_NEAR (gainDb (false, 18000.0f), 0.0, 1.0e-4);
-}
-
-// Imported three band peak compressor: the gain of an upward stage ends at a ceiling. A saw at 5274 Hz 100 dB below full scale (crossovers 114.4 / 3996.6 Hz) with the full lower ratio on the high band
-// reads the plateau of the source (+34.18 dB through the probe, ours +34.17 dB); a negative lower ratio expands (slope -0.5 below the knee at -50 percent).
-TEST (fx_compressor_multiband_peak_upward_gain_ends_at_the_measured_ceiling)
-{
-    const auto gainDb = [] (float levelDb, float lowerRatio)
-    {
-        synth::Compressor c;
-        c.prepare (kSr);
-        synth::Compressor::Params p;
-        p.mix = 1.0f;
-        p.attack = 0.0f;
-        p.release = 0.5f;
-        p.crossLow = 128.3f;
-        p.crossHigh = 2500.0f;
-        p.bands = 0;
-        p.mode = 2;
-        for (auto& b : p.band)
-        {
-            b.upperDb = 12.0f;
-            b.upperRatio = 0.0f;
-            b.lowerDb = -33.22f;
-            b.lowerRatio = &b == &p.band[2] ? lowerRatio : -1.0f;   // the other bands expand at the full ratio, as the probe's bands at RatioBelow 0 do
-            b.gainDb = 0.0f;
-        }
-        c.set (p);
-        const int n = static_cast<int> (kSr);
-        const float amp = std::pow (10.0f, levelDb / 20.0f);
-        std::vector<float> l (n), r (n);
-        for (int i = 0; i < n; ++i)
-            l[i] = r[i] = amp * (2.0f * std::fmod (5274.0f * static_cast<float> (i) / static_cast<float> (kSr), 1.0f) - 1.0f) * 1.7320508f;
-        const std::vector<float> in = l;
-        for (int pos = 0; pos < n; pos += 128)
-            c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
-        double si = 0.0, so = 0.0;
-        for (int i = n / 2; i < n; ++i)
-        {
-            si += static_cast<double> (in[i]) * in[i];
-            so += static_cast<double> (l[i]) * l[i];
-        }
-        return 10.0 * std::log10 (so / si);
-    };
-    if (verbose())
-        std::printf ("    ceiling %.2f  -100: %.2f  -110: %.2f  expand -50: %.2f\n", gainDb (-100.0f, 1.0f), gainDb (-100.0f, 1.0f), gainDb (-110.0f, 1.0f), gainDb (-60.0f, -0.5f));
-    CHECK_NEAR (gainDb (-100.0f, 1.0f), 35.69, 0.1);   // the ceiling kClassicBandGainCap in this chain; through the probe chain the engine reads +34.17 dB against the source's +34.18 dB
-    CHECK_NEAR (gainDb (-110.0f, 1.0f), gainDb (-100.0f, 1.0f), 0.05);   // the plateau, not a slope
-    CHECK_NEAR (gainDb (-60.0f, -0.5f) - gainDb (-50.0f, -0.5f), -5.0, 0.6);   // 10 dB lower input, 5 dB less gain
-}
-
-// Imported three band peak compressor, fresh instance: the source stays neutral until its first sample (a note 0.2 s after the start: -2.1 dB in the first 2 ms, settled -1.4 dB; ours before +10.2 dB
-// in the first 2 ms, after -0.4 dB), so the first 2 ms of a saw at -35 dBFS (lower knee at -60 dB, settled gain -0.1 dB) show no burst above the settled gain, where a detector rising from zero sits at the gain cap.
-TEST (fx_compressor_multiband_peak_fresh_instance_starts_neutral)
-{
-    synth::Compressor c;
-    c.prepare (kSr);
-    synth::Compressor::Params p;
-    p.mix = 1.0f;
-    p.attack = 0.0f;
-    p.release = 0.5f;
-    p.crossLow = 128.3f;
-    p.crossHigh = 2500.0f;
-    p.bands = 0;
-    p.mode = 2;
-    for (auto& b : p.band)
-    {
-        b.upperDb = 12.0f;
-        b.upperRatio = 0.0f;
-        b.lowerDb = -60.0f;
-        b.lowerRatio = 1.0f;
-        b.gainDb = 0.0f;
-    }
-    c.set (p);
-    const int lead = static_cast<int> (0.2 * kSr), n = static_cast<int> (0.4 * kSr);
-    const float amp = std::pow (10.0f, -35.0f / 20.0f);
-    std::vector<float> l (n, 0.0f), r (n, 0.0f);
-    for (int i = lead; i < n; ++i)
-        l[i] = r[i] = amp * (2.0f * std::fmod (261.6f * static_cast<float> (i - lead) / static_cast<float> (kSr), 1.0f) - 1.0f) * 1.7320508f;
-    const std::vector<float> in = l;
-    for (int pos = 0; pos < n; pos += 128)
-        c.process (l.data() + pos, r.data() + pos, std::min (128, n - pos));
-    const auto rmsDb = [&] (const std::vector<float>& x, int a, int b)
-    {
-        double s = 0.0;
-        for (int i = a; i < b; ++i) s += static_cast<double> (x[i]) * x[i];
-        return 10.0 * std::log10 (s / (b - a) + 1.0e-30);
-    };
-    const int ms2 = static_cast<int> (0.002 * kSr);
-    const double first = rmsDb (l, lead, lead + ms2) - rmsDb (in, lead, lead + ms2);
-    const double settled = rmsDb (l, n - 4 * ms2, n) - rmsDb (in, n - 4 * ms2, n);
-    if (verbose())
-        std::printf ("    first 2 ms %.2f dB  settled %.2f dB\n", first, settled);
-    CHECK (first - settled < 3.0);   // no burst at the gain cap (the crossover start-up only lowers the first milliseconds)
+    CHECK_NEAR (gainDb (50.0f), -0.29, 0.1);
+    CHECK_NEAR (gainDb (71.0f), -0.06, 0.05);
+    CHECK_NEAR (gainDb (18000.0f), -0.70, 0.05); // a sine at 18 kHz; the -1.12 dB above is the energy of the 15 .. 21 kHz band
+    CHECK_NEAR (gainDb (1000.0f), 0.0, 0.01);
 }

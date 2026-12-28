@@ -24,6 +24,7 @@ struct PointMod
 {
     int source = 0;      // choice value of the modulation source (0 = none)
     float amount = 0.0f; // -1 .. 1
+    float offset = 0.0f; // added to amount * source
 };
 
 struct CompiledPoint
@@ -48,12 +49,67 @@ struct CompiledModCurve
     std::array<float, 2048> table {};
 };
 
-/** The imported velocity curve is indexed by MIDI velocity / 128, with full velocity at its endpoint.
-    Zone selection, SFZ gain and oscillator velocity modulation read the same quantized curve output. */
-inline float classicVelocity (float velocity, const CompiledModCurve* curve) noexcept
+/** The table of an imported curve of a modulation slot (or of the velocity / note source); fewer than two points leave `d` absent. */
+inline void compileModCurve (const std::vector<ContentPoint>& pts, CompiledModCurve& d)
 {
-    const float x = velocity >= 1.0f ? 1.0f : velocity * (127.0f / 128.0f);
-    const float y = curve != nullptr && curve->present ? shapes::ShapeData::evaluateTable (curve->table.data(), curve->table.size(), x) : x;
+    if (pts.size() < 2)
+        return;
+    d.present = true;
+    shapes::ShapeData sd;
+    sd.numPoints = std::min<size_t> (pts.size(), shapes::ShapeData::kMaxPoints);
+    for (size_t i = 0; i < sd.numPoints; ++i)
+    {
+        sd.points[i].x = pts[i].x;
+        sd.points[i].y = pts[i].y;
+        sd.points[i].curve = pts[i].power;
+    }
+    sd.sanitize();
+    sd.bake (d.table.data(), d.table.size());
+}
+
+/** The velocity curve as a table of whole MIDI velocities, one for each played velocity. */
+struct CompiledVelocityCurve
+{
+    bool present = false;
+    std::array<uint8_t, 128> table {};
+};
+
+/** Every segment takes round (length * 127) entries, the last one what is left; entry i of m lies at i / m of its segment, and velocity 127 reads the end point (m-1307).
+    So the place of the points moves a result by up to one velocity, also on a straight line: the layer of a multisample depends on it. */
+inline void compileVelocityCurve (const std::vector<ContentPoint>& pts, CompiledVelocityCurve& d)
+{
+    if (pts.size() < 2)
+        return;
+    shapes::ShapeData sd;
+    sd.numPoints = std::min<size_t> (pts.size(), shapes::ShapeData::kMaxPoints);
+    for (size_t i = 0; i < sd.numPoints; ++i)
+    {
+        sd.points[i].x = pts[i].x;
+        sd.points[i].y = pts[i].y;
+        sd.points[i].curve = pts[i].power;
+    }
+    sd.sanitize();
+    d.present = true;
+    const auto whole = [] (float y) { return static_cast<uint8_t> (std::clamp (static_cast<int> (y * 127.0f + 0.5f), 1, 127)); };
+    const int size = static_cast<int> (d.table.size());
+    int at = 0;
+    for (size_t s = 0; s + 1 < sd.numPoints; ++s)
+    {
+        const float x = sd.points[s].x, length = sd.points[s + 1].x - x;
+        const int m = s + 2 == sd.numPoints ? size - at : std::min (size - at, static_cast<int> (length * 127.0f + 0.5f));
+        for (int i = 0; i < m; ++i)
+            d.table[static_cast<size_t> (at++)] = whole (sd.evaluate (x + length * static_cast<float> (i) / static_cast<float> (m)));
+    }
+    d.table.back() = whole (sd.points[sd.numPoints - 1].y);
+}
+
+/** The velocity after the curve of the preset; without one it is the straight line, whose table reads velocity / 128 and full velocity at the end.
+    Zone selection, SFZ gain and oscillator velocity modulation read the same quantized curve output. */
+inline float classicVelocity (float velocity, const CompiledVelocityCurve* curve) noexcept
+{
+    if (curve != nullptr && curve->present)
+        return static_cast<float> (curve->table[static_cast<size_t> (std::clamp (static_cast<int> (velocity * 127.0f + 0.5f), 0, 127))]) * (1.0f / 127.0f);
+    const float y = velocity >= 1.0f ? 1.0f : velocity * (127.0f / 128.0f);
     return static_cast<float> (std::clamp (static_cast<int> (y * 127.0f + 0.5f), 1, 127)) * (1.0f / 127.0f);
 }
 
@@ -69,19 +125,25 @@ inline double computeSequencerFreeHz (float normRate) noexcept
     return std::pow (10.0, 2.0 * std::clamp (static_cast<double> (normRate), 0.0, 1.0));
 }
 
-struct CompiledArp
+/** The notes of a step pattern with the place of the first note of every step. */
+struct CompiledSteps
 {
-    bool enabled = false;
-    int mode = 0;
-    bool beatSync = true, dotted = false;
-    float gatePercent = 100.0f, chancePercent = 100.0f;
-    int transposeRange = 0, transposeShift = 12, transpose = 0;
-    int keyZoneMin = 0, keyZoneMax = 127;
-    int wrapRange = 0, wrapTranspose = 12, wrapPhantomNote = 60;
-    bool wrapPhantom = false, stepChord = false;
-    double stepBeats = 0.25, freeHz = 10.0;
-    double regionEndBeats = 0.0;
-    std::vector<ContentClipNote> pattern;
+    std::vector<ContentStepNote> notes;
+    int first[kMaxSequencerSteps + 1] = {};
+
+    void compile (const std::vector<ContentStepNote>& all)
+    {
+        notes.clear();
+        size_t i = 0;
+        for (int step = 0; step < kMaxSequencerSteps; ++step)
+        {
+            first[step] = static_cast<int> (notes.size());
+            for (; i < all.size() && all[i].step <= step; ++i)
+                if (all[i].on && all[i].step == step)
+                    notes.push_back (all[i]);
+        }
+        first[kMaxSequencerSteps] = static_cast<int> (notes.size());
+    }
 };
 
 struct CompiledClip
@@ -101,8 +163,9 @@ struct VoiceContent
     std::array<CompiledShape, 10> lfo {};
     std::array<CompiledModCurve, 64> modCurve {};
     std::array<std::unique_ptr<CompiledModCurve>, 64> auxCurve {};
-    CompiledModCurve velocityCurve, noteCurve;   // content.curves.velocity / .note (the curves the sources `velocity` and `note` read through); absent = identity
-    CompiledArp arp;
+    CompiledVelocityCurve velocityCurve;
+    CompiledModCurve noteCurve;   // content.curves.velocity / .note (the curves the sources `velocity` and `note` read through); absent = identity
+    CompiledSteps arpSteps, seqSteps;
     CompiledClip clip;
 };
 
@@ -126,68 +189,22 @@ public:
                 continue;
             compileLfoShape (s, o->lfo[static_cast<size_t> (s.lfo - 1)]);
         }
-        auto compileCurve = [] (const std::vector<ContentPoint>& pts, CompiledModCurve& d)
-        {
-            if (pts.size() < 2)
-                return;
-            d.present = true;
-            shapes::ShapeData sd;
-            sd.numPoints = std::min<size_t> (pts.size(), shapes::ShapeData::kMaxPoints);
-            for (size_t i = 0; i < sd.numPoints; ++i)
-            {
-                sd.points[i].x = pts[i].x;
-                sd.points[i].y = pts[i].y;
-                sd.points[i].curve = pts[i].power;
-            }
-            sd.sanitize();
-            sd.bake (d.table.data(), d.table.size());
-        };
         for (const auto& m : c.modCurves)
             if (m.slot >= 1 && m.slot <= 64)
             {
                 const auto slot = static_cast<size_t> (m.slot - 1);
-                compileCurve (m.points, o->modCurve[slot]);
+                compileModCurve (m.points, o->modCurve[slot]);
                 if (!m.auxPoints.empty())
                 {
                     o->auxCurve[slot] = std::make_unique<CompiledModCurve>();
-                    compileCurve (m.auxPoints, *o->auxCurve[slot]);
+                    compileModCurve (m.auxPoints, *o->auxCurve[slot]);
                 }
             }
-        compileCurve (c.velocityCurve, o->velocityCurve);
-        compileCurve (c.noteCurve, o->noteCurve);
+        compileVelocityCurve (c.velocityCurve, o->velocityCurve);
+        compileModCurve (c.noteCurve, o->noteCurve);
 
-        {
-            const auto& a = c.arp;
-            CompiledArp& ca = o->arp;
-            ca.enabled = a.enabled;
-            ca.mode = a.mode;
-            ca.beatSync = a.beatSync;
-            ca.dotted = a.dotted;
-            ca.gatePercent = a.gatePercent;
-            ca.chancePercent = a.chancePercent;
-            ca.transposeRange = a.transposeRange;
-            ca.transposeShift = a.transposeShift;
-            ca.transpose = a.transpose;
-            ca.keyZoneMin = a.keyZoneMin;
-            ca.keyZoneMax = a.keyZoneMax;
-            ca.wrapRange = a.wrapRange;
-            ca.wrapTranspose = a.wrapTranspose;
-            ca.wrapPhantom = a.wrapPhantom;
-            ca.wrapPhantomNote = a.wrapPhantomNote;
-            ca.stepChord = a.stepChord;
-            ca.stepBeats = computeSequencerStepBeats (a.rate, a.dotted);
-            ca.freeHz = computeSequencerFreeHz (a.rate);
-            ca.pattern = a.pattern;
-            if (a.regionEndBeats > 0.0f)
-                ca.regionEndBeats = static_cast<double> (a.regionEndBeats);
-            else if (! a.pattern.empty())
-            {
-                double maxBeat = 0.0;
-                for (const auto& n : a.pattern)
-                    maxBeat = std::max (maxBeat, static_cast<double> (n.beat) + ca.stepBeats);
-                ca.regionEndBeats = std::max (ca.stepBeats, maxBeat);
-            }
-        }
+        o->arpSteps.compile (c.arpSteps);
+        o->seqSteps.compile (c.seqSteps);
         {
             const auto& cl = c.clip;
             CompiledClip& cc = o->clip;
@@ -265,6 +282,7 @@ private:
             {
                 m.source = static_cast<int> (i + 1);
                 m.amount = std::clamp (r.amount, -1.0f, 1.0f);
+                m.offset = r.offset;
                 break;
             }
         return m;

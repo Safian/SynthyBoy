@@ -12,7 +12,7 @@ Turns the selected filter on or off.
 
 ### 2. Chain
 
-Chooses parallel routing, Filter 1 into Filter 2, or Filter 2 into Filter 1.
+Shows and chooses the order of the two filters: parallel, Filter 1 into Filter 2, or Filter 2 into Filter 1. One setting for both filters.
 
 ### 3. F1+F2
 
@@ -28,7 +28,7 @@ Selects the clean variant for models that offer it.
 
 ### 6. PZ curve button
 
-Opens the PZ curve editor.
+Opens the editor of the poles and zeros.
 
 ### 7. Response handle
 
@@ -44,7 +44,7 @@ Changes the emphasis around the cutoff.
 
 ### 10. Drive
 
-Sets the gain feeding the filter model. N/A means this style does not use Drive.
+Sets the gain feeding the filter model.
 
 ### 11. Mix
 

@@ -33,10 +33,10 @@ struct Preset
     StateContent content;
 };
 
-/** The raw engine output: keys at velocity 1.0 held `hold`, then `tail` of release.
-    When tailEndsOut is non-null, also verifies the preset_sanity tail gate (< -90 dBFS for 250 ms within 12 s after note-off) without growing L/R past hold + tail. */
+/** The raw engine output: keys at `velocity` (1.0 = 127) held `hold`, then `tail` of release.
+    When tailEndsOut is non-null, also verifies the preset_sanity tail gate (< -90 dBFS for 250 ms within 60 s after note-off; a Hall at Decay 60 % takes 35 s) without growing L/R past hold + tail. */
 inline void renderRaw (const Preset& p, const Quality& q, const IContentStore* store, const std::vector<int>& keys, std::vector<float>& L, std::vector<float>& R, double hold = kHold, double tail = kTail,
-                       bool* tailEndsOut = nullptr)
+                       bool* tailEndsOut = nullptr, float velocity = 1.0f)
 {
     auto engine = createEngine();
     engine->prepare (kSr, kBlock, q);
@@ -52,7 +52,7 @@ inline void renderRaw (const Preset& p, const Quality& q, const IContentStore* s
     }
     const int blocks = static_cast<int> ((hold + tail) * kSr / kBlock), holdBlocks = static_cast<int> (hold * kSr / kBlock);
     const int silentBlocksNeeded = static_cast<int> (std::ceil (0.25 * kSr / kBlock));
-    const int capTailBlocks = static_cast<int> (std::ceil (12.0 * kSr / kBlock));
+    const int capTailBlocks = static_cast<int> (std::ceil (60.0 * kSr / kBlock));
     const double silentLinear = std::pow (10.0, -90.0 / 20.0);
     int silentRun = 0;
     L.assign (static_cast<size_t> (blocks * kBlock), 0.0f);
@@ -68,7 +68,7 @@ inline void renderRaw (const Preset& p, const Quality& q, const IContentStore* s
                 e.type = b == 0 ? Event::NoteOn : Event::NoteOff;
                 e.channel = 0;
                 e.key = static_cast<int16_t> (k);
-                e.value = b == 0 ? 1.0f : 0.0f;
+                e.value = b == 0 ? velocity : 0.0f;
                 e.noteId = b == 0 ? k : -1;
                 ev.push_back (e);
             }
@@ -98,11 +98,11 @@ inline void renderRaw (const Preset& p, const Quality& q, const IContentStore* s
     }
 }
 
-/** The sample peak in dBFS after the shells' output stage (unity make-up gain plus trimDb, the limiter off) of `keys` held `hold` seconds at velocity 127. */
-inline double playPeakDb (const Preset& p, const Quality& q, const IContentStore* store, const std::vector<int>& keys, float trimDb, double hold = kNoteHold)
+/** The sample peak in dBFS after the shells' output stage (unity make-up gain plus trimDb, the limiter off) of `keys` held `hold` seconds at `velocity` (1.0 = 127). */
+inline double playPeakDb (const Preset& p, const Quality& q, const IContentStore* store, const std::vector<int>& keys, float trimDb, double hold = kNoteHold, float velocity = 1.0f)
 {
     std::vector<float> L, R;
-    renderRaw (p, q, store, keys, L, R, hold, 0.0);
+    renderRaw (p, q, store, keys, L, R, hold, 0.0, nullptr, velocity);
     OutputStage st;   // the default: the limiter off
     st.prepare (kSr);
     st.setGainDb (kMakeupGainDb + trimDb);

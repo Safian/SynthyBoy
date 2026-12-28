@@ -656,14 +656,10 @@ TEST (sampleosc_unison_and_denormal_safety)
     v2.prepare (44100.0, 256);
 
     v1.setUnisonPitchRatio (0.99f);
-    v1.setUnisonPan (-0.5f);
     v1.setUnisonStartOffset (0.1f);
-    v1.setUnisonLevel (0.8f);
 
     v2.setUnisonPitchRatio (1.01f);
-    v2.setUnisonPan (0.5f);
     v2.setUnisonStartOffset (0.2f);
-    v2.setUnisonLevel (0.8f);
 
     SampleOscParams p;
     const auto sdView = sd.view();
@@ -799,7 +795,6 @@ TEST (sampleosc_block_kernel_equals_reference)
                         p.loopCrossfade = variant == 1 ? 0.3f : 0.0f;
                         p.edgeFadeMs = variant == 2 ? 5.0f : 0.0f;
                         p.reverse = variant == 2 && mode == LoopMode::none;
-                        p.pan = -0.3f;
                         p.level = 0.8f;
                         SampleVoice kernel, reference;
                         kernel.prepare (44100.0, 128);
@@ -807,8 +802,6 @@ TEST (sampleosc_block_kernel_equals_reference)
                         reference.setReferenceKernels (true);
                         for (SampleVoice* v : { &kernel, &reference })
                         {
-                            v->setUnisonPan (0.4f);
-                            v->setUnisonLevel (0.7f);
                             v->setUnisonPitchRatio (1.003f);
                             v->setUnisonStartOffset (0.1f);
                             v->noteOn (64, 0.9f, &view, p);
@@ -1062,7 +1055,7 @@ TEST (sample_voice_self_pd_dc_blocker_preserves_mean)
     };
     const auto a0 = runWithDc (0.0f);
     const auto a6 = runWithDc (0.6f);
-    const double dcGain = 0.6 * std::sqrt (0.5); // equal-power centre pan gain cos(pi/4)
+    const double dcGain = 0.6;
     double diffSq = 0.0;
     for (size_t i = 12000; i < 16384; ++i)
     {

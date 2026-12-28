@@ -9,7 +9,10 @@
             return;
         nativeUiReported[offset] = value;
         if (const int hostIdx = synthyboy_mpc::hostmap::internalToHost (nativeUiBase() + offset); hostIdx >= 0)   // a handle no skin binds is not on the host list: the host is told nothing
+        {
+            MPCKIT_LOG ("native", trace, "report Parameter %d = %g", hostIdx, static_cast<double> (value));
             audioMaster (e, audioMasterAutomate, hostIdx, 0, nullptr, value);
+        }
     }
 
     void nativeLfoEditorPoll (AEffect* e)
@@ -32,6 +35,30 @@
         for (int field = n::kAvailability; field <= n::kScale; ++field)
             reportNativeValue (e, base + field, nativeUiValue (base + field));
         reportNativeValue (e, base + n::kView, shown ? 1.0f : 0.0f);
+    }
+
+    /** The step editor of the ARP / SEQ page: the values and texts first, the view that shows them last. */
+    void nativeSeqEditorPoll (AEffect* e)
+    {
+        namespace n = nativeui::seqeditor;
+        constexpr int base = nativeui::kSeqEditor;
+        const bool shown = nativeSeqEditor.display().view != n::kHidden;
+        if (nativeSeqEditor.suspended() || (! shown && nativeUiReported[base + n::kView] == 0.0f))
+            return;
+        for (int field = 0; field < n::kHandles; ++field)
+        {
+            if (n::isReadout (field))
+                continue;
+            const auto link = nativeSeqEditor.at (field);
+            const bool moved = nativeSeqEditor.needsReport (link);
+            const bool acknowledged = nativeSeqEditorAcks[static_cast<size_t> (field)].exchange (false, std::memory_order_acq_rel);
+            reportNativeValue (e, base + field, nativeSeqEditor.value (field), shown && (moved || acknowledged));
+            if (moved)
+                nativeSeqEditor.report (link);
+        }
+        for (int handle = n::kPreviousOn; handle <= n::kStepCountText; ++handle)
+            reportNativeValue (e, base + handle, nativeUiValue (base + handle));
+        reportNativeValue (e, base + n::kView, nativeUiValue (base + n::kView));
     }
 
     void nativeLfoPickPoll (AEffect* e)
@@ -72,8 +99,6 @@
                                display.view != n::Hidden && (moved || acknowledged));
         }
         reportNativeValue (e, base + n::kPointState, static_cast<float> (display.point) / n::LastPointState);
-        reportNativeValue (e, base + n::kHeaderBack, display.headerBack ? 1.0f : 0.0f);
-        reportNativeValue (e, base + n::kVisibleRows, static_cast<float> (display.rows) / n::kRows);
         reportNativeValue (e, base + n::kViewHandle, static_cast<float> (display.view) / n::LastView);
     }
 
@@ -104,6 +129,16 @@
             return;
         auto mod = std::make_unique<ov::ModUi>();
         mod->prepareSnapshot (overlayView);
+    }
+
+    /** Cold pre-population of the Env tabs (page-load pattern rule 7): a private EnvUi publishes the bank of the envelope shown last (Env 1 at first), which is then suspended. A live Env tab is left alone. */
+    void prepareEnvPresentation()
+    {
+        namespace ov = synthyboy_mpc::overlay;
+        if (nativeEnvEditor.layout() > 0 && ! nativeEnvEditor.suspended())
+            return;
+        auto env = std::make_unique<ov::EnvUi>();
+        env->prepareSnapshot (overlayView, ov::EnvUi::envOfSustain (nativeEnvEditor.at (nativeui::env::Sustain).cell().target));
     }
 
     /** The engine parameters the constructor wrote with a side effect (IEngine::applyDefaultParams); the host test reads it. */
@@ -137,6 +172,7 @@
         playPresentationRuns.fetch_add (1u, std::memory_order_relaxed);
         prepareFxPresentation();
         prepareModPresentation();
+        prepareEnvPresentation();
         // Private models build the exact same compact bindings as Play without touching
         // the displayed page, its Q group, pending gestures or the audio engine.
         auto osc = std::make_unique<ov::OscUi>();
@@ -219,7 +255,7 @@
         {
             const auto link = nativePlayEnvLfo.at (field);
             const bool moved = nativePlayEnvLfo.report (link);
-            const int offset = field == n::StandardSync ? nativeui::kPlayLfoStandardSync
+            const int offset = field == n::Timing ? nativeui::kPlayLfoStandardSync
                              : field == n::Retrig       ? nativeui::kPlayLfoRetrig
                                                         : base + 1 + field;
             reportNativeValue (e, offset, nativePlayEnvLfoValue (field), moved && view != 0.0f);
@@ -258,7 +294,6 @@
             if (field != n::kLayout && ((active & n::bit (field)) != 0 || readOnly))
                 reportNativeValue (e, nativeui::kLfoBase + field, values[field], moved || (field == n::kDivision && syncChanged));
         }
-        reportNativeValue (e, nativeui::kRndTiming, n::Bank::rndTiming (layout), moved);
         reportNativeValue (e, nativeui::kLfoBase + n::kLayout, values[n::kLayout]);
         nativeLfo.report (active);
         nativeLfoAnnounced = active;
@@ -290,19 +325,23 @@
             return;
         reportNativeValue (e, nativeui::kFilterChainMenu, nativeUiValue (nativeui::kFilterChainMenu));
         bool modelChanged = false;
+        const auto styleLink = nativeFilter.at (nativeui::FilterStyle);   // the text of the model depends on the style (param_text: the name both share is written once)
+        const bool styleChanged = nativeFilter.needsReport (styleLink) || nativeFilterMenuValue (styleLink.cell()) != nativeUiReported[nativeui::kFilterStyleMenu];
         for (int slot = 0; slot < nativeui::FilterSlots; ++slot)
         {
             const auto link = nativeFilter.at (slot);
             const bool moved = nativeFilter.needsReport (link);
-            reportNativeValue (e, nativeui::kFilterValueBase + slot, nativeFilterValue (slot, link.cell()), moved);
+            // Without the forced 0 the host keeps the id of the last command and drops the next tap on the same button.
+            const bool acknowledged = slot == nativeui::FilterAction && std::exchange (nativeFilterActionAck, false);
+            reportNativeValue (e, nativeui::kFilterValueBase + slot, nativeFilterValue (slot, link.cell()), moved || acknowledged);
             const auto cell = link.cell();
             if (slot == nativeui::FilterModel || slot == nativeui::FilterStyle)
             {
-                const int offset = slot == nativeui::FilterStyle ? nativeui::kFilterStyleMenu : nativeui::kFxDomainBase + nativeui::kFxModel;
+                const int offset = slot == nativeui::FilterStyle ? nativeui::kFilterStyleMenu : nativeui::kFilterModelMenu;
                 const float value = nativeFilterMenuValue (cell);
                 if (slot == nativeui::FilterModel)
                     modelChanged = value != nativeUiReported[offset];
-                reportNativeValue (e, offset, value, moved || modelChanged);
+                reportNativeValue (e, offset, value, moved || modelChanged || styleChanged);
             }
             if (moved)
                 nativeFilter.report (link);
@@ -352,13 +391,9 @@
         const float view = nativeUiValue (nativeui::kMasterView);
         if (nativeMasterView.load (std::memory_order_relaxed) == m::Main)
         {
-            const int polyphony = nativeMasterPolyphony.load (std::memory_order_relaxed);
             const bool refreshClip = nativeMasterClearAck.exchange (false, std::memory_order_relaxed);
-            for (int field = 0; field < m::kOutputFields; ++field)
-                reportNativeValue (e, base + field, nativeUiValue (base + field),
-                                   (field == m::VoiceCount && polyphony != nativeMasterReportedPolyphony)
-                                   || (field == m::Clip && refreshClip));
-            nativeMasterReportedPolyphony = polyphony;
+            for (const int field : { m::GlideOn, m::PolyOn, m::LimitOn, m::Limiter, m::Clip })
+                reportNativeValue (e, base + field, nativeUiValue (base + field), field == m::Clip && refreshClip);
         }
         const auto transport = scaleTransport.load (std::memory_order_relaxed);
         const float input = nativeUiValue (nativeui::kMasterScaleInput);
@@ -387,20 +422,12 @@
             reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
                                (rebound && (cell.target >= 0 || cell.source >= 0)) || nativeOscDetailAcks[field]);
             if (field < n::kCells)
-            {
                 reportNativeValue (e, base + n::kKind + field, oscDetailValue (n::kKind + field, cell));
-                if (cell.kind >= n::kFirstMenuKind)
-                {
-                    const int menuIndex = cell.kind - n::kFirstMenuKind;
-                    const int menuHandle = n::kMenusBase + menuIndex;
-                    reportNativeValue (e, nativeui::oscDetailMenuOffset (menuIndex), oscDetailValue (menuHandle, cell), rebound);
-                }
-            }
             if (rebound)
                 nativeOscDetail.report (snapshot);
             nativeOscDetailAcks[field] = false;
         }
-        for (const int offset : { nativeui::kOscSetupPitchPanel, nativeui::kOscDetailModeCaption, nativeui::kOscRootLoadView })
+        for (const int offset : { nativeui::kOscDetailLoadView, nativeui::kOscRootLoadView })
             reportNativeValue (e, offset, oscDetailPresentationValue (offset));
         reportNativeValue (e, base, view);
     }
@@ -420,7 +447,7 @@
             const bool moved = nativeOscSettings.needsReport (snapshot);
             const int offset = field < nativeui::osc::kSettings ? nativeui::kOscSettings + field
                 : nativeui::kOscAbcSettings + field - nativeui::osc::kSettings;
-            reportNativeValue (e, offset, nativeOscSettingValue (snapshot.cell()), moved || nativeOscSettingAcks[field]);
+            reportNativeValue (e, offset, nativeUiValue (offset), moved || nativeOscSettingAcks[field]);
             nativeOscSettings.report (snapshot);
             nativeOscSettingAcks[field] = false;
         }
@@ -444,7 +471,6 @@
         {
             reportNativeValue (e, base + field, value, force);
         });
-        reportNativeValue (e, nativeui::kFxEditorPower, nativeFxHeader.state().on() ? 1.0f : 0.0f);
         return nativeFxHeader.takeLabelsChanged();
     }
 
@@ -454,10 +480,11 @@
             return false;
         namespace h = nativeui::fxheader;
         bool rebound = false;
+        const bool impulses = impulseNamesDue.exchange (false, std::memory_order_acq_rel);
         for (int index = 0; index < nativeui::kFxChoices; ++index)
         {
             const auto link = nativeFxChoices.at (index);
-            const bool moved = nativeFxChoices.needsReport (link);
+            const bool moved = nativeFxChoices.needsReport (link) || (impulses && link.cell().kind == nativeui::kFxFirstDomain + nativeui::kFxConvolveIr);
             const int field = h::choiceField (index);
             reportNativeValue (e, nativeui::kFxHeader + field, link.cell().target != -1 ? nativeFxChoiceValue (field) : 0.0f, moved);
             if (moved)
@@ -566,8 +593,26 @@
     bool fxCardChangedThisPoll = false; // display thread, consumed by the following Q poll
     bool fxQNamesDue = false;
 
+    /** The steps of nativeui::kQFrameOff, one full tick apart. */
+    void nativeQFramePoll (AEffect* e)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        const int stage = nativeQFrameStage.load (std::memory_order_relaxed);
+        int next = stage;
+        if (! nativeQFrameOff.load (std::memory_order_relaxed))
+            next = 0;
+        else if (stage == 0 || (stage < nativeui::kQFrameStageLast && now - nativeQFrameStageSince >= mpckit::DisplayThread::kPeriod))
+            next = stage + 1;
+        if (next != stage)
+            nativeQFrameStageSince = now;
+        nativeQFrameStage.store (next, std::memory_order_relaxed);
+        reportNativeValue (e, nativeui::kQFrameOff, nativeUiValue (nativeui::kQFrameOff));
+    }
+    std::chrono::steady_clock::time_point nativeQFrameStageSince;   // display thread
+
     void nativeUiPoll (AEffect* e)
     {
+        nativeQFramePoll (e);   // before every page gate
         // FX: values, kinds, texts and icons of every bank first, then the header (Source, Layout last) and the chain view (page-load pattern rule 8).
         const bool fxDue = preparedFxDue.exchange (false, std::memory_order_acq_rel);
         const float previousFxSource = nativeUiReported[nativeui::kFxHeader];
@@ -587,6 +632,7 @@
             pageSwitchNamesPending = true;   // the FX tab was entered: the Q-Link names follow the trailing edge of the page switch
         nativeLfoPoll (e);
         nativeLfoEditorPoll (e);
+        nativeSeqEditorPoll (e);
         nativeLfoDetailPoll (e);
         nativeLfoPickPoll (e);
         nativePlayEnvLfoPoll (e);
@@ -613,27 +659,29 @@
         nativeModNavigationPoll (e);
         if (nativeModDetailNavigation.layout())
         {
+            const bool fxNames = fxNamesMoved (nativeModDetailReportedFx);
             for (int i = 0; i < nativeui::moddetail::kHandles; ++i)
             {
                 const auto link = nativeModDetailNavigation.at (i);
-                const float val = (i == nativeui::moddetail::Delete)
-                    ? (link.cell().source > 0 ? 1.0f : 0.0f) : 0.0f;
+                const float val = nativeUiValue (nativeui::kModDetailControl + i);
                 const int choice = nativeModDetailChoice (i, link.cell());
-                const bool moved = nativeModDetailNavigation.needsReport (link) || choice != nativeModDetailReportedChoices[static_cast<size_t> (i)];
+                const bool moved = nativeModDetailNavigation.needsReport (link) || choice != nativeModDetailReportedChoices[static_cast<size_t> (i)] || fxNames;
                 nativeModDetailReportedChoices[static_cast<size_t> (i)] = choice;
                 reportNativeValue (e, nativeui::kModDetailControl + i, val, moved);
                 nativeModDetailNavigation.report (link);
             }
+            for (int i = 0; i < nativeui::kModDetailAppliesCount; ++i)
+                reportNativeValue (e, nativeui::kModDetailApplies + i, nativeUiValue (nativeui::kModDetailApplies + i));
         }
         if (nativeModBoardDue.load (std::memory_order_acquire) && nativeModBoardDue.exchange (false, std::memory_order_acq_rel))
         {
             for (int i = 0; i < nativeui::liststate::kHandles; ++i)   // the row arrows, back arrow and pager flags before the cells and the list gate (CLAUDE.md page-load item 8)
                 reportNativeValue (e, nativeui::kListState + i, nativeUiValue (nativeui::kListState + i));
-            for (int i = 0; i < nativeui::modboard::kBaseRows; ++i)   // exact 0/1 current-choice flags per list row (appended after kChoiceListTail)
+            for (int i = 0; i < nativeui::modboard::kBaseRows; ++i)   // exact 0/1 current-choice flags per list row 
                 reportNativeValue (e, nativeui::kListCurrent + i, nativeUiValue (nativeui::kListCurrent + i));
-            for (int i = 0; i < nativeui::liststate::kMoreHandles; ++i)   // the current flags and arrows of rows 8 and 9 (appended after kListCurrent)
+            for (int i = 0; i < nativeui::liststate::kMoreHandles; ++i)   // the current flags and arrows of rows 8 and 9 (kListMore)
                 reportNativeValue (e, nativeui::kListMore + i, nativeUiValue (nativeui::kListMore + i));
-            for (int i = 0; i < nativeui::liststate::kLateHandles; ++i)   // the current flag and the arrow of row 10 (appended after the cells of rows 8 .. 10)
+            for (int i = 0; i < nativeui::liststate::kLateHandles; ++i)   // the current flag and the arrow of row 10 (after the cells of rows 8 .. 10)
                 reportNativeValue (e, nativeui::kListLate + i, nativeUiValue (nativeui::kListLate + i));
             for (int i = 0; i < nativeui::modboard::kHandles; ++i)
             {
@@ -648,6 +696,12 @@
         reportNativeValue (e, nativeui::kChoiceListOpen, nativeUiValue (nativeui::kChoiceListOpen));   // after the rows, their gates and names of the list (choiceListPoll)
         if (const int opener = choiceOpenerRearm.exchange (-1, std::memory_order_acq_rel); opener >= 0)
             reportNativeValue (e, opener, 0.0f, true);   // an opener is never stored: the host's copy of it goes back to 0 (the Button's tap is reset by the host at the end of the gesture, a toggle by Enter is not)
+        for (uint32_t rest = nativeListStepRest.exchange (0, std::memory_order_acq_rel); rest != 0; rest &= rest - 1)   // a list field the wheel stepped: the host's copy rests again, so the next turn has room both ways
+        {
+            const int field = __builtin_ctz (rest);
+            nativeListStepSeen[static_cast<size_t> (field)].store (0.0f, std::memory_order_release);
+            reportNativeValue (e, nativeui::stepperOffset (nativeui::screenlist::OscSource + field), nativeui::screenlist::kRest, true);
+        }
         for (int line = 0; line < nativeui::nativetext::kLines; ++line)
             reportNativeValue (e, nativeui::nativeTextHandle (line), nativeText.value (line));
         for (int line = 0; line < nativeui::nativetext::kMacroLines; ++line)
@@ -657,7 +711,7 @@
             reportNativeValue (e, nativeui::kTextGate + gate, nativeUiValue (nativeui::kTextGate + gate));
         reportNativeValue (e, nativeui::kTextEditContext, nativeUiValue (nativeui::kTextEditContext));
         reportNativeValue (e, nativeui::kTextEditText, nativeUiValue (nativeui::kTextEditText));
-        if (nativeNoteMask.layout() != 0 || nativeNoteMaskDue.exchange (false, std::memory_order_acq_rel))
+        if (nativeNoteMask.layout() != 0 || nativeNoteMaskDue.exchange (false, std::memory_order_acq_rel) || scaleOnNoteMask())
         {
             for (int i = 0; i < nativeui::kNoteMaskHandles; ++i)
             {
@@ -756,7 +810,7 @@
             reportNativeValue (e, row, nativeUiValue (row));
         const bool changed = view != nativeUiReported[nativeui::kModView];
         reportNativeValue (e, nativeui::kModView, view);
-        if (changed && modView >= nativeui::mod::DetailDelay)
+        if (changed && modView == nativeui::mod::Detail)
             requestNativeControlNames();
     }
 
@@ -765,11 +819,11 @@
         namespace v = nativeui::voice;
         if (! nativeVoice.layout())
         {
-            nativeVoiceShownRow = -1;
+            nativeVoiceShownComplete = false;
             return;
         }
         const auto selected = nativeVoice.at (v::kValue);
-        const bool entering = nativeVoiceShownRow < 0;
+        const bool entering = ! nativeVoiceShownComplete;
         // Only row and step are host selectors. The selected value is internal context for the shown cells.
         for (const int field : { v::kRow, v::kStep })
         {
@@ -780,13 +834,12 @@
             if (nativeVoice.needsReport (snapshot))
                 nativeVoice.report (snapshot);
         }
-        // The shown cells: the same normalised value has another text in another row, so a row change reports the eight steps again.
+        // The shown cells: the rows of the selected step.
         if (selected.cell().target < 0) return;
-        const int shownRow = selected.cell().source / v::kSteps;
         bool complete = true;
-        for (int i = 0; i < v::kSteps + v::kRows; ++i)
+        for (int i = 0; i < v::kRows; ++i)
         {
-            const int offset = nativeui::kVoiceShownStep + i;
+            const int offset = nativeui::kVoiceShownRow + i;
             const auto link = nativeVoice.at (v::shownSlot (offset));
             const auto cell = link.cell();
             if (cell.target < 0 || cell.source != selected.cell().source)
@@ -794,11 +847,10 @@
                 complete = false;    // the overlay is publishing the next selection, retry its labels
                 continue;
             }
-            reportNativeValue (e, offset, qReadNorm (cell.target),
-                               entering || (i < v::kSteps && shownRow != nativeVoiceShownRow));
+            reportNativeValue (e, offset, qReadNorm (cell.target), entering);
             if (nativeVoice.needsReport (link)) nativeVoice.report (link);
         }
-        nativeVoiceShownRow = complete ? shownRow : -1;
+        nativeVoiceShownComplete = complete;
         if (complete && nativeVoice.needsReport (selected)) nativeVoice.report (selected);
     }
 
@@ -811,13 +863,14 @@
             return;
         const auto content = std::atomic_load (&overlayContent);
         nativeModReportedContent = content;
+        const bool fxNames = fxNamesMoved (nativeModReportedFx);
         for (int field = n::SourceGroup; field < n::kNavigation; ++field)
         {
             const auto snapshot = nativeModNavigation.at (field);
             const int choice = nativeModDisplayChoice (field, snapshot.cell());
-            const bool moved = nativeModNavigation.needsReport (snapshot) || choice != nativeModReportedChoices[field];
+            const bool moved = nativeModNavigation.needsReport (snapshot) || choice != nativeModReportedChoices[field] || fxNames;
             nativeModReportedChoices[field] = choice;
-            reportNativeValue (e, base + field, nativeModNavigationValue (field), moved);
+            reportNativeValue (e, base + field, nativeUiValue (base + field), moved);
             nativeModNavigation.report (snapshot);
         }
         const auto snapshot = nativeModNavigation.at (n::Mode);
@@ -841,6 +894,8 @@
         const bool switchedFxCard = std::exchange (fxCardChangedThisPoll, false);
         if (! switchedFxCard && std::exchange (fxQNamesDue, false))
             requestNativeControlNames();
+        for (int c = 0; c < nativeui::ignored::kControls; ++c)
+            reportNativeValue (e, nativeui::kIgnored + c, nativeUiValue (nativeui::kIgnored + c));
         qBank.poll ([&] (int q, float v) { audioMaster (e, audioMasterAutomate, synthyboy_mpc::hostmap::internalToHost (base + q), 0, nullptr, v); },
                     [&] (int real) {
                         if (const int hostIdx = synthyboy_mpc::hostmap::engineToHost (real); hostIdx >= 0)

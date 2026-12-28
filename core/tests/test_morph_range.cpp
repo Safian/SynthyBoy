@@ -134,3 +134,35 @@ TEST (band_cycle_is_the_table_cut_at_the_exact_harmonic_count)
         CHECK_EQ (band[static_cast<size_t> (kCyc) + 1], band[1]);
     }
 }
+
+// buildOctaveTable is the cycle of its harmonics at its own points (the highest one keeps its cosine alone), with and without the shared spectrum; expandOctaveTable gives that cycle back.
+TEST (octave_table_is_the_band_cycle_at_its_own_points)
+{
+    const Wavetable saw = sawTable();
+    static MorphScratch scratch;
+    MorphCache cache;
+    cache.prepare();
+    constexpr int kN = Wavetable::kCycle;
+    double worst = 0.0, worstBack = 0.0;
+    for (int top : { 1, 2, 4, 64, 256, 1024 })
+        for (MorphCache* c : { static_cast<MorphCache*> (nullptr), &cache, &cache })
+        {
+            std::vector<float> below (kN + 4), full (kN + 4), table (2 * static_cast<size_t> (top)), back (kN + 4);
+            buildBandCycle (saw, 0.0f, top - 1, below.data() + 1, scratch);
+            buildBandCycle (saw, 0.0f, std::min (top, kN / 2 - 1), full.data() + 1, scratch);
+            buildOctaveTable (saw, 0.0f, top, table.data(), scratch, c);
+            expandOctaveTable (table.data(), top, back.data() + 1, scratch);
+            // the part of the harmonic `top` that the table holds: its cosine
+            double cosine = 0.0;
+            for (int i = 0; i < kN; ++i)
+                cosine += (full[i + 1] - below[i + 1]) * std::cos (2.0 * 3.14159265358979323846 * top * i / kN) * 2.0 / kN;
+            const int stride = kN / (2 * top);
+            if (top < kN / 2)
+                for (int i = 0; i < 2 * top; ++i)
+                    worst = std::max (worst, std::fabs (table[i] - (below[1 + i * stride] + cosine * (i % 2 ? -1.0 : 1.0))));
+            for (int i = 0; i < 2 * top; ++i)
+                worstBack = std::max (worstBack, std::fabs (static_cast<double> (table[i]) - back[1 + i * stride]));
+        }
+    CHECK (worst < 2.0e-6);
+    CHECK (worstBack < 2.0e-6);
+}

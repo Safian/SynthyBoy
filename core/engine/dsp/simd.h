@@ -19,6 +19,7 @@
 #if (((SB_ARM_LINUX_OR_32) && defined(__ARM_NEON)) || defined(SB_TEST_NEON)) && !defined(SB_NO_NEON) // SB_TEST_NEON: the same intrinsics on a build that does not define __ARM_NEON
  #include <arm_neon.h>
  #include "neon_cmp.h"
+ #include "neon_mla.h"
  #define SB_NEON 1
 #elif defined(__ARM_NEON) && !defined(SB_NO_NEON)
  #include <arm_neon.h>
@@ -50,7 +51,7 @@ inline void addScaled (float* d, const float* a, float g, int n) noexcept
     const int tail = n % 4;
     const int vectorEnd = n - tail;
     for (int k = 0; k < vectorEnd; k += 4)
-        vst1q_f32 (d + k, vaddq_f32 (vld1q_f32 (d + k), vmulq_f32 (vld1q_f32 (a + k), vg)));
+        vst1q_f32 (d + k, neon::madd (vld1q_f32 (d + k), vld1q_f32 (a + k), vg));
     d += vectorEnd;
     a += vectorEnd;
     for (int k = 0; k < tail; ++k)
@@ -67,7 +68,7 @@ inline void mulAddTo (float* d, const float* a, const float* g, int n) noexcept
     int k = 0;
 #if SB_NEON
     for (; k + 4 <= n; k += 4)
-        vst1q_f32 (d + k, vaddq_f32 (vld1q_f32 (d + k), vmulq_f32 (vld1q_f32 (a + k), vld1q_f32 (g + k))));
+        vst1q_f32 (d + k, neon::madd (vld1q_f32 (d + k), vld1q_f32 (a + k), vld1q_f32 (g + k)));
 #endif
     for (; k < n; ++k)
         d[k] += a[k] * g[k];
@@ -103,7 +104,7 @@ inline float32x4_t ramp4 (int t0, int k0, float invP) noexcept
 /** a + (b - a) * t */
 inline float32x4_t lerp4 (float32x4_t a, float32x4_t b, float32x4_t t) noexcept
 {
-    return vaddq_f32 (a, vmulq_f32 (vsubq_f32 (b, a), t));
+    return neon::madd (a, vsubq_f32 (b, a), t);
 }
 #endif
 
@@ -134,7 +135,7 @@ inline void rampLerp (float* out, float a, float b, int t0, int n, float invP) n
     {
         const float32x4_t t = vmulq_f32 (vcvtq_f32_s32 (vidx), vInvP);
         vidx = vaddq_s32 (vidx, vfour);
-        vst1q_f32 (out + k, vaddq_f32 (va, vmulq_f32 (vdiff, t)));
+        vst1q_f32 (out + k, neon::madd (va, vdiff, t));
     }
 #endif
     for (; k < n; ++k)

@@ -304,9 +304,19 @@ inline bool loadFromFiles (const std::string& colorsPath, const std::string& siz
             return false;
         }
 
-        uint32_t canvas = 0;
+        uint32_t canvas = 0, panel = 0;
+        if (! loader_detail::readColor (colorsDoc, colorsObj, "surface.panel", panel, error))
+            return false;
         if (! loader_detail::readColor (colorsDoc, colorsObj, "surface.canvas", canvas, error))
             return false;
+
+        const int opacityObj = colorsDoc.find (0, "opacity");
+        double veil = 0.0;
+        if (opacityObj < 0 || ! loader_detail::readNumber (colorsDoc, opacityObj, "", "veil", veil, error))
+        {
+            error = "colors.json: missing opacity.veil";
+            return false;
+        }
 
         double pageTitle = 0.0;
         if (! loader_detail::readNumber (sizesDoc, sizesObj, "", "font.page_title", pageTitle, error))
@@ -328,6 +338,8 @@ inline bool loadFromFiles (const std::string& colorsPath, const std::string& siz
             return false;
 
         kNativeCanvas = canvas;
+        kNativePanel = panel;
+        kNativePanelOff = mix (panel, canvas, static_cast<float> (veil / 255.0));
         kPageTitleSize = static_cast<float> (pageTitle);
         kStandardDialDiameter = static_cast<float> (dialDiameter);
         kLook1 = look;

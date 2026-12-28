@@ -70,8 +70,12 @@ static void renderAudioBlock(PluginInstance* inst, float* out0, float* out1, Vst
     inst->outputStage.process (out0, out1, sampleFrames);
     if (inst->latencyNow() != inst->latencyReported.load (std::memory_order_relaxed))
         inst->latencyDirty.store (true, std::memory_order_release);   // told to the host by the next dispatcher call off the audio thread
-    if (out0 != nullptr)
-        synthyboy_mpc::outputPeak().note (out0, out1, sampleFrames);   // the peak for the status file (output_peak.h): one pass, relaxed atomics
+    if (out0 != nullptr)   // one pass, relaxed atomics: the level bars of the Master page and the peak of the status file (output_peak.h)
+    {
+        const float left = synthyboy_mpc::OutputPeak::peakOfBlock (out0, sampleFrames), right = out1 != nullptr ? synthyboy_mpc::OutputPeak::peakOfBlock (out1, sampleFrames) : left;
+        inst->noteOutputPeak (left, right);
+        synthyboy_mpc::outputPeak().note (std::fmax (left, right));
+    }
 }
 
 static void pluginSetParameter(AEffect* e, VstInt32 hostIndex, float parameter)
@@ -126,7 +130,7 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
     if (inst->audioMaster)
     {
         VstTimeInfo* timeInfo = reinterpret_cast<VstTimeInfo*>(
-            static_cast<VstIntPtr>(inst->audioMaster(e, audioMasterGetTime, 0, kVstTempoValid | kVstPpqPosValid | kVstTransportPlaying, nullptr, 0.0f)));
+            static_cast<VstIntPtr>(inst->audioMaster(e, audioMasterGetTime, 0, kVstTempoValid | kVstPpqPosValid | kVstCyclePosValid | kVstTransportPlaying, nullptr, 0.0f)));
         inst->observeScaleTransport (timeInfo);
         if (timeInfo)
         {
@@ -136,6 +140,10 @@ static void pluginProcessReplacing(AEffect* e, float** /*inputs*/, float** outpu
             if ((timeInfo->flags & kVstPpqPosValid) != 0 && std::isfinite(timeInfo->ppqPos))
                 inst->transport.songPosBeats = timeInfo->ppqPos;
             inst->transport.playing = (timeInfo->flags & kVstTransportPlaying) != 0;
+            const bool loop = (timeInfo->flags & kVstTransportCycleActive) != 0 && (timeInfo->flags & kVstCyclePosValid) != 0
+                && std::isfinite(timeInfo->cycleStartPos) && std::isfinite(timeInfo->cycleEndPos);
+            inst->transport.loopStartBeats = loop ? timeInfo->cycleStartPos : 0.0;
+            inst->transport.loopEndBeats = loop ? timeInfo->cycleEndPos : 0.0;
         }
         // If host returns null, keep previous values
         inst->engine->setTransport(inst->transport);
@@ -284,7 +292,7 @@ extern "C"
         try { synthyboy_mpc::StartupDetailScope t (synthyboy_mpc::StartupTimes::kStartLive); inst->startLive (effect); }
         catch (...) {} // no thread: the cursors stay idle
         try { synthyboy_mpc::StartupDetailScope t (synthyboy_mpc::StartupTimes::kStartOverlay); inst->startOverlay(); }
-        catch (...) {} // The plugin can run without the overlay.
+        catch (...) { inst->overlayView.displayLayerOff ("LAYER NOT STARTED"); } // The plugin can run without the overlay.
 
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kMainReturned);
         MPCKIT_LOG ("startup", info, "VSTPluginMain returns");

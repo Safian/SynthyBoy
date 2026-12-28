@@ -10,6 +10,7 @@ Copyright (C) 2026 Safian Szabolcs. SPDX-License-Identifier: AGPL-3.0-or-later.
 | `pgrab.c` | `pgrab-arm32`, `pgrab-arm64` | Reads the framebuffer of ONE display plane (the plugin's overlay plane). Same output format. Usage: `pgrab /dev/dri/cardN PLANE_ID`. Read-only. |
 | `mtouch.c` | `mtouch` | Key 61 touch injector (`/dev/input/event0`): `tap X Y [holdms]`, `drag X1 Y1 X2 Y2 [ms]`, `info`; X, Y in the upright 1280x800 picture. |
 | `xtouch.c` | `xtouch-arm64` | XL touch injector (panel rotated the other way). It identifies the built-in ILI210x touchscreen even if its event node changes at boot. `info` reports the selected node without touching the screen. |
+| `uiwait.c` | `uiwait-arm32`, `uiwait-arm64` | Sleeps until the plugin reports a page (`view NAME MS`, inotify on its status file) or until the host's picture rests after a touch (`still MS CMD ...`, one look per vblank). |
 
 ## Build
 

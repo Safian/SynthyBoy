@@ -16,25 +16,6 @@
 #include "../dsp/neon_cmp.h"
 #include "../fx/fx_dsp.h"
 
-#ifndef SB_MID_SAT
-#define SB_MID_SAT 1.0f
-#endif
-#ifndef SB_DIRTY_Q1
-#define SB_DIRTY_Q1 0.556f
-#endif
-#ifndef SB_DIRTY_SAT
-#define SB_DIRTY_SAT 0.5f
-#endif
-#ifndef SB_DIODE_CORNER
-#define SB_DIODE_CORNER 0.765f
-#endif
-#ifndef SB_DIODE_GAIN
-#define SB_DIODE_GAIN 9.8f
-#endif
-#ifndef SB_DIODE_FB
-#define SB_DIODE_FB 0.28f
-#endif
-
 namespace synthyboy
 {
 namespace synth
@@ -65,12 +46,11 @@ public:
     {
         float G = 0.0f, k = 0.0f, pre = 1.0f, post = 1.0f, invDen = 1.0f, c[5] = {};
     };
-    /** Everything the Diode loop derives from its parameters: the base values (k, dIn, post, g, amount, gh, gf, gp, hfA) and what follows from g and gh (the tridiagonal elimination
-        bb, cp, invD, invBb and the high pass coefficient hpA). */
-    struct DiodeSetup
-    {
-        float k = 0.0f, dIn = 0.0f, post = 1.0f, g = 0.0f, amount = 0.0f, gh = 0.0f, gf = 0.0f, gp = 0.0f, bb = 1.0f, cp[4] = {}, invBb = 1.0f, hpA = 0.0f, hfA = 0.0f, invD[4] = {};
-    };
+    /** The values of the Diode loop that come from its parameters; a ramp stores and interpolates only these. */
+    struct DiodeBase { float k = 0.0f, dIn = 0.0f, post = 1.0f, g = 0.0f, amount = 0.0f, gh = 0.0f, hfA = 0.0f; };
+    /** With what follows from g, gh and k: the tridiagonal elimination (invD, cp), the answer e of the stages to the ladder's input, the reciprocal invSum of the feedback sum and the
+        reciprocal hpInv of the high pass in front. */
+    struct DiodeSetup : DiodeBase { float hpInv = 1.0f, invSum = 1.0f, invD[4] = {}, cp[3] = {}, e[4] = {}; };
     void prepare (double sampleRate, bool allocComb = true)
     {
         sr = sampleRate;
@@ -104,7 +84,7 @@ public:
     {
         s[0] = s[1] = s[2] = s[3] = s[4] = s[5] = 0.0f;
         for (auto& x : dv) x = 0.0f;
-        dHp[0] = dHp[1] = dFb = dU = dPre = tilt = 0.0f;
+        dHp[0] = dHp[1] = dFb = dU = tilt = 0.0f;
         for (auto& f : fm) f.reset();
         if (combUsed) // the comb line (32 KB) is cleared only if the Comb model has written into it
         {
@@ -351,8 +331,8 @@ public:
         switch (p.model)
         {
             case 3: svf = svfSetup (f, 0.5f + 15.5f * r * r * r, 1.0f, d, d / (2.0f * r * r * r + 1.0f), 1.0f / std::sqrt (d), 3, p.style, p.blendRaw, r); break;
-            case 0: svf = svfSetup (f * kAn[0], kAn[1] + kAn[2] * std::pow (2.0f * r, 5.1f), kAn[4], d, d / (2.0f * r + 1.0f), 1.0f / std::sqrt (d) * (p.style != 0 ? kAn[5] : kAn[3]), 0, p.style, p.blendRaw, r); break;
-            default: svf = svfSetup (f, 1.0f / std::max (1.8f - 1.87f * std::sqrt (r), 0.03f), kDirtyQ1, 2.0f * (d - 1.0f) + 1.0f, (2.0f * (d - 1.0f) + 1.0f) / (r + 1.0f), 1.0f / std::sqrt (d) * 1.05f, 1, p.style, p.blendRaw, r); break;
+            case 0: svf = analogSetup (f, r, d, p); break;
+            default: svf = dirtySetup (f, r, d, p); break;
         }
         svfValid = true;
     }
@@ -363,9 +343,9 @@ public:
         const float f = mf, d = md, r = mr, braw = mbraw;
         switch (p.model)
         {
-            case 3: satLoop = false; ensureSvf (p); svfModel (in, out, n, 3, true); break;
-            case 0: satLoop = false; ensureSvf (p); svfModel (in, out, n, 0, false); break;
-            case 1: satLoop = true; ensureSvf (p); svfModel (in, out, n, 1, false); break;
+            case 3: ensureSvf (p); svfModel (in, out, n, 3, true); break;
+            case 0: ensureSvf (p); svfModel (in, out, n, 0, false); break;
+            case 1: ensureSvf (p); svfModel (in, out, n, 1, false); break;
             case 2: ladder (in, out, n, f, r, d, p.style, braw - 1.0f); break;
             case 4: diode (in, out, n, f, r, d, p); break;
             case 5: formant (in, out, n, p); break;
@@ -382,8 +362,8 @@ public:
     static void svfPairLoop (ClassicFilter& A, ClassicFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n, int model) noexcept
     {
 #if SB_NEON
-        if (model == 0 && !A.scalarLoops && !B.scalarLoops && !A.satLoop && !B.satLoop && za.two && zb.two && n == kControlPeriod
-            && A.fastMath && B.fastMath && kMidSat == 1.0f)
+        if (model == 0 && !A.scalarLoops && !B.scalarLoops && za.two && zb.two && n == kControlPeriod
+            && A.fastMath && B.fastMath)
         {
             analogPair (A, B, za, zb, inA, outA, inB, outB);
             return;
@@ -405,9 +385,10 @@ public:
     {
         const auto pair = [] (float a, float b) noexcept { return float32x2_t { a, b }; };
         const auto four = [] (float a, float b, float c, float d) noexcept { return float32x4_t { a, b, c, d }; };
-        const auto g = four (za.g, zb.g, za.g, zb.g), r = four (za.R1, zb.R1, za.R, zb.R);
-        const auto inv = four (1.0f / (1.0f + za.g * za.R1 + za.g * za.g), 1.0f / (1.0f + zb.g * zb.R1 + zb.g * zb.g),
-                               1.0f / (1.0f + za.g * za.R + za.g * za.g), 1.0f / (1.0f + zb.g * zb.R + zb.g * zb.g));
+        const auto g = four (za.g, zb.g, za.g, zb.g), r = four (za.R1, zb.R1, kAnalogLoss, kAnalogLoss);
+        const AnalogLoop la (za), lb (zb);
+        const auto inv = four (1.0f / (1.0f + za.g * za.R1 + za.g * za.g), 1.0f / (1.0f + zb.g * zb.R1 + zb.g * zb.g), la.inv, lb.inv);
+        const auto fb = pair (la.k, lb.k), sumInv = pair (la.sumInv, lb.sumInv);
         const auto lp = four (za.wa.lp, zb.wa.lp, za.wb.lp, zb.wb.lp);
         const auto bp = four (za.wa.bp, zb.wa.bp, za.wb.bp, zb.wb.bp);
         const auto hp = four (za.wa.hp, zb.wa.hp, za.wb.hp, zb.wb.hp);
@@ -431,13 +412,16 @@ public:
             for (int j = 0; j < delay; ++j)
             {
                 const auto x = k < kControlPeriod ? vmul_f32 (pair (inA[k + j], inB[k + j]), gain) : vdup_n_f32 (0);
-                const auto u = vcombine_f32 (x, pair (fastmath::tanh (buf[j][0]), fastmath::tanh (buf[j][1])));
-                const auto v1 = vmulq_f32 (vaddq_f32 (ic1, vmulq_f32 (g, vsubq_f32 (u, ic2))), inv);
-                const auto v2 = vaddq_f32 (ic2, vmulq_f32 (g, v1));
+                // AnalogLoop::sum () in the upper pair
+                const auto held = vmul_f32 (neon::msub (vget_high_f32 (ic1), vget_high_f32 (g), vget_high_f32 (ic2)), vget_high_f32 (inv));
+                const auto q = vmul_f32 (neon::madd (buf[j], fb, held), sumInv);
+                const auto u = vcombine_f32 (x, pair (fastmath::tanh (q[0]), fastmath::tanh (q[1])));
+                const auto v1 = vmulq_f32 (neon::madd (ic1, g, vsubq_f32 (u, ic2)), inv);
+                const auto v2 = neon::madd (ic2, g, v1);
                 ic1 = neoncmp::flushTiny (vsubq_f32 (vaddq_f32 (v1, v1), ic1));
                 ic2 = neoncmp::flushTiny (vsubq_f32 (vaddq_f32 (v2, v2), ic2));
-                const auto h = vsubq_f32 (vsubq_f32 (u, vmulq_f32 (r, v1)), v2);
-                const auto y = vaddq_f32 (vaddq_f32 (vmulq_f32 (lp, v2), vmulq_f32 (bp, v1)), vmulq_f32 (hp, h));
+                const auto h = vsubq_f32 (neon::msub (u, r, v1), v2);
+                const auto y = neon::madd (neon::madd (vmulq_f32 (lp, v2), bp, v1), hp, h);
                 buf[j] = vget_low_f32 (y);
                 if (k > 0)
                 {
@@ -504,23 +488,23 @@ public:
             {
                 // tpt (0, u, g, R1, R, ...): the loop runs with R1, the high pass output with the true R
                 const float32x2_t v3 = vsub_f32 (u, a2);
-                const float32x2_t v1 = quotient (vadd_f32 (a1, vmul_f32 (g, v3)), den1, inv1);
-                const float32x2_t v2 = vadd_f32 (a2, vmul_f32 (g, v1));
+                const float32x2_t v1 = quotient (neon::madd (a1, g, v3), den1, inv1);
+                const float32x2_t v2 = neon::madd (a2, g, v1);
                 a1 = flush (vsub_f32 (vmul_f32 (twoV, v1), a1));
                 a2 = flush (vsub_f32 (vmul_f32 (twoV, v2), a2));
-                const float32x2_t hp = vsub_f32 (vsub_f32 (u, vmul_f32 (R, v1)), v2);
-                const float32x2_t y1 = vadd_f32 (vadd_f32 (vmul_f32 (waLp, v2), vmul_f32 (waBp, v1)), vmul_f32 (waHp, hp));
+                const float32x2_t hp = vsub_f32 (neon::msub (u, R, v1), v2);
+                const float32x2_t y1 = neon::madd (neon::madd (vmul_f32 (waLp, v2), waBp, v1), waHp, hp);
                 u = limitPair (A, B, y1);
             }
             float32x2_t& c1 = two ? b1 : a1;
             float32x2_t& c2 = two ? b2 : a2;
             const float32x2_t v3 = vsub_f32 (u, c2);
-            const float32x2_t v1 = quotient (vadd_f32 (c1, vmul_f32 (g, v3)), den2, inv2);
-            const float32x2_t v2 = vadd_f32 (c2, vmul_f32 (g, v1));
+            const float32x2_t v1 = quotient (neon::madd (c1, g, v3), den2, inv2);
+            const float32x2_t v2 = neon::madd (c2, g, v1);
             c1 = flush (vsub_f32 (vmul_f32 (twoV, v1), c1));
             c2 = flush (vsub_f32 (vmul_f32 (twoV, v2), c2));
-            const float32x2_t hp = vsub_f32 (vsub_f32 (u, vmul_f32 (R, v1)), v2);
-            const float32x2_t y = limitPair (A, B, vadd_f32 (vadd_f32 (vmul_f32 (wbLp, v2), vmul_f32 (wbBp, v1)), vmul_f32 (wbHp, hp)));
+            const float32x2_t hp = vsub_f32 (neon::msub (u, R, v1), v2);
+            const float32x2_t y = limitPair (A, B, neon::madd (neon::madd (vmul_f32 (wbLp, v2), wbBp, v1), wbHp, hp));
             const float32x2_t o = vmul_f32 (y, post);
             outA[i] = vget_lane_f32 (o, 0);
             outB[i] = vget_lane_f32 (o, 1);
@@ -544,27 +528,43 @@ public:
     {
         const bool linearHard = model == 3;
         const bool two = za.two;
-        const bool sat = A.satLoop;
         // All tiers multiply by the per-call reciprocals of the tpt () denominators (verified within -103.6 dB RMS / 4.5e-7 abs in test_filter_savings.cpp)
         constexpr bool recip = true;
         const float inva1 = two ? 1.0f / (1.0f + za.g * za.R1 + za.g * za.g) : 1.0f, invb1 = two ? 1.0f / (1.0f + zb.g * zb.R1 + zb.g * zb.g) : 1.0f;
         const float inva2 = 1.0f / (1.0f + za.g * za.R + za.g * za.g), invb2 = 1.0f / (1.0f + zb.g * zb.R + zb.g * zb.g);
+        const AnalogLoop la (za), lb (zb); // read by the Analog model only
+        const DirtyLoop da (za), db (zb);  // read by the Dirty model only
         for (int i = 0; i < n; ++i)
         {
             float ua = inA[i] * za.dEff, ub = inB[i] * zb.dEff;
             if (two)
             {
                 float lpa, bpa, hpa, lpb, bpb, hpb;
-                A.tpt (0, ua, za.g, za.R1, model == 3 ? za.R : za.R1, lpa, bpa, hpa, false, recip, inva1);
-                B.tpt (0, ub, zb.g, zb.R1, model == 3 ? zb.R : zb.R1, lpb, bpb, hpb, false, recip, invb1);
+                A.tpt (0, ua, za.g, za.R1, model == 3 ? za.R : za.R1, lpa, bpa, hpa, recip, inva1);
+                B.tpt (0, ub, zb.g, zb.R1, model == 3 ? zb.R : zb.R1, lpb, bpb, hpb, recip, invb1);
                 const float y1a = za.wa.lp * lpa + za.wa.bp * bpa + za.wa.hp * hpa;
                 const float y1b = zb.wa.lp * lpb + zb.wa.bp * bpb + zb.wa.hp * hpb;
-                ua = linearHard ? A.hardtanh (y1a) : (model == 1 ? y1a : (kMidSat == 1.0f ? A.th (y1a) : A.th (y1a * kMidSat) * kInvMidSat));
-                ub = linearHard ? B.hardtanh (y1b) : (model == 1 ? y1b : (kMidSat == 1.0f ? B.th (y1b) : B.th (y1b * kMidSat) * kInvMidSat));
+                ua = linearHard ? A.hardtanh (y1a) : y1a;
+                ub = linearHard ? B.hardtanh (y1b) : y1b;
             }
             float lpa, bpa, hpa, lpb, bpb, hpb;
-            A.tpt (two ? 3 : 0, ua, za.g, za.R, za.R, lpa, bpa, hpa, sat, recip, inva2);
-            B.tpt (two ? 3 : 0, ub, zb.g, zb.R, zb.R, lpb, bpb, hpb, sat, recip, invb2);
+            const int k = two ? 3 : 0;
+            if (model == 1)
+            {
+                outA[i] = A.dirtySection (k, ua, da) * za.post;
+                outB[i] = B.dirtySection (k, ub, db) * zb.post;
+                continue;
+            }
+            if (model == 0)
+            {
+                A.tpt (k, A.th (la.sum (ua, A.s[k], A.s[k + 1])), za.g, kAnalogLoss, kAnalogLoss, lpa, bpa, hpa, recip, la.inv);
+                B.tpt (k, B.th (lb.sum (ub, B.s[k], B.s[k + 1])), zb.g, kAnalogLoss, kAnalogLoss, lpb, bpb, hpb, recip, lb.inv);
+            }
+            else
+            {
+                A.tpt (k, ua, za.g, za.R, za.R, lpa, bpa, hpa, recip, inva2);
+                B.tpt (k, ub, zb.g, zb.R, zb.R, lpb, bpb, hpb, recip, invb2);
+            }
             float ya = za.wb.lp * lpa + za.wb.bp * bpa + za.wb.hp * hpa;
             float yb = zb.wb.lp * lpb + zb.wb.bp * bpb + zb.wb.hp * hpb;
             ya = linearHard ? A.hardtanh (ya) : ya;
@@ -588,7 +588,6 @@ public:
             A.ensureSvfRamp (a, b);
             if (A.svfRampB.shelf || A.svfRampA.shelf)
                 return false;
-            A.satLoop = B.satLoop = b.model == 1;
         }
         for (int i = 0; i < n;)
         {
@@ -609,14 +608,7 @@ public:
         }
         return true;
     }
-    static bool processPair (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const ClassicParams& aA, const ClassicParams& bA,
-                             const ClassicParams& aB, const ClassicParams& bB) noexcept
-    {
-        if (!(sameParams (aA, bA) && aA.cutoffHz >= 1.0f && sameParams (aB, bB) && aB.cutoffHz >= 1.0f))
-            return false;
-        return processPairSteady (A, B, inA, outA, inB, outB, n, bA, bB);
-    }
-    /** processPair () for two channels whose parameters the caller knows to stay put across the period (sameParams (a, b) and a cutoff of at least 1 Hz on both sides). */
+    /** Two channels in one loop whose parameters the caller knows to stay put across the period (sameParams (a, b) and a cutoff of at least 1 Hz on both sides). */
     static bool processPairSteady (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const ClassicParams& bA, const ClassicParams& bB) noexcept
     {
         const int model = bA.model;
@@ -641,7 +633,6 @@ public:
         B.ensureSvf (bB);
         if (A.svf.shelf || B.svf.shelf || A.svf.two != B.svf.two)
             return false;
-        A.satLoop = B.satLoop = model == 1;
         svfPairLoop (A, B, A.svf, B.svf, inA, outA, inB, outB, n, model);
         return true;
     }
@@ -663,7 +654,8 @@ private:
         }
     }
 
-    // one or two (24 dB) state variable sections with the weights of the style; the saturation of the Dirty model sits in the loop of the section
+    // one or two (24 dB) state variable sections with the weights of the style; the first section of the Analog and Dirty models is linear, the last one holds the saturation:
+    // Analog in its feedback sum (AnalogLoop), Dirty at its output, from which the feedback is taken (DirtyLoop)
     // `dRaw` is the drive as set, `dComp` the drive compensated by the resonance of the model; the style blends them
     SvfSetup svf;
     bool svfValid = false;
@@ -684,6 +676,8 @@ private:
         const bool two = z.two;
         // All tiers multiply by the per-call reciprocals of the tpt () denominators (`recip = false` kept for ClassicFilterTestAccess tolerance comparison)
         const float inv1 = recip && two ? 1.0f / (1.0f + g * R1 + g * g) : 1.0f, inv2 = recip ? 1.0f / (1.0f + g * R + g * g) : 1.0f;
+        const AnalogLoop loop (z); // read by the Analog model only
+        const DirtyLoop dirt (z);  // read by the Dirty model only
         for (int i = 0; i < n; ++i)
         {
             float u = in[i] * dEff;
@@ -691,12 +685,21 @@ private:
             {
                 // the first section: R = 1 in the loop, the weights with the true R inside the high pass
                 float lp, bp, hp;
-                tpt (0, u, g, R1, model == 3 ? R : R1, lp, bp, hp, false, recip, inv1);
+                tpt (0, u, g, R1, model == 3 ? R : R1, lp, bp, hp, recip, inv1);
                 float y1 = wa.lp * lp + wa.bp * bp + wa.hp * hp;
-                u = linearHard ? hardtanh (y1) : (model == 1 ? y1 : (kMidSat == 1.0f ? th (y1) : th (y1 * kMidSat) * kInvMidSat));
+                u = linearHard ? hardtanh (y1) : y1;
             }
             float lp, bp, hp;
-            tpt (two ? 3 : 0, u, g, R, R, lp, bp, hp, satLoop, recip, inv2);
+            const int k = two ? 3 : 0;
+            if (model == 1)
+            {
+                out[i] = dirtySection (k, u, dirt) * post;
+                continue;
+            }
+            if (model == 0)
+                tpt (k, th (loop.sum (u, s[k], s[k + 1])), g, kAnalogLoss, kAnalogLoss, lp, bp, hp, recip, loop.inv);
+            else
+                tpt (k, u, g, R, R, lp, bp, hp, recip, inv2);
             float y = wb.lp * lp + wb.bp * bp + wb.hp * hp;
             y = linearHard ? hardtanh (y) : y;
             out[i] = y * post;
@@ -711,8 +714,8 @@ private:
         switch (p.model)
         {
             case 3: return svfSetup (f, 0.5f + 15.5f * r * r * r, 1.0f, d, d / (2.0f * r * r * r + 1.0f), 1.0f / std::sqrt (d), 3, p.style, p.blendRaw, r);
-            case 0: return svfSetup (f * kAn[0], kAn[1] + kAn[2] * std::pow (2.0f * r, 5.1f), kAn[4], d, d / (2.0f * r + 1.0f), 1.0f / std::sqrt (d) * (p.style != 0 ? kAn[5] : kAn[3]), 0, p.style, p.blendRaw, r);
-            default: return svfSetup (f, 1.0f / std::max (1.8f - 1.87f * std::sqrt (r), 0.03f), kDirtyQ1, 2.0f * (d - 1.0f) + 1.0f, (2.0f * (d - 1.0f) + 1.0f) / (r + 1.0f), 1.0f / std::sqrt (d) * 1.05f, 1, p.style, p.blendRaw, r);
+            case 0: return analogSetup (f, r, d, p);
+            default: return dirtySetup (f, r, d, p);
         }
     }
     /** Tier low, state variable models with moving parameters: the setup (tan, pow, sqrt, divisions) is computed at the two ends of the period, its coefficients are
@@ -720,7 +723,6 @@ private:
     void ensureSvfRamp (const ClassicParams& a, const ClassicParams& b) noexcept
     {
         fastMath = true;
-        satLoop = b.model == 1;
         if (!(svfKey && sameParams (svfRampPa, a) && sameParams (svfRampPb, b)))
         {
             const SvfSetup startSetup = (svfRampValid && sameParams (svfRampP, a)) ? svfRampB : svfSetupFor (a);
@@ -729,7 +731,7 @@ private:
             {
                 svfRampB = startSetup; // only the cutoff moved: g is the only part of the setup that depends on it
                 const float f = std::clamp (b.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
-                svfRampB.g = std::tan (kPif * std::min ((b.model == 0 ? f * kAn[0] : f) / static_cast<float> (sr), 0.499f));
+                svfRampB.g = std::tan (kPif * std::min (f / static_cast<float> (sr), 0.499f));
             }
             else
                 svfRampB = svfSetupFor (b);
@@ -766,6 +768,58 @@ private:
             i += m;
         }
     }
+    /** The resonant section of the Analog model: a section with the fixed loss 2 (Q 0.5) whose input is tanh (u + k bp). The positive feedback k gives the resonance and the tanh
+        bounds both the driven signal and the oscillation from k = 2 on. SvfSetup::R holds the small signal loss 2 - k, so it interpolates like that of the other models. */
+    static constexpr float kAnalogLoss = 2.0f;
+    static constexpr float kAnalogFeedback = 2.16f, kAnalogDriveFeedback = 0.0304f; // k = 2.16 sqrt (r) + 0.0304 r per dB of drive
+    struct AnalogLoop
+    {
+        float g, k, inv, sumInv;
+        explicit AnalogLoop (const SvfSetup& z) noexcept
+            : g (z.g), k (kAnalogLoss - z.R), inv (1.0f / (1.0f + z.g * kAnalogLoss + z.g * z.g)), sumInv (1.0f / (1.0f - k * (g * inv))) {}
+        /** The feedback sum with its delay free part solved linearly, before the saturator; the denominator stays positive for k < 4. */
+        float sum (float u, float ic1, float ic2) const noexcept { return (u + k * ((ic1 - g * ic2) * inv)) * sumInv; }
+    };
+    SvfSetup analogSetup (float f, float r, float d, const ClassicParams& p) const noexcept
+    {
+        SvfSetup z = svfSetup (f, 1.0f, 1.0f, d, d / (2.0f * r + 1.0f), 1.0f / std::sqrt (d), 0, p.style, p.blendRaw, r);
+        z.R = kAnalogLoss - (kAnalogFeedback * std::sqrt (r) + kAnalogDriveFeedback * p.driveDb * r);
+        return z;
+    }
+    /** The resonant section of the Dirty model, the Sallen-Key form with the saturator inside the loop: V = (N (s) u + k s tanh (V)) / (s + 1)^2 with N = wl + wb s + wh s^2, the output
+        is tanh (V). In observer form this takes two states and one tanh for every blend of the outputs. SvfSetup::R holds the small signal loss 2 - k. */
+    static constexpr float kDirtyLoss = 2.0f, kDirtyPost = 0.711f;
+    struct DirtyLoop
+    {
+        float g, gk, hp, in, lp, inv, invSmall;
+        explicit DirtyLoop (const SvfSetup& z) noexcept
+            : g (z.g), gk (z.g * (kDirtyLoss - z.R)), hp (z.wb.hp), in (z.wb.hp + z.g * (z.wb.bp + z.g * z.wb.lp)), lp (z.wb.lp), inv (1.0f / (1.0f + z.g * kDirtyLoss + z.g * z.g)),
+              invSmall (1.0f / (1.0f + z.g * z.R + z.g * z.g)) {}
+    };
+    /** One sample: the loop is solved linearly for the argument of the tanh, then V and the states follow from the saturated output (bounded for every feedback, the loss being fixed). */
+    float dirtySection (int k, float u, const DirtyLoop& l) noexcept
+    {
+        float& ic1 = s[k];
+        float& ic2 = s[k + 1];
+        const float held = u * l.in + ic1 + l.g * ic2;
+        const float y = th (held * l.invSmall);
+        const float v = (held + l.gk * y) * l.inv;
+        ic1 = flushDenormal (2.0f * (v - l.hp * u) - ic1);
+        ic2 = flushDenormal (ic2 + 2.0f * l.g * (l.lp * u - v));
+        return y;
+    }
+    /** The laws of the Dirty model (small signal responses): the feedback k = 0.105 + 2.055 sqrt (r) + 0.0013 per dB of drive, and the input gain a (r) + (d - 0.45) h (r), where the
+        style blends h between the raw and the compensated form. The output gain is fixed: the drive is not compensated. */
+    SvfSetup dirtySetup (float f, float r, float d, const ClassicParams& p) const noexcept
+    {
+        const float q = std::sqrt (r);
+        const float raw = 1.0f / (0.35f + 0.17f * q + 1.6f * r), comp = 1.0f / (0.36f + 0.22f * q + r * (2.7f + 4.2f * r));
+        SvfSetup z = svfSetup (f, 1.0f, 1.0f / kDirtyLoss, raw, comp, 1.0f, 1, p.style, p.blendRaw, r);
+        z.dEff = 2.9f * q / (1.0f + 4.5f * r) + (d - 0.45f) * z.dEff;
+        z.post = kDirtyPost;
+        z.R = kDirtyLoss - (0.105f + 2.055f * q + 0.0013f * p.driveDb);
+        return z;
+    }
     SvfSetup svfRampA, svfRampB;
     ClassicParams svfRampP, svfRampPa, svfRampPb;
     bool svfRampValid = false, svfKey = false;
@@ -796,31 +850,24 @@ private:
             dEff = lerp (dRaw, dComp * (2.0f - t), std::min (1.0f - b, 1.0f));
         else
             dEff = lerp (dRaw, dComp, w);
-        float post;
-        if (model == 3)
-            post = postBase; // 1 / sqrt (d) with the raw drive
-        else if (model == 0)
+        float post = postBase; // Digital: 1 / sqrt (d) with the raw drive; Dirty: set by dirtySetup ()
+        if (model == 0)
             post = postBase * std::sqrt ((2.0f * resKnob + 1.0f) * dComp) / std::sqrt (std::max ((2.0f * resKnob + 1.0f) * dEff, 1.0e-6f)); // 1 / sqrt ((2 r + 1) d_eff)
-        else
-            post = postBase * std::sqrt (std::max (dComp, 1.0e-6f) / std::max (dEff, 1.0e-6f)) * (style >= 2 ? 1.0f - 0.2f * z.wb.hp : 1.0f); // (measured: the high pass share of the Dirty styles sits about 2 dB low)
         z.dEff = dEff;
         z.post = post;
         return z;
     }
-    static constexpr float kMidSat = SB_MID_SAT, kInvMidSat = 1.0f / SB_MID_SAT;
-    static constexpr float kDirtyQ1 = SB_DIRTY_Q1, kDirtySat = SB_DIRTY_SAT, kInvDirtySat = 1.0f / SB_DIRTY_SAT;
-    bool satLoop = false;
     /** One sample of a state variable section. With `recip` (tier low) the division by 1 + g Rloop + g g is the multiplication by `inv`, the caller's reciprocal of that
         denominator: the result differs from the quotient by at most one unit in the last place per step (the quotient is rounded once, the reciprocal and the product twice;
         the state recursion contracts, so the difference stays at that level: the bound is measured in test_filter_savings.cpp, svf_reciprocal). The exact tier keeps the division. */
-    void tpt (int k, float u, float g, float Rloop, float Rhp, float& lp, float& bp, float& hp, bool saturate, bool recip, float inv) noexcept
+    void tpt (int k, float u, float g, float Rloop, float Rhp, float& lp, float& bp, float& hp, bool recip, float inv) noexcept
     {
         float& ic1 = s[k];
         float& ic2 = s[k + 1];
         const float v3 = u - ic2;
         const float v1 = recip ? (ic1 + g * v3) * inv : (ic1 + g * v3) / (1.0f + g * Rloop + g * g);
         const float v2 = ic2 + g * v1;
-        ic1 = flushDenormal (2.0f * (saturate ? th (v1 * kDirtySat) * kInvDirtySat : v1) - ic1);
+        ic1 = flushDenormal (2.0f * v1 - ic1);
         ic2 = flushDenormal (2.0f * v2 - ic2);
         lp = v2;
         bp = v1;
@@ -967,7 +1014,6 @@ private:
         return g / (1.0f + g);
     }
 public:
-    /** Two channels of the Ladder model in one loop (see processPair). */
     /** Two channels of the Ladder in one loop, the setups given. */
     static void ladderPairLoop (ClassicFilter& A, ClassicFilter& B, const LadderSetup& za, const LadderSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
     {
@@ -1014,31 +1060,32 @@ public:
     }
 private:
 
-    /** The diode ladder: a two pole high pass in front (cutoff by the blend), four stages that average with their neighbours, a feedback of the
-        fourth stage through a fixed 20 Hz high pass, the input stage tanh (0.5 (d' hp - k s4)). The stage dynamics are solved with the trapezoidal rule as a tridiagonal
-        system (zero delay feedback inside the ladder); the saturators act on the old states. The corner is on the scale of the measured responses (kDiodeCorner). */
-    static constexpr float kDiodeCorner = SB_DIODE_CORNER, kDiodeGain = SB_DIODE_GAIN, kDiodePre = 100.0f, kDiodeFb = SB_DIODE_FB, kDiodeW = 1.0f;
+    /** The diode ladder: a two pole high pass with Q 1 in front (cutoff by the blend), the saturated feedback sum tanh (d' hp - k y4), a 27 Hz high pass, four stages. Stages 1 to 3 couple through
+        saturated states, the end stages take their neighbour in full (couplings 1, 1/2 1/2, 1/2 1/2, 1), stage 4 is a plain one pole; the small damping kDiodeDamp y4 keeps the bottom finite.
+        The linear part is solved with the trapezoidal rule (tridiagonal, the feedback sum included: no delay in the loop); the saturators enter as the correction tanh (y) - y of the old states. */
+    static constexpr float kDiodeCorner = 1.009f, kDiodeGain = 0.4788f, kDiodeDamp = 0.688f, kDiodeHpHz = 27.0f;
     /** The base values of the Diode setup for a cutoff f, resonance r, drive gain d (what remember () derived from the parameters p): a square root, tangents, an exp2. */
-    DiodeSetup diodeBase (float f, float r, float d, const ClassicParams& p) const noexcept
+    DiodeBase diodeBase (float f, float r, float d, const ClassicParams& p) const noexcept
     {
-        DiodeSetup z;
-        z.k = 0.7f + 16.3f * r * r * r;
-        z.dIn = (0.5f * z.k + 1.0f) * d;
+        DiodeBase z;
+        const float loop = 0.7f + 16.3f * r * r * r; // the feedback of the whole loop, of which the damping is a part
+        z.k = 0.5f * loop - kDiodeDamp;
+        z.dIn = kDiodeGain * (0.5f * loop + 1.0f) * d;
         z.post = 1.0f / std::sqrt (d);
         diodeCutoffTerms (z, f, p);
         z.amount = diodeAmount (p);
-        z.gf = std::tan (kPif * 20.0f / static_cast<float> (sr));
-        z.hfA = z.gf / (1.0f + z.gf);
+        const float gf = std::tan (kPif * kDiodeHpHz / static_cast<float> (sr));
+        z.hfA = gf / (1.0f + gf);
         return z;
     }
-    /** The high pass in front: 24 dB style: the corner moves from cutoff 2^-9 to 2^-1 with the blend; 12 dB style: fixed 2^-1, the amount is blend^2 / 4. */
+    /** The high pass in front: 24 dB style: the corner moves from cutoff 2^-9 to 2^-1 with the blend; 12 dB style: fixed 2^-1, mixed in by the square of the blend. */
     static float diodeAmount (const ClassicParams& p) noexcept
     {
         const float brawS = clamp01 (p.blendRaw * 0.5f); // 0 .. 1
-        return p.style == 0 ? brawS * brawS * 0.25f : 1.0f;
+        return p.style == 0 ? brawS * brawS : 1.0f;
     }
-    /** What the cutoff f sets in the Diode setup: the ladder's g and the corner of the high pass in front (gh); gp, the optional extra pole, only if it is switched on (kDiodePre < 50). */
-    void diodeCutoffTerms (DiodeSetup& z, float f, const ClassicParams& p) const noexcept
+    /** What the cutoff f sets in the Diode setup: the ladder's g and the corner of the high pass in front (gh). */
+    void diodeCutoffTerms (DiodeBase& z, float f, const ClassicParams& p) const noexcept
     {
         const float fc = std::clamp (f * kDiodeCorner, 5.0f, static_cast<float> (sr) * 0.45f);
         z.g = std::tan (kPif * std::min (fc / static_cast<float> (sr), 0.499f));
@@ -1046,35 +1093,23 @@ private:
         const bool style12S = p.style == 0;
         const float hpHz = f * std::exp2 (style12S ? -1.0f : -9.0f + 8.0f * brawS);
         z.gh = std::tan (kPif * std::clamp (hpHz, 1.0f, static_cast<float> (sr) * 0.45f) / static_cast<float> (sr));
-        if (kDiodePre < 50.0f)
-            z.gp = std::tan (kPif * std::clamp (f * kDiodePre, 5.0f, static_cast<float> (sr) * 0.45f) / static_cast<float> (sr));
     }
-    /** What follows from g and gh: the tridiagonal elimination (stage i takes w/2 of each neighbour and (1 - w) of the previous stage; w = 1 averages the neighbours) and the
-        coefficient of the input high pass. With `reciprocal` (the interpolated setups of a ramp, tier low) cp is made from the reciprocals invD instead of by divisions: four divisions
-        in place of seven (a few units in the last place against the divided form); the setup of a parameter set that stays put keeps the divisions. */
-    static void diodeDerive (DiodeSetup& z, bool reciprocal) noexcept
+    /** What follows from g, gh and k: the tridiagonal elimination, the stages' answer to a unit input and the feedback sum. */
+    static DiodeSetup diodeDerive (const DiodeBase& base) noexcept
     {
-        const float wS = kDiodeW, upS = 0.5f * wS, loS = 1.0f - 0.5f * wS;
-        z.bb = 1.0f + z.g;
-        z.invBb = 1.0f / z.bb;
-        z.hpA = z.gh / (1.0f + z.gh);
-        z.invD[0] = 0.0f;
-        if (reciprocal)
+        DiodeSetup z { base };
+        const float g = z.g, h = 0.5f * g;
+        const float lo[4] = { 0.0f, h, h, g }, up[3] = { g, h, h };
+        z.hpInv = 1.0f / (1.0f + z.gh + z.gh * z.gh);
+        for (int j = 0; j < 4; ++j)
         {
-            z.cp[0] = -z.g * upS * z.invBb;
-            for (int j = 1; j < 4; ++j)
-            {
-                z.invD[j] = 1.0f / (z.bb + z.g * loS * z.cp[j - 1]);
-                z.cp[j] = (j < 3 ? -z.g * upS : 0.0f) * z.invD[j];
-            }
-            return;
+            z.invD[j] = 1.0f / (1.0f + g + (j > 0 ? lo[j] * z.cp[j - 1] : 0.0f));
+            z.e[j] = (j > 0 ? lo[j] * z.e[j - 1] : g) * z.invD[j];
+            if (j < 3)
+                z.cp[j] = -up[j] * z.invD[j];
         }
-        z.cp[0] = -z.g * upS / z.bb;
-        for (int j = 1; j < 4; ++j)
-            z.cp[j] = (j < 3 ? -z.g * upS : 0.0f) / (z.bb + z.g * loS * z.cp[j - 1]);
-        // tier low: the divisions by constants of the block become multiplications by their reciprocals (a few units in the last place)
-        for (int j = 1; j < 4; ++j)
-            z.invD[j] = 1.0f / (z.bb + z.g * loS * z.cp[j - 1]);
+        z.invSum = 1.0f / (1.0f + (z.k + kDiodeDamp) * z.e[3]);
+        return z;
     }
     void diode (const float* in, float* out, int n, float f, float r, float d, const ClassicParams& p) noexcept
     {
@@ -1082,23 +1117,22 @@ private:
         // they stay the same (remember ()), as the setups of the other models are. The same expressions, so the same values.
         if (!dioValid)
         {
-            dio = diodeBase (f, r, d, p);
-            diodeDerive (dio, false);
+            dio = diodeDerive (diodeBase (f, r, d, p));
             dioValid = true;
         }
         diodeRun (dio, in, out, n);
     }
     /** Tier low, Diode with moving parameters: the base setup (square root, tangents, exp2) is computed at the two ends of the 32 sample control period (the end of one period is the
-        start of the next: one setup per voice and period), and g, gh, k, dIn, post and amount are interpolated linearly over the four pieces of 8 samples, from which bb, cp, invD
-        and hpA are derived (four divisions and the high pass one) instead of the whole setup, the cutoff power and a pow of the drive for every piece. NOT bit identical to the
-        generic piece loop (the cutoff moved by a power and every value derived from it): the bound is stated in docs/MPC.md and tested in test_filter_savings.cpp. */
+        start of the next: one setup per voice and period), and g, gh, k, dIn, post and amount are interpolated linearly over the four pieces of 8 samples, from which
+        diodeDerive () makes the rest (six divisions) instead of the whole setup, the cutoff power and a pow of the drive for every piece. NOT bit identical to the
+        generic piece loop (the cutoff moved by a power and every value derived from it): the bound is m-140 in docs/measurements, tested in test_filter_savings.cpp. */
     void ensureDiodeRamp (const ClassicParams& a, const ClassicParams& b) noexcept
     {
         fastMath = true;
         if (!(dioKey && sameParams (dioRampPa, a) && sameParams (dioRampPb, b)))
         {
             // the setup of the end of the last period is the start of this one (if the parameters are continuous), else it is made
-            DiodeSetup startSetup;
+            DiodeBase startSetup;
             if (dioRampValid && sameParams (dioRampP, a))
                 startSetup = dioRampB;
             else
@@ -1119,17 +1153,16 @@ private:
             dioKey = true;
         }
     }
-    static DiodeSetup diodeRampAt (const DiodeSetup& A, const DiodeSetup& B, float t) noexcept
+    static DiodeSetup diodeRampAt (const DiodeBase& A, const DiodeBase& B, float t) noexcept
     {
-        DiodeSetup z = B; // gf, hfA (constants of the sample rate) and gp are those of the end
+        DiodeBase z = B; // hfA (a constant of the sample rate) is that of the end
         z.k = lerp (A.k, B.k, t);
         z.dIn = lerp (A.dIn, B.dIn, t);
         z.post = lerp (A.post, B.post, t);
         z.g = lerp (A.g, B.g, t);
         z.amount = lerp (A.amount, B.amount, t);
         z.gh = lerp (A.gh, B.gh, t);
-        diodeDerive (z, true);
-        return z;
+        return diodeDerive (z);
     }
     void diodeRamp (const float* in, float* out, int n, const ClassicParams& a, const ClassicParams& b, int t0) noexcept
     {
@@ -1144,69 +1177,54 @@ private:
             i += m;
         }
     }
-    DiodeSetup dioRampA, dioRampB;
+    DiodeBase dioRampA, dioRampB;
     ClassicParams dioRampP, dioRampPa, dioRampPb;
     bool dioRampValid = false, dioKey = false;
-    /** The sample loop of the Diode for a setup z (all tiers use the precomputed setup reciprocals `hpA`, `hfA`, `invBb`, `invD`; `recip = false` kept for ClassicFilterTestAccess). */
+    /** The sample loop of the Diode for a setup z (all tiers use the precomputed setup reciprocals; `recip = false` kept for ClassicFilterTestAccess). */
     void diodeRun (const DiodeSetup& z, const float* in, float* out, int n, bool recip = true) noexcept
     {
-        const float k = z.k, post = z.post, g = z.g, amount = z.amount, gh = z.gh, gf = z.gf, gp = z.gp, bb = z.bb;
-        // w = kDiodeW = 1: every stage averages its two neighbours (up = lo = 1/2) and nothing of the stage itself is added back, so the terms (1 - w) * x of the right hand side
-        // below are +-0 and the neighbour of stage 4 above it is 0: they are not computed. The result differs from the form with the zero terms only in the sign of an exact
-        // zero (x + (+-0) = x for every other finite x) and where a state is not finite (0 * inf = NaN there); test_filter_savings.cpp (diode_dead_terms).
-        static_assert (kDiodeW == 1.0f, "the right hand side below is written for w = 1");
-        constexpr float lo = 0.5f;
+        const float k = z.k, post = z.post, g = z.g, amount = z.amount, h = 0.5f * z.g, g2 = 2.0f * z.g, omG = 1.0f - z.g;
+        const float gh = z.gh, hpInv = z.hpInv, hfA = z.hfA, sumK = z.k + kDiodeDamp;
         const float* const cp = z.cp;
-        const float* const invD = z.invD;
-        const float invBb = z.invBb, hpA = z.hpA, hfA = z.hfA;
-        const float omG = 1.0f - g;
-        const float gLo = g * lo;
-        const float halfDIn = 0.5f * z.dIn;
-        const float halfKFb = 0.5f * (k * kDiodeFb);
-        const float diag[4] = { bb, recip ? 1.0f : bb + gLo * cp[0], recip ? 1.0f : bb + gLo * cp[1], recip ? 1.0f : bb + gLo * cp[2] };
+        const float* const e = z.e;
+        const float den[4] = { 1.0f + g, 1.0f + g + h * cp[0], 1.0f + g + h * cp[1], 1.0f + g + g * cp[2] }; // (read only with recip = false)
+        const auto over = [&z, &den, recip] (float v, int j) noexcept { return recip ? v * z.invD[j] : v / den[j]; };
         for (int i = 0; i < n; ++i)
         {
             const float x = in[i];
-            // two pole high pass (two cascaded one pole trapezoidal sections)
-            float h = x;
-            for (int j = 0; j < 2; ++j)
-            {
-                const float v = recip ? (h - dHp[j]) * hpA : (h - dHp[j]) * gh / (1.0f + gh);
-                const float lp = v + dHp[j];
-                dHp[j] = flushDenormal (lp + v);
-                h = h - lp;
-            }
-            const float xin = lerp (x, h, amount);
-            // 20 Hz high pass of the fed back fourth stage
-            const float vf = recip ? (dv[3] - dFb) * hfA : (dv[3] - dFb) * gf / (1.0f + gf);
+            // two pole high pass (a state variable section with Q 1)
+            const float v1 = (dHp[0] + gh * (x - dHp[1])) * hpInv, v2 = dHp[1] + gh * v1;
+            dHp[0] = flushDenormal (2.0f * v1 - dHp[0]);
+            dHp[1] = flushDenormal (2.0f * v2 - dHp[1]);
+            const float hp = x - v1 - v2;
+            const float drive = z.dIn * lerp (x, hp, amount);
+            // the right hand side with the old states: the linear half of the trapezoidal rule plus the correction of the saturators over the whole step
+            const float c0 = th (dv[0]) - dv[0], c1 = th (dv[1]) - dv[1], c2 = th (dv[2]) - dv[2], c3 = th (dv[3]) - dv[3];
+            float p[4];
+            p[0] = over (omG * dv[0] + g * (dU + dv[1]) + g2 * (c1 - c0), 0);
+            p[1] = over (omG * dv[1] + h * (dv[0] + dv[2] + p[0]) + g * (c0 + c2) - g2 * c1, 1);
+            p[2] = over (omG * dv[2] + h * (dv[1] + dv[3] + p[1]) + g * c1 - g2 * c2, 2); // (stage 4 acts back linearly)
+            p[3] = over (omG * dv[3] + g * (dv[2] + p[2]) + g2 * c2, 3);
+            // the feedback sum, solved linearly for y4, then saturated and high passed
+            const float held = p[3] + c3;
+            const float y4 = held + e[3] * ((drive - dFb - sumK * held) * z.invSum);
+            const float sum = th (drive - k * y4);
+            const float vf = (sum - dFb) * hfA;
             const float lpf = vf + dFb;
             dFb = flushDenormal (lpf + vf);
-            const float fb = dv[3] - lpf;
-            float xp = xin;
-            if (kDiodePre < 50.0f) // optional extra pole in front (calibration of the measured response)
-            {
-                dPre += gp / (1.0f + gp) * (xin - dPre);
-                xp = dPre;
-            }
-            const float u = th (halfDIn * xp - halfKFb * fb) * kDiodeGain;
-            // right hand side with the old states (the neighbours through the algebraic saturator; g * 0.5f == gLo)
-            const float s0 = sat (dv[0]), s1 = sat (dv[1]), s2 = sat (dv[2]), s3 = sat (dv[3]);
-            float rhs[4] = { omG * dv[0] + gLo * (dU + s1) + gLo * u, omG * dv[1] + gLo * (s0 + s2), omG * dv[2] + gLo * (s1 + s3), omG * dv[3] + gLo * s2 };
+            const float u = sum - lpf - kDiodeDamp * y4;
             dU = u;
-            float dp[4];
-            dp[0] = recip ? rhs[0] * invBb : rhs[0] / bb;
-            for (int j = 1; j < 4; ++j)
-                dp[j] = recip ? (rhs[j] + gLo * dp[j - 1]) * invD[j] : (rhs[j] + gLo * dp[j - 1]) / diag[j];
-            float v[4];
-            v[3] = dp[3];
+            float next = p[3] + e[3] * u;
+            dv[3] = flushDenormal (next);
             for (int j = 2; j >= 0; --j)
-                v[j] = dp[j] - cp[j] * v[j + 1];
-            for (int j = 0; j < 4; ++j)
-                dv[j] = flushDenormal (v[j]);
+            {
+                next = p[j] + e[j] * u - cp[j] * next;
+                dv[j] = flushDenormal (next);
+            }
             out[i] = dv[3] * post;
         }
     }
-    float dv[4] = {}, dHp[2] = {}, dFb = 0.0f, dU = 0.0f, dPre = 0.0f, tilt = 0.0f;
+    float dv[4] = {}, dHp[2] = {}, dFb = 0.0f, dU = 0.0f, tilt = 0.0f;
     DiodeSetup dio;      // the setup of the diode model for the parameters last passed to remember ()
     bool dioValid = false;
     struct FormantSetup { float gain[4] = {}, kq[4] = {}, bpGain[4] = {}; };
@@ -1277,8 +1295,8 @@ private:
             {
                 x = vdupq_n_f32 (in[i]);
                 const float32x4_t v3 = vsubq_f32 (x, s2);
-                v1 = vaddq_f32 (vmulq_f32 (a1, s1), vmulq_f32 (a2, v3));
-                v2 = vaddq_f32 (vaddq_f32 (s2, vmulq_f32 (a2, s1)), vmulq_f32 (a3, v3));
+                v1 = neon::madd (vmulq_f32 (a1, s1), a2, v3);
+                v2 = neon::madd (neon::madd (s2, a2, s1), a3, v3);
                 s1 = flush (vsubq_f32 (vmulq_f32 (two, v1), s1));
                 s2 = flush (vsubq_f32 (vmulq_f32 (two, v2), s2));
                 const float32x4_t wv = vmulq_f32 (vmulq_f32 (v1, vgain8), vbpGain);
@@ -1300,7 +1318,7 @@ private:
             vst1q_f32 (ts2, s2);
             vst1q_f32 (tlp, v2);
             vst1q_f32 (tbp, v1);
-            vst1q_f32 (thp, vsubq_f32 (vsubq_f32 (x, vmulq_f32 (vk, v1)), v2));
+            vst1q_f32 (thp, vsubq_f32 (neon::msub (x, vk, v1), v2));
             for (int k = 0; k < 4; ++k)
             {
                 fm[k].s1 = ts1[k];
@@ -1690,7 +1708,6 @@ private:
     bool cmbValid = false, phsValid = false;
 
     double sr = 48000.0;
-    static constexpr float kAn[6] = { 1.0f, 0.462f, 1.088f, 0.915f, 1.249f, 0.97f };
     float s[6] = {};
     Svf fm[4];
     FormantSetup fmt;    // the setup of the formant model for the parameters last passed to remember ()

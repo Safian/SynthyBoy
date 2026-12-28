@@ -15,9 +15,9 @@ See the [factory catalogue and license](usermanual/factory-content.md). The pack
 ```
 core/                  synthyboy_core   static lib, C++17; OS calls and process-wide state only in the files listed below
   include/synthyboy/   Engine interface, ParamInfo, StateIO, Quality, events, ContentStore (public API)
-  src/                 params (the key table, see docs/params.json), state (JSON, versioned, v6), content section, content store, engine glue
+  src/                 params (the key table, see docs/params.json), state (JSON), content section, content store, engine glue
   engine/              synthesis engine
-  tuning/              .scl / .kbm / .tun parsers, 128-key table, the MTS-ESP seam (ITuningSource; the library is not linked)
+  tuning/              .scl / .kbm / .tun parsers, 128-key table
   shapes/              custom LFO shapes and the velocity / note curves (point lists, baked tables)
   wavetable-edit/      wavetable data model, FFT, resampling, WAV export (UI-free)
   sample-osc/          sample oscillator DSP and the WAV reader (loop modes, slices, scan, unison)
@@ -47,11 +47,10 @@ Instances share tables, caches and helpers within a process. [Core seam checks](
 | `core/engine/dsp/helper_thread.h` | futex (Linux), dispatch semaphore (Apple) | `WakeSignal`: a wake-up that never blocks, for the audio thread |
 | `core/engine/fx/fx_module.h`, `core/engine/fx/fx_modules.cpp` | the effect worker thread and its single instance | one helper thread for the heavy effects of all instances |
 | `core/engine/synth_engine.h`, `core/engine/synth_engine.cpp` | the effect worker thread of an engine | a thread, owned by the engine object (no process-wide state) |
-| `core/engine/osc/lib_osc.cpp`, `core/spectral/src/kernels.cpp`, `core/spectral/src/spectral.cpp` | "built" flags of constant tables, id counters | tables computed once on first use and only read afterwards |
-| `core/spectral/include/synthyboy/spectral/start_cache.h` | the start-frame cache | shared, lock free ([spectral start](dsp-knowledge/spectral-start.md)) |
+| `core/engine/osc/lib_osc.cpp`, `core/spectral/src/kernels.cpp`, `core/spectral/src/spectral.cpp`, `core/engine/osc/content_set.cpp`, `core/filters-extra/src/pole_zero.cpp` | "built" flags of constant tables, id counters | tables computed once on first use and only read afterwards |
 | `core/src/user_content.cpp` | the counter that names imports | unique names across instances |
 | `core/include/synthyboy/helper_thread_hook.h` | the thread start hook | the shell sets its thread policy once for every helper thread |
-| `core/include/synthyboy/aa_switch.h`, `core/include/synthyboy/measure_switch.h` | measurement switches | A/B switches of a measuring build |
+| `core/include/synthyboy/measure_switch.h` | measurement switches | A/B switches of a measuring build |
 | `core/engine/dsp/section_timing.cpp` | per-thread timing totals | measurement |
 
 ### 3.2 Oscillators
@@ -87,7 +86,7 @@ The per-instance `Quality` goes to `IEngine::prepare` or `setQuality`. See [engi
 
 ### 3.8 The engine
 
-`createEngine ()` returns the single implementation of `IEngine`. [`supportsParam`](../core/engine/engine_support.cpp) distinguishes audible controls from stored inactive keys. The [parameter audit](../tools/param-audit/param_audit.cpp) compares renders at different values and flags supported keys with identical output unless exempt.
+`createEngine ()` returns the single implementation of `IEngine`. Every key of the parameter table acts on the sound: the [parameter audit](../tools/param-audit/param_audit.cpp) compares renders at different values and flags a key with identical output unless exempt.
 
 - `Quality::fxMask` uses bits 0–15 for effect modules. Offline rendering (the default) waits for a Convolve rebuild and applies it in the requesting block. During live playback the shell sets `realtime` and the audio thread never waits.
 
@@ -98,13 +97,13 @@ The per-instance `Quality` goes to `IEngine::prepare` or `setQuality`. See [engi
 
 ### 4.1 `ParamInfo`
 
-The [core table](../core/src/param_table.cpp) defines each [`ParamInfo`](../core/include/synthyboy/params.h). Stable dotted keys determine hashed IDs. Names and groups identify controls. Bounds, defaults, skew, step, scale, unit, flags, choices, precision and order drive display and editing. Choice names come from a fixed list or the modulation tables.
+The [core table](../core/src/param_table.cpp) defines each [`ParamInfo`](../core/include/synthyboy/params.h). Dotted keys determine hashed IDs. The table lists the base of a sound first, then the further instances of the same modules (oscillators C and D, envelopes 4 to 6, LFOs 5 to 10, more routes and effect slots) and the voice, arpeggiator and step sequences last, so a build for a weak device can leave out the tail. The parameters of an effect type are rows of its [schema](../core/src/fx_schema.cpp); a pool slot stores them as normalised values. Names and groups identify controls. Bounds, defaults, skew, step, scale, unit, flags, choices, precision and order drive display and editing. Choice names come from a fixed list or the modulation tables.
 
 `synthyboy_paramdump` exports [the reference](params.json). The shell and hardware share the core text formatters. See [host mapping](dsp-knowledge/host-parameters.md) for host indices.
 
 ### 4.2 State and preset format
 
-[State v6](../core/include/synthyboy/state.h) is deterministic JSON (`synthyboy-state`, 2 MiB maximum including modulation curves). It stores only non-default values by key, including matrix slot parameters. Omitted keys take their table defaults, frozen at release. Older versions are invalid. Newer versions load known fields and report `newer_version`.
+[The state](../core/include/synthyboy/state.h) is deterministic JSON (`synthyboy-state`, 2 MiB maximum including modulation curves). It stores only non-default values by key, including matrix slot parameters. Omitted keys take their table defaults.
 
 `loadState()` skips [content](../core/include/synthyboy/content_state.h) without allocating. `loadStateWithContent()` decodes it. Out-of-bounds content is rejected as a unit while parameters still apply. Names accept literal UTF-8 and Unicode escapes. A surrogate pair becomes one character and an isolated surrogate becomes U+FFFD.
 
@@ -122,9 +121,9 @@ Rules: the plugin never downloads anything; it **looks up** installed packs (loc
 
 ### 5.1 Content store and user content
 
-A `ContentFileRef` identifies a pack, path and SHA-256. Ship referenced wavetables with the preset. Samples and Convolve impulses also stay external. Curves, LFO points, macro names, external modulation targets and tuning text are inline (64 KiB for SCL, 4 KiB for KBM). See [MTS-ESP](../THIRD_PARTY.md#mts-esp) for external tuning.
+A `ContentFileRef` identifies a pack, path and SHA-256. Ship referenced wavetables with the preset. Samples and Convolve impulses also stay external. Curves, LFO points, macro names, external modulation targets and tuning text are inline (64 KiB for SCL, 4 KiB for KBM).
 
-`scripts/verify-content-pack.py` checks the [factory preset manifest](../content/presets/contentpack.json) and file hashes.
+`scripts/verify-content-pack.py` checks the [factory preset manifest](../content/presets/contentpack.json), the file hashes and that every file a preset names is in its pack with that checksum.
 
 The MPC shell imports a MULTI instrument into the user content store with every sample named by its parsed regions. The store addresses the folder by the SFZ and sample contents, publishes it after all files have been copied, and stores the SFZ reference in the project. Preparation validates the complete state before publishing it to the engine. Re-importing the same source verifies stored files by SHA-256 and replaces missing or damaged files with verified copies. Valid files remain available throughout repair.
 

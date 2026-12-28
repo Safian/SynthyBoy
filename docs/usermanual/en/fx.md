@@ -10,24 +10,24 @@ Open **FX** to process the main sound or a separate bus. [Choose an effect by ea
 
 - **MAIN** receives sources routed to Effects and filters routed to Effects only. On the [Mixer](mixer.md), check the MAIN **FX** switch. A source sent directly to the output skips this chain.
 - **BUS 1** and **BUS 2** receive the **B1** and **B2** sends from source and filter strips. Set each return to Main, Direct or the other bus.
-- These three racks share **16 ordinary effect slots**. You can use the same type more than once. The three splitters have seven band racks between them, sharing a separate set of thirteen fixed modules.
+- These three racks share **24 ordinary effect slots**. You can use the same type more than once. The three splitters have seven band racks between them. Effects in a band use the same 24 slots.
 
 **Try a parallel echo.** Route Osc A to Filter 1 and Filter 1 to Effects only. Put [Delay](../effects/delay.md) on BUS 1 with MIX fully wet and low feedback. Route the bus to Main. Slowly raise B1 on Filter 1. The original note stays in place as echoes come up behind it.
 
 ## Effect pages
 
-Tap a card in the chain to edit it. Large effects have tabs such as MAIN, TONE and MOD. Q-Link groups can span tabs. A mode change can replace controls, for example RATE with DIVISION when you sync an effect. [See the Distortion screen](../controls/fx.md).
+Tap a card in the chain to edit it. Large effects have tabs such as MAIN, TONE and MOD. Q-Link groups can span tabs. When you sync an effect, its RATE, DELAY, TIME or PRE-DELAY dial shows note values. [See the Distortion screen](../controls/fx.md).
 
 - Tap **power** to compare the sound with and without processing. While bypassed, an effect keeps its settings and modulation routes. Its controls and Q-Links are disabled.
 - Use the **arrows** to change the order. Try [Distortion](../effects/distortion.md) before and after Delay to hear how the repeats change. For chains longer than eight cards, select an outer card to scroll.
 - Use **trash** to remove an effect. Deleting a pool effect also removes its [modulation routes](modulation.md).
-- Graphs illustrate settings. Distortion also shows live input level. Splitters show lanes for their band racks.
+- EQ, Compressor, Delay, FX Filter and Distortion have a graph that you can drag. It is drawn from the settings, not from the sound; Distortion also shows the live input level. The page of the effect says what its graph shows. Splitters show a row for each band.
 
 ## FX lists and band navigation
 
 1. **Add** — Choose MAIN, BUS 1 or BUS 2 and tap **+**. Page through the list and tap a type to append it. When all slots are occupied, an unused splitter may still be available.
-2. **Move** — Select a card, open **RACK** and choose a destination. Moving keeps settings and modulation. Pool effects and splitters can move between the three top-level racks.
-3. **Edit a band** — Tap a splitter lane or its **+ ADD** tile. In the band chain, tap **+** to choose an unused fixed module. Only fixed modules can enter band racks. Tap **< SPLITTER** to return.
+2. **Move** — Select a card, open **RACK** and choose a destination. Moving keeps settings and modulation. Effects can move into the bands of a splitter too, splitters between the three top-level racks.
+3. **Edit a band** — Tap **+** in the row of a band to choose an effect, a band tile to open its chain, or an effect to open its controls. Tap **< SPLITTER** to return.
 
 ## Device limits
 
@@ -41,7 +41,7 @@ Select a name for a walkthrough. The links underneath open numbered controls.
 [Controls](../controls/fx-chorus.md)
 
 **[Compressor](../effects/compressor.md)** — Control peaks or bring out quiet details in selected frequency ranges.\
-[Main](../controls/fx-compressor-main.md) · [Bands](../controls/fx-compressor-bands.md) · [Upward](../controls/fx-compressor-upward.md)
+[Main](../controls/fx-compressor-main.md) · [Band](../controls/fx-compressor-bands.md)
 
 **[Delay](../effects/delay.md)** — Add timed echoes or bounce a phrase between channels.\
 [Main](../controls/fx-delay-main.md) · [Output](../controls/fx-delay-output.md)
@@ -62,7 +62,7 @@ Select a name for a walkthrough. The links underneath open numbered controls.
 [Controls](../controls/fx-phaser.md)
 
 **[Reverb](../effects/reverb.md)** — Place a sound in a simulated space with a controllable tail.\
-[Main](../controls/fx-reverb-main.md) · [Tone](../controls/fx-reverb-tone.md) · [Mod](../controls/fx-reverb-mod.md)
+[Main](../controls/fx-reverb-main.md) · [Mod](../controls/fx-reverb-mod.md)
 
 **[Hyper/Dimension](../effects/hyper-dimension.md)** — Build a detuned ensemble and widen its stereo image.\
 [Controls](../controls/fx-hyper-dimension.md)
@@ -80,7 +80,7 @@ Select a name for a walkthrough. The links underneath open numbered controls.
 [Controls](../controls/fx-splitter-l-h.md)
 
 **[Splitter L/M/H](../effects/splitter-lmh.md)** — Process lows, mids and highs independently using two crossovers.\
-[Split](../controls/fx-splitter.md) · [Bypass](../controls/fx-splitter-bypass.md)
+[Controls](../controls/fx-splitter.md)
 
 **[Splitter M/S](../effects/splitter-ms.md)** — Process the stereo centre separately from differences between channels.\
 [Controls](../controls/fx-splitter-m-s.md)

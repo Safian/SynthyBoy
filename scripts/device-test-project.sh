@@ -7,12 +7,15 @@
 #        device-test-project.sh [--device k61|xl] [--name NAME] reset QLINKS.json
 #        device-test-project.sh [--device k61|xl] [--name NAME] stage QLINKS.json
 #        device-test-project.sh [--device k61|xl] [--name NAME] put PROJECT.xpj
+#        device-test-project.sh [--device k61|xl] [--name NAME] load PRESET.xpl
 #   check  compare the Q-Link map stored in the device's NAME.xpj with QLINKS.json; exit 0 same (or no stored map), 1 stale, 3 no such project
 #   reset  as check; a stale project is replaced on the device by a copy whose stored Q-Link maps are emptied, so the host
 #          takes the skin's map again when it opens the project (exit 0 also when nothing had to change, 3 no such project)
 #   stage  as reset, but the emptied copy is left beside the project as NAME.xpj.staged and its path is the one line on stdout (no line:
 #          nothing to change); the installer moves it into place between the package swap and the host start, so a failed install leaves the project as it was
 #   put    copy the local PROJECT.xpj to the device as NAME.xpj (with an empty NAME_[ProjectData] folder when none exists)
+#   load   every SynthyBoy of NAME.xpj takes the state of the preset (content/browser-presets/), then the MPC application restarts and reads it;
+#          needed when the state format or the parameter table changed under the project
 # NAME defaults to Sbtest and must start with Sbtest (no other project on the device is ever written): the test project always holds the plugin as the current build defines it, so it is reset without asking
 # whenever the parameter numbering or the Q-Link map under it changes (the host keeps a snapshot of the map inside the project and
 # the snapshot wins over the skin: scripts/mpc-project-qlinks.py). The host re-reads the project when it restarts (every install).
@@ -21,7 +24,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 device=k61
 name=Sbtest
-case "${1-}" in -h|--help) sed -n '5,19p' "$0"; exit 0 ;; esac
+case "${1-}" in -h|--help) sed -n '5,22p' "$0"; exit 0 ;; esac
 while [ $# -gt 0 ]; do
     case "$1" in
         --device) device=$2; shift 2 ;;
@@ -35,7 +38,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 cmd=${1-}; arg=${2-}
-if [ -z "$cmd" ] || [ -z "$arg" ] || [ ! -f "$arg" ]; then sed -n '5,9p' "$0" >&2; exit 2; fi
+if [ -z "$cmd" ] || [ -z "$arg" ] || [ ! -f "$arg" ]; then sed -n '5,10p' "$0" >&2; exit 2; fi
 . "$here/device-env.sh"
 device_connect "$device" || exit 2
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -48,6 +51,11 @@ case "$cmd" in
     put)
         device_run "cat > '$dir/$name.xpj.new' && mv '$dir/$name.xpj.new' '$dir/$name.xpj' && mkdir -p '$dir/${name}_[ProjectData]'" < "$arg"
         echo "$device: $name.xpj written" ;;
+    load)
+        device_run "cat '$dir/$name.xpj'" > "$tmp/in.xpj"
+        python3 "$here/mpc-project-qlinks.py" "$tmp/in.xpj" --load "$arg" "$tmp/out.xpj"
+        device_run "systemctl stop acvs; cat > '$dir/$name.xpj.new' && mv '$dir/$name.xpj.new' '$dir/$name.xpj'; systemctl start acvs" < "$tmp/out.xpj"
+        echo "$device: $name.xpj written, app started" ;;
     check|reset|stage)
         if ! device_run "cat '$dir/$name.xpj'" > "$tmp/in.xpj" 2>/dev/null || [ ! -s "$tmp/in.xpj" ]; then
             echo "$device: no $name.xpj on the device" >&2; exit 3
@@ -66,5 +74,5 @@ case "$cmd" in
         device_run "cat > '$dir/$name.xpj.new' && mv '$dir/$name.xpj.new' '$dir/$name.xpj'" < "$tmp/out.xpj"
         echo "$device: $name.xpj reset (the stale stored Q-Link map is emptied)" ;;
     *)
-        sed -n '5,9p' "$0" >&2; exit 2 ;;
+        sed -n '5,10p' "$0" >&2; exit 2 ;;
 esac

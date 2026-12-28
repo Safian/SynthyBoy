@@ -4,6 +4,8 @@
 
 ![Numbered FX · Utility controls](images/fx-utility.jpg)
 
+MONO FREQ appears while MONO BASS is on.
+
 ### 1. WIDTH
 
 Sets the stereo width of the effect.
@@ -24,22 +26,22 @@ Sets the low-pass cutoff to remove high frequencies.
 
 Balances the original signal with the processed signal.
 
-### 6. MONO FREQ
-
-Sets the frequency below which Mono Bass combines the channels. *(Not shown.)*
-
-### 7. LEVEL
+### 6. LEVEL
 
 Sets the output gain of the effect.
 
-### 8. MONO BASS
-
-Combines the low frequencies into mono.
-
-### 9. POL L
+### 7. POL L
 
 Inverts the polarity of the left channel.
 
-### 10. POL R
+### 8. POL R
 
 Inverts the polarity of the right channel.
+
+### 9. MONO BASS
+
+Combines the low frequencies into mono.
+
+### 10. MONO FREQ
+
+Sets the frequency below which Mono Bass combines the channels.

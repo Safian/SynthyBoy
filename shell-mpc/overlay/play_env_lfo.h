@@ -37,7 +37,7 @@ public:
             }
         }
         bool changed = false;
-        constexpr int inputOrder[] { n::Sync, n::StandardSync, n::Shape, n::Rate, n::Style, n::Stereo, n::Retrig };
+        constexpr int inputOrder[] { n::Timing, n::Shape, n::Rate, n::Style, n::Voices, n::Retrig };
         static_assert (std::size (inputOrder) + 1 == n::Count);   // + Choose
         for (int field : inputOrder)
         {
@@ -49,7 +49,7 @@ public:
                 changed = true;
                 // The active layout or panel may have changed. Take any
                 // remaining fields against the updated binding on the next tick.
-                if (field == n::Sync || field == n::StandardSync)
+                if (field == n::Timing)
                     return true;
             }
         }
@@ -126,19 +126,15 @@ public:
             if (parameter >= 0)
                 state.fields[field] = { parameter, lfoId, nativeui::kFxDial };
         };
-        if (mode == ui::lfo::SyncMode::Hz)
-            bind (n::Rate);
+        bind (n::Rate);   // the rate in HZ, the division in BPM, nothing in KEY (the dial is dim)
+        bind (n::Timing);
         if (random)
         {
-            bind (n::Sync);
             bind (n::Style);
-            bind (n::Stereo);
+            bind (n::Voices);
         }
         else
-        {
-            bind (n::StandardSync);
             bind (n::Shape);
-        }
         bind (n::Retrig);
         return state;
     }

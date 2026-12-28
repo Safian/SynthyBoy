@@ -25,6 +25,8 @@
                                   --page list: the plugin's list panel is open (its status file says `list: open`); the point may be anywhere
                                   (a row, or beside the drawer to close it)
     --page numeric confirms the XL numeric keypad; take digit and confirmation coordinates from a photo.
+  mpc-screen.py route STEP...     several steps over one connection, each only on its page: open:VIEW, page:VIEW (wait for it), tap:X:Y:PAGE[:HOLD_MS],
+                                  drag:X1:Y1:X2:Y2:PAGE; waits for the screen itself (uiwait), not for a time; the first refused step ends the route. Combine with --photo.
   mpc-screen.py list              every screen with its tab name, footer key and sub-tab
   --device k61|xl                 the device (default: MPC_DEVICE or k61); both profiles are checked on their device
 
@@ -39,7 +41,7 @@ Footer (y 770): six cells at x 107, 319, 532, 745, 958, 1172. Which cell holds w
 the screen before every tap (the red bar marks the shown screen's key, grey bars the other keys, the arrow buttons are grey boxes).
 Pressing the key of the shown screen again steps to its next sub-tab.
 A status file older than 10 s is what a previous run of the app left behind and is not taken as a shown screen.
-The device tools (pgrab, drmgrab, mtouch, xtouch: sources and build in tools/mpc-device/) are expected in the folder MPC_TOOLS names
+The device tools (pgrab, drmgrab, mtouch, xtouch, uiwait: sources and build in tools/mpc-device/) are expected in the folder MPC_TOOLS names
 (default: .hw-local/mpc-tools in the nearest folder above the checkout, scripts/workspace_path.py); tools/mpc-device/build.sh builds them there.
 """
 import gzip
@@ -89,6 +91,7 @@ PROFILES = {
         "ref": "select-project-ref.png",
         "touch": ("/tmp/mtouch", "mtouch"),  # the touch injector on the device (path, local binary to copy when missing)
         "drmgrab": "drmgrab",            # the host screen grabber (copied to /tmp/drmgrab when missing: an app restart or an install clears /tmp)
+        "uiwait": "uiwait-arm32",
         "pgrab": "pgrab-arm32",          # the grabber of one display plane (the plugin's overlay), copied to /tmp/pgrab when missing
     },
     "xl": {
@@ -108,6 +111,7 @@ PROFILES = {
         "numeric_ref": "host-numeric-overlay-xl-ref.png",
         "touch": ("/tmp/xtouch", "xtouch-arm64"),   # the XL touch panel is turned 180 degrees against the Key 61: its own injector
         "drmgrab": "arm64/drmgrab",
+        "uiwait": "uiwait-arm64",
         "pgrab": "pgrab-arm64",
     },
 }
@@ -235,11 +239,20 @@ class Device:
                 return line.split(":", 1)[1].strip()
         return None
 
+    def _until_still(self, command):
+        """`command` (a touch), then the device waits until the host's picture has changed and rests (tools/mpc-device/uiwait.c)."""
+        ready = self._ensure_tool(UIWAIT, self.profile.get("uiwait"))
+        return f"{UIWAIT} still {ROUTE_STILL_MS} {command}" if ready else f"{command} && sleep 1"
+
+    def settle(self):
+        """Wait for a resting picture without a touch."""
+        self._run_remote(self._until_still("/bin/true"))
+
     def tap(self, x, y, hold_ms=0):
         tool, local = self.profile.get("touch", ("/tmp/mtouch", None))
         if not self._ensure_tool(tool, local):
             sys.exit("mpc-screen: touch helper unavailable")
-        result = self._run_remote(f"{tool} tap {x:d} {y:d}" + (f" {hold_ms:d}" if hold_ms else ""))
+        result = self._run_remote(self._until_still(f"{tool} tap {x:d} {y:d}" + (f" {hold_ms:d}" if hold_ms else "")))
         if result.returncode:
             sys.exit(f"mpc-screen: touch failed: {result.stderr.strip() or result.returncode}")
 
@@ -247,7 +260,7 @@ class Device:
         tool, local = self.profile.get("touch", ("/tmp/mtouch", None))
         if not self._ensure_tool(tool, local):
             sys.exit("mpc-screen: touch helper unavailable")
-        result = self._run_remote(f"{tool} drag {x1:d} {y1:d} {x2:d} {y2:d} {ms:d}")
+        result = self._run_remote(self._until_still(f"{tool} drag {x1:d} {y1:d} {x2:d} {y2:d} {ms:d}"))
         if result.returncode:
             sys.exit(f"mpc-screen: touch failed: {result.stderr.strip() or result.returncode}")
 
@@ -353,6 +366,7 @@ done
             "missing samples": ("host-sample-missing-ref.png", (70, 196, 470, 266), 12.0, standby),
             "project selector": (profile["ref"], (0, 0, 400, 110), 8.0, (0.5, 1.0)),
             "instruments": ("host-instruments-ref.png", (0, 0, 430, 110), 12.0, standby),
+            "sounds": ("host-edit-instrument-ref.png", (1072, 750, 1272, 790), 4.0, ()),   # the same screen inside a preset folder: the folder's name stands in the header
             "main": (profile["host_main_ref"], (10, 130, 110, 700), 12.0, standby),
         }
 
@@ -386,12 +400,12 @@ done
         return screen, appearance, project
 
     def _sbtest_tile(self, frame):
-        """Locate the label in the six visible recent-project slots."""
+        """Locate the label in the six visible recent-project slots. The host puts the row at the bottom, or at the top when it lists no templates above it."""
         first_x, tap_y = self.profile["recent_project"]
-        hits = [x for x in range(first_x, first_x + 6 * 181, 181)
-                if self._reference_match(frame, "sbtest-recent-label.png", (x - 60, 683, x + 60, 716),
+        hits = [(x, tap_y + dy) for dy in (0, RECENT_ROW_AT_TOP) for x in range(first_x, first_x + 6 * 181, 181)
+                if self._reference_match(frame, "sbtest-recent-label.png", (x - 60, 683 + dy, x + 60, 716 + dy),
                                          limit=2.5, standby_factors=(0.5, 1.0), standby_limit=2.5)]
-        return (hits[0], tap_y) if len(hits) == 1 else None
+        return hits[0] if len(hits) == 1 else None
 
     def on_host_main(self):
         """The host's main screen (project name on top, the menu icons on the left): the left menu is compared with host-main-ref.png."""
@@ -533,7 +547,7 @@ def compose(host, plane, rotation):
 
 # (view id of the status file, tab name, function key, sub-tab)
 TABS = [
-    ("play1", "Play", 0, 0), ("macros", "Macros", 0, 1),
+    ("play1", "Play", 0, 0), ("macros", "Macros", 0, 1), ("arpseq", "Arp", 0, 2),
     ("osca", "Osc A", 1, 0), ("oscb", "Osc B", 1, 1), ("oscc", "Osc C", 1, 2), ("oscd", "Osc D", 1, 3), ("oscnoise", "Noise", 1, 4),
     ("env1", "Env 1", 2, 0), ("env2", "Env 2", 2, 1), ("env3", "Env 3", 2, 2), ("env4", "Env 4", 2, 3), ("env5", "Env 5", 2, 4), ("env6", "Env 6", 2, 5),
     ("lfo1", "LFO 1", 3, 0), ("lfo2", "LFO 2", 3, 1), ("lfo3", "LFO 3", 3, 2), ("lfo4", "LFO 4", 3, 3), ("lfo5", "LFO 5", 3, 4), ("lfo6", "LFO 6", 3, 5),
@@ -637,14 +651,12 @@ def navigate(dev, target, sleep=time.sleep, clock=time.monotonic):
                     odd += 1         # the status still names the screen before the last tap: read both again
                     if odd > 5:
                         sys.exit("mpc-screen: the footer has no page towards %s. Screenshot: %s" % (target, dev.screenshot("mpc-screen-check")))
-                    sleep(0.75)
+                    sleep(0.2)
                     continue
                 dev.tap(xs[cell], y)
-                sleep(0.45)
                 continue
         else:
             dev.tap(xs[keys[0]], y)      # the shown screen's key is on another footer page: any key here tells where this page stands
-        sleep(0.35)
         seen = _wait_change(dev, view, sleep)
         if not seen:
             sys.exit("mpc-screen: after the tap no plugin page is shown. Screenshot: " + dev.screenshot("mpc-screen-check"))
@@ -654,7 +666,11 @@ def navigate(dev, target, sleep=time.sleep, clock=time.monotonic):
 
 HOST_LOAD_WAIT_S = 120
 STARTUP_POLL_S = 0.75
+UIWAIT = "/tmp/uiwait"      # tools/mpc-device/uiwait.c
+ROUTE_WAIT_MS = 6000       # a route step gives up when its page is not on screen by then
+ROUTE_STILL_MS = 2000      # a screen that never rests after a touch (a meter, an animation) holds the route no longer
 SELECTOR_RETRY_DELAY_S = 3.0
+RECENT_ROW_AT_TOP = 271 - 683   # vertical shift of the recent-project row when no template row is shown above it
 SELECTOR_WAKE = (640, 55)   # the title bar of the project selector: wakes the dimmed, blurred screen of the screen saver, opens nothing
 STARTUP_RETRY_WINDOW_S = 6.0
 
@@ -666,6 +682,7 @@ def open_project_editor(dev, sleep, clock):
         "missing samples": MISSING_SAMPLES_RESOLVE,
         "main": profile["host_menu"],
         "instruments": profile["edit_button"],
+        "sounds": profile["edit_button"],
     }
     deadline = clock() + HOST_LOAD_WAIT_S
     attempted = set()
@@ -712,12 +729,72 @@ def _wait_change(dev, before, sleep):
     """The view after a key tap. The plugin's status follows the screen with a delay of up to a few seconds, and a key tap always
     changes the view (another key, or the next sub-tab), so the old view is not accepted until it has stayed for the poll window."""
     view = None
-    for _ in range(12):
+    for _ in range(40):
         view = editor_view(dev)
         if view and view != before:
             return view
-        sleep(0.35)
+        sleep(0.1)
     return view
+
+
+def tap_refusal(dev, x, y, page):
+    """Why a tap at x, y must not be sent while the caller expects `page` (a view id, `list` or `numeric`); None when it may be sent."""
+    _, view = dev.status()
+    if page == "list":     # the list panel of the page: the plugin says whether it is up
+        list_state = dev.list_state()
+        if list_state != "open" and (view or not dev.on_host_choice_popup()):
+            return "no list panel on screen (the plugin says list: %s): nothing tapped" % list_state
+    elif page == "numeric":
+        if view or not dev.on_host_numeric_overlay():
+            return "no XL numeric keypad on screen: nothing tapped"
+    elif view != resolve(page) or not (0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1]):
+        return "the plugin shows %s and the point is %d,%d (page body y %d..%d): nothing tapped" % (view or "no page", x, y, *BODY_Y)
+    if not (0 <= x < 1280 and 0 <= y < 800):
+        return "the point %d,%d is outside the screen: nothing tapped" % (x, y)
+    return None
+
+
+def run_route(dev, steps):
+    """Steps `open:VIEW`, `page:VIEW` (only waits for it), `tap:X:Y:PAGE[:HOLD_MS]`, `drag:X1:Y1:X2:Y2:PAGE` over one connection, driven by the screen and not by delays:
+    uiwait on the device sleeps until the plugin reports the page, and after the touch until the host's picture has changed and rests.
+    The first refused step ends the route."""
+    touch, local = dev.profile["touch"]
+    with dev.open_session():
+        if not dev._ensure_tool(touch, local) or not dev._ensure_tool(UIWAIT, dev.profile["uiwait"]):
+            sys.exit("mpc-screen: device helper unavailable")
+        in_list = False
+        for number, step in enumerate(steps, 1):
+            kind, *rest = step.split(":")
+            if kind == "open" and len(rest) == 1:
+                navigate(dev, rest[0])
+                in_list = False
+                continue
+            if kind == "page" and len(rest) == 1:
+                if dev._run_remote(f"{UIWAIT} view {resolve(rest[0])} {ROUTE_WAIT_MS}").returncode:
+                    sys.exit("mpc-screen: route step %d (%s): the plugin does not show it" % (number, step))
+                in_list = False
+                continue
+            if not (kind == "tap" and len(rest) in (3, 4) or kind == "drag" and len(rest) == 5):
+                sys.exit("mpc-screen: unknown route step %d: %s" % (number, step))
+            count = 2 if kind == "tap" else 4
+            points, page, hold = [int(v) for v in rest[:count]], rest[count], [int(v) for v in rest[count + 1:]]
+            pairs = list(zip(points[::2], points[1::2]))
+            on_page = page not in ("list", "numeric")
+            if on_page:
+                if not all(0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1] for x, y in pairs):
+                    sys.exit("mpc-screen: route step %d (%s): outside the page body" % (number, step))
+                ready = f"{UIWAIT} view {resolve(page)} {ROUTE_WAIT_MS} && "
+            else:      # a drawer that was recognised stays the same drawer while no page of the plugin comes back
+                known = page == "list" and in_list and dev._run_remote(f"{UIWAIT} view none 0").returncode == 0
+                refused = None if known else next(filter(None, (tap_refusal(dev, x, y, page) for x, y in pairs)), None)
+                if refused:
+                    sys.exit("mpc-screen: route step %d (%s): %s" % (number, step, refused))
+                ready = ""
+            in_list = page == "list"
+            values = points + (hold if kind == "tap" else [400])
+            done = dev._run_remote(f"{ready}{UIWAIT} still {ROUTE_STILL_MS} {touch} {kind} " + " ".join(map(str, values)))
+            if done.returncode:
+                sys.exit("mpc-screen: route step %d (%s): %s" % (number, step, done.stderr.strip() or "the plugin does not show %s" % page))
 
 
 def main(argv):
@@ -772,6 +849,13 @@ def main(argv):
     if not profile["verified"]:
         print("mpc-screen: the %s profile is not verified on the device; check the result on the screenshot" % device_name)
     dev = Device(profile)
+    with dev.open_session():
+        return run_command(dev, device_name, args, photo, page, hold_ms, temp, prepare)
+
+
+def run_command(dev, device_name, args, photo, page, hold_ms, temp, prepare):
+    """One command of the usage text on the device; returns the exit code."""
+    profile = dev.profile
     if args[0] == "capture":
         if len(args) < 2 or photo is not None or page is not None:
             sys.exit("usage: mpc-screen.py [--device k61|xl] capture SCREEN [--temp] [--prepare]")
@@ -809,28 +893,15 @@ def main(argv):
             if cells[n] == "empty":
                 sys.exit("mpc-screen: footer cell %s shows no key (%s); nothing tapped" % (args[1], " ".join(cells)))
             dev.tap(profile["footer_x"][n], profile["key_y"])
-            time.sleep(2.0)
             cells = dev.footer()
         state, view = dev.status()
         print("mpc-screen: footer %s; plugin page: %s" % (" ".join(cells), view or "none (%s)" % state))
     elif args[0] == "tap" and len(args) == 3 and page:
         x, y = int(args[1]), int(args[2])
-        _, view = dev.status()
-        if page == "list":     # the list panel of the page: the plugin says whether it is up
-            list_state = dev.list_state()
-            if list_state != "open" and (view or not dev.on_host_choice_popup()):
-                sys.exit("mpc-screen: no list panel on screen (the plugin says list: %s): nothing tapped" % list_state)
-            if not (0 <= x < 1280 and 0 <= y < 800):
-                sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
-        elif page == "numeric":
-            if view or not dev.on_host_numeric_overlay():
-                sys.exit("mpc-screen: no XL numeric keypad on screen: nothing tapped")
-            if not (0 <= x < 1280 and 0 <= y < 800):
-                sys.exit("mpc-screen: the point %d,%d is outside the screen: nothing tapped" % (x, y))
-        elif view != resolve(page) or not (0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1]):
-            sys.exit("mpc-screen: the plugin shows %s and the point is %d,%d (page body y %d..%d): nothing tapped" % (view or "no page", x, y, *BODY_Y))
+        refused = tap_refusal(dev, x, y, page)
+        if refused:
+            sys.exit("mpc-screen: " + refused)
         dev.tap(x, y, hold_ms) if hold_ms else dev.tap(x, y)
-        time.sleep(2.0)
         _, view = dev.status()
         print("mpc-screen: tapped %d,%d on %s; plugin page now: %s" % (x, y, page, view or "none"))
     elif args[0] == "drag" and len(args) == 5 and page:
@@ -839,15 +910,18 @@ def main(argv):
         if view != resolve(page) or not all(0 <= x < 1280 and BODY_Y[0] <= y <= BODY_Y[1] for x, y in ((x1, y1), (x2, y2))):
             sys.exit("mpc-screen: the plugin shows %s and the drag is %d,%d -> %d,%d (page body y %d..%d): nothing touched" % (view or "no page", x1, y1, x2, y2, *BODY_Y))
         dev.drag(x1, y1, x2, y2)
-        time.sleep(1.0)
         _, view = dev.status()
         print("mpc-screen: dragged %d,%d -> %d,%d on %s; plugin page now: %s" % (x1, y1, x2, y2, page, view or "none"))
+    elif args[0] == "route" and len(args) >= 2:
+        run_route(dev, args[1:])
+        print("mpc-screen: route of %d steps done; plugin page now: %s" % (len(args) - 1, dev.status()[1] or "none"))
     elif args[0] == "photo" and len(args) == 2 and photo is None:
         photo = args[1]
     else:
-        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | capture SCREEN [--temp] [--prepare] | photo OUT | footer [N] | tap X Y --page VIEW | drag X1 Y1 X2 Y2 --page VIEW | status | list")
+        sys.exit("usage: mpc-screen.py [--device k61|xl] open [<screen>] [--photo OUT] | capture SCREEN [--temp] [--prepare] | photo OUT | footer [N] | tap X Y --page VIEW | drag X1 Y1 X2 Y2 --page VIEW | route STEP... | status | list")
     if photo is not None:
-        time.sleep(1.0)      # the page settles after the last tap
+        if args[0] != "route":   # a route has already waited for a resting picture
+            dev.settle()
         try:
             path, note = dev.photo(photo)
         except ValueError as e:

@@ -12,7 +12,6 @@
 #include "synthyboy/state.h"
 #include "synthyboy/mixer_routing.h"
 #include "osc/lib_osc.h"
-#include "synthyboy/spectral/start_cache.h"
 
 #include <chrono>
 #include "dsp/section_timing.h"
@@ -23,8 +22,8 @@
 #include <cmath>
 #include <cstring>
 
-#include "engine_support.h"
 #include "synthyboy/fx_rack.h"
+#include "synthyboy/fx_types.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
 
@@ -122,13 +121,15 @@ std::shared_ptr<const ContentSet> SynthEngine::preparedOscContent()
 
 void SynthEngine::rebuildContent()
 {
-    publishContent (ContentSet::build (contentState, contentStore, spectralOscMask()));
+    publishContent (ContentSet::build (contentState, contentStore, spectralOscMask(), preparedOscContent().get()));
 }
 
 void SynthEngine::setContent (const StateContent& content)
 {
     std::lock_guard<std::mutex> lock (contentWriterMutex);
     noteTuning.setContent (content.tuning);
+    clipQuantize.store (content.clip.quantize, std::memory_order_relaxed);
+    clipQuantizePhase.store (content.clip.quantizePhase, std::memory_order_relaxed);
     contentHub.publish (content);
     contentState = content;
     rebuildContent();
@@ -138,6 +139,8 @@ void SynthEngine::setPreparedContent (const StateContent& state, std::shared_ptr
 {
     std::lock_guard<std::mutex> lock (contentWriterMutex);
     noteTuning.setContent (state.tuning);
+    clipQuantize.store (state.clip.quantize, std::memory_order_relaxed);
+    clipQuantizePhase.store (state.clip.quantizePhase, std::memory_order_relaxed);
     contentHub.publish (state);
     contentState = state;
     publishContent (std::move (decoded));
@@ -191,6 +194,16 @@ unsigned SynthEngine::morphSpectrumMaskOfParams (const float* plain, size_t coun
             mask |= 1u << choice;
     }
     return mask;
+}
+
+void SynthEngine::requestSpectrumOf (int osc, int choice, const Wavetable* table) const noexcept
+{
+    if (! lazyBank || table == nullptr || table->spectrumReady())
+        return;
+    if (choice == kWavetablePresetTable)
+        requestUserWavetableSpectrum (userSpecSlot[osc]);
+    else
+        requestBuiltinWavetableSpectrum (choice);
 }
 
 void SynthEngine::ensureUserSpectraIfNeeded (const std::shared_ptr<const ContentSet>& set) const noexcept
@@ -256,7 +269,7 @@ bool SynthEngine::contentReadyFor (const StateContent& content, const float* pla
                 return false;
         }
     if (! content.samples.empty() || ! content.instruments.empty() || ! content.impulses.empty())
-        return false;   // decoded (and analysed) from files on every set: never cheap
+        return false;   // decoded (and analysed) from files where the set before does not hold them: never counted as cheap
     for (const ContentWavetable& w : content.wavetables)
     {
         if (w.osc < 1 || w.osc > 4)
@@ -277,7 +290,7 @@ std::shared_ptr<const ContentSet> SynthEngine::prepareStateContent (const StateC
     if (plain == nullptr)
         return {};
     readyContentFor (plain, count);   // the built-in tables and spectra, as the synchronous load does before it sets the parameters
-    std::shared_ptr<const ContentSet> set = ContentSet::build (content, store, spectralOscMaskOf (plain, count));
+    std::shared_ptr<const ContentSet> set = ContentSet::build (content, store, spectralOscMaskOf (plain, count), preparedOscContent().get());
     if (set)
         for (int o = 0; o < 4; ++o)
             if (set->userTable[o] && ! set->userTable[o]->spectrumReady() && morphTypeParamIdx[o] >= 0
@@ -320,8 +333,16 @@ unsigned SynthEngine::contentAskedFor() const noexcept
         if (base[static_cast<size_t> (pi.osc[o].on)] >= 0.5f && base[static_cast<size_t> (pi.osc[o].type)] < 0.5f
             && static_cast<int> (base[static_cast<size_t> (pi.osc[o].wavetable)] + 0.5f) == kWavetablePresetTable && (cs == nullptr || cs->userTable[o] == nullptr))
             miss |= o < 3 ? (8u << o) : (1u << 9);
-    if (convolveOnIndex >= 0 && base[static_cast<size_t> (convolveOnIndex)] >= 0.5f && (cs == nullptr || cs->impulse == nullptr))
-        miss |= 64u;
+    static const int irRow = fxSchemaNumber (kFxTypeConvolve, "convolve.ir");
+    for (int s = 0; s < kNumFxInstances && (miss & 64u) == 0; ++s)
+    {
+        const FxInstanceKeys& keys = fxInstanceKeys (s);
+        if (static_cast<int> (base[static_cast<size_t> (keys.type)] + 0.5f) != kFxTypeConvolve || base[static_cast<size_t> (keys.on)] < 0.5f)
+            continue;
+        const float choice = fxInstancePlain (kFxTypeConvolve, irRow, base[static_cast<size_t> (keys.p[irRow])]);
+        if (ContentSet::impulseSlot (choice) >= 0 && (cs == nullptr || cs->impulseOf (choice) == nullptr))
+            miss |= 64u;
+    }
     return miss;
 }
 

@@ -66,6 +66,8 @@ struct WtOscStorageTest
     static float curGainR0 (const WtOsc& o) noexcept { return o.curGainR[0]; }
     static float prevInc0 (const WtOsc& o) noexcept { return o.prevInc[0]; }
     static float curInc0 (const WtOsc& o) noexcept { return o.curInc[0]; }
+    /** The Position knob value whose frame index (WtOsc::smoothFrame) is `index`. */
+    static float positionOf (float index, int frames) noexcept { return (index * 255.0f / static_cast<float> (frames) + 1.0f) / 256.0f; }
 };
 } // namespace synth
 } // namespace synthyboy
@@ -396,13 +398,13 @@ TEST (wavetable_storage_step_crossfade_across_segments)
         const int fnew = pr.second;
         osc.clearState();
         osc.start (0.0f, 0.0f, rng);
-        t.frame = static_cast<float> (fold) / 255.0f;
+        t.frame = WtOscStorageTest::positionOf (static_cast<float> (fold) + 0.5f, 256);   // the middle of the interval of the stepped frame
         osc.update (t, sr, rng);
         float tmpL[32], tmpR[32];
         osc.render (0, 32, tmpL, tmpR, nullptr, sr); // settles frameIdx[0] = fold
 
         // Now step to fnew in two split chunks (11 + 21 = 32)
-        t.frame = static_cast<float> (fnew) / 255.0f;
+        t.frame = WtOscStorageTest::positionOf (static_cast<float> (fnew) + 0.5f, 256);
         osc.update (t, sr, rng);
         const uint32_t phStart = WtOscStorageTest::phases (osc)[0];
         const float pgL = WtOscStorageTest::prevGainL0 (osc), cgL = WtOscStorageTest::curGainL0 (osc);
@@ -416,7 +418,8 @@ TEST (wavetable_storage_step_crossfade_across_segments)
 
         // Reference: reconstruct both virtual frames at level and blend per sample
         const float fmax = std::max (cInc, pInc) * static_cast<float> (sr);
-        const int level = Wavetable::levelFor (static_cast<float> (0.5 * sr) / std::max (fmax, 1.0f));
+        const float ratio = static_cast<float> (0.5 * sr) / std::max (fmax, 1.0f);
+        const int level = wt->classicLevel (Wavetable::levelFor (ratio), ratio);
         const int N = Wavetable::size (level);
         const Wavetable::KeyPair kOld = wt->locate (static_cast<float> (fold));
         const Wavetable::KeyPair kNew = wt->locate (static_cast<float> (fnew));
@@ -565,7 +568,7 @@ TEST (wavetable_storage_on_demand_spectrum_and_morph)
         Rng rInt;
         oInt.start (0.25f, 0.0f, rInt);
         OscTick tk;
-        tk.wt = &wt2; tk.voices = 1; tk.level = 1.0f; tk.smooth = true; tk.semis = 0.0f; tk.frame = 0.37f; tk.jump = true; tk.active = true;
+        tk.wt = &wt2; tk.voices = 1; tk.level = 1.0f; tk.smooth = true; tk.semis = 0.0f; tk.frame = WtOscStorageTest::positionOf (0.37f, 2); tk.jump = true; tk.active = true;
         float intL[320] = {}, intR[320] = {}, fltL[320] = {}, fltR[320] = {};
         uint32_t phF = 0x40000000u; // phase 0.25
         for (int p = 0; p < 10; ++p)

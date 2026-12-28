@@ -27,10 +27,6 @@ The packages below are written for SynthyBoy under AGPL-3.0-or-later and contain
 
 The wavetable and sample readers decode FLAC (RFC 9639) and RIFF/WAVE with decoders written from those specifications. No FLAC library is linked and no third-party source is included. No preset, wavetable or sample file from any other product is bundled with SynthyBoy.
 
-## MTS-ESP
-
-No MTS-ESP code or header is part of this repository, and SynthyBoy does not link the MTS-ESP client library. The `master.tuning.mts_esp` parameter is served through an interface only (`synthyboy::IEngine::setTuningSource`, declared in `core/include/synthyboy/engine.h` and `core/include/synthyboy/tuning.h`); until a host integration provides a tuning source, the engine behaves as if no master is connected. "MTS-ESP" is a trademark of ODDSound Ltd. If the client library is ever linked, its licence text and the pinned revision will be recorded in this file first.
-
 ---
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.

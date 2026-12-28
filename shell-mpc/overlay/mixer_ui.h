@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Values: every value is written with the parameter's own format (uibind::formatValue): the level of a strip in % or dB as the parameter is, the pan as C / L 35 / R 35, the sends in %. The meters are the
-// engine's stereo peak, hold and clip readouts. The Q groups are the LEVELS only (Key 61: [A, B, C, D], [NOISE, F1, F2, MAIN], [BUS 1, BUS 2]; XL: fixed strip order; the strip you touched makes its group the active one, published at the touch; PAN and the sends are touch only); a member the engine has no parameter for
+// engine's stereo peak, hold and clip readouts. The Q groups are the LEVELS only (fixed strip order on Q 1 .. 10; Key 61 banks: [A, B, C, D], [NOISE, F1, F2, BUS 1], [BUS 2, MAIN]; PAN and the sends are touch only); a member the engine has no parameter for
 // (the buses and the master have a level only; the master has no destination either) is left out: not drawn, no chip, no touch (hidden, never a dimmed dummy). The destination is a native dropdown (the host list); the page draws no control.
 #pragma once
 
@@ -38,7 +38,7 @@ public:
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
     static constexpr int kStrips = 10, kMaxGroups = 3;
     // Native tab-relative strip contract; pinned against the ten skin/TUI.json frame bounds.
-    static constexpr int kStripX = 10, kStripY = 10, kStripW = 115, kStripH = 606, kStripPitch = 127;
+    static constexpr int kStripX = 8, kStripY = 8, kStripW = 115, kStripH = 612, kStripSpan = 1149;   // the ten strips stand evenly from x 8 to 1272: kStripSpan is the distance of the last one from the first
 
     enum class DrawPass : uint8_t { All, LiveOnly };
 
@@ -48,14 +48,12 @@ public:
         "filter1.level", "filter2.level", "bus1.level", "bus2.level", "master.volume"
     };
     /** Q bank entries index kLevelKeys directly. */
-    static constexpr binding::QTable<kMaxGroups> kQ4 { { { 0, 1, 2, 3 }, { 4, 5, 6, 9 }, { 7, 8, -1, -1 } } };
-    static constexpr binding::QTable<kMaxGroups> kQ16 { { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 8, 9, -1, -1 } } };
-    static const binding::QTable<kMaxGroups>& qTable() noexcept { return ui::QGroup::wideDevice() ? kQ16 : kQ4; }
-    static int stripOfSlot (int group, int slot) noexcept { return qTable().row (group, slot); }
+    static constexpr binding::QTable<kMaxGroups> kQ { { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 8, 9, -1, -1 } } };
+    static int stripOfSlot (int group, int slot) noexcept { return kQ.row (group, slot); }
     static int groupOfStrip (int strip) noexcept
     {
         int g = 0, s = 0;
-        return qTable().find (strip, g, s) ? g : 0;
+        return kQ.find (strip, g, s) ? g : 0;
     }
 
     MixerUi()
@@ -72,7 +70,7 @@ public:
     ui::Rect tabRect() const noexcept { return { 0, kTabY, w_, kTabH }; }
     ui::Rect stripRect (int s) const noexcept
     {
-        return { kStripX + s * kStripPitch, kTabY + kStripY, kStripW, kStripH };
+        return { kStripX + (s * kStripSpan + (kStrips - 1) / 2) / (kStrips - 1), kTabY + kStripY, kStripW, kStripH };
     }
 
     bool hostConfirmed() const noexcept
@@ -142,25 +140,8 @@ public:
             drawNativeMarkerCovers (sb, "mixer");
     }
 
-    /** On Key 61, draw the yellow Q-Link focus frame around the active 4-strip bank (wide devices map all banks at once). */
-    void draw (gpu::SceneBuilder& sb) const
-    {
-        if (ui::QGroup::wideDevice())
-            return;
-        ui::Rect frame;
-        for (int k = 0; k < binding::QTable<kMaxGroups>::kSlots; ++k)
-        {
-            const int strip = stripOfSlot (activeGroup_, k);
-            if (strip >= 0)
-                frame = frame.empty() ? stripRect (strip) : ui::Rect::unite (frame, stripRect (strip));
-        }
-        if (! frame.empty())
-        {
-            ui::Pen pen (sb, true);
-            ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
-            pen.qFocus (frame);
-        }
-    }
+    /** Every control and the Q frame are the host's. */
+    void draw (gpu::SceneBuilder&) const noexcept {}
 
     /** Every control of the page is a native cell of the host skin: the overlay claims no touch of the tab. */
     bool covers (int, int) const noexcept { return false; }
@@ -235,14 +216,21 @@ private:
             && (nativeCellsAvailable_ || hostConfirmed());
     }
 
-    /** The groups of the page are the LEVELS of the strips: the active group is on Q 1 .. 4 of the Key 61 (the banks follow in order); the XL keeps them on 1 .. 4, 5 .. 8, 9 .. 10.
-        PAN, the sends and the destinations are touch only. */
+    /** The banks of the page are the LEVELS of the strips, from left to right. PAN, the sends and the destinations are touch only. */
     void publishQGroup (IInstanceView& inst)
     {
-        selectStrip (selectedStrip_);   // the device rule may have changed since the last call: the group of the selected strip follows it
-        const int a = activeGroup_;
-        constexpr int kN = kMaxGroups;
-        qSlots_.publish (inst, kN, a, [this] (int g, int* t)
+        // a filter that is off passes its input on as it is; in series the first filter feeds the second and has no output of its own (core/engine/voice/voice.cpp)
+        namespace ig = nativeui::ignored;
+        const int series = uibind::choiceOf (inst, "filter.routing");   // 1: 1 to 2, 2: 2 to 1
+        const bool off[2] = { uibind::choiceOf (inst, "filter1.on") == 0, uibind::choiceOf (inst, "filter2.on") == 0 };
+        qSlots_.beginIgnored();
+        qSlots_.ignore (inst, ig::MixFilter1Level, off[0], uibind::indexOfKey ("filter1.level"));
+        qSlots_.ignore (inst, ig::MixFilter1Pan, off[0]);
+        qSlots_.ignore (inst, ig::MixFilter1Out, series == 1);
+        qSlots_.ignore (inst, ig::MixFilter2Level, off[1], uibind::indexOfKey ("filter2.level"));
+        qSlots_.ignore (inst, ig::MixFilter2Pan, off[1]);
+        qSlots_.ignore (inst, ig::MixFilter2Out, series == 2);
+        qSlots_.publish (inst, kMaxGroups, [this] (int g, int* t)
         {
             for (int k = 0; k < binding::QTable<kMaxGroups>::kSlots; ++k)
             {

@@ -1,5 +1,5 @@
 // SynthyBoy - MPC overlay: the FILTER UI, the page of the ONE Filter tab: the parameter binding rows of the two filters (binding::Row, one table per filter), the Q-Link banks (binding::QTable), the geometry of the native
-// cells of the host skin (filter_geometry.h), the native bridge, the response display (FilterDisplay: a display with its handle), the NOTE / VELO curve editor (ScalarCurveUi: canvas and data of its native cells), the PZ curve editor and the
+// cells of the host skin (filter_geometry.h), the native bridge, the response display (FilterDisplay: a display with its handle), the NOTE / VELO curve editor (ScalarCurveUi: canvas and data of its native cells), the PZ SVF editor and the
 // detail pages (the modulations of one control, the targets of NOTE / VELO: ModRowsPage data). The page holds no control (the C++ layer has no UI elements). One object per (page view, plugin instance).
 // Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView. Docs: docs/ui-components/screens/filter.md.
 // FOUR STATES (the hardware sub-tab names the state: the view's instance number 1 .. 4): 0 F1, 1 F2 (the controls edit that filter; the F1+F2 toggle is a VIEW only: both curves and the resultant are drawn),
@@ -8,14 +8,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // What it shows (UiStack, ui_stack.h; the element id of this UI is kElementFilter, the pages above it are ours): the page is always open; detail pages above it: the modulations of one control (a long press on a dial), the
-// targets of NOTE / VELO and the list that picks a new target (the native picker cells, native_choice_list.h), the PZ curve editor. LEVEL, PAN, DEST, BUS 1 and BUS 2 are read-only here (the Mixer is their home); BLEND and ROUTING are editable.
+// targets of NOTE / VELO and the list that picks a new target (the native picker cells, native_choice_list.h), the PZ SVF editor. LEVEL, PAN, DEST, BUS 1 and BUS 2 are read-only here (the Mixer is their home); BLEND and ROUTING are editable.
 // The display shows the response the filter really has: shell-mpc/overlay/curve_source.h runs the engine's own filter on an impulse (once per change, with the live, modulated cutoff and resonance of the voice that is
 // heard); F1 + F2 shows both and the resultant by the routing. What it does with a touch: the display gives a Change { id, kind, value } (the finger on the handle); a native cell of the skin writes its value through the native
 // bridge (updateNativeControls) into the row it stands for (row.key, the engine table); the write goes through IInstanceView::writeParam (normalised; the plugin tells the host). Every update () reads every parameter back, so
 // host automation, presets and the host's own widgets show on the next frame.
 // Q groups (one block each, q_router.h): MAIN CUTOFF RESO DRIVE MIX; TRACK KEYTRACK ENV 1 VAR BLEND (Comb model: COMB, and BLEND is the first member of OUT); OUT ROUTING MODEL STYLE (MODEL and STYLE are in the top bar; with the Comb model BLEND is the first
 // member and the group has a Q frame around it, otherwise it holds no dial and has none);
-// the Formant model has FORMANT X Y TRANSPOSE SPREAD and MAIN RESONANCE MIX instead of MAIN and TRACK (its filter reads no cutoff, RESO, DRIVE, key tracking, ENV 1 or BLEND: those are hidden). NOTE / VELO: EDIT [POINT X Y CURVE], LEGATO AND GRID [LEGATO GRID X GRID Y SNAP]. A tap on a member selects its block.
+// the Formant model has FORMANT X Y TRANSPOSE SPREAD and MAIN RESONANCE MIX instead of MAIN and TRACK (its filter reads no cutoff, RESO, DRIVE, or BLEND: those are hidden, KEY TRACK is dim). NOTE / VELO: EDIT [POINT X Y CURVE], LEGATO AND GRID [LEGATO GRID X GRID Y SNAP]. A tap on a member selects its block.
 #pragma once
 
 #include <algorithm>
@@ -31,11 +31,12 @@
 #include "../ui/choice_names.h"
 #include "../ui/filter_display.h"
 #include "../ui/play_rows.h"
-#include "../ui/pz_curve_editor.h"
+#include "../ui/pole_zero_editor.h"
 #include "../ui/scalar_curve_editor.h"
 #include "backgrounds_manifest.h"
 #include "curve_source.h"
 #include "filter_geometry.h"
+#include "master_rules.h"
 #include "mod_rows_controller.h"
 #include "mod_rows_loader.h"
 #include "mod_rows_page.h"
@@ -45,6 +46,7 @@
 #include "q_publish.h"
 #include "q_publish_mod.h"
 #include "scalar_curve_ui.h"
+#include "signal_rules.h"
 #include "touch_decoder.h"
 #include "ui_bind.h"
 #include "native_mod_targets_ui.h"
@@ -100,16 +102,17 @@ public:
 #undef SB_FLT_H
 #undef SB_FLT_T
 #undef SB_FLT_C
-    static constexpr int kGroups = 3;   // MAIN, TRACK, OUT (the Formant model: FORMANT, MAIN, OUT)
-    /** The Q banks as slot numbers (add kRowsPerFilter * (filter - 1) for the row index); the Formant model has FORMANT [X, Y, TRANSPOSE, SPREAD] and MAIN [RESONANCE, MIX] in place of MAIN and TRACK, the Comb model puts COMB in the fourth place of TRACK and BLEND in the first place of OUT (qMember: the table holds the other models). */
-    static constexpr binding::QTable<kGroups> kQ { { { nativeui::FilterCutoff, nativeui::FilterResonance, nativeui::FilterDrive, nativeui::FilterMix },
-                                                  { nativeui::FilterKeytrack, nativeui::FilterEnv1, nativeui::FilterVar, nativeui::FilterBlend },
-                                                  { -1, nativeui::FilterRouting, nativeui::FilterModel, nativeui::FilterStyle } } };
+    static constexpr int kGroups = FilterGeometry::kGroups;   // MAIN, SHAPE, TRACK, OUT (the Formant model: FORMANT, MAIN, OUT)
+    /** The Q banks as slot numbers (add kRowsPerFilter * (filter - 1) for the row index). The Formant model has FORMANT [X, Y, TRANSPOSE, SPREAD] and MAIN [RESONANCE, MIX] in place of MAIN and SHAPE; the Comb model has COMB in place of VAR (qMember). */
+    static constexpr binding::QTable<kGroups> kQ { { { nativeui::FilterCutoff, nativeui::FilterResonance, nativeui::FilterMix, nativeui::FilterDrive },
+                                                  { nativeui::FilterBlend, nativeui::FilterVar, -1, -1 },
+                                                  { nativeui::FilterKeytrack, nativeui::FilterEnv1, -1, -1 },
+                                                  { nativeui::FilterRouting, nativeui::FilterModel, nativeui::FilterStyle, -1 } } };
     static constexpr const binding::Row& rowOf (int filter, int slot) noexcept { return kRows[(filter - 1) * kRowsPerFilter + slot]; }
     /** The name of Q group g (the Formant model calls its first group FORMANT and its second MAIN). */
     const char* groupName (int g) const noexcept
     {
-        static const char* const n[kGroups] = { "MAIN", "TRACK", "OUT" };
+        static const char* const n[kGroups] = { "MAIN", "SHAPE", "TRACK", "OUT" };
         if (geo_.formantMode() && g == 0)
             return "FORMANT";
         if (geo_.formantMode() && g == 1)
@@ -309,7 +312,7 @@ public:
         pzButtonShown_ = isPzModel (inst);
         pzOpen_.setEnabled (pzButtonShown_ && pzPowered (inst));
         if (pzButtonShown_)
-            pzOpen_.place ({ geo_.rect().x + 1208, geo_.rect().y + 72, 56, 56 });
+            pzOpen_.place ({ geo_.rect().x + 1208, geo_.rect().y + 64, 56, 56 });
         uibind::syncModSignature (inst, modsSig_, modsDirty_, [&] { refreshMods (inst); });
 
         auto& mutableStack = const_cast<UiStack&> (stack);
@@ -368,20 +371,10 @@ public:
     /** The Filter foreground: the response display or the curve editor (their graphs), the Q focus, and the opaque ground under a page of the stack. Every text, list and control of the page is native. */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (hostBackground())
-            coverRootMarkers (sb);
+        if (hostBackground() || nativePzToolbar() || (pageTop_ != 0 && pageTop_ != kPagePz))
+            coverRootMarkers (sb);   // the ground, the window and the header are native
         else if (nativePowerVisible() || nativeControlsActive())
-        {
-            const auto& look = ui::theme::L();
-            ui::Pen p (sb, true, false);
-            ui::outsideNativeCells ({ 0, kTabY, w_, kTabH }, nativeApertures (true), [&] (ui::Rect r)
-            {
-                ui::Cell cell (sb, r, 0);
-                p.paintY2 (kTabY, kTabY + kTabH, look.bg0, look.bg1, 255);
-                p.rect (r, p.c (look.bg1, 255));
-                p.paintOff();
-            });
-        }
+            drawGroundAround (sb, nativeApertures (true));
         else if (pageTop_ == 0 || pageTop_ == kPagePz)
             page::ground (sb);
         if (pageTop_ == kPageMods)
@@ -392,13 +385,6 @@ public:
         if (pageTop_ == kPagePz)
         {
             pzEditor_.draw (sb);
-            if (nativePzToolbar())
-            {
-                for (const auto area : pzEditor_.toolbarRects())
-                    ui::clearNativeCell (sb, area);
-                for (const auto area : pzEditor_.labelRects())
-                    ui::clearNativeCell (sb, area);
-            }
             return;
         }
         if (pageTop_ == kPageTargets)
@@ -629,24 +615,19 @@ public:
     bool formantMode() const noexcept { return geo_.formantMode(); }
     bool combMode() const noexcept { return geo_.combMode(); }
     int activeGroup() const noexcept { return activeGroup_; }
-    /** The member of Q group g at slot k (a nativeui::FilterSlot; -1: none): the Formant model has FORMANT [X, Y, TRANSPOSE, SPREAD] and MAIN [RESONANCE, MIX] in place of MAIN and TRACK; the Comb model has COMB in the fourth place of TRACK and BLEND in the first place of OUT. */
+    /** The member of Q group g at slot k (a nativeui::FilterSlot; -1: none). */
     int qMember (int g, int k) const noexcept
     {
         int s = kQ.row (g, k);
-        if (geo_.formantMode() && g < 2)
+        if (geo_.formantMode() && g < 3)
         {
-            static constexpr int kFormant[2][4] = { { nativeui::FilterFormantX, nativeui::FilterFormantY, nativeui::FilterFormantTranspose, nativeui::FilterFormantSpread },
-                                                    { nativeui::FilterFormantResonance, nativeui::FilterMix, -1, -1 } };
+            static constexpr int kFormant[3][4] = { { nativeui::FilterFormantX, nativeui::FilterFormantY, nativeui::FilterFormantTranspose, nativeui::FilterFormantSpread },
+                                                    { nativeui::FilterFormantResonance, nativeui::FilterMix, -1, -1 }, { nativeui::FilterKeytrack, nativeui::FilterEnv1, -1, -1 } };
             return k >= 0 && k < 4 ? kFormant[g][k] : -1;
         }
-        if (geo_.combMode())
-        {
-            if (g == 1 && k == 3)
-                s = nativeui::FilterCombOffset;
-            else if (g == 2 && k == 0)
-                s = nativeui::FilterBlend;
-        }
-        return modelUsesSlot (s) ? s : -1;
+        if (geo_.combMode() && g == 1 && k == 1)
+            s = nativeui::FilterCombOffset;
+        return s;
     }
     void closeOwnedList (UiStack& stack, IInstanceView& inst)
     {
@@ -661,6 +642,21 @@ public:
     }
 
 private:
+
+    /** The gradient of the page outside the native cells. */
+    template <size_t N>
+    void drawGroundAround (gpu::SceneBuilder& sb, const std::array<ui::Rect, N>& cells) const
+    {
+        const auto& look = ui::theme::L();
+        ui::Pen p (sb, true, false);
+        ui::outsideNativeCells ({ 0, kTabY, w_, kTabH }, cells, [&] (ui::Rect r)
+        {
+            ui::Cell cell (sb, r, 0);
+            p.paintY2 (kTabY, kTabY + kTabH, look.bg0, look.bg1, 255);
+            p.rect (r, p.c (look.bg1, 255));
+            p.paintOff();
+        });
+    }
 
     void coverRootMarkers (gpu::SceneBuilder& sb) const noexcept
     {
@@ -716,9 +712,8 @@ private:
             return false;
         switch (slot)
         {
-            case FilterCutoff: case FilterResonance: case FilterDrive: case FilterKeytrack: case FilterEnv1: case FilterVar: case FilterBlend:
-                return ! geo_.formantMode();   // the Formant model reads none of them (its filter has no cutoff, RESO, DRIVE, key tracking, ENV 1 or BLEND): hidden
-            case FilterClean: return ! geo_.formantMode() && ! geo_.combMode();
+            case FilterCutoff: case FilterResonance: case FilterDrive: case FilterBlend: return ! geo_.formantMode();   // the Formant model has its own dials there
+            case FilterVar: return ! geo_.formantMode() && ! geo_.combMode();
             case FilterCombOffset: return geo_.combMode();
             case FilterFormantX: case FilterFormantY: case FilterFormantTranspose: case FilterFormantSpread:
                 return geo_.formantMode();
@@ -726,16 +721,37 @@ private:
             default: return true;
         }
     }
-    // Keep the shared dial positions, but leave no touch, modulation or Q target for unused inputs.
+    /** The dials a style may leave out (filters::filterUses): dim in their place, without touch, modulation and Q target. KEY TRACK moves the cutoff; ENV 1 gates the output and applies to every model (signalrules::envelopeApplies). */
+    struct Optional { int slot, control; synthyboy::filters::FilterControl reads; };
+    static constexpr Optional kOptional[] = {
+        { nativeui::FilterCutoff, nativeui::ignored::FilterCutoff, synthyboy::filters::FilterControl::Cutoff },
+        { nativeui::FilterResonance, nativeui::ignored::FilterReso, synthyboy::filters::FilterControl::Resonance },
+        { nativeui::FilterDrive, nativeui::ignored::FilterDrive, synthyboy::filters::FilterControl::Drive },
+        { nativeui::FilterMix, nativeui::ignored::FilterMix, synthyboy::filters::FilterControl::Mix },
+        { nativeui::FilterKeytrack, nativeui::ignored::FilterTrack, synthyboy::filters::FilterControl::Cutoff },
+
+        { nativeui::FilterVar, nativeui::ignored::FilterVar, synthyboy::filters::FilterControl::Var },
+        { nativeui::FilterBlend, nativeui::ignored::FilterBlend, synthyboy::filters::FilterControl::Blend },
+        { nativeui::FilterClean, nativeui::ignored::FilterClean, synthyboy::filters::FilterControl::Clean } };
     bool modelUsesSlot (int slot) const noexcept
     {
-        if (slot == nativeui::FilterVar)
-            return varActive_;
-        return slot != nativeui::FilterDrive || driveActive_;
+        for (const Optional& o : kOptional)
+            if (o.slot == slot)
+                return synthyboy::filters::filterUses (model_, style_, o.reads);
+        if (slot == nativeui::FilterEnv1)
+            return envApplies_;
+        if (slot == nativeui::FilterRouting)
+            return routingApplies_;
+        return true;
     }
     bool hasNativeControl (int slot) const noexcept
     {
-        return modelUsesSlot (slot) && hasNativeGeometry (slot) && (slot != nativeui::FilterStyle || styleCount_ > 1)
+        return modelUsesSlot (slot) && hasNativeCell (slot);
+    }
+    /** The cell has a value on the page: also a dim one. */
+    bool hasNativeCell (int slot) const noexcept
+    {
+        return hasNativeGeometry (slot) && (slot != nativeui::FilterStyle || styleCount_ > 1)
             && (slot == nativeui::FilterPower || (slot == nativeui::FilterRouting ? anyOn_ : powerOn_));
     }
     std::array<ui::Rect, nativeui::FilterPoint> nativeRects (bool includePassive = false) const noexcept
@@ -859,7 +875,7 @@ private:
             }
             return { 0, 0, kFxDial };
         }
-        if (slot < FilterPoint && ! curveView() && (hasNativeControl (slot) || (slot == FilterStyle && styleCount_ == 1)))
+        if (slot < FilterPoint && ! curveView() && (hasNativeCell (slot) || (slot == FilterStyle && styleCount_ == 1)))
         {
             const bool selOn = isSelectedFilterOn (inst);
             const bool allow = slot == FilterPower
@@ -1004,7 +1020,7 @@ private:
             }
             const int row = filterDialRow (slot, geo_.formantMode());
             cells[slot] = nativeCell (row, inst);
-            if (cells[slot].target < 0 && slot < FilterPoint && ! curveView() && modelUsesSlot (row))
+            if (cells[slot].target < 0 && slot < FilterPoint && ! curveView())
                 readout[slot] = params_[editFilter_ - 1][row] + 1;
         }
         if (curveView())
@@ -1020,16 +1036,6 @@ private:
             }
             values[FilterSnap - FilterPoint] = plain[FilterSnap - FilterPoint];
             std::copy (plain, plain + kFilterCurveFields, values + kFilterCurveFields);
-            const auto& model = ed.canvas.model;
-            const int point = ed.canvas.state.selected;
-            values[kFilterCurvePointCount] = static_cast<float> (model.n);
-            if (point > 0 && point + 1 < model.n)
-            {
-                values[kFilterCurveXMin] = std::ceil ((model.p[point - 1].x + ui::scurve::kMinGap) * ui::scurve::kKeys);
-                values[kFilterCurveXMax] = std::floor ((model.p[point + 1].x - ui::scurve::kMinGap) * ui::scurve::kKeys);
-            }
-            else
-                values[kFilterCurveXMin] = values[kFilterCurveXMax] = plain[FilterX - FilterPoint];
         }
         int indicators[kFilterIndicators] {};
         indicators[0] = (isDual() ? 1 : 0) | ((! curveView() && powerOn_) ? 2 : 0)
@@ -1068,7 +1074,6 @@ private:
         for (ScalarCurveUi& c : curve_)
         {
             c.screen.setCompact (false);
-            c.screen.setOwnQFrames (true);
             c.screen.place (geo_.bodyRect());
         }
         view_ = fv;
@@ -1211,16 +1216,13 @@ private:
     void reloadPz (IInstanceView& inst)
     {
         pzGeneration_ = inst.stateGeneration();
-        const std::vector<ui::PzCurveCanvas::Point>* points = nullptr;
         const auto content = inst.content();
+        const synthyboy::ContentFilterDrawing* drawing = nullptr;
         if (content != nullptr)
-            for (const auto& curve : content->filterCurves)
-                if (curve.filter == (pzFilter_ == 2 ? "filter2" : "filter1"))
-                {
-                    points = &curve.points;
-                    break;
-                }
-        pzEditor_.showFilter (pzFilter_, points);
+            for (const auto& d : content->filterDrawings)
+                if (synthyboy::filterDrawingIndex (d.filter) == pzFilter_ - 1)
+                    drawing = &d;
+        pzEditor_.showFilter (pzFilter_, drawing);
     }
 
     void closePz (UiStack& stack)
@@ -1261,12 +1263,12 @@ private:
         if (id == kPzApply)
         {
             if (pzEditor_.apply.enabled())
-                inst.setFilterCurve (pzFilter_, pzEditor_.canvas.points(), pzGeneration_);
+                inst.setFilterDrawing (pzFilter_, pzEditor_.canvas.drawing(), pzGeneration_);
             closePz (stack);
             return;
         }
         if (id == kPzReset)
-            pzEditor_.canvas.reset();
+            pzEditor_.canvas.load (nullptr);
         if (id == kPzRemove)
             pzEditor_.canvas.removeSelected();
         pzEditor_.refresh();
@@ -1652,7 +1654,8 @@ private:
         d.state.activeFilter = editFilter_;
         const int mIdx = paramForId (kModel, editFilter_);
         const int model = mIdx >= 0 ? static_cast<int> (std::lround (inst.param (mIdx))) : 0;
-        d.state.isFormant = model == kModelFormant;
+        d.state.corners = model == kModelPz && ! isDual();
+        d.state.isFormant = model == kModelFormant || d.state.corners;
         d.state.curve1 = curve1_->curve();
         d.state.numPoints1 = curve1_->points();
         d.state.curve2 = curve2_->curve();
@@ -1722,17 +1725,19 @@ private:
                 dual_ = false;
             geo_.setFormantMode (formant);
         }
-        display_.state.isFormant = formant;
-        geo_.setCombMode (model == kModelComb);   // COMB is shown for the Comb model only (hidden, not dimmed); VAR and CLEAN are hidden with the Formant model, CLEAN with the Comb model
+        display_.state.corners = model == kModelPz && ! isDual();   // the PZ SVF has the pad of the Formant model beside its response: X and Y go between its four graphs
+        display_.state.isFormant = formant || display_.state.corners;
+        geo_.setCombMode (model == kModelComb);   // COMB has the place of VAR there
         syncDisplayGeometry();
         const int styleIdx = paramForId (kStyle, f);
         styleCount_ = styleIdx >= 0 ? synthyboy::filters::filterModelStyleCount (model) : 0;
-        const int style = styleIdx >= 0 ? static_cast<int> (std::lround (inst.param (styleIdx))) : 0;
-        varActive_ = synthyboy::filters::filterUsesVar (model, style);
-        driveActive_ = synthyboy::filters::filterUsesDrive (model, style);
+        model_ = model;
+        style_ = styleIdx >= 0 ? static_cast<int> (std::lround (inst.param (styleIdx))) : 0;
         const int pIdx = paramForId (kPower, f);
         powerOn_ = pIdx >= 0 && inst.param (pIdx) >= 0.5f;
         anyOn_ = anyFilterOn (inst);
+        envApplies_ = signalrules::envelopeApplies (inst, f);
+        routingApplies_ = signalrules::routingApplies (inst);
         display_.setEnabled (isDual() ? anyOn_ : powerOn_);
         display_.setInactive (isDual() ? ! anyOn_ : ! powerOn_);
     }
@@ -1743,16 +1748,8 @@ private:
         if (curveView())
             return;   // the NOTE / VELO page is the curve editor
         display_.draw (sb, ! displayHot_, displayHot_ ? ui::FilterDisplay::Part::Ground : ui::FilterDisplay::Part::All);
-        if (ui::QGroup::wideDevice() || activeGroup_ < 0 || activeGroup_ >= kGroups)
-            return;
-        const ui::Rect b = geo_.qFrame (activeGroup_);   // empty: the group holds no dial (OUT without the Comb model)
-        if (b.empty())
-            return;
-                ui::Pen pen (sb, true, ! powerOn_);
-        ui::Cell cell (sb, ui::Rect::unite (b, ui::Pen::qMarkerRect (b)));
-        pen.qFocus (b);
     }
-    /** The texts of the page the host skin shows with native Labels (nativeui::nativetext, native Labels of the Filter tabs): the page title and the names of the blocks of the filter page, the used-by list of the NOTE / VELO page. A
+    /** The texts of the page the host skin shows with native Labels (nativeui::nativetext, native Labels of the Filter tabs): the page title, the used-by list of the NOTE / VELO page. A
         line that does not apply is empty. */
     void publishNativeTexts (IInstanceView& inst) const noexcept
     {
@@ -1764,13 +1761,6 @@ private:
             std::snprintf (hdr, sizeof hdr, "FILTER %d", view_ == kViewF2 ? 2 : 1);   // the power switch next to it shows on / off
         inst.setNativeText (t::FilterTitle, powerOn_ ? hdr : "");
         inst.setNativeText (t::FilterTitleOff, powerOn_ ? "" : hdr);
-        for (int i = 0; i < kGroups; ++i)
-        {
-            const bool shown = filterPage && ! geo_.block (i).empty();
-            const bool active = activeGroup_ == i && powerOn_;
-            inst.setNativeText (t::FilterBlock0 + i, shown && ! active ? groupName (i) : "");
-            inst.setNativeText (t::FilterBlockActive0 + i, shown && active ? groupName (i) : "");
-        }
         const ui::ScalarCurveEditor::UsedBy empty;
         const ui::ScalarCurveEditor::UsedBy& used = curvePage ? curveUi().screen.used : empty;
         const int rows = std::min (used.count, ui::ScalarCurveEditor::kShownRows);
@@ -1796,8 +1786,7 @@ private:
             inst.setNativeText (line, "");
     }
 
-    /** The groups of the page in reading order: the filter screen has MAIN, TRACK, OUT (and FORMANT with the Formant model); the modulation list one per row. The active group is on Q 1 .. 4, the
-        next three (wrapping) on 5 .. 16. */
+    /** The groups of the page in reading order: the filter screen has MAIN, TRACK, OUT (and FORMANT with the Formant model); the modulation list one per row (q_publish.h). */
     void publishQGroup (IInstanceView& v)
     {
         const char* name = "";
@@ -1807,7 +1796,7 @@ private:
             name = md ? "Mods" : "Targets";
             ModRowsPage& pg = md ? mods_ : targets_;
             const ModRow* rows = md ? modRows_ : targetRows_;
-            qSlots_.publish (v, pg.numRows(), pg.activeRow(), [rows] (int row, int* t) { modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, t); });
+            qSlots_.publishTouched (v, pg.numRows(), pg.activeRow(), [rows, &pg] (int row, int* t) { modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, pg.isOn (row), t); });
         }
         else if (pageTop_ == 0 && curveView())
         {
@@ -1815,31 +1804,34 @@ private:
             ScalarCurveUi& cu = curveUi();
             const int ag = std::clamp (cu.screen.activeGroup(), 0, ui::ScalarCurveEditor::kMaxGroups - 1);
             name = ui::ScalarCurveEditor::groupName (ag);
-            qSlots_.publish (v, ui::ScalarCurveEditor::kMaxGroups, ag, [&cu] (int g, int* t) { cu.qTargets (g, t); });
+            const auto& canvas = cu.screen.canvas;
+            qSlots_.beginIgnored();
+            qSlots_.ignore (v, nativeui::ignored::CurveLegato, ! masterrules::monoLegato ([&v] (int p) { return v.param (p); }), cu.legatoParam());
+            qSlots_.ignore (v, nativeui::ignored::CurveCurve, canvas.state.selected == canvas.model.n - 1, QRouter::encode (3, QRouter::kVirtual));   // no segment starts at the last point
+            qSlots_.publish (v, ui::ScalarCurveEditor::kMaxGroups, [&cu] (int g, int* t) { cu.qTargets (g, t); });
         }
         else if (pageTop_ == 0)
         {
             const int ag = activeGroup_;
             name = groupName (ag);
+            qSlots_.beginIgnored();
+            for (const Optional& o : kOptional)
+                qSlots_.ignore (v, o.control, hasNativeCell (o.slot) && ! modelUsesSlot (o.slot), params_[editFilter_ - 1][o.slot]);
+            qSlots_.ignore (v, nativeui::ignored::FilterEnv1, hasNativeCell (nativeui::FilterEnv1) && ! envApplies_, params_[editFilter_ - 1][nativeui::FilterEnv1]);
+            qSlots_.ignore (v, nativeui::ignored::FilterRouting, anyOn_ && ! routingApplies_, params_[editFilter_ - 1][nativeui::FilterRouting]);
             // When both filters are OFF, filter Q-Link exposes no targets. When only
-            // one filter is OFF, shared filter.routing in OUT stays active/writable.
+            // one filter is OFF, shared filter.routing in OUT stays writable while it matters.
             if (! powerOn_ && ! anyOn_)
             {
-                qSlots_.publish (v, 0, 0, [] (int, int*) {});
+                qSlots_.publishNone (v);
                 ui::setText (qName_, sizeof qName_, name);
                 return;
             }
-            int ids[kGroups], pos = -1, used = 0;
-            for (int g = 0; g < kGroups; ++g)
-            {
-                if (g == ag)
-                    pos = used;
-                ids[used++] = g;
-            }
-            qSlots_.publish (v, used, pos, [&] (int k, int* t) { memberTargets (ids[k], t); });
+            qSlots_.publish (v, kGroups, [&] (int g, int* t)
+            { memberTargets (g, t); });
         }
         else
-            qSlots_.publish (v, 0, 0, [] (int, int*) {});
+            qSlots_.publishNone (v);
         ui::setText (qName_, sizeof qName_, name);
     }
     /** The four targets of Q group g of the filter page (a filter that is off has none; ROUTING needs any filter on). */
@@ -1848,14 +1840,14 @@ private:
         for (int i = 0; i < 4; ++i)
         {
             const int slot = qMember (g, i);
-            const bool allow = (g == 2 && i == 1) ? anyOn_ : powerOn_;
-            t[i] = (allow && slot >= 0) ? params_[editFilter_ - 1][slot] : -1;
+            const bool allow = slot == nativeui::FilterRouting ? anyOn_ : powerOn_;
+            t[i] = (allow && slot >= 0 && (slot != nativeui::FilterStyle || styleCount_ > 1)) ? params_[editFilter_ - 1][slot] : -1;
         }
     }
 
     int w_ = kCanvasW, h_ = kCanvasH;
     ui::ControlModel pzOpen_;
-    ui::PzCurveEditor pzEditor_;
+    ui::PoleZeroEditor pzEditor_;
     const IInstanceView* pzOwner_ = nullptr;
     uint64_t pzGeneration_ = 0;
     int pzFilter_ = 1;
@@ -1871,8 +1863,9 @@ private:
     bool curveMode_ = false;          // the NOTE / VELO sub-tab (the curve editor), else the filter response
     bool dual_ = false;               // the F1+F2 view toggle (view only)
     bool started_ = false;
+    bool envApplies_ = true, routingApplies_ = true;   // signalrules
     bool powerOn_ = false, anyOn_ = true;   // the selected filter is on; any filter is on
-    bool varActive_ = false, driveActive_ = true;
+    int model_ = 0, style_ = 0;   // of the filter on the page
     int styleCount_ = 0;                    // the styles of the model shown
     double nowMs_ = 0.0;
     int params_[2][kRowsPerFilter] = {};    // the engine parameter index of every row of filter 1 and 2 (-1: none)
@@ -1890,6 +1883,7 @@ private:
         mixU (static_cast<uint32_t> (s.dual));
         mixU (static_cast<uint32_t> (s.activeFilter));
         mixU (static_cast<uint32_t> (s.isFormant));
+        mixU (static_cast<uint32_t> (s.corners));
         mixU (static_cast<uint32_t> (s.filter1On));
         mixU (static_cast<uint32_t> (s.filter2On));
         mixU (static_cast<uint32_t> (powerOn_));

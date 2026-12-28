@@ -20,6 +20,8 @@
 #include "../native_lfo_pick.h"
 #include "../ui/binding.h"
 #include "../ui/model.h"
+#include "../ui/osc_names.h"
+#include "../ui/scalar_curve_editor.h"
 #include "instance_view.h"
 #include "macro_names.h"
 #include "synthyboy/modulation.h"
@@ -32,6 +34,19 @@ inline const mpckit::IParamSource& params() noexcept { return mpckit::synthyboy_
 
 inline int indexOfKey (const std::string& key) noexcept { return params().indexOfKey (key.c_str()); }   // (an empty key: -1)
 inline const synthyboy::ParamInfo& info (int idx) noexcept { return synthyboy::paramTable()[idx]; }   // the pages read ParamInfo (choices, ranges)
+/** The plain value of the parameter `key` as a choice (a switch: 0 or 1); 0 without the parameter. */
+inline int choiceOf (const IInstanceView& v, const std::string& key) noexcept
+{
+    const int p = indexOfKey (key);
+    return p >= 0 ? static_cast<int> (std::lround (v.param (p))) : 0;
+}
+/** The name of a parameter as the screen writes it ("Osc A Tune"); a parameter of an effect slot has the name the effect in the slot gives it (fx_slot_names.h, inside a NamesScope). */
+inline const char* shownName (int idx)
+{
+    const MacroNames* names = activeMacroNames();
+    const char* effect = names != nullptr ? names->fx().name (idx) : nullptr;
+    return effect != nullptr ? effect : ui::shownOscName (info (idx).name);
+}
 inline double normOf (int idx, float plain) noexcept { return params().toNormalised (idx, plain); }
 inline void writePlain (IInstanceView& v, int idx, double plain) noexcept
 {
@@ -44,7 +59,12 @@ inline void writeNorm (IInstanceView& v, int idx, double norm) noexcept { v.writ
     "420 Hz"); a value that rounds to zero has no sign; a pan (a percentage from -100 to 100 whose key ends in ".pan") reads like the pans of the mixer: C, L 50, R 50. The kit's function (mpckit::formatValue, the one algorithm). */
 inline void formatValue (const synthyboy::ParamInfo& pi, float plain, char* out, size_t cap)
 {
-    mpckit::formatValue (mpckit::synthyboy_adapter::descOf (pi), plain, out, cap);
+    if (ui::isKeyNumber (pi.key))
+        ui::scurve::keyName (static_cast<int> (std::lround (plain)), out, cap);
+    else if (ui::isLimitRatio (pi.key, plain))
+        std::snprintf (out, cap, "Limit");
+    else
+        mpckit::formatValue (mpckit::synthyboy_adapter::descOf (pi), plain, out, cap);
 }
 
 /** The matrix and route editor share a signed depth with one significant fractional digit. */
@@ -114,6 +134,39 @@ inline int macroSource (int n) noexcept
             return static_cast<int> (i) + 1;
     return 0;
 }
+/** The reading order of `n` numbered names: the members of a family ("LFO 1" .. "LFO 10", "Osc A" .. "Osc D") stand together by their number, at the place of the first of them. The tables append, the lists do not. */
+template <class NameAt>
+inline std::vector<int> naturalOrder (int n, NameAt&& nameAt)
+{
+    struct Key { int family, ordinal, index; };
+    std::vector<std::string> families;
+    std::vector<Key> keys;
+    for (int i = 0; i < n; ++i)
+    {
+        std::string family = nameAt (i);
+        int ordinal = 0;
+        size_t cut = family.size();
+        while (cut > 0 && std::isdigit (static_cast<unsigned char> (family[cut - 1])))
+            --cut;
+        if (cut < family.size())
+            ordinal = std::atoi (family.c_str() + cut);
+        else if (cut > 2 && family[cut - 2] == ' ' && std::isupper (static_cast<unsigned char> (family[cut - 1])))
+            ordinal = family[--cut];
+        family.resize (cut);
+        size_t f = 0;
+        while (f < families.size() && families[f] != family)
+            ++f;
+        if (f == families.size())
+            families.push_back (family);
+        keys.push_back ({ static_cast<int> (f), ordinal, i });
+    }
+    std::stable_sort (keys.begin(), keys.end(), [] (const Key& a, const Key& b) { return a.family != b.family ? a.family < b.family : a.ordinal < b.ordinal; });
+    std::vector<int> order;
+    for (const Key& k : keys)
+        order.push_back (k.index);
+    return order;
+}
+
 /** The groups of the sources in a list: 1 envelopes, 2 LFOs (random ones too), 3 macros, 4 the player (velocity, note, wheels, pressure ...), 5 the sound (the outputs of the sources and filters, the voice values). 0: none. */
 constexpr int kSourceGroups = 5;
 inline const char* sourceGroupName (int g) noexcept
@@ -132,6 +185,18 @@ inline int sourceGroup (int choice) noexcept
     if (starts ("macro")) return 3;
     if (starts ("osc_") || starts ("noise") || starts ("sub") || starts ("filter") || starts ("stereo") || starts ("voice_") || starts ("active_voices")) return 5;
     return 4;
+}
+/** The source choice values of the group `g` (1 .. kSourceGroups) in reading order. ONE order for every list of sources. */
+inline const std::vector<int>& sourcesOfGroup (int g)
+{
+    static const auto all = []
+    {
+        std::array<std::vector<int>, kSourceGroups + 1> groups;
+        for (const int i : naturalOrder (static_cast<int> (synthyboy::modSourceCount()), [] (int s) { return synthyboy::modSourceTable()[s].name; }))
+            groups[static_cast<size_t> (sourceGroup (i + 1))].push_back (i + 1);
+        return groups;
+    }();
+    return all[static_cast<size_t> (g >= 1 && g <= kSourceGroups ? g : 0)];
 }
 // ---- the board of the sources (ui/mod_board.h): every source the engine has as a chip in its group; the matrix page and the page of the modulations of one control use the same
 /** The text of a chip: the engine's name of the source in capitals ("Poly Aftertouch" -> "POLY AFTERTOUCH"; the random LFOs by their short name, "RLFO 2": the whole LFO family fits one row of the board). */
@@ -418,7 +483,7 @@ inline std::string slotDestinationLabel (const IInstanceView& v, int slot, int c
         }
     }
     const int param = choice > 0 ? synthyboy::modDestinationParamIndex (static_cast<size_t> (choice)) : -1;
-    return param >= 0 ? info (param).name : "";
+    return param >= 0 ? shownName (param) : "";
 }
 
 /** The first slot that has the source and the destination parameter `destChoice` (the choice value of modNN.destination), -1 none. */
@@ -450,7 +515,7 @@ inline void resetModSlot (IInstanceView& inst, int slot)
         return;
     writePlain (inst, sp.source, 0);
     inst.resetModSlotContent (slot);
-    for (int p : {sp.destination, sp.amount, sp.power, sp.bipolar, sp.stereo, sp.bypass, sp.auxSource, sp.auxInv, sp.auxPower, sp.auxOutput, sp.rise, sp.fall, sp.delay, sp.delayBeats, sp.delaySync})
+    for (int p : {sp.destination, sp.amount, sp.power, sp.bipolar, sp.stereo, sp.bypass, sp.auxSource, sp.auxInv, sp.auxPower, sp.rise, sp.fall, sp.delay})
         if (p >= 0)
             writePlain (inst, p, info (p).def);
 }
@@ -549,7 +614,7 @@ inline std::string destGroupName (const char* group)
     return g;
 }
 
-/** The destinations of the modulation matrix grouped for a list (the list name of the parameter's group, `destGroupName`): the groups, then per group the destination choice values (1 ..) in table order. ONE list for every
+/** The destinations of the modulation matrix grouped for a list (the list name of the parameter's group, `destGroupName`): the groups in reading order, then per group the destination choice values (1 ..) in table order. ONE list for every
     page that adds a target (the envelope's and the LFO's ADD TARGET, the destination of a slot of the matrix). */
 struct DestIndex
 {
@@ -581,7 +646,13 @@ struct DestIndex
             }
             d.choices[i].push_back (static_cast<int> (c));
         }
-        return d;
+        DestIndex sorted;
+        for (const int g : naturalOrder (static_cast<int> (d.groups.size()), [&] (int i) { return d.groups[static_cast<size_t> (i)]; }))
+        {
+            sorted.groups.push_back (d.groups[static_cast<size_t> (g)]);
+            sorted.choices.push_back (d.choices[static_cast<size_t> (g)]);
+        }
+        return sorted;
     }
     /** The group and the position inside it of a destination choice value; false when the choice is in no group. */
     bool locate (int choice, int& group, int& index) const
@@ -597,6 +668,23 @@ struct DestIndex
         return false;
     }
 };
+
+/** The targets of a group as a list offers them: of the effect slots only the parameters the effect in the slot has. */
+inline std::vector<int> shownTargets (size_t group)
+{
+    const auto& all = DestIndex::get().choices;
+    std::vector<int> shown;
+    if (group >= all.size())
+        return shown;
+    const MacroNames* names = activeMacroNames();
+    for (const int choice : all[group])
+    {
+        const int param = synthyboy::modDestinationParamIndex (static_cast<size_t> (choice));
+        if (! FxSlots::isSlotValue (param) || (names != nullptr && names->fx().used (param)))
+            shown.push_back (choice);
+    }
+    return shown;
+}
 
 /** The last index of a host choice of the LFO. Zero represents no choice. */
 inline int lfoPickLast (int field) noexcept

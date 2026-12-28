@@ -1,13 +1,19 @@
 // SynthyBoy - MPC overlay: the content browser of the oscillator UI. The list of the sources a sample, granular or multisample oscillator can load: the roots the plugin offers (the SD card of the
 // MPC, the plugin's own content folder, the USB drives), the folders below them, the audio files (WAV) and the SFZ instruments, browsed one folder at a time. Pure logic over the file system
+// A folder with a content pack manifest (contentpack.json) carries the name of the pack, not its id; a pack without samples is left out.
 // (POSIX directory reading, no threads): the oscillator UI shows it in the list popup, the tests give it a directory tree.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include "../safe_file.h"
+#include "synthyboy/content_pack.h"
+#include "synthyboy/wavetable_catalogue.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -33,6 +39,7 @@ public:
     void open (int kind)
     {
         kind_ = kind;
+        packs_.clear();
         folder_.clear();
         rootIdx_ = -1;
         refresh();
@@ -126,7 +133,7 @@ public:
             for (size_t k = 0; k <= sub.size(); ++k)
                 if (k == sub.size() || sub[k] == '/')
                 {
-                    joined += " / " + sub.substr (i, k - i);
+                    joined += " / " + folderName (r.path + "/" + sub.substr (0, k), sub.substr (i, k - i));
                     i = k + 1;
                 }
             t += joined;
@@ -157,6 +164,26 @@ public:
     }
 
 private:
+    /** What the manifest of a folder says: `name` (empty: no pack, the folder keeps its own name) and whether it can hold samples or instruments. */
+    struct Pack { std::string name; bool sounds = true; };
+    const Pack& packOf (const std::string& path) const
+    {
+        const auto known = packs_.find (path);
+        if (known != packs_.end())
+            return known->second;
+        Pack pack;
+        std::vector<uint8_t> bytes;
+        synthyboy::ContentPackInfo info;
+        if (safefile::readWholeBounded ((path + "/contentpack.json").c_str(), bytes, synthyboy::kMaxManifestFileBytes)
+            && synthyboy::parseContentPackManifest (bytes.data(), bytes.size(), info))
+            pack = { info.name, info.kind != "wavetables" && info.kind != "presets" };
+        return packs_.emplace (path, std::move (pack)).first->second;
+    }
+    std::string folderName (const std::string& path, const std::string& own) const
+    {
+        const Pack& pack = packOf (path);
+        return pack.name.empty() ? own : pack.name;
+    }
     bool hidden (const std::string& path) const noexcept
     {
         for (const auto& root : roots_)
@@ -181,7 +208,7 @@ private:
         else
         {
             const size_t cut = folder_.rfind ('/');
-            head = "\xe2\x86\x90 " + (folder_ == roots_[static_cast<size_t> (rootIdx_)].path ? roots_[static_cast<size_t> (rootIdx_)].label : (cut == std::string::npos ? folder_ : folder_.substr (cut + 1)));
+            head = "\xe2\x86\x90 " + (folder_ == roots_[static_cast<size_t> (rootIdx_)].path ? roots_[static_cast<size_t> (rootIdx_)].label : folderName (folder_, cut == std::string::npos ? folder_ : folder_.substr (cut + 1)));
         }
         rows_.push_back ({ head, folder_, 0 });
         if (rootIdx_ < 0)
@@ -203,10 +230,10 @@ private:
                     struct stat st;
                     if (::stat (path.c_str(), &st) != 0)
                         continue;
-                    if (S_ISDIR (st.st_mode) && hidden (path))
+                    if (S_ISDIR (st.st_mode) && (hidden (path) || ! packOf (path).sounds))
                         continue;
                     if (S_ISDIR (st.st_mode))
-                        dirs.push_back ({ name + " \xe2\x96\xb6", path, 1 });
+                        dirs.push_back ({ folderName (path, name) + " \xe2\x96\xb6", path, 1 });
                     else if (S_ISREG (st.st_mode) && loadable (kind_, name))
                         files.push_back ({ name, path, 2 });
                     if (dirs.size() + files.size() >= kMaxRows * 2)
@@ -228,6 +255,7 @@ private:
     std::vector<Root> roots_;
     std::vector<Row> rows_;
     std::vector<const char*> ptrs_;
+    mutable std::map<std::string, Pack> packs_;   // the manifests read since open ()
     std::string folder_, chosen_, rootTitle_ = "SOURCES";
     int kind_ = 1, rootIdx_ = -1;
 };

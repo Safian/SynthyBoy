@@ -53,6 +53,12 @@ int main()
         c.damage (0, k0, d);
         check (d.size() == 2, "a forgotten layer (not used by a scene, or made again): everything is drawn");
         c.commit (1, k1);
+        d.clear();
+        c.drop (1, d);
+        check (same (d, {{10, 100, 50, 150}}) && c.size (1) == 0, "a layer the scene does not use any more: the places of its cells are painted again");
+        c.drop (1, d);
+        check (d.size() == 1, "an empty layer adds nothing when it is dropped");
+        c.commit (1, k1);
         c.forgetAll();
         check (c.size (0) == 0 && c.size (1) == 0, "forgetAll");
     }

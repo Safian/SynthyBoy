@@ -12,7 +12,6 @@
 #include "synthyboy/state.h"
 #include "synthyboy/mixer_routing.h"
 #include "osc/lib_osc.h"
-#include "synthyboy/spectral/start_cache.h"
 
 #include <chrono>
 #include "dsp/section_timing.h"
@@ -23,7 +22,6 @@
 #include <cmath>
 #include <cstring>
 
-#include "engine_support.h"
 #include "synthyboy/fx_rack.h"
 #include "osc/wavetable_bank.h"
 #include "osc/wavetable_registry.h"
@@ -89,23 +87,17 @@ void SynthEngine::beginPreset() noexcept
 void SynthEngine::applyPresetBoundary() noexcept
 {
     silence();   // voices, ghosts, the effect racks (their state and LFO phases), the latency delays, the voice count gain, held keys
-    for (bool& valid : memValid)
-        valid = false;   // Phase Memory Per Voice captures again in the new preset
     for (auto& v : voices)
     {
         v->reset();   // kill () keeps the last bus levels a new note on the voice would declick from
     }
     noteCounter = 0;
-    numClipHeld = numClipPlaying = 0;
     resetSequencers();
-    classicOpening = {};
-    classicHistory = classicwt::kHistoryStart;
     voiceCtlCounter = 0;
     lastNoteSemis = 60.0f;
     lastVelocity = 0.0f;
     haveLastNote = false;
     heldSrcValid = false;
-    spectralScratch->start.reset();
     for (auto& row : chokeLatest)
         for (auto& x : row)
             x = 0;
@@ -118,7 +110,7 @@ void SynthEngine::applyPresetBoundary() noexcept
     for (int i = 0; i < 4; ++i)
     {
         rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
-        rlfoSh[i] = ClassicSampleHoldState{};
+        rlfoCycles[i] = 0.0;
         rlfoValue[i] = 0.0f;
         rlfoValueY[i] = -1.0f;
         rlfoUnits[i] = 0.0f;
@@ -293,14 +285,6 @@ bool SynthEngine::storeParamAt (int i, float plain) noexcept
 float SynthEngine::getParam (uint32_t id) const noexcept
 {
     return readParam (id);
-}
-
-bool SynthEngine::supportsParam (uint32_t id) const noexcept
-{
-    const int i = findParamIndex (id);
-    if (i < 0)
-        return false;
-    return isImplemented (static_cast<size_t> (i));
 }
 } // namespace synth
 } // namespace synthyboy

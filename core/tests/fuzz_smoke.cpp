@@ -90,7 +90,7 @@ std::string readFile (const std::filesystem::path& p)
     return std::string ((std::istreambuf_iterator<char> (f)), std::istreambuf_iterator<char>());
 }
 
-/** Every 6th factory preset (a spread over the categories), as text. */
+/** Every factory preset, as text. */
 const std::vector<std::string>& presetSeeds()
 {
     static const std::vector<std::string> seeds = [] {
@@ -101,8 +101,8 @@ const std::vector<std::string>& presetSeeds()
             if (e.is_regular_file() && e.path().extension() == ".sbpreset")
                 files.push_back (e.path());
         std::sort (files.begin(), files.end());
-        for (size_t i = 0; i < files.size(); i += 6)
-            v.push_back (readFile (files[i]));
+        for (const auto& f : files)
+            v.push_back (readFile (f));
         PresetMeta meta = PresetMeta::initDefault();
         v.push_back (savePreset (meta, ParamValues::defaults()));
         return v;
@@ -170,7 +170,7 @@ TEST (fuzz_state_and_preset_loaders)
         const auto r2 = loadStateWithContent (doc.data(), doc.size(), v2, content);
         CHECK (r1.status == r2.status);
         CHECK (sameValues (v1, v2));
-        if (r1.status == LoadStatus::ok)
+        if (r1.status == LoadStatus::ok || r1.status == LoadStatus::newer_version) // a newer number applies the parameters known here
         {
             CHECK (inRange (v1));
             CHECK (validateContent (content));
@@ -187,7 +187,7 @@ TEST (fuzz_state_and_preset_loaders)
         PresetMeta meta;
         StateContent content2;
         const auto r3 = loadPreset (doc.data(), doc.size(), meta, v3, content2);
-        if (r3.status == LoadStatus::ok)
+        if (r3.status == LoadStatus::ok || r3.status == LoadStatus::newer_version)
             CHECK (inRange (v3) && validateContent (content2));
         else
             CHECK (sameValues (v3, before));

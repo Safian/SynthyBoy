@@ -11,13 +11,13 @@ Process the stereo centre separately from differences between channels.
 ## How it works
 
 - Mid carries the sum of left and right. Side carries their difference. An identical signal in both channels leaves the Side rack silent.
-- **MID BYPASS** and **SIDE BYPASS** skip processing on their respective paths. **LEVEL** adjusts the recombined signal.
+- Each path has a row: its tile, its effects and **+**. **BYPASS** on a tile skips the effects of that path. **LEVEL** adjusts the recombined signal.
 
 ## Try it · Soften the edges of a wide pad
 
 1. Use a stereo pad. Place the splitter after the effect that creates the width.
-2. Open Side, tap **+** and choose an available EQ. Cut the high band by about 3 dB.
-3. Tap **< SPLITTER** and compare with SIDE BYPASS on and off. Check the sound in mono as well.
+2. Tap **+** in the SIDE row and choose EQ. Cut the high band by about 3 dB.
+3. Tap **< SPLITTER** and compare with **BYPASS** on the SIDE tile on and off. Check the sound in mono as well.
 
 **Listen for** — The edges soften while the centre stays clear. If nothing changes, check whether the signal reaching the splitter has stereo differences.
 

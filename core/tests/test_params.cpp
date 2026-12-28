@@ -11,6 +11,7 @@
 #include <string>
 
 #include "number.h"
+#include "synthyboy/fx_types.h"
 #include "synthyboy/hash.h"
 #include "synthyboy/modulation.h"
 #include "synthyboy/params.h"
@@ -121,7 +122,8 @@ TEST (table_sanity)
         CHECK_EQ ((p.scale == Scale::stepped), ((p.flags & kParamStepped) != 0));
         CHECK_EQ ((p.scale == Scale::stepped), (p.choiceSet != ChoiceSet::none));
         CHECK ((p.flags & kParamAutomatable) != 0);
-        CHECK ((p.flags & kParamModulatable) == 0 || p.scale != Scale::stepped); // only continuous / integer parameters are destinations
+        // only continuous / integer parameters are destinations, and the sequencer's division (a modulation moves it by whole entries)
+        CHECK ((p.flags & kParamModulatable) == 0 || p.scale != Scale::stepped || std::strcmp (p.key, "seq.division") == 0);
         CHECK (p.decimals <= 4);
     }
     CHECK (findParam (12345u) == nullptr);
@@ -167,7 +169,6 @@ TEST (choice_names_match_the_range)
     // the built-in lists have the sizes the engines build
     CHECK_EQ (choiceCount (byKey ("osc1.wavetable")), static_cast<size_t> (kNumWavetableChoices));
     CHECK_EQ (choiceCount (byKey ("lfo8.shape")), static_cast<size_t> (kNumLfoShapes + 1));
-    CHECK_EQ (choiceCount (byKey ("fx.order.9")), static_cast<size_t> (kNumFxSlots));
     CHECK (std::strcmp (choiceName (byKey ("osc1.wavetable"), kWavetableSine), "Sine") == 0);
     CHECK (std::strcmp (choiceName (byKey ("osc3.wavetable"), kWavetableSaw), "Saw") == 0);
     CHECK_EQ (choiceCount (byKey ("mod01.source")), 1 + modSourceCount());
@@ -240,29 +241,33 @@ TEST (groups_are_a_hierarchy_of_non_empty_levels)
         const std::string g = paramTable()[i].group;
         topLevels.insert (g.substr (0, g.find (" / ")));
     }
-    for (const char* expected : { "Master", "Osc 1", "Osc 2", "Osc 3", "Noise", "Filter 1", "Filter 2", "FX Filter", "Envelope 6", "LFO 8",
+    for (const char* expected : { "Master", "Osc 1", "Osc 2", "Osc 3", "Noise", "Filter 1", "Filter 2", "Envelope 6", "LFO 8",
                                   "Random LFO 4", "Macros", "Mod Matrix", "FX" })
         CHECK (topLevels.count (expected) == 1);
 }
 
 TEST (default_patch_is_the_clean_basic_patch)
 {
-    // the defaults (the default patch): one saw oscillator through an open filter at -12 dB, nothing else on
-    CHECK_EQ (byKey ("master.volume").def, -12.0f);
+    // the defaults (the default patch): one saw oscillator at -9 dB, the filters and everything else off
+    CHECK_EQ (byKey ("master.volume").def, -9.0f);
     CHECK_EQ (byKey ("osc1.on").def, 1.0f);
     CHECK_EQ (byKey ("osc2.on").def, 0.0f);
     CHECK_EQ (byKey ("osc3.on").def, 0.0f);
     CHECK_EQ (byKey ("noise.on").def, 0.0f);
     CHECK_EQ (byKey ("osc1.wavetable").def, static_cast<float> (kWavetableSaw));
     CHECK_EQ (byKey ("osc1.unison.voices").def, 1.0f);
-    CHECK_EQ (byKey ("filter1.on").def, 1.0f);
-    CHECK (byKey ("filter1.cutoff").def >= 10000.0f);
+    CHECK_EQ (byKey ("filter1.on").def, 0.0f);
     CHECK_EQ (byKey ("filter2.on").def, 0.0f);
-    CHECK_EQ (byKey ("fxfilter.on").def, 0.0f);
     CHECK (byKey ("env1.attack").def > 0.0f && byKey ("env1.attack").def <= 10.0f);
     CHECK_EQ (byKey ("env1.sustain").def, 100.0f);
-    for (const char* fx : { "chorus", "compressor", "delay", "distortion", "eq", "flanger", "phaser", "reverb" })
-        CHECK_EQ (byKey ((std::string (fx) + ".on").c_str()).def, 0.0f);
+    for (int slot = 1; slot <= kNumFxInstances; ++slot)
+    {
+        char key[32];
+        std::snprintf (key, sizeof key, "fxi%02d.on", slot);
+        CHECK_EQ (byKey (key).def, 0.0f);
+        std::snprintf (key, sizeof key, "fxi%02d.type", slot);
+        CHECK_EQ (byKey (key).def, 0.0f);
+    }
     for (int slot = 1; slot <= kNumModSlots; ++slot)
     {
         char key[32];
@@ -271,11 +276,6 @@ TEST (default_patch_is_the_clean_basic_patch)
         std::snprintf (key, sizeof key, "mod%02d.destination", slot);
         CHECK_EQ (byKey (key).def, 0.0f);
     }
-    // the default FX order is a permutation of the nine effects
-    std::set<int> order;
-    for (int slot = 1; slot <= kNumFxSlots; ++slot)
-        order.insert (static_cast<int> (byKey (("fx.order." + std::to_string (slot)).c_str()).def));
-    CHECK_EQ (order.size(), static_cast<size_t> (kNumFxSlots));
 }
 
 TEST (normalise_known_values)
@@ -291,8 +291,9 @@ TEST (normalise_known_values)
     CHECK (fromNormalised (vol, -3.0f) == -60.0f);
 
     const auto& cut = byKey ("filter1.cutoff");
-    CHECK_NEAR (fromNormalised (cut, 0.5f), 8.0 + 19992.0 * std::exp (std::log (0.5) / 0.3), 0.05);
-    CHECK_NEAR (toNormalised (cut, 8000.0f), std::pow (7992.0 / 19992.0, 0.3), 1e-6);
+    // the cutoff knob is logarithmic (semitones) from 8.1758 Hz to 22094.6 Hz
+    CHECK_NEAR (fromNormalised (cut, 0.5f), std::sqrt (8.1758 * 22094.6), 0.05);
+    CHECK_NEAR (toNormalised (cut, 8000.0f), std::log (8000.0 / 8.1758) / std::log (22094.6 / 8.1758), 1e-6);
 
     const auto& wt = byKey ("osc1.wavetable");
     CHECK (toNormalised (wt, 0.0f) == 0.0f && toNormalised (wt, wt.max) == 1.0f);
@@ -325,7 +326,7 @@ TEST (constrain)
     const auto& vol = byKey ("master.volume");
     CHECK (constrainValue (vol, 100.0f) == 6.0f);
     CHECK (constrainValue (vol, -100.0f) == -60.0f);
-    CHECK (constrainValue (vol, std::nanf ("")) == -12.0f);
+    CHECK (constrainValue (vol, std::nanf ("")) == -9.0f);
     CHECK (constrainValue (vol, INFINITY) == 6.0f);
     CHECK_NEAR (constrainValue (vol, -12.04f), -12.04, 1e-5); // continuous: no grid
     CHECK_NEAR (constrainValue (byKey ("master.bend_range"), 2.4f), 2.0, 1e-5); // integer parameters snap
@@ -379,8 +380,8 @@ TEST (text_known_values)
     CHECK (textToValue (vol, ".5", v) && v == 0.5f);
     CHECK (textToValue (vol, "1e1", v) && v == 6.0f); // clamped
     CHECK (textToValue (vol, "-1e999", v) && v == -60.0f);
-    CHECK (textToValue (cut, "99999", v) && v == 20000.0f);
-    CHECK (textToValue (cut, "0", v) && v == 8.0f);
+    CHECK (textToValue (cut, "99999", v) && v == 22094.6f);
+    CHECK (textToValue (cut, "0", v) && v == 8.1758f);
     CHECK (! textToValue (vol, "", v));
     CHECK (! textToValue (vol, "abc", v));
     CHECK (! textToValue (vol, "-", v));
@@ -604,4 +605,39 @@ TEST (format_fixed_matches_printf)
                 std::printf ("    %%.%df mismatch for %.9g: '%s' vs printf '%s'\n", decimals, static_cast<double> (v), a, b);
         }
     CHECK_EQ (mismatches, 0L);
+}
+
+TEST (env_start_and_end_params)
+{
+    for (int e = 1; e <= 6; ++e)
+    {
+        char sk[32], ek[32];
+        std::snprintf (sk, sizeof sk, "env%d.start", e);
+        std::snprintf (ek, sizeof ek, "env%d.end", e);
+        for (const char* k : { sk, ek })
+        {
+            const auto& p = byKey (k);
+            CHECK (p.key != nullptr);
+            CHECK_EQ (p.min, 0.0f);
+            CHECK_EQ (p.max, 100.0f);
+            CHECK_EQ (p.def, 0.0f);
+            CHECK_EQ (static_cast<int> (p.unit), static_cast<int> (Unit::percent));
+            CHECK ((p.flags & kParamModulatable) != 0);
+        }
+    }
+}
+
+// The global swing sits behind the keys the matrix counts: straight by default, its range is the one the reference hears, the divisions run from 1/2 to 1/128 note.
+TEST (master_swing_is_straight_by_default)
+{
+    const auto& swing = byKey ("master.swing");
+    CHECK (swing.key != nullptr);
+    CHECK_EQ (swing.min, 12.5f);
+    CHECK_EQ (swing.max, 87.5f);
+    CHECK_EQ (swing.def, 50.0f);
+    CHECK ((swing.flags & kParamModulatable) == 0);
+    const auto& division = byKey ("master.swing_division");
+    CHECK_EQ (choiceCount (division), 7u);
+    CHECK (std::strcmp (choiceName (division, static_cast<size_t> (division.def)), "1/16") == 0);
+    CHECK (swing.order > byKey ("env6.end").order);
 }

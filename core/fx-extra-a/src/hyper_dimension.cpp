@@ -5,6 +5,7 @@
 #include "synthyboy/fx/hyper_dimension.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "synthyboy/fx/dsp_utils.h"

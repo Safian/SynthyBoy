@@ -1,6 +1,6 @@
 # NoteMask
 
-The Transpose Snap card in Wavetable Setup shows one octave of native toggle buttons. The full-height white keys run from C to B. The shorter black keys sit over their boundaries in groups of two and three. Cyan marks the notes in the scale.
+The SNAP page of a wavetable oscillator shows one octave of native toggle buttons. The full-height white keys run from C to B. The shorter black keys sit over their boundaries in groups of two and three. Cyan marks the notes in the scale.
 
 The `note_mask` size tokens set the dimensions. `components/native/note_mask/note_mask.py` draws the key artwork with the shared Button gradient recipe and generates `oscNoteMask`. Black keys are placed above white keys in the paint and touch order.
 

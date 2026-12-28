@@ -26,6 +26,7 @@
 ## Movement and playing
 
 - **Aftertouch** — Pressure after the initial strike. Channel pressure affects the channel. Polyphonic pressure addresses individual notes. [Pad pressure](mpce-pads.md)
+- **Arpeggiator** — Plays the notes of a held chord one after another. [ARP](en/arp-seq.md#arp) sets the order.
 - **Bipolar (BI) / unipolar (UNI)** — A bipolar signal moves either side of zero. A unipolar signal moves from zero in one direction. Negative depth reverses the movement.
 - **DAHDSR** — Delay, attack, hold, decay, sustain and release. Sustain sets a level, the other stages set times. [Envelopes](en/envelopes.md)
 - **Depth / amount** — How far a modulation source moves its target. The sign sets the direction.
@@ -34,4 +35,5 @@
 - **MPE** — MIDI Polyphonic Expression. A compatible controller can send pitch or expression separately for different notes. [MPE settings](en/master-and-voice.md#tuning--mpe-side)
 - **Q-Link** — An MPC hardware knob assigned to the current controls. [Find the active bank](en/controls.md#q-link-knobs)
 - **Route** — A link from a modulation source to a destination. Inspect or change it in the [Mod matrix](en/mod-matrix.md).
+- **Step sequencer** — Plays a stored pattern of notes, moved to the key you hold. [SEQ](en/arp-seq.md#seq) edits it.
 - **Velocity** — The strength of the initial note strike. To hear the difference from pressure, strike a pad gently and then press harder without retriggering it.

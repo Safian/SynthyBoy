@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 #include "external_matrix.h"
+#include "ui/osc_names.h"
 #include <map>
 #include <climits>
 
@@ -100,7 +101,7 @@ public:
         {
             std::ostringstream out;int count=0;
             for(int i=0;i<static_cast<int>(synthyboy::paramCount());++i)if(parameter(i))
-            {out<<"PARAM index="<<i<<" name=\""<<clean(synthyboy::paramTable()[i].name)<<"\" automatable=1\n";++count;}
+            {out<<"PARAM index="<<i<<" name=\""<<clean(synthyboy_mpc::ui::shownOscName(synthyboy::paramTable()[i].name))<<"\" automatable=1\n";++count;}
             out<<"END count="<<count<<'\n';return out.str();
         }
         if(!(in>>index)||!parameter(index))return "ERR parameter\n";

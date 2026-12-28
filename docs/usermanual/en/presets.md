@@ -1,10 +1,10 @@
 # Presets and factory sounds
 
-For a guided first sound, try [Fat Reese](../quick-start.md). For a blank starting point, choose **Init** and open the [Cookbook](../cookbook/README.md).
+For a guided first sound, try [Elephant Walk](../quick-start.md). For a blank starting point, choose **Init** and open the [Cookbook](../cookbook/README.md).
 
 ## Program list
 
-Program 0 is **Init**. The factory pack adds **184 presets** in six categories: Bass 34, FX 20, Keys 30, Lead 37, Pad 40 and Pluck 23. The list is flat, ordered by category and then by name.
+Program 0 is **Init**. The [factory pack](../factory-sounds.md) adds presets in six categories: Bass, FX, Keys, Lead, Pad and Pluck. The list is flat, ordered by category and then by name.
 
 **Alpha** — Avoid saving projects with SynthyBoy. For test saves, keep the [exact plugin version](../../VERSIONS.md#presets-and-projects).
 
@@ -24,7 +24,7 @@ SynthyBoy preset files use the extension `.sbpreset`. When reopening a project, 
 
 In the MPC Save window (**Menu > Save**, or the hardware Save shortcut), choose **Project** or **Project As**. The `.xpj` keeps the full plugin state. To export an `.xpl`, select the plugin track, choose **Plugin Program** in the Save window and enter a name and destination.
 
-The pad-pressure settings (PAD PRESS and PAD %, see [Master and voice control](master-and-voice.md)) and the Play-page selectors (which oscillator, envelope and LFO the Play page shows) are not part of a preset: the project keeps them.
+The pad-pressure settings (PAD PRESS and PAD, see [Master and voice control](master-and-voice.md)) and the Play-page selectors (which oscillator, envelope and LFO the Play page shows) are not part of a preset: the project keeps them.
 
 ## Move a sound to another MPC
 

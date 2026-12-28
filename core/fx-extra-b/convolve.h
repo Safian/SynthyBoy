@@ -18,7 +18,7 @@ namespace synthyboy::fx
     Controls per classic wavetable synth manual p.164-165:
       - IMPULSE: loaded via loadIr(data, frames, channels, irRate)
       - SIZE: Time stretch / contract factor (0.25 .. 4.0)
-      - TONE: Spectral tilt filter (-1.0 .. +1.0)
+      - TONE: Band pass from 40 Hz to 18 kHz (-1.0 .. +1.0), off at 0
       - phi MIN: Minimum phase conversion via cepstrum
       - PRE-DLY: Pre-delay in seconds or beat division
       - BPM: Pre-delay tempo sync flag
@@ -43,7 +43,7 @@ public:
     struct Params
     {
         float size = 1.0f;         // 0.25 .. 4.0 (stretch/contract)
-        float tone = 0.0f;         // -1.0 .. +1.0 (spectral tilt)
+        float tone = 0.0f;         // -1.0 .. +1.0: band pass, 0 = off
         bool minimumPhase = false; // phi MIN (cepstral min-phase conversion)
         float preDelay = 0.0f;     // seconds (0.0 .. 1.0)
         bool bpm = false;          // pre-delay tempo sync
@@ -56,7 +56,6 @@ public:
         float mix = 1.0f;          // 0.0 (dry) .. 1.0 (wet)
         float level = 0.0f;        // output level in dB
         double hostRate = 0.0;     // the rate of the host (the engine runs the effects oversampled): the classic wavetable synth law scales the impulse by hostRate / sampleRate, the level of classic wavetable synth, which convolves at the host rate
-        bool classicLaw = false;     // convolve.law = classic wavetable synth: the impulse is normalised to the peak 1 before IR GAIN, `decay` is the T60 of an exponential envelope in seconds, `size` reaches 0.1 .. 10
     };
 
     Params params;
@@ -83,8 +82,9 @@ public:
         `params` as set, the raw impulse as given. Returns the number of frames of both channels. (non-RT) For the loudness model of a bypassed Convolve (fx_makeup.h). */
     int shapedIr (const float* data, int frames, int channels, double irRate, std::vector<float>& irL, std::vector<float>& irR);
 
-    /** The corner (Hz) of the first order TONE filter of the classic wavetable synth law for a knob of -100 .. 100. */
-    static double toneCornerHz (double toneKnob) noexcept;
+    /** The band pass of Tone (-1 .. 1): y = b (x - x2) - a1 y1 - a2 y2. */
+    struct ToneFilter { double b = 0.0, a1 = 0.0, a2 = 0.0; };
+    static ToneFilter toneFilter (double tone, double sampleRate) noexcept;
 
     /** Total heap bytes held by the active partitions, delay lines and state buffers. */
     size_t memoryBytes() const noexcept;
@@ -158,15 +158,10 @@ private:
     int m_preDelayWritePos = 0;
 
     // Real-time 1-pole tilt filter states and cached coefficients
-    float m_toneStateL = 0.0f;
-    float m_toneStateR = 0.0f;
-    float m_tiltAlpha = 0.1f;
+    ToneFilter m_tone;
+    double m_toneState[2][2] = {};
     float m_cachedTone = 0.0f;
-    bool m_cachedClassicLaw = false;
     bool m_toneCacheValid = false;
-    float m_cachedLowGain = 1.0f;
-    float m_cachedHighGain = 1.0f;
-    float m_cachedClassicAlpha = 0.0f;
 
     // Click-free IR switch crossfade state
     bool m_hasProcessed = false;

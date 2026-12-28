@@ -4,7 +4,6 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <array>
-#include <atomic>
 #include <memory>
 #include <cmath>
 #include <cstdio>
@@ -16,7 +15,7 @@
 #include "synthyboy/user_content.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/modulation.h"
-#include "synthyboy/tuning.h"
+#include "fx_slot.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -35,6 +34,8 @@ std::unique_ptr<IEngine> make (const std::vector<Setting>& s)
     e->prepare (kSr, 256, qualityForTier (Tier::high));
     for (const Setting& x : s)
     {
+        if (sbtest::setEffectKey (*e, x.key, x.v))
+            continue;
         const ParamInfo* p = findParamByKey (x.key);
         CHECK (p != nullptr);
         if (p != nullptr)
@@ -119,21 +120,6 @@ double peakOf (const std::vector<float>& x, double fromSec)
     return m;
 }
 
-double line (const std::vector<float>& x, double fromSec, double toSec, double hz)
-{
-    const size_t a = static_cast<size_t> (fromSec * kSr), b = std::min (x.size(), static_cast<size_t> (toSec * kSr));
-    double re = 0.0, im = 0.0, wsum = 0.0;
-    for (size_t i = a; i < b; ++i)
-    {
-        const double w = 0.5 - 0.5 * std::cos (2.0 * 3.14159265358979323846 * static_cast<double> (i - a) / static_cast<double> (b - a));
-        const double ph = 2.0 * 3.14159265358979323846 * hz * static_cast<double> (i) / kSr;
-        re += w * x[i] * std::cos (ph);
-        im -= w * x[i] * std::sin (ph);
-        wsum += w;
-    }
-    return 2.0 * std::sqrt (re * re + im * im) / wsum;
-}
-
 const std::vector<Setting> kFxFilterOn = { { "fxfilter.on", 1 }, { "fxfilter.model", 3 }, { "fxfilter.cutoff", 500 }, { "fxfilter.resonance", 10 } };
 } // namespace
 
@@ -149,15 +135,17 @@ TEST (fxfilter_keys_default_is_unchanged)
 
 TEST (fxfilter_keytrack_follows_the_last_note)
 {
-    const std::vector<Event> ev = { sbtest::noteOn (0, 84) }; // two octaves above C4: cutoff x4 at 100 %
+    const std::vector<Event> ev = { sbtest::noteOn (0, 84) }; // 52 keys above the origin key 32 (filter_setup.h): the cutoff x20 at 100 %
     const auto off = play (plus (base (1), kFxFilterOn), ev, 0.5);
     const auto on = play (plus (plus (base (1), kFxFilterOn), { { "fxfilter.keytrack", 100 } }), ev, 0.5);
     const double b0 = brightness (off.left, 0.2, 0.45), b1 = brightness (on.left, 0.2, 0.45);
     std::printf ("    fxfilter keytrack: brightness %.5f -> %.5f\n", b0, b1);
     CHECK (b1 > 1.3 * b0);
-    // note 60 is the reference: no change
-    const std::vector<Event> ref = { sbtest::noteOn (0, 60) };
-    CHECK (identical (play (plus (base (1), kFxFilterOn), ref, 0.3), play (plus (plus (base (1), kFxFilterOn), { { "fxfilter.keytrack", 100 } }), ref, 0.3)));
+    // the origin key of the key tracking: no change
+    const std::vector<Event> ref = { sbtest::noteOn (0, 32) };
+    // (from 0.1 s: the first control period runs before the note is the last note)
+    const auto plain = play (plus (base (1), kFxFilterOn), ref, 0.3), tracked = play (plus (plus (base (1), kFxFilterOn), { { "fxfilter.keytrack", 100 } }), ref, 0.3);
+    CHECK (maxDiff (plain.left, tracked.left, 0.1) == 0.0);
 }
 
 TEST (fxfilter_pan_moves_the_two_cutoffs_apart)
@@ -241,7 +229,7 @@ TEST (curve_legato_glides_the_curved_velocity)
     // velocity -> master volume through an inverted velocity curve; a legato second note moves the curved value: at once, or with master.portamento.time
     auto run = [] (bool glide)
     {
-        auto e = make (plus (base (0), { { "master.legato", 1 }, { "master.portamento.time", 300 }, { "master.velocity_track", 0 }, { "curve.velocity.legato", glide ? 1.0f : 0.0f },
+        auto e = make (plus (base (0), { { "master.polyphony", 1 }, { "master.legato", 1 }, { "master.portamento.time", 300 }, { "master.velocity_track", 0 }, { "curve.velocity.legato", glide ? 1.0f : 0.0f },
                                          { "mod01.source", srcChoice ("velocity") }, { "mod01.destination", dstChoice ("master.volume") }, { "mod01.amount", -20 } }));
         StateContent content;
         content.velocityCurve = { ContentPoint (0.0f, 1.0f), ContentPoint (1.0f, 0.0f) };
@@ -257,51 +245,10 @@ TEST (curve_legato_glides_the_curved_velocity)
     CHECK (std::fabs (std::log (glideRatio)) > 0.15);
 }
 
-TEST (mts_note_on_only_keeps_the_started_tuning)
+// quality.no_smoothing reaches the stage filters (model 22, Normal) of the voice and of the FX filter: a step of the cutoff applies at once instead of as a ramp over one control period
+TEST (no_smoothing_reaches_the_stage_filters_of_the_voice_and_the_fx_filter)
 {
-    struct Master final : tuning::ITuningSource
-    {
-        mutable std::atomic<float> cents { 0.0f };
-        bool isConnected() const noexcept override { return true; }
-        double frequencyForKey (int key) const noexcept override { return 440.0 * std::pow (2.0, (key - 69.0) / 12.0 + static_cast<double> (cents.load()) / 1200.0); }
-        bool query128Keys (std::array<double, tuning::kNumKeys>& out) const noexcept override
-        {
-            for (int k = 0; k < tuning::kNumKeys; ++k)
-                out[static_cast<size_t> (k)] = frequencyForKey (k);
-            return true;
-        }
-    };
-    auto run = [] (bool noteOnOnly)
-    {
-        Master master;
-        auto e = make (plus (base (0), { { "master.tuning.mts_esp", 1 }, { "master.tuning.mts_note_on_only", noteOnOnly ? 1.0f : 0.0f } }));
-        e->setTuningSource (&master);
-        std::vector<float> all;
-        std::vector<float> l (256), r (256);
-        Event ev[1] = { sbtest::noteOn (0, 69) };
-        e->process (ev, 1, l.data(), r.data(), 256);
-        all.insert (all.end(), l.begin(), l.end());
-        for (int k = 0; k < 60; ++k)
-        {
-            if (k == 20)
-                master.cents = 100.0f; // the master retunes by a semitone while the note sounds
-            e->process (nullptr, 0, l.data(), r.data(), 256);
-            all.insert (all.end(), l.begin(), l.end());
-        }
-        e->setTuningSource (nullptr);
-        return all;
-    };
-    const auto live = run (false), held = run (true);
-    const double f0 = 440.0, f1 = 440.0 * std::pow (2.0, 1.0 / 12.0);
-    // the last 0.15 s: the live note sounds at 466 Hz, the note-on-only one stays at 440 Hz
-    CHECK (line (live, 0.25, 0.31, f1) > 3.0 * line (live, 0.25, 0.31, f0));
-    CHECK (line (held, 0.25, 0.31, f0) > 3.0 * line (held, 0.25, 0.31, f1));
-}
-
-// quality.no_smoothing reaches the classic wavetable synth-collection filters (model 22, Normal) and the FX filter: a step of the cutoff applies at once instead of over the 30 Hz smoother
-TEST (no_smoothing_reaches_the_extra_filters_and_the_fx_filter)
-{
-    auto firstBlock = [] (bool fx, bool noSmoothing)
+    auto firstBlock = [] (bool fx, bool noSmoothing, bool step)
     {
         std::vector<Setting> s = plus (base (1), { { "quality.no_smoothing", noSmoothing ? 1.0f : 0.0f } });
         if (fx)
@@ -310,22 +257,23 @@ TEST (no_smoothing_reaches_the_extra_filters_and_the_fx_filter)
             s = plus (s, { { "filter1.on", 1 }, { "filter1.model", 22 }, { "filter1.cutoff", 18000 } });
         auto e = make (s);
         std::vector<float> l (256), r (256);
-        Event ev[1] = { sbtest::noteOn (0, 84) }; // C6, about 1 kHz: far above the closed cutoff, so the filter that is already closed leaves very little of it (a note below 150 Hz would pass either way)
+        Event ev[1] = { sbtest::noteOn (0, 84) };
         e->process (ev, 1, l.data(), r.data(), 256);
         for (int k = 0; k < 8; ++k)
             e->process (nullptr, 0, l.data(), r.data(), 256);
-        const ParamInfo* p = findParamByKey (fx ? "fxfilter.cutoff" : "filter1.cutoff");
-        e->setParam (p->id, 150.0f); // from open to a very low cutoff
+        const char* cutoff = fx ? "fxfilter.cutoff" : "filter1.cutoff";
+        if (step && ! sbtest::setEffectKey (*e, cutoff, 150.0f)) // from open to a very low cutoff
+            e->setParam (findParamByKey (cutoff)->id, 150.0f);
         e->process (nullptr, 0, l.data(), r.data(), 256);
-        return rms (l, 128.0 / kSr, 256.0 / kSr); // the second half of the block: the ring of the old filter state has gone, the smoother is still open
+        return l;
     };
     for (bool fx : { false, true })
     {
-        const double smooth = firstBlock (fx, false), jump = firstBlock (fx, true);
-        std::printf ("    %s filter, cutoff 18000 -> 150: first block level (rms of its second half) %.4f with smoothing, %.4f without\n", fx ? "fx" : "voice", smooth, jump);
-        if (!(jump < 0.5 * smooth))
-            std::printf ("    FAIL no_smoothing %s filter: level %.5f without the switch, %.5f with it (expected under half)\n", fx ? "fx" : "voice", smooth, jump);
-        CHECK (jump < 0.5 * smooth); // the closed filter is there in the first block
+        CHECK (firstBlock (fx, false, false) == firstBlock (fx, true, false)); // the switch alone changes nothing on a settled filter
+        const auto smooth = firstBlock (fx, false, true), jump = firstBlock (fx, true, true);
+        const double diff = maxDiff (smooth, jump, 0.0);
+        std::printf ("    %s filter, cutoff 18000 -> 150: the first block differs by %.4f with and without smoothing\n", fx ? "fx" : "voice", diff);
+        CHECK (diff > 0.01);
     }
 }
 
@@ -337,7 +285,7 @@ TEST (no_smoothing_reaches_every_effect_type)
     struct Fx { const char* name; std::vector<Setting> setup; const char* key; float from, to; };
     const std::vector<Fx> fxs = {
         { "chorus", { { "chorus.on", 1 }, { "chorus.depth", 100 } }, "chorus.mix", 0, 100 },
-        { "compressor", { { "compressor.on", 1 }, { "compressor.low.lower_threshold", -60 }, { "compressor.low.upper_threshold", -50 }, { "compressor.low.lower_ratio", 0 }, { "compressor.low.upper_ratio", 100 } }, "compressor.mix", 0, 100 },
+        { "compressor", { { "compressor.on", 1 }, { "compressor.multiband", 1 }, { "compressor.threshold", 80 } }, "compressor.mix", 0, 100 },
         { "delay", { { "delay.on", 1 }, { "delay.sync", 0 }, { "delay.time", 3 }, { "delay.time2", 3 }, { "delay.feedback", 0 } }, "delay.mix", 0, 100 },
         { "distortion", { { "distortion.on", 1 }, { "distortion.type", 1 }, { "distortion.drive", 24 } }, "distortion.mix", 0, 100 },
         { "eq", { { "eq.on", 1 }, { "eq.low.cutoff", 400 } }, "eq.low.gain", 0, 24 },
@@ -385,7 +333,7 @@ TEST (no_smoothing_reaches_every_effect_type)
         e->process (ev, 1, l.data(), r.data(), 256);
         for (int k = 0; k < 12; ++k)
             e->process (nullptr, 0, l.data(), r.data(), 256);
-        if (step)
+        if (step && ! sbtest::setEffectKey (*e, fx.key, fx.to))
             e->setParam (findParamByKey (fx.key)->id, fx.to);
         e->process (nullptr, 0, l.data(), r.data(), 256);
         return l;
@@ -400,7 +348,7 @@ TEST (no_smoothing_reaches_every_effect_type)
     std::string smoothing;
     for (const Fx& fx : fxs)
     {
-        if (findParamByKey (fx.key) == nullptr) { CHECK (false); continue; }
+        if (sbtest::effectTypeOf (fx.key) == 0 && findParamByKey (fx.key) == nullptr) { CHECK (false); continue; }
         const auto stepped = firstBlock (fx, fx.from, true), held = firstBlock (fx, fx.from, false), fromStart = firstBlock (fx, fx.to, false);
         double level = 1.0e-9;
         for (float v : held) level = std::max (level, static_cast<double> (std::fabs (v)));

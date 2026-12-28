@@ -1,83 +1,71 @@
-# Grain Engine controls
+# Grain Cloud controls
 
 [Manual chapter](../en/oscillators.md#grain-granular) · [All screens](README.md) · [Function index](functions.md)
 
-![Numbered Grain Engine controls](images/osc-grain-engine.jpg)
+![Numbered Grain Cloud controls](images/osc-grain-engine.jpg)
 
-Open GRAIN > GRAIN with a loaded sample, BPM density and BPM length selected, and a Y-axis target assigned. Grains density and Percent length expose their own controls instead of the BPM divisions.
+A sample is loaded, the density counts grains and the length is a percentage, so Per Time shows. Xfade needs a loop. The first two dials change with the mode chosen above them.
 
 ### 1. Back
 
 Returns to the main oscillator page.
 
-### 2. Load Sample
+### 2. Window
+
+Opens the window of the grains.
+
+### 3. Warp
+
+Opens the two warps of the grains.
+
+### 4. Load Sample
 
 Opens the file browser when the oscillator has no sample loaded. *(Not shown.)*
 
-### 3. Mode (Density)
+### 5. File window
+
+Shows the file with the grains at the set density and length.
+
+### 6. Density mode
 
 Chooses free-running density, tempo-synced density or a target number of grains.
 
-### 4. Division (Density)
+### 7. Length mode
 
-Sets the tempo division between grains in BPM Sync density mode.
+Chooses the grain length in time, in tempo divisions or as a percentage of the time between grains.
 
-### 5. Grains
-
-Sets the target number of overlapping grains in Grains density mode. *(Not shown.)*
-
-### 6. Mode (Length)
-
-Chooses absolute grain length, tempo-synced length or a percentage of the time between grains.
-
-### 7. Division (Length)
-
-Sets the tempo division for grain duration in BPM Sync length mode.
-
-### 8. Percent
-
-Sets length as a percentage of the interval between grains. With Grains density, the stored Free length determines the spawn rate, then Percent sets the overlap. At 300%, each grain lasts three intervals. *(Not shown.)*
-
-### 9. Pattern
+### 8. Spawn
 
 Selects how unison grain voices stagger their starts.
 
-### 10. Max
+### 9. Density
 
-Divides the grain budget equally among unison voices, rounding down. Each voice can play at most 48 grains at once. With two voices, settings above 96 have no further effect.
+Sets how often a grain starts: grains per second, a tempo division or the number of overlapping grains.
 
-### 11. Jump
+### 10. Length
 
-Enables the immediate grain start behavior at note-on.
+Sets the length of a grain in the unit of the mode. With Grains density, Percent is the share of the gap between two grains and Per Time sets that gap.
 
-### 12. Reverse (Spawn)
+### 11. Max
 
-Makes the grains play in reverse.
+Divides the grain budget equally among unison voices, rounding down. Each voice can play at most 48 grains at once.
 
-### 13. Warp 1 (Random Warp)
+### 12. Jump
 
-Randomizes the first warp's amount for individual grains.
+Starts the first grain at once at note-on.
 
-### 14. Warp 2 (Random Warp)
+### 13. Manual
 
-Randomizes the second warp's amount for individual grains.
+Uses the manual position to place the grain read head.
 
-### 15. Manual (Position)
+### 14. Key Track
 
-Uses the manual position setting to place the grain read head.
+Scales the scan speed with the played note.
 
-### 16. Key Track (Position)
+### 15. Xfade
 
-Scales grain scan speed with the played note.
+Sets the crossfade of the loop, while Loop is on.
 
-### 17. Xfade
+### 16. Per Time
 
-Sets the duration of the crossfade across a loop boundary.
-
-### 18. Axis
-
-Selects the parameter assigned to the graph's vertical coordinate.
-
-### 19. Y
-
-Adjusts the vertical-axis value. It appears when an axis target is assigned.
+The time in which the Grains start. Appears while Grains and Percent are chosen together.

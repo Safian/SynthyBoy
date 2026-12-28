@@ -34,6 +34,8 @@ Generate all archives into a new output directory:
 python3 scripts/build-studio-skin.py --all --zip build/skin-archives
 ```
 
+A picture that no component generates is recoloured by the nearest token, which breaks gradients: register it with its component (`components/native/skin-sync.json`).
+
 Omit `--zip` for the `.skin` extension (the archive format is identical).
 Replace the distributable ZIPs only after all new archives pass.
 For a single archive use `--variant neon` or
@@ -71,7 +73,7 @@ The archive uses the current runtime palette. The [Studio installation gate](htt
 | wave view | `waveViewSwitchMs` |
 Colours are `0xRRGGBB`; alpha is the drawing's business (`theme::rgba (rgb, a)` makes `0xRRGGBBAA`).
 
-`Detail`: `name`, `stackFrames` (wavetable frames the STACK view shows behind the current one; the 2D view shows none), `unisonHairs`, `spectrum`, `glow`, `afterglow`. "full" = 7, 6, true, true, true; "reduced" = 3, 2, false, false, false.
+`Detail`: `name`, `stackFrames` (wavetable frames the STACK view shows behind the current one; the 2D view shows none), `unisonHairs`, `glow`, `afterglow`. "full" = 7, 6, true, true; "reduced" = 3, 2, false, false.
 
 ## Functions
 | Function | Meaning |
@@ -82,7 +84,7 @@ Colours are `0xRRGGBB`; alpha is the drawing's business (`theme::rgba (rgb, a)` 
 | `instanceColour (i)` | 0 Sub, 1 A, 2 B, 3 C, 4 Noise |
 | `mix (a, b, t)` | mixes two `0xRRGGBB` colours |
 
-**The inactive look.** A component of a switched-off thing (an oscillator that is off) is drawn grey: `Component::setInactive (true)` (a composite hands it to its parts, `QGroup::setInactive` does the frame and the chips). The pen then turns every colour into a grey of its own brightness at `Pen::kInactivePercent` (70) percent (`Pen::inactiveGrey (rgba)`); alpha stays. This changes paint only. The owner must also block edits to disabled parameters per [rule 18](../../shell-mpc/ui/AGENTS.md#rules-that-must-hold). `setEnabled (false)` dims by alpha. For example, displays that draw their own colours (the oscillator picture) call `Pen::inactiveGrey` on their instance colour.
+**The inactive look.** A component of a switched-off thing (an oscillator that is off) is drawn grey: `Component::setInactive (true)` (a composite hands it to its parts, `QGroup::setInactive` for its members). The pen then turns every colour into a grey of its own brightness at `Pen::kInactivePercent` (70) percent (`Pen::inactiveGrey (rgba)`); alpha stays. This changes paint only. The owner must also block edits to disabled parameters per [rule 18](../../shell-mpc/ui/AGENTS.md#rules-that-must-hold). `setEnabled (false)` dims by alpha. For example, displays that draw their own colours (the oscillator picture) call `Pen::inactiveGrey` on their instance colour.
 
 Components read the look through `colour::` (core.h) or `theme::L()`; `Pen::look()` returns it.
 
@@ -93,7 +95,7 @@ Metrics come from `theme.<look>` in the shared size table.
 Input guards belong to the owning page.
 
 ## Q-Link
-`Look::q` is the only yellow. Use it for Q frames and chips only (rule).
+`Look::q` is the only yellow. Use it for Q frames only (rule).
 
 ## Options and variants
 A new type size is a new field in `Look`, not a literal in a component.

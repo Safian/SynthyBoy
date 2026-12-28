@@ -254,15 +254,15 @@ int main()
         used = QRouter::mapGroups (6, 5, targetsOf, out);
         check (used == 16 && out[0] == 50 && out[4] == 0 && out[8] == 10 && out[12] == 20, "the last group active: the next groups are the first ones");
         used = QRouter::mapGroups (3, 1, targetsOf, out);
-        ok = used == 12 && out[0] == 10 && out[4] == 20 && out[8] == 0 && out[12] == QRouter::kNone && out[15] == QRouter::kNone;
-        check (ok, "three groups: slots 13-16 stay without a target (no group is repeated)");
+        ok = used == 12 && out[0] == 0 && out[4] == 10 && out[8] == 20 && out[12] == QRouter::kNone && out[15] == QRouter::kNone;
+        check (ok, "three groups, group 1 active: every group stays in its own bank, slots 13-16 have no target");
         used = QRouter::mapGroups (1, 0, targetsOf, out);
         ok = used == 4 && out[3] == 3;
         for (int i = 4; i < 16; ++i)
             ok = ok && out[i] == QRouter::kNone;
         check (ok, "one group: slots 5-16 have no target");
         used = QRouter::mapGroups (2, 1, targetsOf, out);
-        check (used == 8 && out[0] == 10 && out[4] == 0 && out[8] == QRouter::kNone, "two groups: the other one on 5-8");
+        check (used == 8 && out[0] == 0 && out[4] == 10 && out[8] == QRouter::kNone, "two groups, group 1 active: group 0 on 1-4, group 1 on 5-8");
         check (QRouter::mapGroups (0, 0, targetsOf, out) == 0 && out[0] == QRouter::kNone && QRouter::mapGroups (4, -1, targetsOf, out) == 0 && out[0] == QRouter::kNone && QRouter::mapGroups (4, 4, targetsOf, out) == 0,
                "no group, or no active one: nothing is mapped");
         check (QRouter::blockOfGroup (6, 4, 4) == 0 && QRouter::blockOfGroup (6, 4, 5) == 1 && QRouter::blockOfGroup (6, 4, 0) == 2 && QRouter::blockOfGroup (6, 4, 1) == 3 && QRouter::blockOfGroup (6, 4, 2) == -1 && QRouter::blockOfGroup (6, 4, 3) == -1

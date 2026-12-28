@@ -16,11 +16,14 @@
 
 #include "../ui/binding.h"
 #include "../ui/core.h"
+#include "../ui/mod_slot_layout.h"
 #include "../ui/model.h"
 
 namespace synthyboy_mpc { namespace overlay { namespace modmodel {
 
 constexpr int kRowH = 72, kCtlH = 56, kGap = 4;
+constexpr int kFaceH = 40;   // the box drawn in the middle of a cell (mod_row.face_height)
+inline constexpr ui::Rect faceOf (const ui::Rect& r) noexcept { return { r.x, r.y + (r.h - kFaceH) / 2, r.w, kFaceH }; }
 constexpr int kQLane = ui::kQLane;
 
 /** Splits `r` into a row of n rectangles: an entry with fixed[i] > 0 has exactly that width, the others share the rest in proportion to weight[i]; `gap` pixels between them. */
@@ -358,66 +361,55 @@ private:
 };
 
 // =============================================================================================================================================================
-/** The page of one slot: the title, the three blocks (AUXILIARY SOURCE, SHAPE, TIME) with their cells, the delete confirmation and the values of the Q members. */
+/** The page of one slot: the places of its native cells (ui/mod_slot_layout.h), what applies to the slot, the Q groups, the delete confirmation and the values of the Q members. */
 class Detail
 {
 public:
-    static constexpr int kBarH = 64, kBlockTitleH = 34, kBlockPad = 6, kBlockGap = 8, kLedRowH = 56;
-    enum Block : uint8_t { BlockAux = 0, BlockShape, BlockTime };
+    enum Block : uint8_t { BlockRoute = 0, BlockShape, BlockTime, BlockScale };
+    static constexpr int kBlocks = 4;
+    /** The controls a Q-Link can turn; None: the knob does nothing. */
+    enum class Member : uint8_t { None, Amount, Polarity, Route, Stereo, ShapeCurve, Delay, Rise, Fall, AuxSource, AuxInvert, AuxCurve };
 
     /** The normalised values of the knob cells (0 .. 1) as the owner read them from the instance. */
     struct Values
     {
-        double auxOutput = 0.5, auxPower = 0.5, power = 0.5, rise = 0, fall = 0, delay = 0, delayBeats = 0;
-        bool auxInv = false, stereo = false;
+        double amount = 0.5, auxPower = 0.5, power = 0.5, rise = 0, fall = 0, delay = 0;
+        bool bipolar = false, on = true, auxInv = false, stereo = false;
     };
     Values values;
+    /** What the slot has: a control the engine ignores is dimmed and has no Q target. */
+    struct Applies
+    {
+        bool on = true;          // the route is on: without it only SOURCE, TARGET and ROUTE do something
+        bool aux = false;        // an auxiliary source is chosen: its CURVE and INVERT apply
+        bool stereo = true;      // an internal target
+        bool curve = true;       // no drawn curve: the CURVE knob applies
+        bool auxCurve = false;   // an auxiliary source without a drawn curve of its own
+        unsigned bits() const noexcept { return (aux ? 1u : 0u) | (stereo ? 2u : 0u) | (curve ? 4u : 0u) | (auxCurve ? 8u : 0u); }
+    };
+    Applies applies;
 
     void place (const ui::Rect& r)
     {
-        const int m = 8;
-        summary_ = rowCells ({ r.x, r.y + kBarH, r.w, kRowH });
-        const int y0 = r.y + kBarH + kRowH + 6, h = r.bottom() - m - y0;
-        const int avail = r.w - 2 * m - 2 * kBlockGap;
-        const int wAux = avail * 36 / 100, wShape = avail * 26 / 100, wTime = avail - wAux - wShape;
-        blocks_[BlockAux] = { r.x + m, y0, wAux, h };
-        blocks_[BlockShape] = { blocks_[BlockAux].right() + kBlockGap, y0, wShape, h };
-        blocks_[BlockTime] = { blocks_[BlockShape].right() + kBlockGap, y0, wTime, h };
-        auto inner = [&] (const ui::Rect& b) { return ui::Rect { b.x + kBlockPad, b.y + kBlockTitleH, std::max (0, b.w - 2 * kBlockPad), std::max (0, b.h - kBlockTitleH - kBlockPad) }; };
-        // a 2 x 2 grid: the cells of the second row start a lane lower (the Q marks of the members lie above them)
-        auto grid = [&] (const ui::Rect& b, ui::Rect* out, bool auxSourceFirst)
-        {
-            const ui::Rect in = inner (b);
-            const int cw = (in.w - kGap) / 2, rh = (in.h - kQLane - kGap) / 2;
-            for (int i = 0; i < 4; ++i)
-            {
-                const int col = i % 2, row = i / 2;
-                ui::Rect cell { in.x + col * (cw + kGap), in.y + row * (rh + kGap + kQLane), col == 1 ? in.right() - (in.x + cw + kGap) : cw, rh };
-                if (auxSourceFirst && i == 0)
-                    cell = { cell.x, cell.y + (cell.h - std::min (cell.h, 110)) / 2, cell.w, std::min (cell.h, 110) };
-                out[i] = cell;
-            }
-        };
-        ui::Rect a[4], t[4];
-        grid (blocks_[BlockAux], a, true);
-        auxOutput_ = a[1]; auxInv_ = a[2]; auxPower_ = a[3];
-        {
-            const ui::Rect in = inner (blocks_[BlockShape]);
-            const int rh = in.h - kQLane - kGap - kLedRowH;   // STEREO is one row; the room it leaves goes to the CURVE cell
-            power_ = { in.x, in.y, in.w, rh };
-            stereo_ = { in.x, in.y + rh + kGap + kQLane, in.w, kLedRowH };
-        }
-        grid (blocks_[BlockTime], t, false);
-        rise_ = t[0]; fall_ = t[1]; delay_ = t[2]; delaySync_ = t[3];
+        namespace L = ui::modslotlayout;
+        const auto at = [&r] (ui::Rect x) { x.x += r.x; x.y += r.y; return x; };
+        const std::array<ui::Rect, kDetailCells> cells { L::kAmount, L::kPolarity, L::kRoute, L::kAuxInvert, L::kAuxCurve, L::kShapeCurve, L::kStereo, L::kRise, L::kFall, L::kDelay };
+        for (int i = 0; i < kDetailCells; ++i)
+            apertures_[static_cast<size_t> (i)] = at (cells[static_cast<size_t> (i)]);
+        // the areas of the Q groups; ROUTE lies in two places
+        areas_[BlockRoute] = { at ({ L::kAmount.x, L::kRouteGroup.y, L::kAmount.w, L::kAmount.bottom() - L::kRouteGroup.y }),
+                               at ({ L::kPolarityGroup.x, L::kPolarityGroup.y, r.w - L::kPolarityGroup.x, L::kStereo.bottom() - L::kPolarityGroup.y }) };
+        areas_[BlockShape] = { at ({ L::kShapeGroup.x, L::kShapeGroup.y, L::kShapeGroup.w, L::kShapeCurve.bottom() - L::kShapeGroup.y }), ui::Rect {} };
+        areas_[BlockTime] = { at ({ L::kTimeGroup.x, L::kTimeGroup.y, L::kTimeGroup.w, L::kShapeCurve.bottom() - L::kTimeGroup.y }), ui::Rect {} };
+        areas_[BlockScale] = { at ({ L::kScaledGroup.x, L::kScaledGroup.y, L::kScaledGroup.w, L::kAuxCurve.bottom() - L::kScaledGroup.y }), ui::Rect {} };
     }
 
-    ui::Rect block (int b) const noexcept { return b >= 0 && b < 3 ? blocks_[b] : ui::Rect {}; }
-    /** The twelve native value cells (the slot's row, then the cells of the blocks), the DELAY cell being the BEATS cell while SYNC is on. */
-    std::array<ui::Rect, 12> nativeApertures() const noexcept
+    bool blockContains (int b, int x, int y) const noexcept
     {
-        const auto r = summary_.values();
-        return { r[0], r[1], r[2], auxOutput_, auxInv_, auxPower_, power_, stereo_, rise_, fall_, delay_, delaySync_ };
+        return b >= 0 && b < kBlocks && (areas_[b][0].contains (x, y) || areas_[b][1].contains (x, y));
     }
+    /** The native value cells in the order of nativeui::mod::DetailField. */
+    const std::array<ui::Rect, 10>& nativeApertures() const noexcept { return apertures_; }
     bool isNativeControl (int x, int y) const noexcept
     {
         for (const ui::Rect& r : nativeApertures())
@@ -440,16 +432,29 @@ public:
         }
     }
 
-    /** The DELAY is in milliseconds or in beats (the SYNC switch): the member of the TIME group follows it. */
-    void setDelaySync (bool sync) noexcept { delaySyncOn_ = sync; }
-    bool delaySyncOn() const noexcept { return delaySyncOn_; }
 
     void setActiveBlock (Block b) noexcept { activeBlock_ = b; }
     Block activeBlock() const noexcept { return activeBlock_; }
-    static const char* blockName (int b) noexcept { static const char* const n[3] = { "AUXILIARY SOURCE", "SHAPE", "TIME" }; return b >= 0 && b < 3 ? n[b] : ""; }
+    static const char* blockName (int b) noexcept { static const char* const n[kBlocks] = { "ROUTE", "SHAPE", "TIME", "SCALED BY" }; return b >= 0 && b < kBlocks ? n[b] : ""; }
+
+    /** The members of block `b` in reading order; one that does not apply leaves its knob empty. */
+    std::array<Member, 4> members (int b) const noexcept
+    {
+        using M = Member;
+        std::array<M, 4> all {};
+        if (b == BlockRoute)
+            all = { applies.on ? M::Amount : M::None, applies.on ? M::Polarity : M::None, M::Route, applies.stereo ? M::Stereo : M::None };
+        else if (b == BlockShape)
+            all = { applies.curve ? M::ShapeCurve : M::None };
+        else if (b == BlockTime && applies.on)
+            all = { M::Delay, M::Rise, M::Fall };
+        else if (b == BlockScale && applies.on)
+            all = { M::AuxSource, applies.aux ? M::AuxInvert : M::None, applies.auxCurve ? M::AuxCurve : M::None };
+        return all;
+    }
 
     /** The change of the Q-Link `knobIndex` of the active block: the page writes it. `baseId` of the page ids is given by the owner (ids are the owner's, see ModUi::Id). */
-    struct Ids { int auxOutput, auxInv, auxPower, power, stereo, rise, fall, delay, delayBeats, delaySync; };
+    struct Ids { int amount, polarity, route, auxInv, auxPower, power, stereo, rise, fall, delay; };
     ui::Change turnQ (int knobIndex, double delta, const Ids& id) const noexcept
     {
         auto knob = [&] (int cid, double v) {
@@ -461,25 +466,34 @@ public:
             const bool next = delta > 0.0;
             return next == on ? ui::Change::none() : ui::Change::indexed (cid, next ? 1 : 0, next ? 1.0 : 0.0);
         };
-        switch (activeBlock_)
+        if (knobIndex < 0 || knobIndex > 3)
+            return ui::Change::none();
+        switch (members (activeBlock_)[static_cast<size_t> (knobIndex)])
         {
-            case BlockAux:
-                return knobIndex == 1 ? knob (id.auxOutput, values.auxOutput) : knobIndex == 2 ? toggle (id.auxInv, values.auxInv) : knobIndex == 3 ? knob (id.auxPower, values.auxPower) : ui::Change::none();
-            case BlockShape:
-                return knobIndex == 0 ? knob (id.power, values.power) : knobIndex == 1 ? toggle (id.stereo, values.stereo) : ui::Change::none();
-            case BlockTime:
-                return knobIndex == 0 ? knob (id.rise, values.rise) : knobIndex == 1 ? knob (id.fall, values.fall)
-                     : knobIndex == 2 ? (delaySyncOn_ ? knob (id.delayBeats, values.delayBeats) : knob (id.delay, values.delay))
-                     : toggle (id.delaySync, delaySyncOn_);
+            case Member::Amount: return knob (id.amount, values.amount);
+            case Member::Polarity: return toggle (id.polarity, values.bipolar);
+            case Member::Route: return toggle (id.route, values.on);
+            case Member::Stereo: return toggle (id.stereo, values.stereo);
+            case Member::ShapeCurve: return knob (id.power, values.power);
+            case Member::Delay: return knob (id.delay, values.delay);
+            case Member::Rise: return knob (id.rise, values.rise);
+            case Member::Fall: return knob (id.fall, values.fall);
+
+            case Member::AuxInvert: return toggle (id.auxInv, values.auxInv);
+
+            case Member::AuxCurve: return knob (id.auxPower, values.auxPower);
+            case Member::AuxSource:   // chosen from its list
+            case Member::None: break;
         }
         return ui::Change::none();
     }
 
 private:
-    ui::Rect blocks_[3] {}, auxOutput_ {}, auxInv_ {}, auxPower_ {}, power_ {}, stereo_ {}, rise_ {}, fall_ {}, delay_ {}, delaySync_ {};
-    RowCells summary_ {};
-    Block activeBlock_ = BlockAux;
-    bool confirmDelete_ = false, delaySyncOn_ = false;
+    static constexpr int kDetailCells = 10;
+    std::array<ui::Rect, kDetailCells> apertures_ {};
+    std::array<ui::Rect, 2> areas_[kBlocks] {};
+    Block activeBlock_ = BlockRoute;
+    bool confirmDelete_ = false;
     int slotIndex_ = -1;
 };
 

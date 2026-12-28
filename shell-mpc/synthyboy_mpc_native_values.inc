@@ -126,10 +126,10 @@
     static constexpr int nativePlayEnvLfoField (int offset) noexcept
     {
         if (offset == nativeui::kPlayLfoStandardSync)
-            return nativeui::playenvlfo::StandardSync;
+            return nativeui::playenvlfo::Timing;
         if (offset == nativeui::kPlayLfoRetrig)
             return nativeui::playenvlfo::Retrig;
-        // The first handle (-1) is the view. Appended or reserved VST handles
+        // The first handle (-1) is the view. Handles outside the block
         // do not belong to this panel, even when no earlier handler consumed them.
         if (offset < nativeui::kPlayEnvLfo || offset >= nativeui::kPlayOsc)
             return kUnmappedPlayEnvLfoField;
@@ -142,7 +142,8 @@
         if (field == n::Choose)
             return nativePlayEnvLfo.selection();
         const int target = nativePlayEnvLfo.at (field).cell().target;
-        if (field == n::StandardSync && target >= 0)
+
+        if (field == n::Timing && target >= 0)
         {
             const int sync = static_cast<int> (std::lround (paramMirror[target].load (std::memory_order_relaxed)));
             return static_cast<float> (synthyboy_mpc::ui::lfo::syncModeOf (sync)) / 2.0f;
@@ -173,27 +174,12 @@
         namespace n = nativeui::oscdetail;
         if (offset == nativeui::kOscRootLoadView)
             return nativeOscDetail.at (n::kRootLoad).cell().target >= 0 ? 1.0f : 0.0f;
-        const int view = nativeOscDetail.layout();
-        const auto kindAt = [this] (int field) { return n::kind (nativeOscDetail.at (field).cell().kind); };
-        if (offset == nativeui::kOscSetupPitchPanel && view == n::Setup)
-        {
-            // Wave pitch mode or the non-wave pitch controls in the same card.
-            const int mode = kindAt (0);
-            return mode == n::Choice || (mode == n::Empty && kindAt (8) == n::Number && kindAt (2) == n::Toggle) ? 1.0f : 0.0f;
-        }
-        if (offset == nativeui::kOscDetailModeCaption && (view == n::Graph || view == n::GraphWithLoad))
-        {
-            const int kind = nativeOscDetail.at (n::slot (0, 1)).cell().kind;
-            return kind == n::RadioDensityMode || kind == n::RadioSliceMode ? 1.0f : 0.0f;
-        }
-        return 0.0f;
+        return offset == nativeui::kOscDetailLoadView && nativeOscDetail.at (n::kLoad).cell().target >= 0 ? 1.0f : 0.0f;
     }
 
     nativeui::FxCell oscDetailCell (int handle) const noexcept
     {
-        namespace n = nativeui::oscdetail;
-        return handle >= n::kMenusBase ? nativeOscDetail.domain (n::kFirstMenuKind + handle - n::kMenusBase).cell()
-                                        : nativeOscDetail.at (oscDetailField (handle)).cell();
+        return nativeOscDetail.at (oscDetailField (handle)).cell();
     }
 
     /** The cell a list of an oscillator detail menu is bound to. The host hides the page markers while its list is up and the overlay then replaces the published detail page, so the cell seen at the opening stays the binding of the open list (display thread only: the opening, the recheck and the apply). */
@@ -201,9 +187,9 @@
     {
         namespace n = nativeui::oscdetail;
         const auto live = oscDetailCell (handle);
-        if (handle < n::kValue || (handle >= n::kKind && handle < n::kMenusBase))
+        if (handle < n::kValue || handle >= n::kKind)
             return live;
-        auto& held = handle < n::kMenusBase ? oscDetailValueHeld[handle - n::kValue] : oscDetailListHeld[handle - n::kMenusBase];
+        auto& held = oscDetailValueHeld[handle - n::kValue];
         if (live.target >= 0)
             held = live;
         return live.target < 0 && choiceListOpen.load (std::memory_order_acquire) ? held : live;
@@ -213,28 +199,20 @@
     {
         namespace n = nativeui::oscdetail;
         if (handle >= n::kKind && handle < n::kNavigation)
-            return static_cast<float> (n::kind (cell.kind)) / n::kVisualKinds;
+            return static_cast<float> (n::state (cell)) / n::kLastState;
         if (handle >= n::kValue && handle < n::kKind && cell.target < 0 && cell.source >= 0)
             return qReadNorm (cell.source);
-        if (cell.target < 0 || (handle >= n::kNavigation && handle < n::kMenusBase) || cell.kind == n::Action)
+        if (cell.target < 0 || handle >= n::kNavigation || cell.kind == n::Action || cell.kind == n::Gate)
             return 0.0f;
         if (cell.kind == n::SnapHardware)
             return oscSnapInput.armed (cell.target) ? 1.0f : 0.0f;
         const float plain = paramMirror[cell.target].load (std::memory_order_relaxed);
-        if (cell.kind == n::Semitone)
-            return (synthyboy_mpc::overlay::OscUi::semOf (static_cast<int> (std::lround (plain))) + 11.0f) / 22.0f;
         if (cell.kind == n::Snap)
             return (static_cast<int> (std::lround (plain)) & 4096) != 0 ? 1.0f : 0.0f;
         if (cell.kind == n::SnapRoot)
             return static_cast<float> (std::clamp (cell.source, 0, 11)) / 11.0f;
         if (cell.kind == n::SnapScale)
             return static_cast<float> (std::clamp (cell.source, 0, n::snap::kScales - 1)) / static_cast<float> (n::snap::kScales - 1);
-        if (cell.kind == n::RadioPitchMode)
-        {
-            // The retired Step mode has no button. Its saved engine value stays intact until edited.
-            const int mode = static_cast<int> (std::lround (plain));
-            return static_cast<float> (n::pitchRadioIndex (mode)) / 2.0f;
-        }
         return qReadNorm (cell.target);
     }
 
@@ -276,6 +254,26 @@
             return route != nullptr ? static_cast<int> (route - synthyboy::paramTable()) : -1;
         }();
         return index < 0 ? 0 : std::clamp (static_cast<int> (paramMirror[index].load (std::memory_order_relaxed) + 0.5f), 0, nativeui::kFilterChainLastChoice);
+    }
+
+    /** True while the note mask handles carry the notes of the Master scale for the piano of the Tuning page: that page is the Master one to paint and no oscillator mask is on a page. */
+    bool scaleOnNoteMask() const noexcept
+    {
+        return nativeNoteMask.layout() == 0 && nativeMasterSkinPanel.load (std::memory_order_relaxed) == nativeui::master::Tuning;
+    }
+
+    /** 1 if the note `note` (0 = C) is in the scale of `master.scale.type` on `master.scale.key` (Chromatic: every note). */
+    float scaleNoteValue (int note) const noexcept
+    {
+        static const auto params = [] {
+            const auto index = [] (const char* key) { const auto* p = synthyboy::findParamByKey (key); return p != nullptr ? static_cast<int> (p - synthyboy::paramTable()) : -1; };
+            return std::array<int, 2> { index ("master.scale.type"), index ("master.scale.key") };
+        }();
+        if (params[0] < 0 || params[1] < 0)
+            return 0.0f;
+        const auto plain = [this] (int index) { return static_cast<int> (paramMirror[index].load (std::memory_order_relaxed) + 0.5f); };
+        const auto type = static_cast<size_t> (std::clamp (plain (params[0]), 0, static_cast<int> (synthyboy::tuning::kScalePitchMasks.size()) - 1));
+        return ((synthyboy::tuning::kScalePitchMasks[type] >> ((note - plain (params[1]) + 12) % 12)) & 1) != 0 ? 1.0f : 0.0f;
     }
 
     /** The note `bit` of the mask of the transpose snap (0 / 1), read from the engine parameter the cells are bound to. */
@@ -333,8 +331,6 @@
 
     float nativeUiValue (int offset) const noexcept
     {
-        if (offset == nativeui::kRndTiming)
-            return nativeui::lfo::Bank::rndTiming (static_cast<int> (std::lround (nativeLfo.value (nativeui::lfo::kLayout) * nativeui::lfo::kLayoutLast)));
         if (nativeui::isFilterOut (offset))
         {
             const int target = filterOutTarget (offset);
@@ -346,6 +342,18 @@
             const int source = nativeFilter.at (nativeui::FilterModel).cell().source;
             const int model = source >= 0 ? static_cast<int> (std::lround (paramMirror[source].load (std::memory_order_relaxed))) : -1;
             return model == Page::kModelFormant ? 1.0f : model == Page::kModelComb ? 0.5f : 0.0f;
+        }
+        if (nativeui::isSeqEditorOffset (offset))
+        {
+            const int handle = offset - nativeui::kSeqEditor;
+            return nativeui::seqeditor::isReadout (handle) ? nativeSeqEditor.readout (handle) : nativeSeqEditor.value (handle);
+        }
+        if (nativeui::isModDetailAppliesOffset (offset))
+        {
+            // 0 outside the page of a slot, so that the flag alone gates its cell
+            const int view = nativeMod.layout();
+            const bool detail = view == nativeui::mod::Detail;
+            return detail && (nativeModDetailApplies.load (std::memory_order_relaxed) & (1u << (offset - nativeui::kModDetailApplies))) != 0 ? 1.0f : 0.0f;
         }
         if (offset == nativeui::kOscPositionPolarity)
             return nativeui::osc::positionPolarity (nativeOscSettings.layout());
@@ -371,18 +379,18 @@
             return nativeText.value (nativeui::textGateLine (offset - nativeui::kTextGate)) > 0.0f ? 1.0f : 0.0f;
         if (offset == nativeui::kTextEditContext)
             return synthyboy_mpc::textentry::valueOfContext (nativeTextEntryContext.load (std::memory_order_relaxed), nativeui::kTextEditContexts);
-        if (offset == nativeui::kTextEditKey || offset == nativeui::kPlayList || nativeui::isChoiceListOffset (offset))
+        if (offset == nativeui::kTextEditKey || nativeui::isChoiceListOffset (offset))
             return 0.0f;
         if (offset == nativeui::kChoiceListOpen)
             return choiceListOpen.load (std::memory_order_acquire) ? 1.0f : 0.0f;
-        if (offset == nativeui::kListClose || offset == nativeui::kListTitle)
-            return 0.0f;
         if (offset == nativeui::kTextEditText)
             return nativeTextEntryLines.value (1);
         if (nativeui::isNoteMaskOffset (offset))
         {
             const int field = offset - nativeui::kNoteMask;
-            return field == nativeui::kNoteMaskHandles - 1 ? (nativeNoteMask.layout() != 0 ? 1.0f : 0.0f) : nativeNoteMaskValue (field);
+            if (field == nativeui::kNoteMaskHandles - 1)
+                return nativeNoteMask.layout() != 0 ? 1.0f : 0.0f;
+            return scaleOnNoteMask() ? scaleNoteValue (field) : nativeNoteMaskValue (field);
         }
         if (nativeui::isLfoPickOffset (offset))
         {
@@ -395,8 +403,6 @@
             return nativeFxBands.value (offset - nativeui::kFxBandLanes);
         if (offset == nativeui::kLfoTargetsAction)
             return 0.0f;
-        if (offset == nativeui::kFxEditorPower)
-            return nativeFxHeader.state().on() ? 1.0f : 0.0f;
         if (nativeui::isFilterChainMenu (offset))
             return static_cast<float> (filterRoutingChoice()) / nativeui::kFilterChainLastChoice;
         if (nativeui::isMixerStereoOffset (offset))
@@ -422,7 +428,7 @@
                 return (nativeModDetailNavigation.layout()
                         && nativeModDetailNavigation.at (nativeui::moddetail::Delete).cell().source > 0) ? 1.0f : 0.0f;
             }
-            return 0.0f;
+            return nativeui::stepperOf (offset) >= 0 ? nativeui::screenlist::kRest : 0.0f;
         }
         if (nativeui::isModBoardControlOffset (offset))
         {
@@ -486,7 +492,13 @@
         if (nativeui::isOscDetailPresentationOffset (offset))
             return oscDetailPresentationValue (offset);
         if (offset == nativeui::kFilterDualAvailable)
-            return nativeFilterIndicators[0].load (std::memory_order_relaxed) >= nativeui::kFilterDualAvailableBit ? 1.0f : 0.0f;
+            return (nativeFilterIndicators[0].load (std::memory_order_relaxed) & nativeui::kFilterDualAvailableBit) != 0 ? 1.0f : 0.0f;
+        if (offset == nativeui::kQFrameOff)
+            return static_cast<float> (nativeQFrameStage.load (std::memory_order_relaxed)) / nativeui::kQFrameStageLast;
+        if (nativeui::isScreenOpenerOffset (offset) || nativeui::isActionButtonOffset (offset))
+            return 0.0f;
+        if (nativeui::isIgnoredOffset (offset))
+            return nativeIgnored[static_cast<size_t> (offset - nativeui::kIgnored)].load (std::memory_order_relaxed) ? 1.0f : 0.0f;
         if (nativeui::isPzToolbarOffset (offset))
         {
             const int state = nativePzPresentation.load (std::memory_order_acquire);
@@ -498,7 +510,7 @@
         if (nativeui::isOscDetailOffset (offset))
         {
             namespace n = nativeui::oscdetail;
-            const int handle = nativeui::oscDetailHandle (offset);   // detail menus span two host ranges
+            const int handle = offset - nativeui::kOscDetail;
             return handle == n::kView ? static_cast<float> (nativeOscDetail.layout()) / n::LastFrame
                                      : oscDetailValue (handle, oscDetailCell (handle));
         }
@@ -531,9 +543,7 @@
             {
                 case n::kViewHandle: return static_cast<float> (display.view) / n::LastView;
                 case n::kPointState: return static_cast<float> (display.point) / n::LastPointState;
-                case n::kHeaderBack: return display.headerBack ? 1.0f : 0.0f;
-                case n::kVisibleRows: return static_cast<float> (display.rows) / n::kRows;
-                default: return nativeLfoDetail.value (n::handleField (handle));
+                default: return n::handleField (handle) >= 0 ? nativeLfoDetail.value (n::handleField (handle)) : 0.0f;
             }
         }
         if (offset >= nativeui::kFxChain)
@@ -551,7 +561,7 @@
             return nativeLfoEditor.value (field - n::kValues);
         }
         if (const int field = nativeOscSettingField (offset); field >= 0)
-            return nativeOscSettingValue (nativeOscSettings.at (field).cell());
+            return field == nativeui::osc::kSettings + nativeui::osc::AbcSource ? nativeui::screenlist::kRest : nativeOscSettingValue (nativeOscSettings.at (field).cell());
         if (offset >= nativeui::kOscAbcTitle && offset < nativeui::kFxHeader)
             return offset == nativeui::kOscAbcTitle ? nativeOsc.snapshot().abcTitleValue() : 0.0f;
         if (offset >= nativeui::kFxHeader)
@@ -572,9 +582,16 @@
         {
             namespace m = nativeui::master;
             const int field = offset - nativeui::kMasterOutput;
-            if (field == m::Limiter)
-                return outputStage.limiter() ? 1.0f : 0.0f;
-            return nativeMasterValues[field].load (std::memory_order_relaxed);
+            const auto read = [this] (int param) { return paramMirror[param].load (std::memory_order_relaxed); };
+            switch (field)
+            {
+                case m::GlideOn: return synthyboy_mpc::overlay::masterrules::glides (read) ? 1.0f : 0.0f;
+                case m::PolyOn: return synthyboy_mpc::overlay::masterrules::polyphonic (read) ? 1.0f : 0.0f;
+                case m::LimitOn: return synthyboy_mpc::overlay::masterrules::voiceLimit (read) ? 1.0f : 0.0f;
+                case m::Limiter: return outputStage.limiter() ? 1.0f : 0.0f;
+                case m::Clip: return nativeMasterClip.load (std::memory_order_relaxed) ? 1.0f : 0.0f;
+                default: return 0.0f;
+            }
         }
         if (offset >= nativeui::kOscPower)
             return nativeOsc.snapshot().powerValue (offset - nativeui::kOscPower + 1);
@@ -584,7 +601,7 @@
             return nativeVoiceValue (field, nativeVoice.displayCell (field));
         }
         if (offset >= nativeui::kModNavigation)
-            return nativeModNavigationValue (offset - nativeui::kModNavigation);
+            return nativeui::stepperOf (offset) >= 0 ? nativeui::screenlist::kRest : nativeModNavigationValue (offset - nativeui::kModNavigation);
         if (offset == nativeui::kPlayLfoStandard)
             return playLfoIsStandard() ? 1.0f : 0.0f;
         if (offset == nativeui::kEnvView)
@@ -643,14 +660,43 @@
     {
         if (offset == nativeui::kFilterStyleMenu)
             return nativeFilter.at (nativeui::FilterStyle);
-        if (offset == nativeui::kFxDomainBase + nativeui::kFxModel)
+        if (offset == nativeui::kFilterModelMenu)
             return nativeFilter.at (nativeui::FilterModel);
         return {};
     }
 
     float nativeFilterMenuValue (nativeui::FxCell cell) const noexcept
     {
+        if (nativeui::fxStyleModel (cell.kind) >= 0)
+            return nativeStyleRow (cell);
         return cell.target < 0 && cell.source >= 0 ? qReadNorm (cell.source) : nativeFxValue (cell);
+    }
+
+    /** The value of a filter style field: the row of the grouped list (filter_style_groups.h), so one step of the wheel goes on into the next model. */
+    float nativeStyleRow (nativeui::FxCell cell) const noexcept
+    {
+        const int model = nativeui::fxStyleModel (cell.kind), engine = cell.target >= 0 ? cell.target : cell.source;
+        if (model < 0 || engine < 0 || cell.source < 0)
+            return 0.0f;
+        const int style = static_cast<int> (std::lround (synthyboy::fromNormalised (*nativeui::fxSourceInfo (cell.source), qReadNorm (engine))));
+        return nativeui::filterstyles::rowValue (model, std::clamp (style, 0, std::max (0, synthyboy::filters::filterModelStyleCount (model) - 1)));
+    }
+
+    /** A row of the grouped filter list (from the list or from the wheel): the model and the style are written together. */
+    void writeFilterStyleRow (float row) noexcept
+    {
+        const auto modelCell = nativeFilter.at (nativeui::FilterModel).cell();
+        const auto styleCell = nativeFilter.at (nativeui::FilterStyle).cell();
+        int model = 0, style = 0;
+        if (! std::isfinite (row) || ! nativeFilter.matches (stateGeneration.load (std::memory_order_acquire)) || modelCell.target < 0 || styleCell.target < 0
+            || ! nativeui::filterstyles::decode (row, model, style))
+            return;
+        const float modelNorm = synthyboy::toNormalised (*nativeui::fxSourceInfo (modelCell.source), static_cast<float> (model));
+        const float styleNorm = synthyboy::toNormalised (*nativeui::fxSourceInfo (styleCell.source), static_cast<float> (style));
+        if (std::fabs (modelNorm - qReadNorm (modelCell.target)) > 1.0e-6f)
+            uiWrite (modelCell.target, modelNorm);
+        if (std::fabs (styleNorm - qReadNorm (styleCell.target)) > 1.0e-6f)
+            uiWrite (styleCell.target, styleNorm);
     }
 
     float nativeFilterStyleMode() const noexcept
@@ -681,6 +727,8 @@
         const auto cell = nativeFxChoices.at (index).cell();
         if (cell.target == nativeui::FxChoiceBank::kBandSentinel)
             return static_cast<float> (std::clamp (nativeFxHeader.state().band, 0, 2)) / 2.0f;
+        if (nativeui::fxStyleModel (cell.kind) >= 0)
+            return nativeStyleRow (cell);
         return nativeFxValue (cell);
     }
 
@@ -690,7 +738,7 @@
         buf[0] = '\0';
         if (cell.target < 0 || cell.source < 0)
             return;
-        const auto& source = synthyboy::paramTable()[cell.source];
+        const auto& source = *nativeui::fxSourceInfo (cell.source);
         const float plain = synthyboy::fromNormalised (source, qReadNorm (cell.target));
         const int model = nativeui::fxStyleModel (cell.kind);
         const int choice = static_cast<int> (std::lround (plain));
@@ -700,10 +748,77 @@
             const int n = synthyboy::filters::filterModelStyleCount (model);
             synthyboy_mpc::putBounded (buf, cap, n > 0 && names != nullptr ? names[std::clamp (choice, 0, n - 1)] : "");
         }
+        else if (cell.kind == nativeui::kFxFirstDomain + nativeui::kFxConvolveIr && choice > 0)
+        {
+            // an impulse shows the name of its file
+            const auto snapshot = std::atomic_load (&overlayContent);
+            const auto at = static_cast<size_t> (choice - 1);
+            const bool there = snapshot != nullptr && snapshot->state != nullptr && at < snapshot->state->impulses.size() && ! snapshot->state->impulses[at].file.empty();
+            synthyboy_mpc::putBounded (buf, cap, there ? synthyboy_mpc::ui::contentname::display (snapshot->state->impulses[at].name, snapshot->state->impulses[at].file).c_str() : "Empty");
+        }
+        else if (nativeui::fxIsDivision (source.key) && choice >= 0 && choice < source.numChoices)
+            nativeui::lfo::divisionText (buf, cap, source.choices[choice], 0.0f, choice);   // straight, dotted and triplet stand in SYNC
         else if (source.choices != nullptr && choice >= 0 && choice < source.numChoices)
             synthyboy_mpc::putBounded (buf, cap, synthyboy_mpc::ui::shownChoice (source.key, choice, source.choices[choice]));
         else
             synthyboy_mpc::overlay::uibind::formatValue (source, plain, buf, cap);
+    }
+
+    /** The cell of a value of an effect slot, in the format of the effect the slot holds; no source for every other parameter and for an empty slot. Any thread. */
+    nativeui::FxCell fxCellOf (int param) const noexcept
+    {
+        nativeui::FxCell cell;
+        int slot = 0, number = -1;
+        if (param < 0 || ! synthyboy::fxInstanceOfParam (static_cast<size_t> (param), slot, number) || number < 0)
+            return cell;
+        const auto& keys = synthyboy::fxInstanceKeys (slot);
+        const int type = static_cast<int> (std::lround (shownPlain (keys.type)));
+        const auto* source = type > 0 && type < synthyboy::kNumFxInstanceTypes ? synthyboy::fxInstanceSource (type, number) : nullptr;
+        if (source == nullptr)
+            return cell;
+        static const int modelNumber = synthyboy::fxSchemaNumber (synthyboy::kFxTypeFilter, "fxfilter.model");
+        const auto* modelInfo = type == synthyboy::kFxTypeFilter ? synthyboy::fxInstanceSource (type, modelNumber) : nullptr;
+        cell.target = param;
+        cell.source = nativeui::kFxSchemaSource + type * synthyboy::kFxInstanceParams + number;
+        cell.kind = nativeui::fxDomainKind (*source, modelInfo != nullptr ? static_cast<int> (std::lround (synthyboy::fromNormalised (*modelInfo, qReadNorm (keys.p[modelNumber])))) : 0);
+        return cell;
+    }
+    /** The facts of a parameter as its control shows it: a value of an effect slot is the parameter of the effect in the slot. */
+    const synthyboy::ParamInfo& shownInfo (int param) const noexcept
+    {
+        const auto* source = nativeui::fxSourceInfo (fxCellOf (param).source);
+        return source != nullptr ? *source : synthyboy::paramTable()[param];
+    }
+
+    /** The name of the wavetable file an oscillator plays, for its table parameter; empty for a built-in table and for every other parameter. */
+    std::string tableFileName (int param) const
+    {
+        for (int osc = 0; osc < 4; ++osc)
+            if (param >= 0 && param == wtParam[osc] && static_cast<int> (std::lround (shownPlain (param))) == synthyboy::kWavetablePresetTable)
+                if (const auto snapshot = std::atomic_load (&overlayContent); snapshot != nullptr && snapshot->state != nullptr)
+                    for (const auto& table : snapshot->state->wavetables)
+                        if (table.osc == osc + 1)
+                            return synthyboy_mpc::ui::contentname::display (table.ref.name, table.ref.file);
+        return {};
+    }
+
+    /** The names the texts of the native cells use: the macros of the content and what the effect slots hold. */
+    synthyboy_mpc::overlay::MacroNames shownNames() const
+    {
+        const auto snapshot = std::atomic_load (&overlayContent);
+        synthyboy_mpc::overlay::MacroNames names;
+        names.load (snapshot ? snapshot->state.get() : nullptr);
+        names.loadFx ([this] (int p) { return shownPlain (p); });
+        return names;
+    }
+    float shownPlain (int param) const noexcept { return param >= 0 ? paramMirror[param].load (std::memory_order_relaxed) : 0.0f; }
+    /** The names of the effect slots' parameters changed since the last call with this `seen` (display thread). */
+    bool fxNamesMoved (uint64_t& seen) const noexcept
+    {
+        synthyboy_mpc::overlay::FxSlots slots;
+        slots.load ([this] (int p) { return shownPlain (p); });
+        const uint64_t key = slots.key();
+        return std::exchange (seen, key) != key;
     }
 
     float nativeFxValue (const nativeui::FxCell& cell) const noexcept

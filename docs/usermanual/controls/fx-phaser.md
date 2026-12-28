@@ -8,42 +8,38 @@
 
 Chooses free timing or a beat division synchronized to the project tempo.
 
-### 2. DIVISION
+### 2. FEEDBACK
 
-Sets the beat division when tempo synchronization is active. *(Not shown.)*
+Sharpens the peaks between the notches.
 
-### 3. RATE
+### 3. PHASE
 
-Sets the speed of the effect modulation.
+Offsets the sweep of the right channel.
 
-### 4. DEPTH
-
-Sets how far the effect modulation moves.
-
-### 5. CENTER
-
-Sets the center frequency of the sweep.
-
-### 6. FEEDBACK
-
-Changes how much signal is fed back into the effect.
-
-### 7. MIX
+### 4. MIX
 
 Balances the original signal with the processed signal.
 
-### 8. PHASE
-
-Sets the phase offset of the sweep modulation.
-
-### 9. DEPTH 2
-
-Sets the depth of the second phaser sweep.
-
-### 10. BLEND
-
-Balances the two phaser sweeps.
-
-### 11. LEVEL
+### 5. LEVEL
 
 Sets the output gain of the effect.
+
+### 6. DEPTH 2
+
+Spreads the notches apart across the spectrum.
+
+### 7. POLES
+
+Sets the number of filter stages from 1 to 18. More stages add more notches.
+
+### 8. DEPTH
+
+Sets how far the notches move.
+
+### 9. CENTER
+
+Sets the center frequency of the sweep.
+
+### 10. RATE
+
+Sets the speed of the effect modulation: hertz in free timing, a note value from Freeze and 32 bars to 1/16 in the Tempo modes of SYNC.

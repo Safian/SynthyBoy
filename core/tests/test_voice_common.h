@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "fx_slot.h"
 #include "oracle.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/content_state.h"
@@ -20,6 +21,7 @@
 #include "test_runner.h"
 #include "test_util.h"
 #include "fx/fx_effects.h"
+#include "osc/classic_unison_law.h"
 #include "voice/voice.h"
 
 // MSVC does not define M_PI without _USE_MATH_DEFINES: portable constant.
@@ -41,6 +43,8 @@ std::unique_ptr<IEngine> make()
 
 void set (IEngine& e, const char* key, float v)
 {
+    if (sbtest::setEffectKey (e, key, v))
+        return;
     const ParamInfo* p = findParamByKey (key);
     CHECK (p != nullptr);
     if (p != nullptr)
@@ -159,7 +163,17 @@ namespace
 struct PanProbe
 {
     sbtest::Rendered out;
-    static double panOfGain (double g) { return 1.0 - 4.0 / kTestPi * std::asin(std::min(g / 1.41421356, 1.0)); }
+    /** The pan at which the left channel of an oscillator has the gain g (the measured pan table, falling with the pan). */
+    static double panOfGain (double g)
+    {
+        double lo = -1.0, hi = 1.0;
+        for (int i = 0; i < 40; ++i)
+        {
+            const double p = 0.5 * (lo + hi);
+            (synth::classicunison::panLeft (static_cast<float> (p)) > g ? lo : hi) = p;
+        }
+        return 0.5 * (lo + hi);
+    }
     double peakAt (const std::vector<float>& x, double t) const
     {
         const size_t a = static_cast<size_t> ((t - 0.002) * kSr), b = static_cast<size_t> ((t + 0.002) * kSr);
@@ -168,8 +182,9 @@ struct PanProbe
             p = std::max (p, std::fabs (x[i]));
         return p;
     }
+    // master.volume is 0 dB (sinePatch) and a fresh engine takes it at once, so the peak is the gain
     double left (double t) const { return panOfGain (peakAt (out.left, t)); }
-    double right (double t) const { return (4.0 / kTestPi) * std::asin (std::min (peakAt (out.right, t) / 1.41421356, 1.0)) - 1.0; }
+    double right (double t) const { return -panOfGain (peakAt (out.right, t)); }
     /** The pan from the level ratio of the channels (independent of the amplitude envelope), both lanes alike. */
     double both (double t) const
     {
@@ -178,7 +193,7 @@ struct PanProbe
         for (int i = 0; i < 40; ++i)
         {
             const double p = 0.5 * (lo + hi);
-            const double ratio = std::sin (kTestPi / 4.0 * (1.0 - p)) / std::max (std::sin (kTestPi / 4.0 * (1.0 + p)), 1.0e-9);
+            const double ratio = synth::classicunison::panLeft (static_cast<float> (p)) / std::max (static_cast<double> (synth::classicunison::panRight (static_cast<float> (p))), 1.0e-9);
             (ratio > r ? lo : hi) = p;
         }
         return 0.5 * (lo + hi);

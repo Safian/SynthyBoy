@@ -4,8 +4,8 @@ Env 1–6 (`env1`–`env6`) select the envelope by view index. Each tab places t
 
 ## What it shows
 
-- `envScreen` contains the shared modulation editor and `envNativeFullFields` (1280 × 628). ADSR holds Attack, Decay, Sustain and Release. SHAPE holds three curve cells. TIME holds Delay, Hold and the stacked BEATS and RETRIG switches.
-- `panel.group_pages` generates the captions and keylines (`Env Native Caption 1..3` and `Env Native Rule 1..3`). Groups are 32 px apart (`kBlockGap`).
+- `envScreen` contains the shared modulation editor and `envNativeFullFields` (1280 × 628). ADSR holds Attack, Decay, Sustain and Release. SHAPE holds three curve cells. LEVEL holds Start and End. TIME holds Delay, Hold and the stacked BEATS and RETRIG switches.
+- `panel.group_pages` generates the captions and keylines (`Env Native Caption 1..4` and `Env Native Rule 1..4`). Groups are 32 px apart (`kBlockGap`).
 - `envScreenTop` shows up to three target dots with labels and a remaining count. ADD opens the shared picker. The plugin draws the [envelope and live position](../env-graph.md).
 
 ## Definitions
@@ -18,11 +18,11 @@ Blocks of `shell-mpc/native_ui_params.h`: `kEnvView` (the shown envelope), `kEnv
 
 ## Tab exit and page loading
 
-On leaving the tab (`EnvUi::leftTab`) the targets and modulations pages and the list are hidden, and `suspendNativeEnvEditor()` suspends the cell bank (`shell-mpc/native_env_bank.h`, `nativeui::env::Bank`): `kEnvView`, the cell values and the tag texts stay readable, no host write is applied until the next publish renews the input revisions (page-load pattern rule 6). On the display thread, `nativeEnvPoll` reports values before `kEnvView` and invokes `requestNativeControlNames()`; the name refresh follows in the next display tick, and all requests of one tick are one refresh, also during rapid Env taps.
+On leaving the tab (`EnvUi::leftTab`) the targets and modulations pages and the list are hidden, and `suspendNativeEnvEditor()` suspends the cell bank (`shell-mpc/native_env_bank.h`, `nativeui::env::Bank`): `kEnvView`, the cell values and the tag texts stay readable, no host write is applied until the next publish renews the input revisions (page-load pattern rule 6). Before the first visit and after every program or chunk restore, `prepareEnvPresentation` (`synthyboy_mpc_native_report.inc`) publishes the bank of the envelope shown last, Env 1 at first, and suspends it (rule 7): the dials, which all wait for `kEnvView`, are on the screen with the page. On the display thread, `nativeEnvPoll` reports values before `kEnvView` and invokes `requestNativeControlNames()`; the name refresh follows in the next display tick, and all requests of one tick are one refresh, also during rapid Env taps.
 
 ## Q groups
 
-ADSR, SHAPE, TIME (three groups; Q 13 .. 16 stay empty): `EnvUi::publishQGroup`.
+ADSR, SHAPE, LEVEL, TIME: `EnvUi::publishQGroup`.
 
 The graph's FREE zoom is stored in the displayed time unit and converted when BEATS changes. Preset, envelope and unit changes cancel the graph's captured gesture; the owner rejects graph edits belonging to an earlier state or time domain. See the [graph contract](../env-graph.md).
 

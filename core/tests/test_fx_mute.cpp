@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "fx/fx_module.h"
+#include "synthyboy/fx_types.h"
 #include "synthyboy/params.h"
 #include "test_runner.h"
 #include "test_util.h"
@@ -20,17 +21,18 @@ using namespace synthyboy::synth;
 namespace
 {
 struct Case { int module; const char* name; const char* mixKey; float flushSeconds; };
-// the modules that report their mix: chorus, delay, distortion, the effect filter, flanger, phaser, reverb
-const Case kCases[] = { { 0, "chorus", "chorus.mix", 1.0f }, { 2, "delay", "delay.mix", 20.0f }, { 3, "distortion", "distortion.mix", 1.0f }, { 5, "fxfilter", "fxfilter.mix", 1.0f },
-                        { 6, "flanger", "flanger.mix", 1.0f }, { 7, "phaser", "phaser.mix", 1.0f }, { 8, "reverb", "reverb.mix", 20.0f } };
+// the modules that report their mix: chorus, delay, the effect filter, phaser, reverb. The distortion has latency (its dry part is delayed) and the flanger reports
+// no mix: neither is ever muted.
+const Case kCases[] = { { 0, "chorus", "chorus.mix", 1.0f }, { 2, "delay", "delay.mix", 20.0f }, { 5, "fxfilter", "fxfilter.mix", 1.0f }, { 7, "phaser", "phaser.mix", 1.0f },
+                        { 8, "reverb", "reverb.mix", 20.0f } };
 constexpr int kP = kControlPeriod;
 constexpr double kSr = 44100.0;
 
-std::vector<float> defaults()
+std::vector<float> defaults (int module)
 {
-    std::vector<float> b (paramCount());
-    for (size_t i = 0; i < paramCount(); ++i)
-        b[i] = paramTable()[i].def;
+    std::vector<float> b (kFxInstanceParams, 0.0f);
+    for (int i = 0; i < fxTypeDescriptor (module + 1).count; ++i)
+        b[static_cast<size_t> (i)] = fxInstanceSource (module + 1, i)->def;
     return b;
 }
 
@@ -38,7 +40,7 @@ std::vector<float> defaults()
 struct Rig
 {
     std::unique_ptr<FxModule> m;
-    std::vector<float> base, delta;
+    std::vector<float> base;
     FxFrame frame;
     long long pos = 0;
     int mixIdx = -1;
@@ -48,8 +50,7 @@ struct Rig
     {
         m = makeFxModule (c.module);
         m->prepare (kSr, kP);
-        base = defaults();
-        delta.assign (paramCount(), 0.0f);
+        base = defaults (c.module);
         mixIdx = fxModuleKeyIndex (c.mixKey);
         base[static_cast<size_t> (mixIdx)] = mixPercent;
         frame.muteSkip = muteSkip;
@@ -67,7 +68,7 @@ struct Rig
             inR[i] = r[i] = silent ? 0.0f : 0.8f * x;
         }
         pos += kP;
-        m->update (frame, base.data(), delta.data());
+        m->update (frame, base.data());
         m->process (l, r, kP, 0, kP);
     }
     float peak() const
@@ -138,7 +139,7 @@ void callSetSampleRate (M* m, double sr)
 struct Rig96
 {
     std::unique_ptr<FxModule> m;
-    std::vector<float> base, delta;
+    std::vector<float> base;
     FxFrame frame;
     long long pos = 0;
     int mixIdx = -1;
@@ -149,8 +150,7 @@ struct Rig96
         m = makeFxModule (c.module);
         callSetSampleRate (m.get(), kSr96);
         m->prepare (kSr96, kP);
-        base = defaults();
-        delta.assign (paramCount(), 0.0f);
+        base = defaults (c.module);
         mixIdx = fxModuleKeyIndex (c.mixKey);
         base[static_cast<size_t> (mixIdx)] = mixPercent;
         frame.muteSkip = muteSkip;
@@ -169,7 +169,7 @@ struct Rig96
             inR[i] = r[i] = silent ? 0.0f : 0.8f * x;
         }
         pos += kP;
-        m->update (frame, base.data(), delta.data());
+        m->update (frame, base.data());
         m->process (l, r, kP, 0, kP);
     }
     float peak() const
@@ -312,28 +312,14 @@ TEST (a_module_with_a_tail_is_flushed_before_it_is_skipped_and_wakes_without_old
     }
 }
 
-TEST (a_mix_that_is_modulated_or_not_reported_or_a_switched_off_rule_never_skips)
+TEST (a_mix_that_flips_or_is_not_reported_never_skips)
 {
     for (const Case& c : kCases)
     {
-        // the modulation moves the mix off 0: the module runs, and equals the module without the rule
-        Rig off (c, false, 0.0f), on (c, true, 0.0f);
-        off.delta[static_cast<size_t> (off.mixIdx)] = on.delta[static_cast<size_t> (on.mixIdx)] = 0.25f;
-        bool same = true;
-        int skipped = 0;
-        for (int p = 0; p < 200; ++p)
-        {
-            off.step();
-            on.step();
-            same = same && sameOutput (off, on);
-            skipped += on.m->skippedNow() ? 1 : 0;
-        }
-        CHECK (same);
-        CHECK_EQ (skipped, 0);
         // a mix that returns to exactly 0 for single periods only (0, 30, 0, 30 ...) is never muted: the rule needs two periods at 0, and then a silent state
         Rig flip (c, true, 0.0f), flipOff (c, false, 0.0f);
-        same = true;
-        skipped = 0;
+        bool same = true;
+        int skipped = 0;
         for (int p = 0; p < 200; ++p)
         {
             flip.setMix (p % 2 == 0 ? 30.0f : 0.0f);
@@ -349,7 +335,7 @@ TEST (a_mix_that_is_modulated_or_not_reported_or_a_switched_off_rule_never_skips
     // the compressor in Limit mode (a module with look-ahead latency) is never skipped
     const Case comp { 1, "compressor", "compressor.mix", 1.0f };
     Rig r (comp, true, 0.0f);
-    r.base[static_cast<size_t> (fxModuleKeyIndex ("compressor.limit"))] = 1.0f;
+    r.base[static_cast<size_t> (fxModuleKeyIndex ("compressor.ratio"))] = 64.0f; // the top of Ratio is Limit
     int skipped = 0;
     for (int p = 0; p < 200; ++p)
     {

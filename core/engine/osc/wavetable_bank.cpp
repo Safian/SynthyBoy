@@ -143,6 +143,64 @@ void addPulse (FramePair& f, double duty)
     }
 }
 
+/** Moves a cycle ahead by `samples` of its 2048: the drawn cycles of the reference have their jumps between two samples (m-1288). */
+FramePair ahead (FramePair f, double samples)
+{
+    for (int h = 1; h < kHarm; ++h)
+    {
+        const double a = 2.0 * kPi * h * samples / Wavetable::kCycle, c = f.c[static_cast<size_t> (h)], s = f.s[static_cast<size_t> (h)];
+        f.c[static_cast<size_t> (h)] = static_cast<float> (c * std::cos (a) + s * std::sin (a));
+        f.s[static_cast<size_t> (h)] = static_cast<float> (s * std::cos (a) - c * std::sin (a));
+    }
+    return f;
+}
+
+/** The saw of the sub oscillator, one cycle that starts at the bottom: its top is cut off for the last 1/48, and all of it lies a little lower. */
+std::vector<double> subSawCycle()
+{
+    std::vector<double> x (Wavetable::kCycle);
+    for (int i = 0; i < Wavetable::kCycle; ++i)
+        x[static_cast<size_t> (i)] = std::min (2.0 * i / Wavetable::kCycle - 1.0, 1.0 - 2.0 / 48.0) - 0.0910;
+    return x;
+}
+
+/** The triangle of the sub oscillator, one cycle that starts upwards: it is a little lopsided. It falls for half a cycle, rests for 1/48 at its lower end, which it cuts off at -0.96, and rises in 23/48. */
+std::vector<double> subTriangleCycle()
+{
+    constexpr double kTop = 0.2512, kLow = kTop + 0.5, kRise = kLow + 1.0 / 48.0;
+    std::vector<double> x (Wavetable::kCycle);
+    for (int i = 0; i < Wavetable::kCycle; ++i)
+    {
+        const double p = static_cast<double> (i) / Wavetable::kCycle, q = p < kTop ? p + 1.0 : p; // kTop .. 1 + kTop
+        x[static_cast<size_t> (i)] = q < kLow ? 1.0 - 1.96 * (q - kTop) / 0.5 : q < kRise ? -0.96 : -0.96 + 1.96 * (q - kRise) / (1.0 + kTop - kRise);
+    }
+    return x;
+}
+
+/** Rounded Rect: that triangle through an odd curve around -0.026, straight up to about 0.6 and then ever flatter (its slope falls like one over the way beyond the knee), without the mean. */
+std::vector<double> roundedRectCycle()
+{
+    constexpr double kGain = 1.466, kBend = 0.834, kKnee = 0.607, kSoft = 0.0445, kCentre = -0.0264;
+    constexpr int kSteps = 1100;
+    constexpr double kStep = 0.001;
+    std::vector<double> curve (kSteps + 1, 0.0); // the integral of the slope
+    const auto slope = [] (double u) { return kGain / (1.0 + kBend * std::log1p (std::exp ((u - kKnee) / kSoft))); };
+    for (int i = 0; i < kSteps; ++i)
+        curve[static_cast<size_t> (i) + 1] = curve[static_cast<size_t> (i)] + kStep * slope ((i + 0.5) * kStep);
+    std::vector<double> x = subTriangleCycle();
+    double mean = 0.0;
+    for (double& v : x)
+    {
+        const double u = v - kCentre, at = std::fabs (u) / kStep;
+        const size_t n = std::min (static_cast<size_t> (kSteps - 1), static_cast<size_t> (at));
+        v = std::copysign (curve[n] + (curve[n + 1] - curve[n]) * (at - static_cast<double> (n)), u);
+        mean += v / Wavetable::kCycle;
+    }
+    for (double& v : x)
+        v -= mean;
+    return x;
+}
+
 std::vector<FramePair> makeFrames (int choice)
 {
     // the recipes: 64 frames, t = f / 63, harmonics 1 .. 1023
@@ -152,24 +210,62 @@ std::vector<FramePair> makeFrames (int choice)
     switch (choice)
     {
         case 0: { FramePair f; sineB (f, 1, 1.0); out.push_back (f); break; }
-        case 1: { FramePair f; for (int k = 1; k < kHarm; ++k) sineB (f, k, -2.0 / (kPi * k)); out.push_back (f); break; }
+        // rises from 0 and falls in the middle of the cycle, like the default table of the reference: the phase warps and the mix with other oscillators depend on it (m-1253)
+        case 1: { FramePair f; for (int k = 1; k < kHarm; ++k) sineB (f, k, 2.0 * ((k & 1) ? 1.0 : -1.0) / (kPi * k)); out.push_back (ahead (f, 0.5)); break; }
         case 2: { FramePair f; for (int k = 1; k < kHarm; k += 2) sineB (f, k, 4.0 / (kPi * k)); out.push_back (f); break; }
         case 3: { FramePair f; for (int k = 1; k < kHarm; k += 2) sineB (f, k, 8.0 / (kPi * kPi * k * k) * (((k - 1) / 2) % 2 == 0 ? 1.0 : -1.0)); out.push_back (f); break; }
         case 4: { FramePair f; addPulse (f, 0.25); out.push_back (f); break; }
         case kWavetableSawDown: { FramePair f; for (int k = 1; k < kHarm; ++k) sineB (f, k, 2.0 * ((k & 1) ? -1.0 : 1.0) / (kPi * k)); out.push_back (f); break; }
         case kWavetableSub:
             // 6 frames in the order of the Sub table: Sine (0), Rounded Rect (16), Triangle (3), Saw (1), Square (2), Pulse (4)
+            // every shape of the sub starts downwards; its Triangle is lopsided, its Pulse is a little wider than the quarter pulse of table 4, its Square one sample longer than half a cycle.
+            // They keep the mean they have in the reference: it is not heard, but the sub is a source of the FM and PD warps, and there it moves the phase (m-1260)
             for (const int subChoice : { kWavetableSine, kRoundedRectTable, 3, kWavetableSaw, 2, 4 })
-                out.push_back (makeFrames (subChoice).front());
+            {
+                FramePair f;
+                if (subChoice == 4)
+                {
+                    addPulse (f, 0.2705);
+                    f = ahead (f, 0.5);
+                    f.c[0] = 2.0f * 0.2705f - 1.0f;
+                }
+                else if (subChoice == 3)
+                {
+                    f = ahead (spectrumOf (subTriangleCycle()), -0.27);
+                    f.c[0] = 0.03454f * std::hypot (f.c[1], f.s[1]);
+                }
+                else if (subChoice == kWavetableSaw)
+                {
+                    const auto saw = subSawCycle();
+                    f = spectrumOf (saw);
+                    for (const double v : saw)
+                        f.c[0] += static_cast<float> (v / Wavetable::kCycle);
+                }
+                else if (subChoice == 2)
+                {
+                    addPulse (f, 1025.0 / 2048.0);
+                    f = ahead (f, 0.5);
+                    f.c[0] = 2.0f / 2048.0f;
+                }
+                else
+                {
+                    f = makeFrames (subChoice).front();
+                    if (subChoice == kRoundedRectTable)
+                        f.c[0] = 0.02839f * std::hypot (f.c[1], f.s[1]);
+                }
+                // the measured level of each shape: those with a jump are turned down by its overshoot (m-1260)
+                const float level = subChoice == kWavetableSaw ? 0.8473f : subChoice == 2 ? -0.848f : subChoice == 4 ? -0.845f : subChoice == kRoundedRectTable ? -0.9803f : -1.0f;
+                for (size_t h = 0; h < f.c.size(); ++h)
+                {
+                    f.c[h] *= level;
+                    f.s[h] *= level;
+                }
+                out.push_back (std::move (f));
+            }
             break;
-        case kRoundedRectTable: // internal: Rounded Rect (the sub oscillator), a square with softened edges
-        {
-            std::vector<double> x (Wavetable::kCycle);
-            for (int i = 0; i < Wavetable::kCycle; ++i)
-                x[static_cast<size_t> (i)] = std::tanh (3.0 * std::sin (kTwoPi * i / Wavetable::kCycle));
-            out.push_back (spectrumOf (x));
+        case kRoundedRectTable: // internal: Rounded Rect (the sub oscillator)
+            out.push_back (spectrumOf (roundedRectCycle()));
             break;
-        }
         case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12:
             for (int fr = 0; fr < kMorph; ++fr)
             {
@@ -645,6 +741,7 @@ void Wavetable::buildSpectrum() const
                     fft (a, -1);
                     float* sp = tmp.data() + static_cast<size_t> (k) * 2 * kHarmonics;
                     sp[0] = static_cast<float> (a[0].real() / kCycle);
+                    sp[kHarmonics] = static_cast<float> (a[static_cast<size_t> (kHarmonics)].real() / kCycle); // the Nyquist cosine, as in a source spectrum
                     for (int h = 1; h < kHarmonics; ++h)
                     {
                         sp[h] = static_cast<float> (2.0 * a[static_cast<size_t> (h)].real() / kCycle);
@@ -767,7 +864,9 @@ struct Bank
             ss.push_back (std::move (fr.s));
         }
         auto table = std::make_unique<Wavetable>();
-        if (! table->buildCancellable (cc, ss, true, cancel))
+        // the plain cycles (sine, saw, square, triangle, pulse) run between -1 and 1 as they are drawn: the overshoot of their band limited form is no reason to turn them down (1.43 dB; m-1252)
+        const bool plainCycle = (cc.size() == 1 && c != kRoundedRectTable) || c == kWavetableSub;   // the sub brings the level of its shapes with it
+        if (! table->buildCancellable (cc, ss, ! plainCycle, cancel))
             return false;
         bank.owned[static_cast<size_t> (c)] = std::move (table);
         return true;

@@ -10,17 +10,17 @@
 namespace synthyboy_mpc::nativeui::playenvlfo
 {
 enum View { Hidden, LfoHz, LfoBpm, LfoKey, RndHz, RndBpm, RndKey, LastView = RndKey };
-enum Field { Shape, Rate, Style, Sync, Stereo, Choose, StandardSync, Retrig, Count };
-constexpr int kOriginalHandles = 1 + StandardSync;  // StandardSync and Retrig are appended after compact OSC.
+enum Field { Shape, Rate, Style, Voices, Choose, Timing, Retrig, Count };   // Voices: the VOICES radio of an RND (nativeui::lfo::Voices); Timing: HZ, BPM, KEY
+constexpr int kOriginalHandles = 1 + Timing;  // the handles of the block; Timing and Retrig have their own.
 constexpr int kStandardLfos = 10, kSources = kStandardLfos + 4, kLastChoice = kSources - 1;
 constexpr float choiceValue (int source) noexcept { return static_cast<float> (std::max (1, source) - 1) / kLastChoice; }
-/** A field whose value is chosen only in the Play page's own list (native_choice_list.h: the LFO / RND selector, the shape, the style, the sync, the retrig): the plugin applies the row
+/** A field whose value is chosen only in the Play page's own list (native_choice_list.h: the LFO / RND selector, the shape, the style, the mode): the plugin applies the row
     (overlay/play_view.h), the host's handle only shows the value and a host write to it is refused. */
 constexpr bool listOnly (int field) noexcept
 {
-    return field == Choose || field == Shape || field == Style || field == Sync || field == Retrig;
+    return field == Choose || field == Shape || field == Style || field == Retrig;
 }
-constexpr const char* kNames[] { "SHAPE", "RATE", "STYLE", "SYNC", "STEREO", "Play LFO Choose", "Play LFO Sync Mode", "RETRIG" };
+constexpr const char* kNames[] { "SHAPE", "RATE", "STYLE", "VOICES", "Play LFO Choose", "TIMING", "MODE" };
 
 struct Context
 {

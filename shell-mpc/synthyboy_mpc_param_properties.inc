@@ -16,12 +16,41 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         std::memset (props, 0, sizeof (*props));
         return 1;
     }
-    if (nativeOffset == nativeui::kFilterFamily || nativeOffset == nativeui::kRndTiming)
+    if (nativeOffset == nativeui::kFilterFamily)
     {
         std::memset (props, 0, sizeof (*props));
         props->flags = kVstParameterUsesIntegerMinMax;
         props->maxInteger = 2;
         props->stepInteger = props->largeStepInteger = 1;
+        return 1;
+    }
+    if (nativeui::stepperOf (nativeOffset) >= 0)   // a list field without a value of its own: any write is a step
+    {
+        std::memset (props, 0, sizeof (*props));
+        props->stepFloat = props->smallStepFloat = props->largeStepFloat = nativeui::screenlist::kStep;
+        return 1;
+    }
+    if (nativeui::isSeqEditorOffset (nativeOffset))
+    {
+        namespace n = nativeui::seqeditor;
+        const int field = nativeOffset - nativeui::kSeqEditor;
+        std::memset (props, 0, sizeof (*props));
+        if (field == n::kPageText || field == n::kStepCountText || field == n::kMore)
+            return 1;
+        const auto shown = inst->nativeSeqEditor.display();
+        const auto range = field == n::kView ? n::Range { 0, n::kViewLast } : ! n::isReadout (field) ? n::rangeOf (field, shown.seq, shown.steps) : n::Range {};
+        props->flags = kVstParameterUsesIntegerMinMax | (range.max - range.min == 1 ? kVstParameterIsSwitch : 0);
+        props->minInteger = range.min;
+        props->maxInteger = range.max;
+        props->stepInteger = props->largeStepInteger = 1;
+        return 1;
+    }
+    if (nativeui::isModDetailAppliesOffset (nativeOffset))
+    {
+        std::memset (props, 0, sizeof (*props));
+        props->flags = kVstParameterUsesIntegerMinMax | kVstParameterIsSwitch;
+        props->maxInteger = 1;
+        props->stepInteger = 1;
         return 1;
     }
     if (nativeOffset == nativeui::kOscPositionPolarity)
@@ -37,28 +66,13 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         std::memset (props, 0, sizeof (*props));
         return 1;
     }
-    if (nativeOffset == nativeui::kPlayList)   // the code of the Play list a skin radio Button opens (native_choice_list.h): a stepped integer 0 .. 14
-    {
-        static_assert (nativeui::kPlayListLastCode == synthyboy_mpc::nativeui::choicelist::ChoiceList::kLastPlayCode, "the Play List handle's range is the list codes");
-        std::memset (props, 0, sizeof (*props));
-        props->flags = kVstParameterUsesIntegerMinMax;
-        props->maxInteger = nativeui::kPlayListLastCode;
-        props->stepInteger = props->largeStepInteger = 1;
-        props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
-        return 1;
-    }
-    if (nativeOffset == nativeui::kChoiceListOpen || nativeOffset == nativeui::kListClose)   // popup gate (3 steps matching replacementStrings so a tap beside the drawer closes it) and retired frozen List Close slot
+    if (nativeOffset == nativeui::kChoiceListOpen)   // popup gate: 3 steps matching replacementStrings so a tap beside the drawer closes it
     {
         std::memset (props, 0, sizeof (*props));
         props->flags = kVstParameterUsesIntegerMinMax;
-        props->maxInteger = nativeOffset == nativeui::kChoiceListOpen ? synthyboy_mpc::listcontainer::kGateMaxInteger : 1;
+        props->maxInteger = synthyboy_mpc::listcontainer::kGateMaxInteger;
         props->stepInteger = props->largeStepInteger = 1;
         props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f;
-        return 1;
-    }
-    if (nativeOffset == nativeui::kListTitle)
-    {
-        std::memset (props, 0, sizeof (*props));
         return 1;
     }
     if (nativeui::isVoiceShownOffset (nativeOffset))   // as the Voice Step Value: -100 .. 100
@@ -83,7 +97,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         const int bound = nativeui::kPlayOsc + 1 + shownField;
         return hostParamProperties (inst, PluginInstance::nativeUiBase() + bound, ptr);
     }
-    if (nativeui::isChoiceListOffset (nativeOffset)
+    if (nativeui::isChoiceListOffset (nativeOffset) || nativeui::isScreenOpenerOffset (nativeOffset) || nativeui::isActionButtonOffset (nativeOffset)
         || nativeui::listFlagBit (nativeOffset) >= 0)   // the gate of the list overlay, the openers (native_choice_list.h) and the list state flags: integers 0 .. 1
     {
         std::memset (props, 0, sizeof (*props));
@@ -122,7 +136,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         props->stepInteger = 1;
         return 1;
     }
-    if (nativeOffset == nativeui::kFxEditorPower || nativeOffset == nativeui::kLfoTargetsAction)
+    if (nativeOffset == nativeui::kLfoTargetsAction)
     {
         std::memset (props, 0, sizeof (*props));
         props->flags = kVstParameterUsesIntegerMinMax | kVstParameterIsSwitch;
@@ -250,24 +264,18 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
     if (nativeui::isOscDetailOffset (nativeOffset))
     {
         namespace n = nativeui::oscdetail;
-        const int handle = nativeui::oscDetailHandle (nativeOffset);
+        const int handle = nativeOffset - nativeui::kOscDetail;
         const auto cell = inst->oscDetailCell (handle);
+        const int shown = cell.target >= 0 ? cell.target : cell.source;   // a dimmed cell reads like its live twin
         std::memset (props, 0, sizeof (*props));
-        if (((handle >= n::kValue && handle < n::kKind) || handle >= n::kMenusBase) && cell.target >= 0
-            && cell.kind != n::Action && cell.kind != n::Semitone && cell.kind != n::Snap && cell.kind != n::SnapHardware && cell.kind != n::Phase
-            && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
-        {
-            fillParameterProperties (synthyboy::paramTable()[cell.target], props);
-            if (cell.kind == n::RadioPitchMode)
-                props->maxInteger = 2;
-        }
+        if (handle >= n::kValue && handle < n::kKind && shown >= 0 && cell.kind != n::Action && cell.kind < n::Gate)
+            fillParameterProperties (synthyboy::paramTable()[shown], props);
         else
         {
             props->flags = kVstParameterUsesIntegerMinMax;
-            props->minInteger = handle >= n::kValue && handle < n::kKind && cell.kind == n::Semitone ? -11 : 0;
+            props->minInteger = 0;
             props->maxInteger = handle == n::kView ? static_cast<int> (n::LastFrame)
-                              : handle >= n::kKind && handle < n::kNavigation ? n::kVisualKinds
-                              : cell.kind == n::Semitone ? 11 : cell.kind == n::Phase ? 360
+                              : handle >= n::kKind && handle < n::kNavigation ? static_cast<int> (n::kLastState)
                               : cell.kind == n::SnapRoot ? 11 : cell.kind == n::SnapScale ? (n::snap::kScales - 1) : 1;
             props->stepInteger = 1;
         }
@@ -299,10 +307,10 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
                 props->stepFloat = props->smallStepFloat = props->largeStepFloat = 1.0f / (info.max - info.min);
                 return 1;
             }
-            if (field == n::kNoiseEnvelope)
+            if (field == n::kNoiseEnvelope || field == n::kNoiseLoop)
             {
-                // The host can cache this range before the Noise page publishes its cells, and a radio group of five buttons writes k / 4: the range and the step are those of the parameter.
-                const auto& info = *synthyboy::findParamByKey ("noise.env");
+                // The host can cache this range before the Noise page publishes its cells, and a radio group of n buttons writes k / (n - 1): the range and the step are those of the parameter.
+                const auto& info = *synthyboy::findParamByKey (field == n::kNoiseEnvelope ? "noise.env" : "noise.loop_mode");
                 const int last = static_cast<int> (info.max - info.min);
                 std::memset (props, 0, sizeof (*props));   // the form of the other native radio cells (Play LFO sync, LFO pick): integer flag, range and step, no float step
                 props->flags = kVstParameterUsesIntegerMinMax;
@@ -390,7 +398,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
             std::memset (props, 0, sizeof (*props));
             props->flags = kVstParameterUsesIntegerMinMax;
             props->maxInteger = field < 0 ? static_cast<int> (n::LastView) : field == n::Choose ? n::kLastChoice
-                                                               : field == n::StandardSync ? 2 : 1;
+                                                               : field == n::Timing ? 2 : 1;
             props->stepInteger = 1;
         }
         return 1;
@@ -405,8 +413,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         props->flags = kVstParameterUsesIntegerMinMax;
         props->minInteger = range.min;
         props->maxInteger = handle == n::kViewHandle ? static_cast<int> (n::LastView)
-                          : handle == n::kPointState ? static_cast<int> (n::LastPointState)
-                          : handle == n::kVisibleRows ? n::kRows : range.max;
+                          : handle == n::kPointState ? static_cast<int> (n::LastPointState) : range.max;
         if (props->maxInteger == 1)
             props->flags |= kVstParameterIsSwitch;
         props->stepInteger = 1;
@@ -469,6 +476,8 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         }
         else if (field == h::TabCount)
             props->maxInteger = h::State::kTabCountTop;
+        else if (field >= h::ChoiceGate0 && field <= h::ChoiceGate3)
+            props->maxInteger = h::kLastChoiceLook;
         else if (h::State::isChoiceField (field))
         {
             const auto cell = inst->nativeFxChoices.at ((field - h::Choice0) / 4).cell();
@@ -476,10 +485,10 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
                 props->maxInteger = 2;
             else if (cell.source >= 0)
             {
-                const auto& source = synthyboy::paramTable()[cell.source];
+                const auto& source = *nativeui::fxSourceInfo (cell.source);
                 const int model = nativeui::fxStyleModel (cell.kind);
                 props->minInteger = static_cast<int> (source.min);
-                props->maxInteger = model >= 0 ? synthyboy::filters::filterModelStyleCount (model) - 1 : static_cast<int> (source.max);
+                props->maxInteger = model >= 0 ? nativeui::filterstyles::rowCount() - 1 : static_cast<int> (source.max);
             }
             else
                 props->maxInteger = 1;
@@ -505,15 +514,8 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         namespace m = nativeui::master;
         const int field = index - PluginInstance::nativeUiBase() - nativeui::kMasterOutput;
         std::memset (props, 0, sizeof (*props));
-        if (field == m::VoiceCount || field >= m::Limiter)
-        {
-            props->flags = kVstParameterUsesIntegerMinMax;
-            if (field >= m::Limiter)
-                props->flags |= kVstParameterIsSwitch;
-            props->minInteger = 0;
-            props->maxInteger = field == m::VoiceCount ? m::kVoiceCountLimit : 1;
-            props->stepInteger = 1;
-        }
+        props->flags = kVstParameterUsesIntegerMinMax | (field >= m::Limiter ? kVstParameterIsSwitch : 0);
+        props->maxInteger = props->stepInteger = 1;
         return 1;
     }
     if (PluginInstance::isNativeUiParam (index) && index >= PluginInstance::nativeUiBase() + nativeui::kOscPower)
@@ -557,11 +559,11 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         namespace n = nativeui::env;
         const int field = index - PluginInstance::nativeUiBase() - nativeui::kEnvFields;
         const int target = inst->nativeEnvEditor.at (field).cell().target;
-        if (field >= 0 && field < n::TagCount && target >= 0)
+        if (n::isValue (field) && target >= 0)
             fillParameterProperties (synthyboy::paramTable()[target], props);
         else
             std::memset (props, 0, sizeof (*props));
-        if (field == -1 || field >= n::Beats)
+        if (field == -1 || ! n::isValue (field) || field == n::Beats || field == n::Retrig)
         {
             props->flags |= kVstParameterUsesIntegerMinMax;
             props->maxInteger = field == n::TagCount ? 3 : 1;
@@ -643,7 +645,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         else
             std::memset (props, 0, sizeof (*props));
         const int last = field == n::kLayout ? n::kLayoutLast
-                       : field == n::kTiming ? 4 : field == n::kView ? 1 : -1;
+                       : field == n::kTiming ? 4 : field == n::kRandomVoices ? n::kVoicesLast : field == n::kView ? 1 : -1;
         if (last > 0 || field == n::kTranspose || field == n::kTune)
         {
             props->flags = kVstParameterUsesIntegerMinMax;
@@ -657,9 +659,10 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
     if (PluginInstance::isNativeUiParam (index) && index >= PluginInstance::nativeUiBase() + nativeui::kFxValueBase)
     {
         const int offset = index - PluginInstance::nativeUiBase();
-        const int domain = offset - nativeui::kFxDomainBase;
+        const int domain = offset == nativeui::kFilterModelMenu ? nativeui::kFxModel
+            : offset == nativeui::kFilterStyleMenu || offset == nativeui::kFilterStyleMode ? nativeui::kFxStyleBase : -1;
         const auto cell = inst->nativeFxEndpoint (offset).cell();
-        const auto* source = cell.source >= 0 ? synthyboy::paramTable() + cell.source : nativeui::fxDomainSource (domain);
+        const auto* source = cell.source >= 0 ? nativeui::fxSourceInfo (cell.source) : nativeui::fxDomainSource (domain);
         if (source != nullptr)
             fillParameterProperties (*source, props);
         else
@@ -672,6 +675,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
             props->flags = kVstParameterUsesIntegerMinMax;
             props->minInteger = source != nullptr ? static_cast<int> (source->min) : 0;
             props->maxInteger = offset == nativeui::kFilterStyleMode ? 2
+                              : offset == nativeui::kFilterStyleMenu ? nativeui::filterstyles::rowCount() - 1
                               : model >= 0 ? synthyboy::filters::filterModelStyleCount (model) - 1
                               : source != nullptr ? static_cast<int> (source->max)
                               : offset == nativeui::kFxLayout ? nativeui::kFxLayoutLast : nativeui::kFxSlotKindLast;
@@ -703,8 +707,9 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         const int real = inst->qBank.target (index - PluginInstance::qBase());
         if (real >= 0)
         {
-            fillParameterProperties (synthyboy::paramTable()[real], props);
-            if (stepCountOf (synthyboy::paramTable()[real]) >= 2)
+            const auto& info = inst->shownInfo (real);
+            fillParameterProperties (info, props);
+            if (stepCountOf (info) >= 2)
             {
                 // a stepped target (a toggle, a list, an integer stepper) is driven by the router in steps of its own (6 increments each, q_router.h), so the host must see a plain knob: with the target's integer range
                 // (stepInteger / UsesIntegerMinMax) the host quantised its increments itself (a list of 5 jumped four entries for six increments, a list of 20 did not move for fourteen single increments; Key 61)
@@ -716,6 +721,13 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
             return 1;
         }
         std::memset (props, 0, sizeof (*props));
+        if (synthyboy_mpc::QRouter::virtualStepsOf (inst->qBank.router().virtualId (index - PluginInstance::qBase())) > 0)
+        {
+            props->flags = kVstParameterCanRamp;   // stepped by the router too: the plain knob of the case above
+            props->stepFloat = props->smallStepFloat = 1.0f / 128.0f;
+            props->largeStepFloat = 1.0f / 16.0f;
+            return 1;
+        }
         props->stepFloat = 0.01f;
         props->smallStepFloat = 0.001f;
         props->largeStepFloat = 0.1f;

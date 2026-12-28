@@ -37,7 +37,7 @@ std::optional<LfoDisplay::PointSources> LfoDisplay::pointSources (const LiveValu
     if (live == nullptr)
         return std::nullopt;
     const auto* shape = customShape (content, lfo);
-    const auto modulated = [] (const ContentModRef& ref) { return ref.present && ref.amount != 0.0f; };
+    const auto modulated = [] (const ContentModRef& ref) { return ref.present && (ref.amount != 0.0f || ref.offset != 0.0f); };
     if (shape == nullptr || std::none_of (shape->points.begin(), shape->points.end(), [&] (const ContentPoint& p)
         { return modulated (p.modX) || modulated (p.modY) || modulated (p.modCurve); }))
         return std::nullopt;

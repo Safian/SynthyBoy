@@ -7,7 +7,7 @@
 //   synthyboy_tier_bench --presets DIR [--core N] [--set settings|ladder|tiers|quick] [--config PROFILE]... [--load NAME]... [--all-presets]
 //                        [--seconds 30] [--repeat N] [--budget PCT] [--notes K] [--retrigger 1] [--paced] [--csv FILE] [--block 128] [--sr 44100] [--no-ftz]
 //                        [--sections] [--list] [--rt N] [--mlock] [--rt-gap MS] [--rt-require] [--no-helpers-away] [--retry-invalid N] [--pmu compute|cache] [--pmu-require]
-//                        [--evict] [--first-blocks N] [--start-budget-us N] [--fx-budget PCT] [--fx-budget-status] [--start-cache] [--modules] [--module-group GROUP] [--module-reps N] [--no-aa MASK] [--no-sw MASK] [--self-test]
+//                        [--evict] [--first-blocks N] [--fx-budget PCT] [--fx-budget-status] [--modules] [--module-group GROUP] [--module-reps N] [--no-sw MASK] [--self-test]
 //
 //   --core N        pin the measuring thread to CPU N (Linux: sched_setaffinity; elsewhere the option is refused). The frequency governor is not touched. The CPU the run
 //                   really was on, its part number and its frequency settings are printed. The engine's helper threads are moved to the other CPUs (see --no-helpers-away).
@@ -31,12 +31,9 @@
 //                   --seconds defaults to 2 here. With --rt a run that the health rules mark INVALID is repeated (--retry-invalid).
 //   --module-group G  only the cases of one group: fx, filter, warp, morph, unison or osc (default all)
 //   --module-reps N   repetitions of every case (default 3)
-//   --no-start-cache     Quality::spectralStartCache off (default: by the profile, on at low).
-//   --start-cache        Quality::spectralStartCache on: a note struck again takes its first Spectral frames from the process-wide start cache.
 //   --fx-budget PCT      the FX cost budget of the profiles (Quality::fxBudgetPct, percent of a 128 frame block on the Key 61; 0 = unlimited); without it the profile's (35 at low, none with fx=all).
 //   --fx-budget-status   after every run print the cost of the effect instances that ran (admitted, and requested without the budget) and the instances over budget (bit masks of the modules of instance 0
 //                        and of the slots), as the engine reports them (IEngine::fxBudgetStatus).
-//   --start-budget-us N  the budget of the Spectral start ledger in microseconds per block (Quality::spectralStartBudgetUs, N >= 1); without it the built-in default.
 //   --first-blocks N  no steady run: for every profile and load a fresh engine, the time of prepare (), then the first N blocks (1 .. 64) with the chord struck in block 0 and no
 //                   warm-up, each with its time and its minor page faults: the first-note and first-touch cost that a long run hides
 //   --retry-invalid N  a run that the health rules mark INVALID (a stall, run queue delay, a frequency drop, a major page fault, heat) is repeated up to N times (default 2);
@@ -49,18 +46,16 @@
 //                     ladder    the candidate profiles from the cheapest to the dearest (kLadder below), each at ITS full polyphony (8, 12, 16, 32 notes)
 //                     tiers     low, medium, high at their full polyphony (8 / 16 / 32 notes)
 //                     quick     low, low,unison=7 and high,voices=8
-//   --config P      one more profile (the grammar of device_profile.h, e.g. "low,unison=7,warp=4x"); with at least one --config and no --set only these run
-//   --load NAME     a load (default: the synthetic worst case, the heaviest factory presets of kHeavy and the typical pad / bass / lead of kTypical):
+//   --config P      one more profile (the grammar of device_profile.h, e.g. "low,unison=7,morph=full"); with at least one --config and no --set only these run
+//   --load NAME     a load (default: the synthetic worst case and every preset of --presets):
 //                     worst        3 oscillators x 16 unison voices, a spectral morph and an oversampled warp on each, sub, noise, both filters, 4 LFOs + 9 matrix routes,
-//                                  the nine effects of state version 2 (reverb and flanger only run when the profile's fx mask lets them)
+//                                  the nine effects (reverb and flanger only run when the profile's fx mask lets them)
 //                     heavy        the heavy patch of bench/heavy_patch.h (3 x 7 unison, one morph, one warp): the patch of the earlier device measurements
 //                     basic        the default patch (one saw oscillator, one filter)
 //                     dist:T       the basic patch with the distortion on: type T, drive +18 dB, mix 100 (a held chord of the profile's polyphony: 8 notes at low)
 //                     warp:T:A     the basic patch with the oscillator 1 warp of type T at amount A, unison 3 (with --sections: the cost of that warp per block)
-//                     any other    a factory preset by its name ("Hyper Saw Lead") or file path
-//   --no-aa MASK    switch the anti-aliasing changes OFF by their bits (core/include/synthyboy/aa_switch.h: 1 distortion ADAA, 2 warp ADAA, 4 BLEP, 8 BLAMP, 16 band limit,
-//                   32 library warp ADAA; 63 = all; decimal or 0x hex), before the engines are made. The cost of a stage is the median with --no-aa 0 minus the median with
-//                   --no-aa 63 in one binary.
+//                     mod:D:A[:K=V,...]  the basic patch with the parameters K = V, LFO 1 moving the parameter D by the amount A (mod:osc1.warp.amount:50:osc1.warp.type=1)
+//                     any other    a factory preset by its name ("Hands Up Sunrise") or file path
 //   --no-sw MASK    switch engine savings OFF by their bits (core/include/synthyboy/measure_switch.h: 2 decimator runs, 8 shared decimation,
 //                   16 modulation memo, 32 mip level blend, 64 eager external spectra; 122 = all), before the engines are made: the A and B of a device A/B/A (a process per side).
 //   --all-presets   every .sbpreset below DIR instead of the default loads (the table of cost per preset per profile)
@@ -116,7 +111,6 @@
  #include <xmmintrin.h>
 #endif
 
-#include "synthyboy/aa_switch.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/measure_switch.h"
@@ -218,8 +212,7 @@ const char* const kLadder[] = {
     "low,unison=16,fx=all",
     "low,unison=16,fx=all,voices=12",
     "low,unison=16,fx=all,voices=16",
-    "low,unison=16,fx=all,voices=16,warp=4x",
-    "low,unison=16,fx=all,voices=16,warp=4x,morph=full",
+    "low,unison=16,fx=all,voices=16,morph=full",
     "high,voices=16,control=economy",
     "high,voices=16",
     "high",
@@ -229,7 +222,6 @@ const char* const kSettings[] = {
     "low,unison=4",
     "low,unison=7",
     "low,unison=16",
-    "low,warp=4x",
     "low,morph=full",
     "low,math=exact",
     "low,control=full",
@@ -239,12 +231,6 @@ const char* const kSettings[] = {
 };
 const char* const kTiers[] = { "low", "medium", "high" };
 const char* const kQuick[] = { "low", "low,unison=7", "high,voices=8" };
-
-// The heaviest factory presets: the union of the dearest by the median block time on the development machine at "low" and at "high,voices=8", plus the two the earlier
-// Key 61 measurements name (docs/MPC.md: Diffusor Cloud Pad the dearest of the 112 at tier low, Hyper Saw Lead the one with the most unison voices). The ranking of a
-// device may differ: --all-presets measures every one. Then a typical pad, bass and lead: the presets at the median cost of their category.
-const char* const kHeavy[] = { "Phaser Sweep Lead", "EMS Squelch Bass", "Moog Ladder Bass", "Sync Growl Bass", "Deep Sea Ambient", "Twin Warp Lead", "Diode Bite Lead", "Diffusor Cloud Pad", "Hyper Saw Lead" };
-const char* const kTypical[] = { "Golden Dawn Pad", "Dirty Distortion Bass", "Warm Vintage Lead" };
 
 /** Flush-to-zero as in the MPC plugin (shell-mpc/denormal_scope.h, used in shell-mpc/synthyboy_mpc_entry.inc): the FZ bit on ARM, FTZ and DAZ on x86. */
 void flushDenormalsOn() noexcept
@@ -301,16 +287,12 @@ struct Options
     bool pmuRequire = false; // --pmu-require
     bool evict = false;      // --evict
     int firstBlocks = 0;     // --first-blocks
-    int startBudgetUs = 0;   // --start-budget-us: Quality::spectralStartBudgetUs (0 = the default budget)
     int fxBudgetPct = -1;    // --fx-budget PCT: Quality::fxBudgetPct of every profile (0 = unlimited), default by the profile (35 at low)
     bool fxBudgetStatus = false; // --fx-budget-status: print the admitted cost and the over-budget instances after every run
-    int startCache = -1;     // --start-cache (1) / --no-start-cache (0), default by the profile (on at low): Quality::spectralStartCache (the process-wide cache of the Spectral start frames)
     bool modules = false;    // --modules
     int moduleReps = 3;      // --module-reps
     std::string moduleGroup = "all"; // --module-group
     bool secondsGiven = false;       // --seconds was on the command line (--modules runs 2 s without it)
-    uint32_t noAa = 0;               // --no-aa: the bits of synthyboy::aa::Off that are switched off
-    bool noAaGiven = false;
     uint32_t noSw = 0;               // --no-sw: the bits of synthyboy::measure::Off that are switched off
 };
 
@@ -341,15 +323,19 @@ bool loadPresetFile (const std::string& path, PresetData& out)
 
 struct Load
 {
-    enum Kind { worst, heavy, basic, preset, moduleCase, dist, warp } kind = basic;
+    enum Kind { worst, heavy, basic, preset, moduleCase, dist, warp, mod } kind = basic;
     std::string name;
     std::string group; // "synthetic" or the category of the preset
     PresetData data;
-    std::vector<std::pair<std::string, float>> params; // moduleCase, dist, warp: the parameters set on top of the defaults (perf/perf_modules.h)
+    std::vector<std::pair<std::string, float>> params; // moduleCase, dist, warp, mod: the parameters set on top of the defaults (perf/perf_modules.h)
+    std::string modDestination;   // mod: the parameter LFO 1 moves
+    float modAmount = 0.0f;
 };
 
 void setIfKnown (IEngine& engine, const std::string& key, float value)
 {
+    if (bench::setFx (engine, key.c_str(), value))
+        return;
     if (const auto* info = findParamByKey (key.c_str()))
         engine.setParam (info->id, value);
     else
@@ -407,9 +393,12 @@ void applyLoad (IEngine& engine, const Load& load)
         case Load::moduleCase:
         case Load::dist:
         case Load::warp:
+        case Load::mod:
             setIfKnown (engine, "master.polyphony", 32.0f);   // as basic
             for (const auto& p : load.params)
                 setIfKnown (engine, p.first, p.second);
+            if (load.kind == Load::mod)
+                slotIfKnown (engine, 1, "lfo1", load.modDestination.c_str(), load.modAmount);
             break;
         case Load::preset:
             for (size_t i = 0; i < paramCount(); ++i)
@@ -483,8 +472,6 @@ Result run (const Options& o, const synthyboy_mpc::Profile& profile, const Load&
     applyLoad (*engine, load);
     setSavingsOff (*engine, o.savingsOff);
     Quality quality = synthyboy_mpc::profileQuality (profile);
-    quality.spectralStartBudgetUs = o.startBudgetUs;
-    quality.spectralStartCache = o.startCache;
     quality.realtime = true; // as the shell: the audio thread never waits for a helper thread
     engine->prepare (o.sampleRate, o.block, quality);
 
@@ -696,8 +683,6 @@ std::vector<float> renderForVerify (const Options& o, const synthyboy_mpc::Profi
     applyLoad (*engine, load);
     setSavingsOff (*engine, off);
     Quality quality = synthyboy_mpc::profileQuality (profile);
-    quality.spectralStartBudgetUs = o.startBudgetUs;
-    quality.spectralStartCache = o.startCache;
     quality.realtime = false;
     engine->prepare (o.sampleRate, o.block, quality);
     std::vector<float> out, l (static_cast<size_t> (o.block)), r (static_cast<size_t> (o.block));
@@ -887,7 +872,7 @@ int runSelfTest()
     std::fprintf (stderr, "%s\nusage: synthyboy_tier_bench --presets DIR [--core N] [--set settings|ladder|tiers|quick] [--config PROFILE]... [--load NAME]... [--all-presets] [--seconds 30] "
                           "[--notes K] [--retrigger 1] [--paced] [--repeat N] [--budget PCT] [--verify] [--no-fx-mute] [--scalar-filters] [--scalar-warp] [--no-voice-savings] [--csv FILE] [--block 128] [--sr 44100] [--no-ftz] [--sections] [--list] "
                           "[--rt N] [--mlock] [--rt-gap MS] [--rt-require] [--no-helpers-away] [--retry-invalid N] "
-                          "[--pmu compute|cache] [--pmu-require] [--evict] [--first-blocks N] [--start-budget-us N] [--fx-budget PCT] [--fx-budget-status] [--start-cache] [--modules] [--module-group GROUP] [--module-reps N] [--no-aa MASK] [--no-sw MASK] [--self-test]\n", message);
+                          "[--pmu compute|cache] [--pmu-require] [--evict] [--first-blocks N] [--fx-budget PCT] [--fx-budget-status] [--modules] [--module-group GROUP] [--module-reps N] [--no-sw MASK] [--self-test]\n", message);
     std::exit (2);
 }
 } // namespace
@@ -1098,8 +1083,6 @@ void runFirstBlocks (const Options& o, const synthyboy_mpc::Profile& profile, co
     applyLoad (*engine, load);
     setSavingsOff (*engine, o.savingsOff);
     Quality quality = synthyboy_mpc::profileQuality (profile);
-    quality.spectralStartBudgetUs = o.startBudgetUs;
-    quality.spectralStartCache = o.startCache;
     quality.realtime = true;
     const auto p0 = std::chrono::steady_clock::now();
     engine->prepare (o.sampleRate, o.block, quality);
@@ -1201,24 +1184,11 @@ int main (int argc, char** argv)
                 usage ("--no-sw needs a mask 0 .. 122");
             o.noSw = static_cast<uint32_t> (mask);
         }
-        else if (a == "--no-aa")
-        {
-            char* end = nullptr;
-            const char* text = next();
-            const unsigned long mask = std::strtoul (text, &end, 0);
-            if (end == text || *end != '\0' || mask > static_cast<unsigned long> (synthyboy::aa::kAll))
-                usage ("--no-aa needs a mask 0 .. 63");
-            o.noAa = static_cast<uint32_t> (mask);
-            o.noAaGiven = true;
-        }
         else if (a == "--module-group") o.moduleGroup = next();
         else if (a == "--module-reps") o.moduleReps = std::atoi (next());
         else if (a == "--first-blocks") o.firstBlocks = std::atoi (next());
         else if (a == "--fx-budget") { o.fxBudgetPct = std::atoi (next()); if (o.fxBudgetPct < 0) usage ("--fx-budget needs PCT >= 0"); }
         else if (a == "--fx-budget-status") o.fxBudgetStatus = true;
-        else if (a == "--start-cache") o.startCache = 1;
-        else if (a == "--no-start-cache") o.startCache = 0;
-        else if (a == "--start-budget-us") { o.startBudgetUs = std::atoi (next()); if (o.startBudgetUs < 1) usage ("--start-budget-us needs N >= 1"); }
         else usage (("unknown argument " + a).c_str());
     }
     if (o.seconds <= 0.0 || o.block < 1 || o.block > 8192 || o.notes < 0 || o.notes > kMaxVoices || o.sampleRate < 8000.0 || o.retrigger <= 0.0 || o.repeat < 1 || o.repeat > 99 || o.budget < 0.0
@@ -1231,7 +1201,6 @@ int main (int argc, char** argv)
         return runSelfTest() == 0 ? 0 : 1;
     if (o.modules && ! o.secondsGiven)
         o.seconds = 2.0;
-    synthyboy::aa::setOff (o.noAa);   // before any engine is made
     synthyboy::measure::setOff (o.noSw);
     if (o.micro)
     {
@@ -1333,6 +1302,39 @@ int main (int argc, char** argv)
             loads.push_back (std::move (l));
             return true;
         }
+        if (name.rfind ("mod:", 0) == 0)
+        {
+            std::istringstream parts (name.substr (4));
+            std::string amount, sets, item;
+            std::getline (parts, l.modDestination, ':');
+            std::getline (parts, amount, ':');
+            std::getline (parts, sets);
+            char* end = nullptr;
+            l.modAmount = std::strtof (amount.c_str(), &end);
+            const int destination = findParamIndex (hashKey (l.modDestination.c_str()));
+            bool ok = ! amount.empty() && *end == 0 && destination >= 0 && modDestinationChoiceOf (static_cast<size_t> (destination)) > 0; // a parameter the matrix does not move would be measured at rest
+            for (std::istringstream list (sets); ok && std::getline (list, item, ',');)
+            {
+                const size_t eq = item.find ('=');
+                ok = eq != std::string::npos && findParamByKey (item.substr (0, eq).c_str()) != nullptr;
+                if (ok)
+                {
+                    l.params.emplace_back (item.substr (0, eq), std::strtof (item.c_str() + eq + 1, &end));
+                    ok = end != item.c_str() + eq + 1 && *end == 0;
+                }
+            }
+            if (! ok)
+            {
+                if (required)
+                    usage (("load '" + name + "': expected mod:<parameter>:<amount>[:<parameter>=<value>,...]").c_str());
+                return false;
+            }
+            l.kind = Load::mod;
+            l.name = name;
+            l.group = "synthetic";
+            loads.push_back (std::move (l));
+            return true;
+        }
         for (const auto& pd : all)
             if (pd.name == name)
             {
@@ -1377,10 +1379,8 @@ int main (int argc, char** argv)
     if (loads.empty() && ! o.modules)
     {
         addNamed ("worst", true);
-        for (const char* n : kHeavy)
-            addNamed (n, false);
-        for (const char* n : kTypical)
-            addNamed (n, false);
+        for (const auto& pd : all)
+            addNamed (pd.name, false);
     }
 
     // ---- the CPU and the scheduling ----
@@ -1410,8 +1410,6 @@ int main (int argc, char** argv)
             auto warmEngine = createEngine();
             Quality warmQuality = synthyboy_mpc::profileQuality (profiles[0]);
             warmQuality.realtime = true;
-            warmQuality.spectralStartBudgetUs = o.startBudgetUs;
-            warmQuality.spectralStartCache = o.startCache;
             warmEngine->prepare (o.sampleRate, o.block, warmQuality);
         }
         std::string helperText;
@@ -1449,8 +1447,6 @@ int main (int argc, char** argv)
                  (o.savingsOff & kSavingFxMute) != 0 ? ", effects with mix 0 processed (--no-fx-mute)" : "", (o.savingsOff & kSavingVectorFilters) != 0 ? ", scalar filters (--scalar-filters)" : "");
     if (o.noSw != 0)
         std::printf ("engine savings switch: savings with these bits are OFF: %u (core/include/synthyboy/measure_switch.h)\n", static_cast<unsigned> (o.noSw));
-    if (o.noAaGiven)
-        std::printf ("anti-aliasing switch: changes with these bits are OFF: %u (core/include/synthyboy/aa_switch.h; 0 = all on, 63 = all off)\n", static_cast<unsigned> (o.noAa));
     if ((o.savingsOff & kSavingVectorWarp) != 0)
         std::printf ("scalar warp samples (--scalar-warp)\n");
     if ((o.savingsOff & kSavingContentKernels) != 0)
@@ -1475,8 +1471,6 @@ int main (int argc, char** argv)
     {
         for (size_t c = 0; c < configs.size(); ++c)
             std::printf ("profile %-64s = %s\n", configs[c].c_str(), synthyboy_mpc::describeProfile (profiles[c]).c_str());
-        if (o.startBudgetUs > 0)
-            std::printf ("spectral start budget: %d us\n", o.startBudgetUs);
         for (size_t c = 0; c < configs.size(); ++c)
             std::printf ("fx budget %-64s : %d %% (0 = unlimited)\n", configs[c].c_str(), profiles[c].fxBudgetPct);
         for (const auto& l : loads)
@@ -1660,8 +1654,8 @@ int main (int argc, char** argv)
                     std::printf ("    health: run_delay %.4f %%, thread cpu %.1f ms of %.1f ms, nivcsw %ld, minflt %ld (measured %ld), majflt %ld, rss %ld kB, temp %s C, cpu %ld -> %ld kHz, %s\n",
                                  100.0 * r.runDelayShare, r.threadCpuMs, r.sumMs, r.nivcsw, r.minflt, r.minfltMeasured, r.majflt, r.rssKb, temp, r.khzBefore, r.khzAfter, verdict.c_str());
                     if (o.fxBudgetStatus && r.fxBudgetKnown)
-                        std::printf ("    fx budget: budget %.2f %%, admitted %.2f %%, requested %.2f %%, over modules 0x%04x, over slots 0x%04x\n", r.fxBudget.budgetCenti * 0.01, r.fxBudget.admittedCenti * 0.01,
-                                     r.fxBudget.requestedCenti * 0.01, static_cast<unsigned> (r.fxBudget.overModules), static_cast<unsigned> (r.fxBudget.overSlots));
+                        std::printf ("    fx budget: budget %.2f %%, admitted %.2f %%, requested %.2f %%, over slots 0x%04x\n", r.fxBudget.budgetCenti * 0.01, r.fxBudget.admittedCenti * 0.01,
+                                     r.fxBudget.requestedCenti * 0.01, static_cast<unsigned> (r.fxBudget.overSlots));
                     if (! o.pmu.empty())
                     {
                         if (r.pmuOpened)

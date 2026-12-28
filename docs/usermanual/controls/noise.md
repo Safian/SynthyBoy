@@ -34,26 +34,30 @@ Adjusts Noise tuning in cents.
 
 Makes the Noise pitch follow the played note.
 
-### 8. Filter
+### 8. Color
 
-Shapes the tone of the Noise source in its own filter.
+Shapes the tone of the generated noise, darker to the left and brighter to the right.
 
 ### 9. Stereo
 
 Adjusts the width of the Noise source.
 
-### 10. Envelope
+### 10. Random
+
+Starts every note at another place of the noise. Off, every note starts with the same noise.
+
+### 11. Envelope
 
 Chooses which envelope shapes the Noise level: OFF (no envelope) or Env 1 to Env 4.
 
-### 11. Level
+### 12. Level
 
 Shows the Noise output level. Adjust it in the Mixer.
 
-### 12. Pan
+### 13. Pan
 
 Shows the Noise stereo position. Adjust it in the Mixer.
 
-### 13. Blend
+### 14. Blend
 
 Sets the balance between Filter 1 and Filter 2 for the Filter blend route.

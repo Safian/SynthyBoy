@@ -8,6 +8,7 @@
 // and the engine derives the plan only for a chain that says its latency moved (or when the mixer settings or a chain derivation changed). kSavingLatencyKey off is the old behaviour.
 // Two engines get the same events and changes; every block (bits and latencySamples ()) must be the same. A latency that moves without a parameter moving is simulated by
 // setRackLatencyOffsetForTest (the modules that exist today change theirs only together with a parameter or the quality, which the full derivation sees).
+#include "../../bench/fx_slot.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -41,6 +42,11 @@ synth::SynthEngine& synthOf (IEngine& e) { return *static_cast<synth::SynthEngin
 
 void setBoth (Pair& p, const char* key, float v)
 {
+    if (synthyboy::bench::setFx (*p.keyed, key, v))
+    {
+        synthyboy::bench::setFx (*p.plain, key, v);
+        return;
+    }
     const ParamInfo* info = findParamByKey (key);
     if (info == nullptr)
         return;
@@ -193,9 +199,6 @@ TEST (latency_plan_parameter_quality_content_and_mixer_changes_sound_as_before)
         p.plain->setContent (content);
         render (p, 12);
         // the mixer: bypasses and destinations change the plan through the mix, not the chains
-        setBoth (p, "bus1.fx_bypass", 1.0f);
-        render (p, 12);
-        setBoth (p, "bus1.fx_bypass", 0.0f);
         setBoth (p, "main.fx_bypass", 1.0f);
         render (p, 12);
         setBoth (p, "main.fx_bypass", 0.0f);

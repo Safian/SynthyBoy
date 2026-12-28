@@ -8,35 +8,44 @@
 #include <cstdio>
 
 #include "common.h"
+#include "synthyboy/compressor_law.h"
 
 namespace synthyboy_mpc { namespace ui { namespace fxdisp {
 
-struct CompBand { float lowerThr = -40.0f, upperThr = -20.0f, lowerRatio = 0.0f, upperRatio = 0.5f, gainDb = 0.0f; };
-struct CompState { CompBand band[3]; int bands = 0; int activeBand = 1; int mode = 0; float mix = 1.0f; };
+constexpr float kCompLowDb = -72.0f;   // the left and lower end of the plot; the other end is 0 dB
+struct CompState { synthyboy::CompressorKnobs knobs; synthyboy::CompressorLaw law; int activeBand = 1; float mix = 1.0f; };
 
-inline float compOut (const CompBand& b, float x, int mode = 0, float mix = 1.0f) noexcept
+/** The settled output level of band `b` for the input level x (dB). */
+inline float compOut (const CompState& s, int b, float x) noexcept
 {
-    const float lowerThr = std::clamp (b.lowerThr, -120.0f, 12.0f), upperThr = std::clamp (b.upperThr, -120.0f, 12.0f);
-    float y = x + std::clamp (b.lowerRatio, -1.0f, 1.0f) * std::max (lowerThr - x, 0.0f);
-    if (mode == 1)
-        y = std::min (y, upperThr);
-    else
-        y -= std::clamp (b.upperRatio, 0.0f, 1.0f) * std::max (x - upperThr, 0.0f);
-    y += b.gainDb;
-    mix = std::clamp (mix, 0.0f, 1.0f);
+    const synthyboy::CompressorLaw::Band& k = s.law.band[b];
+    float change = -k.down * std::max (x - k.upperDb, 0.0f);
+    if (s.knobs.multiband)
+        change = std::max (change, -synthyboy::kCompressorMostReductionDb) + k.up * std::max (k.lowerDb - x, 0.0f);
+    const float y = x + change + 20.0f * std::log10 (std::max (s.law.makeup[b], 1.0e-6f)), mix = std::clamp (s.mix, 0.0f, 1.0f);
     if (mix >= 1.0f)
         return y;
-    const float amp = std::pow (10.0f, x / 20.0f) * (1.0f - mix) + std::pow (10.0f, y / 20.0f) * mix;
-    return 20.0f * std::log10 (std::max (amp, 1.0e-9f));
+    return 20.0f * std::log10 (std::max (std::pow (10.0f, x / 20.0f) * (1.0f - mix) + std::pow (10.0f, y / 20.0f) * mix, 1.0e-9f));
+}
+/** The Threshold (0 .. 1) that puts the threshold of band `b` at `db`: the law is monotonic, so a bisection inverts it. */
+inline float compThresholdAt (synthyboy::CompressorKnobs knobs, int b, float db) noexcept
+{
+    float lo = 0.0f, hi = 1.0f;
+    for (int i = 0; i < 20; ++i)
+    {
+        knobs.threshold = 0.5f * (lo + hi);
+        (synthyboy::compressorLaw (knobs).band[b].upperDb > db ? lo : hi) = knobs.threshold;
+    }
+    return 0.5f * (lo + hi);
 }
 
 inline void drawCompressor (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, const Rect& plot, const CompState& comp, int points)
 {
     const theme::Look& T = theme::L();
-    const float lo = -72.0f, hi = 0.0f;
+    const float lo = kCompLowDb, hi = 0.0f;
     static const char* const kName[3] = { "LOW", "MID", "HIGH" };
     const uint32_t kCol[3] = { T.flow[0], T.flow[1], T.flow[3] };
-    const bool shown[3] = { comp.bands == 0 || comp.bands == 1, true, comp.bands == 0 || comp.bands == 2 };
+    const bool multi = comp.knobs.multiband;
     const int n = std::clamp (points, 32, static_cast<int> (gpu::kMaxCurve));
 
     const Rect sq { plot.x, plot.y + 18, plot.w, std::max (30, plot.h - 18) };
@@ -48,12 +57,12 @@ inline void drawCompressor (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, co
     int lx = plot.x + 2;
     for (int b = 0; b < 3; ++b)
     {
-        if (! shown[b])
-            continue;
+        if (! multi && b > 0)
+            break;
         float rows[gpu::kMaxCurve];
         for (int i = 0; i < n; ++i)
-            rows[i] = yOf (compOut (comp.band[b], lo + (hi - lo) * static_cast<float> (i) / static_cast<float> (n - 1), comp.mode, comp.mix));
-        const bool active = b == comp.activeBand;
+            rows[i] = yOf (compOut (comp, b, lo + (hi - lo) * static_cast<float> (i) / static_cast<float> (n - 1)));
+        const bool active = ! multi || b == comp.activeBand;
         if (active)
             drawGlowCurve (p, sb, frame, sq, rows, n, kCol[b], 1.7f, static_cast<float> (sq.bottom()), 62, 6);
         else
@@ -61,9 +70,11 @@ inline void drawCompressor (Pen& p, gpu::SceneBuilder& sb, const Rect& frame, co
             sb.curve (rows, n, sq.x, sq.w);
             sb.stroke (1.0f, p.c (kCol[b], 180));
         }
-        drawGlowNode (p, xOf (comp.band[b].upperThr), yOf (compOut (comp.band[b], comp.band[b].upperThr, comp.mode, comp.mix)), active ? 3.2f : 2.4f, kCol[b], active ? 255 : 190);
-        drawGlowNode (p, xOf (comp.band[b].lowerThr), yOf (compOut (comp.band[b], comp.band[b].lowerThr, comp.mode, comp.mix)), active ? 3.2f : 2.4f, kCol[b], active ? 255 : 190);
-        if (comp.bands == 0)
+        const synthyboy::CompressorLaw::Band& band = comp.law.band[b];
+        drawGlowNode (p, xOf (band.upperDb), yOf (compOut (comp, b, band.upperDb)), active ? 3.2f : 2.4f, kCol[b], active ? 255 : 190);
+        if (multi)
+            drawGlowNode (p, xOf (band.lowerDb), yOf (compOut (comp, b, band.lowerDb)), active ? 3.2f : 2.4f, kCol[b], active ? 255 : 190);
+        if (multi)
         {
             p.line (static_cast<float> (lx), static_cast<float> (plot.y + 8), static_cast<float> (lx + 14), static_cast<float> (plot.y + 8), 2.0f, p.c (kCol[b], active ? 255 : 170));
             p.textLeft ({ lx + 18, plot.y, 46, 16 }, kName[b], T.fSmall, p.c (active ? T.text : T.textDim, 255), T.fMin, T.faceSmall);

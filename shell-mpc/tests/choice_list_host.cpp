@@ -164,7 +164,10 @@ static void checkVoiceSelectorsAfterPlay()
                               Router::encode (ov::PlayView::kVirtPlayEnv, Router::kVirtual), Router::encode (ov::PlayView::kVirtPlayLfo, Router::kVirtual) };
     bank.setGroup (selectors, 4);
     check (text (0) == "Noise" && text (2) == "Env 3" && text (3) == "RND 2", "Play selector texts follow their own saved choices");
-    check (turn (0, 0.5f) == Router::Write::written, "queue a Play selector change before switching pages");
+    bank.setVirtual (ov::PlayView::kVirtPlayOsc, 1.0f);   // what the Play page publishes for Noise, the last of its five sources
+    float told = 1.0f;   // a selector counts the turn from the value the host was told
+    bank.poll ([&] (int q, float v) { if (q == 0) told = v; }, [] (int) {}, [] {});
+    check (turn (0, told - 6.0f / 128.0f) == Router::Write::written, "queue a Play selector change before switching pages");
 
     ov::VoiceUi voice;
     ov::UiStack stack;
@@ -172,17 +175,17 @@ static void checkVoiceSelectorsAfterPlay()
     setInternalParameter (&effect, hostOfEngine ("voicectl.on"), 1.0f);
     plugin->qReadyRevision.store (plugin->qBindingState.load());
     voice.update (plugin->overlayView, stack, 100.0, {});
-    check (text (0) == "STEP 1" && text (1) == "PAN" && bank.target (3) == hostOfEngine ("voicectl.s1.pan"),
+    check (text (0) == "1" && text (1) == "PAN" && bank.target (3) == hostOfEngine ("voicectl.s1.pan"),
            "Voice STEP and ROW replace Play Noise and VALUE follows PAN");
     check (text (0, effGetParamName) == nu::voice::kNames[nu::voice::kStep] && text (1, effGetParamName) == nu::voice::kNames[nu::voice::kRow]
            && text (1, effGetParamLabel).empty(), "Voice selectors use the native names and have no unit");
     check (turn (0, 1.0f) == Router::Write::written && turn (1, 1.0f) == Router::Write::written, "write the last Voice step and row");
     voice.update (plugin->overlayView, stack, 200.0, {});
-    check (text (0) == "STEP 8" && text (1) == "MOD 2" && bank.target (3) == hostOfEngine ("voicectl.s8.mod2"),
+    check (text (0) == "8" && text (1) == "MOD 2" && bank.target (3) == hostOfEngine ("voicectl.s8.mod2"),
            "Voice reads both selections back and retargets VALUE");
     const int editor = Router::encode (1, Router::kVirtual);
     bank.setGroup (&editor, 1);
-    check (text (0).empty() && text (0, effGetParamName) == "Q 1", "a local editor ID cannot display a retained selector");
+    check (text (0).empty() && text (0, effGetParamName).empty(), "a local editor ID cannot display a retained selector");
     bank.setGroup (selectors, 4);
     float value = 0.0f;
     check (! bank.takeVirtual (ov::PlayView::kVirtPlayOsc, value) && text (0) == "Noise", "a late write cannot change Play after returning");
@@ -199,76 +202,32 @@ int main()
     }
     // ---- the table and the handle block
     {
-        constexpr int filterCurveFirst = 125;
-        check (cl::kSlots == filterCurveFirst + cl::kFilterCurveBlockSlots, "Filter curve openers follow the unchanged Setup block");
-        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) == 93
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == 94 && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
-               "slotOfHandle finds existing and appended warp slots, -1 for no opener");
-        check (cl::slotHandle (46) == hm::kNativeUiBase + nu::oscDetailMenuOffset (1), "Granular LENGTH / DIVISION keeps its detail opener");
-        check (cl::slotHandle (52) == -1 && cl::slotHandle (95) == -1 && cl::slotHandle (112) == -1
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (7)) == -1
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (8)) == -1
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::oscDetailMenuOffset (10)) == -1,
-               "retired oscillator openers reserve their slots without a Data target");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) == 97,
-               "Noise KIND has no list opener; Noise SOUND still uses its own slot");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) == 98 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kStyle) == 99 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kDivision) == 100
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kMode) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kRandomMode) == 101 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kDirection) == -1,
-               "slotOfHandle resolves LFO WAVEFORM, STYLE, DIVISION and the random MODE; the LFO MODE and DIRECTION are radios without a list");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 4) == 57 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == -1
-               && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMenu) == 19 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMode) == -1,
-               "ADD TARGET and STYLE each have one opener, retired slots keep their numbering");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu) == 102 && cl::slotHandle (103) == -1 && cl::slotHandle (104) == -1,
-               "slotOfHandle resolves Filter CHAIN handles");
-        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 34) == 105, "slotOfHandle resolves FX ADD handle");
+        check (cl::slotOfHandle (hostOfEngine ("osc1.destination")) == 0
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp2Type) == cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) + 1
+               && cl::slotOfHandle (hostOfEngine ("osc1.unison.voices")) == -1,
+               "slotOfHandle finds the warp slots, -1 for no opener");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kOscAbcSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 7) == -1
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kOscSettings + 8) >= 0, "Noise KIND has no list opener; Noise SOUND has its own slot");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase) >= 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kStyle) >= 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kDivision) == -1
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kMode) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kRandomMode) == -1 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoBase + nu::lfo::kDirection) == -1,
+               "slotOfHandle resolves LFO WAVEFORM and STYLE; the division is on the RATE dial, MODE and DIRECTION are radios: no list");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 4) >= 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kLfoPick + 39) == -1
+               && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMenu) >= 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterStyleMode) == -1,
+               "ADD TARGET and STYLE each have one opener");
+        check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterChainMenu) >= 0 && cl::slotOfHandle (hm::kNativeUiBase + nu::kFxChain + 34) >= 0, "slotOfHandle resolves Filter CHAIN and FX ADD");
         bool fxRackOk = true;
         for (int i = 0; i < 5; ++i)   // the Rack and the four panel choices: the header has no further list handle
-        {
-            const int handle = hm::kNativeUiBase + nu::kFxHeader + nu::fxheader::Rack + 4 * i;
-            const int slot = 106 + i;
-            fxRackOk = fxRackOk && cl::slotOfHandle (handle) == slot && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListTail + (slot - cl::kFirstBlockSlots);
-        }
-        check (fxRackOk, "slotOfHandle and slotParameter resolve the five FX header list handles");
-        constexpr int setupFields[] { 0, 1, 4, 14, 15, 18, 21, 25 };
-        bool setupListsBound = true;
-        for (int i = 0; i < nu::kChoiceListSetupSlots; ++i)
-        {
-            const int slot = filterCurveFirst - nu::kChoiceListSetupSlots + i;
-            const int data = hm::kNativeUiBase + nu::kOscDetail + 1 + setupFields[i];
-            const bool radio = i == 0 || i == 2 || i == 4 || i == 7;   // Envelope, Phase, Scale, Pitch are radios
-            setupListsBound = setupListsBound && cl::slotHandle (slot) == (radio ? -1 : data)
-                && cl::slotOfHandle (data) == (radio ? -1 : slot)
-                && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListSetup + i;
-        }
-        check (setupListsBound, "Setup dropdowns retain their opener positions and radios have no opener");
-        bool filterCurveListsBound = true;
-        for (int i = 0; i < cl::kFilterCurveBlockSlots; ++i)
-        {
-            const int slot = filterCurveFirst + i;
-            const int data = hm::kNativeUiBase + nu::kFilterValueBase + nu::FilterPoint + i;
-            filterCurveListsBound = filterCurveListsBound && cl::slotHandle (slot) == data
-                && cl::slotOfHandle (data) == slot
-                && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceListFilterCurve + i
-                && hm::internalToHost (cl::slotParameter (slot)) >= 0;
-        }
-        check (filterCurveListsBound, "all six Filter curve fields have exported, unique choice openers");
-        check (cl::slotHandle (111) == hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcUnisonCount
-               && hm::internalToHost (cl::slotParameter (111)) >= 0,
-               "oscillator unison count has an exported choice opener");
-        for (const int retired : { 96, 114, 115, 116, 117, 119, 124 })
-            check (cl::slotHandle (retired) == -1 && hm::internalToHost (cl::slotParameter (retired)) == -1,
-                   "retired oscillator list slots are not exported");
-        check (cl::slotParameter (0) == hm::kNativeUiBase + nu::kChoiceList && cl::slotParameter (cl::kFirstBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceList + cl::kFirstBlockSlots - 1
-               && cl::slotParameter (cl::kFirstBlockSlots) == hm::kNativeUiBase + nu::kChoiceListTail
-               && cl::slotParameter (cl::kFirstBlockSlots + cl::kTailBlockSlots - 1) == hm::kNativeUiBase + nu::kChoiceListTail + cl::kTailBlockSlots - 1
-               && cl::slotParameter (cl::kFirstBlockSlots + cl::kTailBlockSlots) == hm::kNativeUiBase + nu::kChoiceListLate,
-               "slotParameter walks the first block, the tail block after liststate and the late block");
-        // the blocks follow each other as they were appended (the skin binds the handles by name through components/native/host_params)
-        check (nu::kChoiceList == nu::kChoiceListOpen + 1 && nu::kListState == nu::kChoiceList + cl::kFirstBlockSlots && nu::kChoiceListTail == nu::kListState + nu::liststate::kHandles
-               && nu::kListCurrent == nu::kChoiceListTail + cl::kTailBlockSlots && nu::kListMore == nu::kListCurrent + nu::modboard::kBaseRows
+            fxRackOk = fxRackOk && cl::slotOfHandle (hm::kNativeUiBase + nu::kFxHeader + nu::fxheader::Rack + 4 * i) >= 0;
+        check (fxRackOk, "slotOfHandle resolves the five FX header list handles");
+        for (int i = 0; i < 6; ++i)
+            check (cl::slotOfHandle (hm::kNativeUiBase + nu::kFilterValueBase + nu::FilterPoint + i) == -1, "the numbers of the curve editor open no list");
+        for (int slot = 0; slot < cl::kSlots; ++slot)
+            check (cl::slotHandle (slot) >= 0 && cl::slotParameter (slot) == hm::kNativeUiBase + nu::kChoiceList + slot, "every slot has a Data handle and its opener in the block");
+        check (nu::kChoiceList == nu::kChoiceListOpen + 1 && nu::kListState == nu::kChoiceList + cl::kSlots && nu::kListCurrent == nu::kListState + nu::liststate::kHandles
+               && nu::kListMore == nu::kListCurrent + nu::modboard::kBaseRows
                && nu::kModBoardMore == nu::kListMore + nu::liststate::kMoreHandles && nu::kListLate == nu::kModBoardMore + nu::modboard::kExtraHandles
                && nu::modboard::kListRows == 10,
-               "liststate follows the first slot block, the choice-list tail the liststate, kListCurrent the tail, and the rows 8, 9, 10 of a ten-row page the current flags");
+               "liststate follows the slot block, kListCurrent the liststate, and the rows 8, 9, 10 of a ten-row page the current flags");
         {
             // every logical modboard field has exactly one host offset, the old block keeps its layout, and rows 8 / 9 (and the two list flags of each) are the twelve appended indices
             bool bijection = true, flagsDistinct = true;
@@ -312,13 +271,11 @@ int main()
         }
         check (! nu::isTextGateOffset (nu::kChoiceListOpen) && nu::isChoiceListOffset (nu::kChoiceList) && nu::isChoiceListOffset (nu::kListState - 1)
                && ! nu::isChoiceListOffset (nu::kChoiceListOpen) && ! nu::isChoiceListOffset (nu::kListState)
-               && nu::isChoiceListOffset (nu::kChoiceListTail) && nu::isChoiceListOffset (nu::kListCurrent - 1) && ! nu::isChoiceListOffset (nu::kListCurrent)
                && nu::isListCurrentOffset (nu::kListCurrent) && nu::isListCurrentOffset (nu::kListMore - 1) && ! nu::isListCurrentOffset (nu::kListMore)
                && nu::isListMoreOffset (nu::kListMore) && nu::isListMoreOffset (nu::kModBoardMore - 1) && ! nu::isListMoreOffset (nu::kModBoardMore),
-               "the predicates of both choice-list blocks and kListCurrent");
-        check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == 92
-               && nu::choiceListSlotOfOffset (nu::kChoiceListTail) == 93 && nu::choiceListSlotOfOffset (nu::kListCurrent - 1) == 111,
-               "choiceListSlotOfOffset maps both blocks to 0..111");
+               "the predicates of the choice-list block and kListCurrent");
+        check (nu::choiceListSlotOfOffset (nu::kChoiceList) == 0 && nu::choiceListSlotOfOffset (nu::kListState - 1) == cl::kSlots - 1,
+               "choiceListSlotOfOffset maps the block to the slots");
         check (nu::liststate::kHandles == 10, "the predicates of the list-state block");
         char rowBuf[32];
         nu::liststate::copyRowName (rowBuf, sizeof rowBuf, "Basic \xe2\x96\xb6");
@@ -417,7 +374,7 @@ int main()
     }
     // ---- two-level WARP group table, spectral availability, selection, reopening and back-to-page
     {
-        check (wg::isValidGroupTable() && wg::kGroupCount == 10, "warp group table partitions 1..98 into 10 groups exactly once");
+        check (wg::isValidGroupTable() && wg::kGroupCount == 10, "warp group table partitions 1..95 into 10 groups exactly once");
         int counts[wg::kNumWarpTypes] {};
         for (int g = 0; g < wg::kGroupCount; ++g)
             for (int e = 0; e < wg::kGroups[g].count; ++e)
@@ -425,7 +382,7 @@ int main()
         bool exactOnce = counts[0] == 0;
         for (int i = 1; i < wg::kNumWarpTypes; ++i)
             exactOnce = exactOnce && counts[i] == 1;
-        check (exactOnce, "runtime verification: union of warp groups is 1..98 with no duplicates (0 is None)");
+        check (exactOnce, "runtime verification: union of warp groups is 1..95 with no duplicates (0 is None)");
 
         auto warpName = [] (int idx) -> const char*
         {
@@ -460,7 +417,7 @@ int main()
         float val = -1.0f;
         check (! session->choose (0, val) && session->isOpen() && session->deeperLevel() && session->perPage() == 9, "tapping group enters Level 2 (nine rows a page) without closing");
         check (std::strcmp (session->title(), "Mask + Vocode") == 0 && session->rowsOnPage() == 6 && ! session->rowOpensLevel (0), "Mask + Vocode has 6 final rows");
-        check (std::strcmp (session->rowName (0), "Warp 93") == 0 && std::strcmp (session->rowName (5), "Warp 98") == 0, "Mask + Vocode entries 93..98");
+        check (std::strcmp (session->rowName (0), "Warp 90") == 0 && std::strcmp (session->rowName (5), "Warp 95") == 0, "Mask + Vocode entries 90..95");
         check (session->up() && ! session->deeperLevel() && std::strcmp (session->title(), "WARP") == 0 && session->first() == 10,
                "header back arrow returns to Level 1 on page 2 holding Mask + Vocode");
 
@@ -492,21 +449,21 @@ int main()
             check (order == "SC", "leaving the deeper level publishes the state flag (header hidden) before the cells that show row 1");
         }
 
-        // Choose an entry from Sync + Shape (row 1: entries 1, 11, 2, 3, 5, 6, 18, 19)
+        // Choose an entry from Sync + Shape (row 1: entries 1, 8, 2, 3, 4, 5, 15, 16)
         check (session->open (warpSlot, 0), "reopen at None");
         check (! session->choose (1, val) && std::strcmp (session->title(), "Sync + Shape") == 0 && session->rowsOnPage() == 8 && ! session->hasNext(),
                "Sync + Shape opens as one page of 8 rows");
-        check (std::strcmp (session->rowName (7), "Warp 19") == 0, "Sync + Shape row 8 holds 19 Mirror");
-        check (session->choose (7, val) && std::fabs (val - 19.0f / 98.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (7),
+        check (std::strcmp (session->rowName (7), "Warp 16") == 0, "Sync + Shape row 8 holds 16 Mirror");
+        check (session->choose (7, val) && std::fabs (val - 16.0f / 95.0f) < 1.0e-6f && session->isOpen() && session->rowIsCurrent (7),
                "choosing entry yields its table index, keeps open and marks row 8 current");
 
         // Reopening lands on the group and page of the current value
-        check (session->open (warpSlot, 63) && session->deeperLevel() && std::strcmp (session->title(), "FM") == 0
-               && session->first() == 18 && std::strcmp (session->rowName (1), "Warp 63") == 0,
-               "reopen at 63 (FM Linear from Filter 2) lands in FM on page 3");
-        check (session->open (warpSlot, 85) && session->deeperLevel() && std::strcmp (session->title(), "Spectral") == 0
-               && session->first() == 9 && std::strcmp (session->rowName (0), "Warp 85") == 0,
-               "reopen at 85 lands in Spectral on page 2");
+        check (session->open (warpSlot, 60) && session->deeperLevel() && std::strcmp (session->title(), "FM") == 0
+               && session->first() == 9 && std::strcmp (session->rowName (8), "Warp 60") == 0,
+               "reopen at 60 (FM Linear from Filter 2) lands in FM on page 2");
+        check (session->open (warpSlot, 82) && session->deeperLevel() && std::strcmp (session->title(), "Spectral") == 0
+               && session->first() == 9 && std::strcmp (session->rowName (0), "Warp 82") == 0,
+               "reopen at 82 lands in Spectral on page 2");
 
         const uint32_t specSig = session->signature();
 
@@ -518,20 +475,8 @@ int main()
         check (session->rowsOnPage() == 9 && ! session->hasNext()
                && std::strcmp (session->rowName (7), "PD") == 0 && std::strcmp (session->rowName (8), "AM + RM") == 0,
                "spectral-less Level 1 is one page that ends at AM + RM (no Spectral / Mask + Vocode)");
-        check (session->open (warpSlot, 85) && ! session->deeperLevel() && session->first() == 0,
+        check (session->open (warpSlot, 82) && ! session->deeperLevel() && session->first() == 0,
                "reopen at unavailable spectral warp on spectral-less oscillator falls back to Level 1 page 1");
-    }
-    // ---- saved Pitch Step is displayed as Semitones without changing the engine value
-    {
-        namespace n = nu::oscdetail;
-        auto plugin = std::make_unique<PluginInstance>();
-        const int pitch = synthyboy::findParamIndex (synthyboy::hashKey ("osc1.pitch_mode"));
-        plugin->paramMirror[pitch].store (3.0f);
-        const nu::FxCell radio { pitch, 0, n::RadioPitchMode };
-        check (plugin->oscDetailValue (n::kValue, radio) == 0.0f && plugin->paramMirror[pitch].load() == 3.0f,
-               "the retired Step choice displays as Semitones without rewriting the preset");
-        plugin->paramMirror[pitch].store (2.0f);
-        check (plugin->oscDetailValue (n::kValue, radio) == 1.0f, "the Ratio button is the last of the three exposed pitch modes");
     }
     // ---- migrated flat choice lists (Osc TYPE/WAVEFORM/KIND/SOUND, LFO, Filter CHAIN, FX RACK/ADD)
     {
@@ -722,7 +667,7 @@ int main()
         };
 
         // Open WARP 1 (current None), enter "Sync + Shape", choose every entry (entries 1, 11, 2, 3, 5, 6, 18, 19: all eight rows fit one nine-row page below the back arrow row; the eighth sits in the appended cells of row 9).
-        constexpr int kSyncShape[] { 1, 11, 2, 3, 5, 6, 18, 19 };
+        constexpr int kSyncShape[] { 1, 8, 2, 3, 4, 5, 15, 16 };
         for (int k = 0; k < 8; ++k)
         {
             const int expectedIdx = kSyncShape[k];
@@ -755,7 +700,7 @@ int main()
             plugin->choiceListClose();
             check (std::fabs (plugin->paramMirror[osc1Warp1].load() - static_cast<float> (expectedIdx)) < 1.0e-4f,
                    "choosing Sync + Shape row applies warp table index to osc1.warp.type");
-            check (std::fabs (getInternalParameter (&effect, hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) - static_cast<float> (expectedIdx) / 98.0f) < 1.0e-6f
+            check (std::fabs (getInternalParameter (&effect, hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type) - static_cast<float> (expectedIdx) / 95.0f) < 1.0e-6f
                    && std::strcmp (engineDisp, "None") != 0,
                    "native osc1 warp1 handle value matches applied osc1.warp.type");
             check (hostHeard (osc1Warp1) && hostHeard (hm::kNativeUiBase + nu::kOscAbcSettings + nu::osc::AbcWarp1Type),
@@ -915,8 +860,7 @@ int main()
                    "a preset change discards even same-target edits");
             plugin->overlayView.setNativeFilterControls (0, nullptr, nullptr, nullptr);
         }
-        // the Voice STEP list (opener slot of kVoiceSequence + kStep): the popup hides the page markers, so the Voice tab is left (VoiceUi::leftTab publishes the inactive state, the links are
-        // zero) before the list is filled and while a row is tapped. The list still shows its eight steps (the retained selection, Bank::displayCell) and the row is kept for the page.
+        // the Voice page: STEP and the dials of the selected step
         {
             namespace nv = nu::voice;
             const nv::ViewState onPage { true, 0, 2, paramIndex ("voicectl.s3.pan"), plugin->stateGeneration.load() };
@@ -925,20 +869,10 @@ int main()
             left.preset = onPage.preset;
             plugin->nativeVoice.publish (left);   // the tab is left
             check (plugin->nativeVoice.at (nv::kStep).cell().target < 0 && plugin->nativeVoice.displayCell (nv::kStep).target == 2, "a left Voice tab has no live link and keeps the selected step for the readout");
-            const int stepSlot = cl::slotOfHandle (hm::kNativeUiBase + nu::kVoiceSequence + nv::kStep);
-            check (stepSlot >= 0, "the Voice STEP opener has a slot");
-            plugin->choiceSession->post (stepSlot, 5.0e9);
-            runDisplayTick();
-            check (plugin->choiceSession->isOpen() && plugin->choiceSession->rowsOnPage() == nv::kSteps && plugin->choiceSession->rowIsCurrent (2),
-                   "the Voice STEP list opens with its eight steps and marks the selected one while the tab is left");
-            fastTap (modRow (5));
-            plugin->choiceListClose();
+            check (cl::slotOfHandle (hm::kNativeUiBase + nu::kVoiceSequence + nv::kStep) < 0, "the Voice STEP is a number field without a list");
             float chosen = -1.0f;
-            check (plugin->nativeVoice.take (onPage, nv::kStep, chosen) && std::fabs (chosen - 5.0f / static_cast<float> (nv::kSteps - 1)) < 1.0e-6f,
-                   "the tapped step is kept for the page across the left tab (Bank::postListChoice) and taken on its next update");
-            check (! plugin->nativeVoice.take (onPage, nv::kStep, chosen), "the kept step is taken once");
             const int power = hostOfEngine ("voicectl.on");
-            const int pan = hostOfEngine ("voicectl.s1.pan");
+            const int pan = hostOfEngine ("voicectl.s3.pan");
             setInternalParameter (&effect, pan, 0.75f);
             const char* keys[] { "pan", "detune", "cutoff", "env", "mod1", "mod2" };
             for (int r = 0; r < nv::kRows; ++r)
@@ -950,21 +884,21 @@ int main()
                         return paramIndex (key);
                     };
                     const nv::ViewState view { true, r, s, target (r, s), onPage.preset };
-                    for (int i = 0; i < nv::kSteps + nv::kRows; ++i)
+                    for (int i = 0; i < nv::kRows; ++i)
                     {
-                        const int expected = i < nv::kSteps ? target (r, i) : target (i - nv::kSteps, s);
-                        check (expected >= 0 && plugin->nativeVoice.shown (nu::kVoiceShownStep + i, view.cell (nv::kValue)).target == expected,
+                        const int expected = target (i, s);
+                        check (expected >= 0 && plugin->nativeVoice.shown (nu::kVoiceShownRow + i, view.cell (nv::kValue)).target == expected,
                                "every Voice proxy resolves the exact engine key");
                     }
                 }
-            const auto writeShown = [&] { setInternalParameter (&effect, hm::kNativeUiBase + nu::kVoiceShownStep, 0.25f); };
+            const auto writeShown = [&] { setInternalParameter (&effect, hm::kNativeUiBase + nu::kVoiceShownRow, 0.25f); };
             const auto unchanged = [&] { return std::fabs (getInternalParameter (&effect, pan) - 0.75f) < 1.0e-6f; };
             writeShown();
             plugin->overlayView.setNativeVoiceState (onPage);
             check (unchanged(), "a hidden Voice step cannot edit the retained display selection");
             writeShown();
             plugin->overlayView.setNativeVoiceState (onPage);
-            check (unchanged(), "a shown step waits for the host report");
+            check (unchanged(), "a shown row waits for the host report");
             plugin->nativeVoicePoll (&effect);
             writeShown();
             check (unchanged(), "a Voice write waits for its overlay consumer");
@@ -976,12 +910,12 @@ int main()
             check (unchanged(), "switching rows expires queued writes even on a return to the same selection");
             plugin->nativeVoicePoll (&effect);
             writeShown();
-            setInternalParameter (&effect, hm::kNativeUiBase + nu::kVoiceShownStep, 0.75f);
+            setInternalParameter (&effect, hm::kNativeUiBase + nu::kVoiceShownRow, 0.75f);
             plugin->overlayView.setNativeVoiceState (onPage);
             check (unchanged(), "the last Voice edit wins even when it equals the displayed value");
             writeShown();
             plugin->overlayView.setNativeVoiceState (onPage);
-            check (std::fabs (getInternalParameter (&effect, pan) - 0.25f) < 1.0e-6f, "a reported step edits its engine parameter");
+            check (std::fabs (getInternalParameter (&effect, pan) - 0.25f) < 1.0e-6f, "a reported row edits its engine parameter");
             setInternalParameter (&effect, pan, 0.75f);
             auto stale = onPage;
             ++stale.preset;
@@ -997,16 +931,15 @@ int main()
             writeShown();
             plugin->overlayView.setNativeVoiceState (onPage);
             check (unchanged(), "a suspended Voice step cannot be edited");
-            plugin->nativeVoice.postListChoice (nv::kStep, 0.5f, stale.preset);
-            check (! plugin->nativeVoice.take (onPage, nv::kStep, chosen), "a late list result from another preset is ignored");
-            plugin->nativeVoice.postListChoice (nv::kStep, 0.5f, onPage.preset);
+            const int step = hm::kNativeUiBase + nu::kVoiceSequence + nv::kStep;
+            plugin->nativeVoicePoll (&effect);
+            setInternalParameter (&effect, step, 1.0f);
+            check (plugin->nativeVoice.take (onPage, nv::kStep, chosen) && chosen == 1.0f, "the STEP number reaches the page");
+            setInternalParameter (&effect, step, 0.0f);
             setInternalParameter (&effect, power, 0.0f);
             check (! plugin->voiceControlEnabled(), "Voice Enable switches the module off");
             setInternalParameter (&effect, pan, 0.0f);
             check (std::fabs (getInternalParameter (&effect, pan) - 0.75f) < 1.0e-6f, "a disabled Voice edit preserves its value");
-            plugin->choiceSession->post (stepSlot, 6.0e9);
-            runDisplayTick();
-            check (! plugin->choiceSession->isOpen(), "a disabled Voice cannot open its STEP list");
             setInternalParameter (&effect, power, 1.0f);
             plugin->nativeVoice.publish (onPage);
             check (plugin->voiceControlEnabled() && !plugin->nativeVoice.take (onPage, nv::kStep, chosen), "reenabling Voice discards the queued pre-bypass edit");

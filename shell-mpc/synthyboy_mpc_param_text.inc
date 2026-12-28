@@ -16,13 +16,117 @@ static VstIntPtr voiceParamText (PluginInstance* inst, VstInt32 opcode, int fiel
         if (field == n::kRow)
             synthyboy_mpc::putBounded (buf, kCap, n::kRowNames[cell.target]);
         else if (field == n::kStep)
-            std::snprintf (buf, kCap, "STEP %d", cell.target + 1);
+            std::snprintf (buf, kCap, "%d", cell.target + 1);
         else
             synthyboy_mpc::ui::voicegrid::formatValue (cell.source / n::kSteps, inst->paramMirror[cell.target].load (std::memory_order_relaxed) * 0.01f, buf, kCap);
     }
     else if (cell.target >= 0 && field == n::kValue && opcode == effGetParamLabel)
         synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (synthyboy::paramTable()[cell.target].unit));
     return 1;
+}
+
+/** The texts of the ARP / SEQ page's own handles, on the page and on the Q-Links of its group STEP. */
+static VstIntPtr seqEditorText (PluginInstance* inst, VstInt32 opcode, int handle, char* buf)
+{
+    constexpr size_t kCap = synthyboy_mpc::kParamStrBytes;
+    namespace n = nativeui::seqeditor;
+    const auto& bank = inst->nativeSeqEditor;
+    buf[0] = '\0';
+    if (opcode == effGetParamName)
+        synthyboy_mpc::putBounded (buf, kCap, n::knobOf (handle) >= 0 ? n::kKnobNames[n::knobOf (handle)] : handle == n::kMore ? "MORE" : handle == n::kSetup ? "SETUP" : handle >= n::kButton && handle < n::kCount ? "STEP ON" : "ARP / SEQ");
+    else if (opcode == effGetParamDisplay && n::knobOf (handle) >= 0)
+        n::formatValue (handle, bank, buf, kCap);
+    else if (opcode == effGetParamDisplay && (handle == n::kPageText || handle == n::kStepCountText))
+    {
+        const auto shown = bank.display();
+        if (handle == n::kStepCountText)
+            std::snprintf (buf, kCap, "OF %d STEPS", shown.steps);
+        else
+            std::snprintf (buf, kCap, "%d - %d", shown.page * n::kButtons + 1, std::min (shown.steps, (shown.page + 1) * n::kButtons));
+    }
+    return 1;
+}
+
+/** The label of a control of an effect as its panel shows it. */
+static void fxControlText (const synthyboy::ParamInfo& source, char* buf)
+{
+    constexpr size_t kCap = synthyboy_mpc::kParamStrBytes;
+    namespace fxl = synthyboy_mpc::ui::fxl;
+    for (int kind = 1; kind < fxl::kNumKinds; ++kind)
+    {
+        const auto& layout = fxl::layoutOf (kind);
+        for (int row = 0; row < layout.numRows; ++row)
+            for (const auto& entry : layout.row[row].cell)
+                for (const auto& option : entry.alt)
+                    if (option.key != nullptr && std::strcmp (option.key, source.key) == 0)
+                    {
+                        fxl::controlName (option, source, layout.name, buf, kCap);
+                        return;
+                    }
+    }
+    // a control that only a panel places (no Q row names it) has the label of its panel cell
+    if (const char* panelName = fxl::panelNameOf (source.key))
+        synthyboy_mpc::putBounded (buf, kCap, panelName);
+    else
+        synthyboy_mpc::shortName (source.name, buf, kCap, synthyboy_mpc::kParamNameChars);
+}
+
+/** The texts of a Q-Link that turns parameter `real`: the hardware display says what the control on the page says. The value text carries its unit. */
+static void knobText (PluginInstance* inst, VstInt32 opcode, int real, char* buf)
+{
+    constexpr size_t kCap = synthyboy_mpc::kParamStrBytes;
+    buf[0] = '\0';
+    if (opcode == effGetParamLabel)
+        return;
+    const auto cell = inst->fxCellOf (real);
+    const auto& info = inst->shownInfo (real);
+    const float plain = inst->shownPlain (real);
+    if (opcode == effGetParamName)
+    {
+        if (synthyboy_mpc::macroParamName (inst->overlayView.content(), real, buf, kCap))
+            return;
+        if (cell.source >= 0)
+        {
+            for (int slot = 0; slot < nativeui::kFxSlotCount; ++slot)
+                if (const char* shown = inst->nativeFxCells.at (slot).cell().target == real ? inst->nativeFxCells.name (slot) : nullptr)
+                {
+                    synthyboy_mpc::putBounded (buf, kCap, shown);   // the label of the cell in the present mode of the effect
+                    return;
+                }
+            fxControlText (info, buf);
+            return;
+        }
+        // one dial has one name in every timing: RATE in Hz and in BPM, ATTACK in seconds and in beats
+        std::string name = synthyboy_mpc::ui::shownOscName (info.name);
+        for (const char* timing : { " BPM", " (Beats)" })
+            if (const size_t length = std::strlen (timing); (nativeui::fxIsDivision (info.key) || std::strncmp (info.key, "env", 3) == 0)
+                && name.size() > length && name.compare (name.size() - length, length, timing) == 0)
+                name.resize (name.size() - length);
+        synthyboy_mpc::shortName (name.c_str(), buf, kCap, synthyboy_mpc::kParamNameChars);
+    }
+    else if (cell.source >= 0)
+        inst->fxCellDisplay (cell, buf, kCap);
+    else if (nativeui::fxIsDivision (info.key) && info.choices != nullptr)
+    {
+        const std::string key = info.key;
+        const auto* sync = synthyboy::findParamByKey ((key.substr (0, key.size() - std::strlen ("division")) + "sync").c_str());
+        const int division = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
+        nativeui::lfo::divisionText (buf, kCap, info.choices[division], sync != nullptr ? inst->qReadNorm (static_cast<int> (sync - synthyboy::paramTable())) : 0.0f, division);
+    }
+    else if (const std::string file = inst->tableFileName (real); ! file.empty())
+        synthyboy_mpc::putBounded (buf, kCap, file.c_str());
+    else if (! ownValueText (inst, real, plain, buf, kCap))
+    {
+        if (info.choices != nullptr)
+        {
+            const int choice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
+            synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::shownChoice (info.key, choice, info.choices[choice]));
+        }
+        else if (info.scale == synthyboy::Scale::stepped)
+            synthyboy_mpc::ui::shownValueText (info, plain, buf, kCap);
+        else
+            synthyboy_mpc::overlay::uibind::formatValue (info, plain, buf, kCap);
+    }
 }
 
 /** The host's name, label or display text (`opcode`) of the internal parameter `index`; 1 when the text was written to `ptr`. */
@@ -39,6 +143,8 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
         // may supply an uninitialised buffer while enumerating a saved track.
         buf[0] = '\0';
         const int offset = index - PluginInstance::nativeUiBase();
+        if (nativeui::isSeqEditorOffset (offset))
+            return seqEditorText (inst, opcode, offset - nativeui::kSeqEditor, buf);
         if (nativeui::isFilterOut (offset))
         {
             constexpr const char* names[nativeui::kFilterOutCount] { "Filter Out Destination", "Filter Out Bus 1", "Filter Out Bus 2", "Filter Out Level", "Filter Out Pan" };
@@ -48,15 +154,45 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 return hostParamText (inst, opcode, synthyboy_mpc::hostmap::engineToInternal (target), ptr);
             return 1;
         }
-        if (offset == nativeui::kFilterFamily || offset == nativeui::kRndTiming)
+        if (offset == nativeui::kFilterFamily)
         {
             if (opcode == effGetParamName)
-                synthyboy_mpc::putBounded (buf, kCap, offset == nativeui::kRndTiming ? "RND Timing" : "Filter Family");
-            else if (opcode == effGetParamDisplay && offset == nativeui::kRndTiming)
-            {
-                constexpr const char* names[] { "Hz", "BPM", "Key" };
-                synthyboy_mpc::putBounded (buf, kCap, names[static_cast<int> (std::lround (inst->nativeUiValue (offset) * 2))]);
-            }
+                synthyboy_mpc::putBounded (buf, kCap, "Filter Family");
+            return 1;
+        }
+        if (nativeui::isScreenOpenerOffset (offset))
+        {
+            if (opcode == effGetParamName)
+                synthyboy_mpc::putBounded (buf, kCap, "Page List");
+            return 1;   // the display stays empty
+        }
+        if (nativeui::isActionButtonOffset (offset))
+        {
+            namespace a = nativeui::actionbutton;
+            static constexpr const char* kNames[] = { "Curve Init", "Curve Undo", "Curve Delete Point", "Curve Targets", "Filter Dual", "Filter Pole Zero Editor", "Next Page" };
+            static_assert (std::size (kNames) == a::FirstSource);
+            const int button = offset - nativeui::kActionButton;
+            if (opcode == effGetParamName)
+                synthyboy_mpc::putBounded (buf, kCap, button < a::FirstSource ? kNames[button] : synthyboy::modSourceTable()[a::kSources[button - a::FirstSource] - 1].name);
+            return 1;   // the display stays empty
+        }
+        if (nativeui::isIgnoredOffset (offset))
+        {
+            if (opcode == effGetParamName)
+                synthyboy_mpc::putBounded (buf, kCap, "Control Without Effect");
+            return 1;
+        }
+        if (offset == nativeui::kQFrameOff)
+        {
+            if (opcode == effGetParamName)
+                synthyboy_mpc::putBounded (buf, kCap, "Q Frame Off");
+            return 1;
+        }
+        if (nativeui::isModDetailAppliesOffset (offset))
+        {
+            constexpr const char* names[] { "Mod Aux Applies", "Mod Stereo Applies", "Mod Curve Applies", "Mod Aux Curve Applies" };
+            if (opcode == effGetParamName)
+                synthyboy_mpc::putBounded (buf, kCap, names[offset - nativeui::kModDetailApplies]);
             return 1;
         }
         if (offset == nativeui::kOscPositionPolarity)
@@ -84,6 +220,8 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                     const char* name = synthyboy::choiceName (info, static_cast<size_t> (std::max (0L, std::lround (plain))));
                     synthyboy_mpc::putBounded (buf, kCap, name != nullptr ? name : "");
                 }
+                else if (const auto file = std::atomic_load (&inst->nativePlayOscSourceName); file != nullptr)
+                    synthyboy_mpc::putBounded (buf, kCap, file->c_str());   // the noise plays a sample
             }
             else if (const int bound = inst->playOscShownHandle (offset); bound >= 0)
                 return hostParamText (inst, opcode, PluginInstance::nativeUiBase() + bound, ptr);
@@ -94,9 +232,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             namespace n = nativeui::voice;
             int row = -1;
             const int param = inst->nativeVoice.displayShown (offset, &row).target;
-            if (opcode == effGetParamName && offset < nativeui::kVoiceShownRow)
-                std::snprintf (buf, kCap, "Voice Shown Step %d", offset - nativeui::kVoiceShownStep + 1);
-            else if (opcode == effGetParamName)
+            if (opcode == effGetParamName)
                 std::snprintf (buf, kCap, "Voice Selected %s", n::kRowNames[offset - nativeui::kVoiceShownRow]);
             else if (param >= 0 && row >= 0 && opcode == effGetParamDisplay)
                 synthyboy_mpc::ui::voicegrid::formatValue (row, inst->paramMirror[param].load (std::memory_order_relaxed) * 0.01f, buf, kCap);
@@ -153,20 +289,6 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                         synthyboy_mpc::putBounded (buf, kCap, ("..." + full.substr (full.size() - (room - 3))).c_str());
                 }
             }
-            return 1;
-        }
-        if (offset == nativeui::kPlayList)
-        {
-            if (opcode == effGetParamName)
-                synthyboy_mpc::putBounded (buf, kCap, "Play List");
-            return 1;   // the display stays empty
-        }
-        if (offset == nativeui::kListClose || offset == nativeui::kListTitle)
-        {
-            if (opcode == effGetParamName)
-                synthyboy_mpc::putBounded (buf, kCap, offset == nativeui::kListClose ? "List Close" : "List Title");
-            else if (opcode == effGetParamDisplay)
-                buf[0] = '\0';
             return 1;
         }
         if (offset == nativeui::kChoiceListOpen || nativeui::isChoiceListOffset (offset))
@@ -227,10 +349,12 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 constexpr const char* fixed[] { "State", "Range", "Info", "Count", "Open", "Add", "Add Available" };
                 if (field < b::Select)
                     std::snprintf (buf, kCap, "FX Band %d %s", lane, fixed[field]);
-                else if (field < b::Power)
+                else if (field < b::Bypass)
                     std::snprintf (buf, kCap, "FX Band %d Select %d", lane, field - b::Select + 1);
+                else if (field == b::Bypass)
+                    synthyboy_mpc::putBounded (buf, kCap, "BYPASS");   // the text of the switch
                 else
-                    std::snprintf (buf, kCap, "FX Band %d Power %d", lane, field - b::Power + 1);
+                    std::snprintf (buf, kCap, "FX Band %d Icon %d", lane, field - b::Icon + 1);
             }
             else if (opcode == effGetParamDisplay)
                 inst->nativeFxBands.text (handle, buf, kCap);
@@ -265,21 +389,11 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 {
                     namespace ub = synthyboy_mpc::overlay::uibind;
                     const int source = static_cast<int> (n::rangeOf (ub::lfoPickLast (field)).decode (inst->nativeLfoPick.value (field)));
-                    const auto snapshot = std::atomic_load (&inst->overlayContent);
-                    synthyboy_mpc::overlay::MacroNames macros;
-                    macros.load (snapshot ? snapshot->state.get() : nullptr);
+                    const auto macros = inst->shownNames();
                     const synthyboy_mpc::overlay::NamesScope scope (macros);
                     synthyboy_mpc::putBounded (buf, kCap, source > 0 ? ub::sourceName (source) : "NONE");
                 }
             }
-            return 1;
-        }
-        if (offset == nativeui::kFxEditorPower)
-        {
-            if (opcode == effGetParamName)
-                synthyboy_mpc::putBounded (buf, kCap, "FX Editor Power");
-            else if (opcode == effGetParamDisplay)
-                synthyboy_mpc::putBounded (buf, kCap, inst->nativeUiValue (offset) > 0.0f ? "On" : "Off");
             return 1;
         }
         if (offset == nativeui::kContentUndoRev)
@@ -325,12 +439,14 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                     if (field == nativeui::moddetail::Target)
                     {
                         if (! inst->externalDestinationLabel (cell.target, buf, kCap))
+                        {
+                            const auto names = inst->shownNames();
+                            const synthyboy_mpc::overlay::NamesScope scope (names);
                             synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::ModUi::destName (choice));
+                        }
                         return 1;
                     }
-                    const auto snapshot = std::atomic_load (&inst->overlayContent);
-                    synthyboy_mpc::overlay::MacroNames names;
-                    names.load (snapshot ? snapshot->state.get() : nullptr);
+                    const auto names = inst->shownNames();
                     const synthyboy_mpc::overlay::NamesScope scope (names);
                     synthyboy_mpc::putBounded (buf, kCap, choice > 0 ? synthyboy_mpc::overlay::ModUi::sourceName (choice) : "NONE");
                 }
@@ -437,7 +553,9 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 if (part == n::Amount && cell.target >= 0 && inst->nativeModTargets.mode() == n::Targets)
                 {
                     const int param = synthyboy::modDestinationParamIndex (static_cast<size_t> (cell.source));
-                    name = param >= 0 ? synthyboy::paramTable()[param].name : "";
+                    const auto names = inst->shownNames();
+                    const synthyboy_mpc::overlay::NamesScope scope (names);
+                    name = param >= 0 ? synthyboy_mpc::overlay::uibind::shownName (param) : "";
                 }
                 else if (part == n::Amount && cell.target >= 0)   // a modulations page: the row is named after the source (it was drawn by the overlay)
                     name = synthyboy_mpc::overlay::uibind::sourceName (cell.source);
@@ -479,8 +597,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
         {
             namespace n = nativeui::oscdetail;
             const char* title = offset == nativeui::kOscRootLoadView ? "OSC Root Load Visible"
-                : offset == nativeui::kOscSetupPitchPanel ? "OSC Setup Pitch Panel"
-                : offset == nativeui::kOscDetailModeCaption ? "OSC Detail Mode Caption"
+                : offset == nativeui::kOscDetailLoadView ? "OSC Detail Load Visible"
                 : inst->nativeOscDetail.name (n::kRootLoad);
             synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? (title ? title : "OSC Root Load") : "");
             return 1;
@@ -491,7 +608,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             {
                 const int source = static_cast<int> (std::lround (inst->nativeUiValue (offset) * 2));
                 if (source == 1 || source == 2)
-                    std::snprintf (buf, kCap, "F%d  PZ SVF CURVE", source);
+                    std::snprintf (buf, kCap, "FILTER %d DRAWING", source);
                 return 1;
             }
             const int slot = nativeui::pzActionSlot (offset);
@@ -514,27 +631,20 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
         if (nativeui::isOscDetailOffset (offset))
         {
             namespace n = nativeui::oscdetail;
-            const int handle = nativeui::oscDetailHandle (offset);
+            const int handle = offset - nativeui::kOscDetail;
             const auto cell = inst->oscDetailCell (handle);
-            const int displayTarget = handle >= n::kValue && handle < n::kKind && cell.target < 0 ? cell.source : cell.target;
-            const bool parameterValue = displayTarget >= 0 && cell.kind != n::Action
-                && ((handle >= n::kValue && handle < n::kKind) || handle >= n::kMenusBase);
+            const int displayTarget = cell.target < 0 ? cell.source : cell.target;
+            const bool parameterValue = displayTarget >= 0 && cell.kind != n::Action && cell.kind != n::Gate && handle >= n::kValue && handle < n::kKind;
             buf[0] = '\0';
             if (opcode == effGetParamName)
             {
                 const char* name = "OSC Detail View";
-                if (handle == n::kValue + n::kSetupHardwareSlot)
-                    name = "From Akai Hardware";
-                else if (handle == n::kKind + n::kSetupHardwareSlot)
-                    name = "OSC Snap Hardware Gate";
-                else if (handle >= n::kKind && handle < n::kNavigation)
+                if (handle >= n::kKind && handle < n::kNavigation)
                 {
                     std::snprintf (buf, kCap, "OSC Detail Gate %d", handle - n::kKind + 1);
                     return 1;
                 }
-                else if (handle >= n::kMenusBase)
-                    name = parameterValue ? synthyboy::paramTable()[cell.target].name : "OSC Detail Menu";
-                else if (handle != n::kView)
+                if (handle != n::kView)
                     // Non-automatable native UI caption slot: rendered directly by the skin when active, intentionally empty while inactive.
                     name = inst->nativeOscDetail.name (PluginInstance::oscDetailField (handle));
                 synthyboy_mpc::putBounded (buf, kCap, name != nullptr ? name : "");
@@ -543,24 +653,21 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             {
                 const auto& info = synthyboy::paramTable()[displayTarget];
                 const float plain = inst->paramMirror[displayTarget].load (std::memory_order_relaxed);
-                if (opcode == effGetParamLabel && cell.kind != n::Snap && cell.kind != n::Semitone && cell.kind != n::SnapRoot && cell.kind != n::SnapScale)
+                if (opcode == effGetParamLabel && cell.kind < n::Snap)
                     synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (info.unit));
                 else if (opcode == effGetParamDisplay)
                 {
-                    if (cell.kind == n::Semitone)
-                        std::snprintf (buf, kCap, "%+d", synthyboy_mpc::overlay::OscUi::semOf (static_cast<int> (std::lround (plain))));
-                    else if (cell.kind == n::Phase)
-                        std::snprintf (buf, kCap, "%.0f\xc2\xb0", static_cast<double> (plain) * 3.6);
-                    else if (cell.kind == n::Snap || cell.kind == n::SnapHardware)
+                    if (cell.kind == n::Snap || cell.kind == n::SnapHardware)
                         synthyboy_mpc::putBounded (buf, kCap, inst->oscDetailValue (handle, cell) > 0.5f ? "On" : "Off");
+                    else if (cell.target < 0 && std::strstr (info.key, ".transpose_snap") != nullptr)
+                        synthyboy_mpc::putBounded (buf, kCap, n::snap::kRootNames[inst->nativeOscDetail.snapRoot()]);   // the dimmed ROOT list: the parameter itself is a note mask
                     else if (cell.kind == n::SnapRoot)
                         synthyboy_mpc::putBounded (buf, kCap, n::snap::kRootNames[std::clamp (cell.source, 0, 11)]);
                     else if (cell.kind == n::SnapScale)
                         synthyboy_mpc::putBounded (buf, kCap, n::snap::kScaleNames[std::clamp (cell.source, 0, n::snap::kScales - 1)]);
                     else if (info.numChoices > 0 && info.choices != nullptr)
                     {
-                        const int plainChoice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
-                        const int choice = cell.kind == n::RadioPitchMode ? n::pitchRadioIndex (plainChoice) : plainChoice;
+                        const int choice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
                         synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::shownChoice (info.key, choice, info.choices[choice]));
                     }
                     else
@@ -602,7 +709,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 else if (field == n::kSettings + n::AbcUnisonCount)
                     synthyboy_mpc::putBounded (buf, kCap, "VOICES");
                 else if (cell.target >= 0 && cell.kind != n::SettingsAction)
-                    synthyboy_mpc::putBounded (buf, kCap, synthyboy::paramTable()[cell.target].name);
+                    synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::uibind::shownName (cell.target));
                 else if (field == n::kSettings + 1)
                     synthyboy_mpc::putBounded (buf, kCap, "SOURCE");
                 else if (field < n::kSettings)
@@ -635,6 +742,11 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                         std::snprintf (buf, kCap, "%+d", static_cast<int> (std::lround (inst->nativeOscSettingValue (cell) * 8)) - 4);
                     else if (field == n::kSettings + n::AbcUnisonCount)
                         std::snprintf (buf, kCap, "%d", static_cast<int> (std::lround (plain)));
+                    else if (info.numChoices > 0 && info.choices != nullptr)   // the type of a warp, and DENS and LENGTH of the granular page in BPM mode
+                    {
+                        const int choice = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
+                        synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::shownChoice (info.key, choice, info.choices[choice]));
+                    }
                     else
                         synthyboy_mpc::overlay::uibind::formatValue (info, plain, buf, kCap);
                 }
@@ -651,7 +763,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 if (opcode == effGetParamName)
                     synthyboy_mpc::putBounded (buf, kCap, "Compact OSC View");
                 else if (opcode == effGetParamDisplay)
-                    synthyboy_mpc::putBounded (buf, kCap, n::Bank::source (inst->nativePlayOsc.view()) == n::kSources ? "FILTER" : "PAN");
+                    synthyboy_mpc::putBounded (buf, kCap, n::Bank::source (inst->nativePlayOsc.view()) == n::kSources ? "COLOR" : "PAN");
                 return 1;
             }
             const int source = (handle - 1) / n::kFields + 1;
@@ -661,7 +773,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             if (opcode == effGetParamName)
             {
                 const char* name = field == n::First ? (noise ? "Sound" : "Type")
-                                 : field == n::Second ? (noise ? "Filter" : "Source")
+                                 : field == n::Second ? (noise ? "Color" : "Source")
                                  : names[field];
                 std::snprintf (buf, kCap, "Play %s %s", osc::kSourceNames[source - 1], name);
             }
@@ -676,7 +788,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                     else
                         synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (info.unit));
                 }
-                else if (opcode == effGetParamDisplay && field == n::Second && ! noise)
+                else if (opcode == effGetParamDisplay && field == (noise ? n::First : n::Second))
                 {
                     const auto name = std::atomic_load (&inst->nativePlayOscSourceName);
                     synthyboy_mpc::putBounded (buf, kCap, name != nullptr ? name->c_str() : "");
@@ -699,7 +811,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 if (slot < nativeui::fxcpu::kTiles)
                     std::snprintf (buf, kCap, "FX Tile %d CPU Bypass", slot + 1);
                 else
-                    synthyboy_mpc::putBounded (buf, kCap, slot == nativeui::fxcpu::kDisplay ? "FX Panel CPU Bypass" : "FX Panel One Row");
+                    synthyboy_mpc::putBounded (buf, kCap, "FX Panel CPU Bypass");
             }
             else
                 synthyboy_mpc::putBounded (buf, kCap, offset == nativeui::kOscWaveView ? "OSC Wave View" : "OSC Wave View Shown");
@@ -723,7 +835,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                     std::snprintf (buf, kCap, "%s %d", source > n::kStandardLfos ? "RND" : "LFO",
                                    source > n::kStandardLfos ? source - n::kStandardLfos : source);
             }
-            else if ((field >= 0 && field < n::Choose) || field == n::StandardSync || field == n::Retrig)
+            else if ((field >= 0 && field < n::Choose) || field == n::Timing || field == n::Retrig)
             {
                 const int target = inst->nativePlayEnvLfo.at (field).cell().target;
                 if (target >= 0)
@@ -731,16 +843,24 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                     const auto& info = synthyboy::paramTable()[target];
                     const float plain = inst->paramMirror[target].load (std::memory_order_relaxed);
                     if (opcode == effGetParamLabel)
-                        synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (info.unit));
-                    else if (field == n::StandardSync)
+                        synthyboy_mpc::putBounded (buf, kCap, usesFormattedNativeValue (info) ? "" : synthyboy::unitLabel (info.unit));
+
+                    else if (field == n::Timing)
                     {
                         constexpr const char* modes[] { "HZ", "BPM", "KEY" };
                         synthyboy_mpc::putBounded (buf, kCap, modes[static_cast<int> (synthyboy_mpc::ui::lfo::syncModeOf (static_cast<int> (std::lround (plain))))]);
                     }
                     else if (field == n::Shape && std::lround (plain) == synthyboy_mpc::ui::lfo::kShapeCustom)
                         synthyboy_mpc::putBounded (buf, kCap, "Drawn");
+                    else if (field == n::Rate && info.choices != nullptr)   // the division of BPM timing
+                    {
+                        const int sync = inst->nativePlayEnvLfo.at (n::Timing).cell().target, division = std::clamp (static_cast<int> (std::lround (plain - info.min)), 0, info.numChoices - 1);
+                        nativeui::lfo::divisionText (buf, kCap, info.choices[division], sync >= 0 ? inst->qReadNorm (sync) : 0.0f, division);
+                    }
+                    else if (usesFormattedNativeValue (info))
+                        synthyboy_mpc::overlay::uibind::formatValue (info, plain, buf, kCap);
                     else
-                        synthyboy::valueToText (info, plain, buf, kCap);
+                        synthyboy_mpc::ui::shownValueText (info, plain, buf, kCap);
                 }
             }
             return 1;
@@ -752,33 +872,25 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             const int field = n::handleField (handle);
             if (opcode == effGetParamName)
             {
-                if (field >= n::Header)
-                {
-                    // Non-automatable native UI menu header/row caption: rendered directly by the skin when open, intentionally empty while hidden.
-                    char label[n::kLabelSize];
-                    inst->nativeLfoDetail.label (field, label, sizeof label);
-                    const bool back = field == n::Header && inst->nativeLfoDetail.display().headerBack;
-                    constexpr char backPrefix[] = "<  ";
-                    const size_t prefixLength = back ? sizeof backPrefix - 1 : 0;
-                    if (back)
-                        synthyboy_mpc::putBounded (buf, kCap, backPrefix);
-                    synthyboy_mpc::putBounded (buf + prefixLength, kCap - prefixLength, label);
-                }
-                else if (field >= 0)
+                if (field >= 0)
                     synthyboy_mpc::putBounded (buf, kCap, n::kPointNames[field]);
                 else
-                {
-                    const char* title = handle == n::kViewHandle ? "LFO Shape Detail View"
-                                      : handle == n::kPointState ? "LFO Point Mod State"
-                                      : handle == n::kHeaderBack ? "LFO Menu Header Back" : "LFO Menu Visible Rows";
-                    synthyboy_mpc::putBounded (buf, kCap, title);
-                }
+                    synthyboy_mpc::putBounded (buf, kCap, handle == n::kViewHandle ? "LFO Shape Detail View"
+                                                        : handle == n::kPointState ? "LFO Point Mod State" : "LFO Reserved");
             }
             else if (opcode == effGetParamDisplay && field == n::Amount)
             {
                 const auto display = inst->nativeLfoDetail.display();
                 if (display.point == n::Assigned)
                     std::snprintf (buf, kCap, "%+.0f%%", n::rangeOf (field).decode (inst->nativeLfoDetail.value (field)));
+                else
+                    synthyboy_mpc::putBounded (buf, kCap, "-");
+            }
+            else if (opcode == effGetParamDisplay && field == n::Offset)
+            {
+                const double percent = n::rangeOf (field).decode (inst->nativeLfoDetail.value (field));
+                if (percent >= -150.0)
+                    std::snprintf (buf, kCap, "%+.0f%%", percent);
                 else
                     synthyboy_mpc::putBounded (buf, kCap, "-");
             }
@@ -901,7 +1013,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             else if (opcode == effGetParamDisplay)
             {
                 if (field == h::Rack)
-                    synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::fxl::rackName (state.rack));
+                    synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::fxl::rackFace (state.rack));
                 else if (field == h::ActiveRack)
                     synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::ui::fxl::rackName (std::clamp (state.activeRack, 0, 2)));
                 else if (field == h::Power)
@@ -943,17 +1055,12 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
         if (offset >= nativeui::kMasterOutput)
         {
             namespace m = nativeui::master;
-            constexpr const char* names[] { "Master Peak L", "Master Peak R", "Master Hold L", "Master Hold R",
-                "Master Voice Meter", "Master Voice Count", "Master Output Limiter", "Master Clip" };
+            constexpr const char* names[m::kOutputFields] { "Master Glide On", "Master Poly On", "Master Limit On",
+                "Master Output Limiter", "Master Clip" };
             const int field = offset - nativeui::kMasterOutput;
             buf[0] = '\0';
             if (opcode == effGetParamName)
                 synthyboy_mpc::putBounded (buf, kCap, names[field]);
-            else if (opcode == effGetParamDisplay && field == m::VoiceCount)
-            {
-                const int voices = static_cast<int> (std::lround (inst->nativeUiValue (offset) * m::kVoiceCountLimit));
-                std::snprintf (buf, kCap, "%d / %d VOICES", voices, inst->nativeMasterPolyphony.load (std::memory_order_relaxed));
-            }
             else if (opcode == effGetParamDisplay && field == m::Limiter)
                 synthyboy_mpc::putBounded (buf, kCap, inst->outputStage.limiter() ? "On" : "Off");
             return 1;
@@ -991,15 +1098,19 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 const int choice = inst->nativeModDisplayChoice (field, inst->nativeModNavigation.at (field).cell());
                 if (action == n::OpenSource)
                 {
-                    const auto snapshot = std::atomic_load (&inst->overlayContent);
-                    synthyboy_mpc::overlay::MacroNames names;
-                    names.load (snapshot ? snapshot->state.get() : nullptr);
+                    const auto names = inst->shownNames();
                     const synthyboy_mpc::overlay::NamesScope scope (names);
                     synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::ModUi::sourceName (choice));
                 }
                 else if (action == n::OpenDestination)
-                { if(!inst->externalDestinationLabel(inst->nativeModNavigation.at(field).cell().target,buf,kCap))
-                    synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::ModUi::destName (choice)); }
+                {
+                    if (! inst->externalDestinationLabel (inst->nativeModNavigation.at (field).cell().target, buf, kCap))
+                    {
+                        const auto names = inst->shownNames();
+                        const synthyboy_mpc::overlay::NamesScope scope (names);
+                        synthyboy_mpc::putBounded (buf, kCap, synthyboy_mpc::overlay::ModUi::destName (choice));
+                    }
+                }
             }
             return 1;
         }
@@ -1023,7 +1134,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 std::snprintf (buf, kCap, "%d", inst->nativeEnvTargetCount.load (std::memory_order_relaxed));
             else if (opcode == effGetParamDisplay && field == n::TagCount)
                 std::snprintf (buf, kCap, "%d", std::min (inst->nativeEnvTagCount.load (std::memory_order_relaxed), 3));
-            else if (field >= 0 && field < n::TagCount)
+            else if (n::isValue (field))
             {
                 const int target = inst->nativeEnvEditor.at (field).cell().target;
                 if (target >= 0)
@@ -1045,8 +1156,8 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             if (opcode == effGetParamName)
             {
                 const int modView = inst->nativeMod.layout();
-                if (field == n::kDetail + n::Delay && modView >= n::DetailDelay)
-                    synthyboy_mpc::putBounded (buf, kCap, modView == n::DetailBeats ? "BEATS" : "DELAY");
+                if (field == n::kDetail + n::Delay && modView == n::Detail)
+                    synthyboy_mpc::putBounded (buf, kCap, "DELAY");
                 else if (field >= n::kDetail)
                     std::snprintf (buf, kCap, "Mod Detail %s", n::kDetailNames[field - n::kDetail]);
                 else if (field >= 0)
@@ -1105,8 +1216,6 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 else
                     synthyboy_mpc::putBounded (buf, kCap, nativeui::kFilterNames[slot]);
             }
-            else if (opcode == effGetParamDisplay && source == nullptr && (slot == nativeui::FilterDrive || slot == nativeui::FilterVar))
-                synthyboy_mpc::putBounded (buf, kCap, "N/A");
             else if (opcode == effGetParamDisplay && nativeui::filterAxisCaption (slot))
                 synthyboy_mpc::putBounded (buf, kCap, slot == nativeui::FilterFormantX
                     ? (cell.source >= 0 ? "X" : "CUTOFF") : (cell.source >= 0 ? "Y" : "RESO"));
@@ -1147,7 +1256,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             if (opcode == effGetParamName)
                 synthyboy_mpc::putBounded (buf, kCap, n::kNames[field]);
             else if (opcode == effGetParamLabel && info != nullptr)
-                synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (info->unit));
+                synthyboy_mpc::putBounded (buf, kCap, usesFormattedNativeValue (*info) ? "" : synthyboy::unitLabel (info->unit));
             else if (opcode == effGetParamDisplay)
             {
                 if (info != nullptr)
@@ -1158,15 +1267,18 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                         const int choice = std::clamp (static_cast<int> (std::lround (plain - info->min)), 0, info->numChoices - 1);
                         const char* name = field == n::kShape && choice == n::kShapeLast ? "Drawn" : info->choices[choice];
                         if (field == n::kDivision)
-                            std::snprintf (buf, kCap, "%s%s", name, n::divisionVariantSuffix (inst->nativeLfo.value (n::kSync), choice));
+                            n::divisionText (buf, kCap, name, inst->nativeLfo.value (n::kSync), choice);
                         else
                             synthyboy_mpc::putBounded (buf, kCap, name);
                     }
+                    else if (usesFormattedNativeValue (*info))
+                        synthyboy_mpc::overlay::uibind::formatValue (*info, plain, buf, kCap);
                     else
                         synthyboy::valueToText (*info, plain, buf, kCap);
                 }
                 else if (field == n::kLayout)
                     std::snprintf (buf, kCap, "%d", static_cast<int> (std::lround (value * n::kLayoutLast)));
+
             }
             return 1;
         }
@@ -1182,36 +1294,46 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             }
             const auto menu = inst->nativeFilterMenu (offset);
             const auto cell = menu.slot >= 0 ? menu.cell() : inst->nativeFxEndpoint (offset).cell();
+            // The STYLE field writes the model before the style: a style that carries the name of its model is written once, also while the filter is off (a cell without a target).
+            const auto writeModelNameOnce = [&]
+            {
+                const int from = cell.target >= 0 ? cell.target : cell.source;
+                const int model = static_cast<int> (std::lround (synthyboy::fromNormalised (*nativeui::fxSourceInfo (cell.source), inst->qReadNorm (from))));
+                const auto* names = synthyboy_mpc::ui::shownFilterStyleNames (model, synthyboy::filters::filterModelStyleNames (model));
+                char style[kCap] = {};
+                const auto styleCell = inst->nativeFilter.at (nativeui::FilterStyle).cell();
+                // The host asks for this text when the model changes, before the cell of the style follows: a model with one style names it itself.
+                if (synthyboy::filters::filterModelStyleCount (model) == 1 && names != nullptr)
+                    synthyboy_mpc::putBounded (style, kCap, names[0]);
+                else if (styleCell.target >= 0)
+                    inst->fxCellDisplay (styleCell, style, kCap);
+                else if (styleCell.source >= 0)
+                    hostParamText (inst, effGetParamDisplay, synthyboy_mpc::hostmap::engineToInternal (styleCell.source), style);
+                if (std::strcmp (style, buf) == 0)
+                    buf[0] = '\0';
+            };
             if (menu.slot >= 0 && cell.target < 0 && cell.source >= 0 && opcode == effGetParamDisplay)
-                return hostParamText (inst, opcode, synthyboy_mpc::hostmap::engineToInternal (cell.source), ptr);
+            {
+                const auto written = hostParamText (inst, opcode, synthyboy_mpc::hostmap::engineToInternal (cell.source), ptr);
+                if (menu.slot == nativeui::FilterModel)
+                    writeModelNameOnce();
+                return written;
+            }
             if (cell.target >= 0)
             {
-                const auto& source = synthyboy::paramTable()[cell.source];
+                const auto& source = *nativeui::fxSourceInfo (cell.source);
                 if (opcode == effGetParamLabel)
                     synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (source.unit));
                 else if (opcode == effGetParamDisplay)
-                    inst->fxCellDisplay (cell, buf, kCap);
-                else
                 {
-                    namespace fxl = synthyboy_mpc::ui::fxl;
-                    for (int kind = 1; kind < fxl::kNumKinds; ++kind)
-                    {
-                        const auto& layout = fxl::layoutOf (kind);
-                        for (int row = 0; row < layout.numRows; ++row)
-                            for (const auto& entry : layout.row[row].cell)
-                                for (const auto& option : entry.alt)
-                                    if (option.key != nullptr && std::strcmp (option.key, source.key) == 0)
-                                    {
-                                        fxl::controlName (option, source, layout.name, buf, kCap);
-                                        return 1;
-                                    }
-                    }
-                    // a control that only a panel places (no Q row names it) has the label of its panel cell
-                    if (const char* panelName = fxl::panelNameOf (source.key))
-                        synthyboy_mpc::putBounded (buf, kCap, panelName);
-                    else
-                        synthyboy_mpc::shortName (source.name, buf, kCap, synthyboy_mpc::kParamNameChars);
+                    inst->fxCellDisplay (cell, buf, kCap);
+                    if (menu.slot == nativeui::FilterModel)
+                        writeModelNameOnce();
                 }
+                else if (const char* shown = menu.slot < 0 ? inst->nativeFxCells.name (offset - nativeui::kFxValueBase) : nullptr)
+                    synthyboy_mpc::putBounded (buf, kCap, shown);   // the label of the cell in the present mode of the effect
+                else
+                    fxControlText (source, buf);
             }
             else if (opcode == effGetParamName)
             {
@@ -1222,7 +1344,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
                 else if (offset == nativeui::kFxLayout)
                     synthyboy_mpc::putBounded (buf, kCap, "FX Cell Layout");
                 else
-                    std::snprintf (buf, kCap, "FX Domain %d", offset - nativeui::kFxDomainBase);
+                    synthyboy_mpc::putBounded (buf, kCap, "Filter Model");
             }
             else
                 buf[0] = '\0';
@@ -1261,7 +1383,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
     }
     if (PluginInstance::isQParam (index))
     {
-        // the proxy reports the CURRENT target: its name (a transpose that is split in two knobs says Oct / Sem), its unit and its value text; "Q n" for unbound slots and page-local editor targets: the kit's bank
+        // the proxy reports the CURRENT target: its name (a transpose that is split in two knobs says Oct / Sem), its unit and its value text; an empty text for unbound slots and page-local editor targets: the kit's bank
         // (kit/q_targets.h) answers; a macro keeps the name it has been given ("Filter Sweep"), which only SynthyBoy knows
         const int q = index - PluginInstance::qBase();
         using Router = synthyboy_mpc::QRouter;
@@ -1270,6 +1392,9 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
         const int vid = Router::virtualIdOfCode (code);
         if (vid == Router::kVoiceStep || vid == Router::kVoiceRow)
             return voiceParamText (inst, opcode, vid == Router::kVoiceStep ? nativeui::voice::kStep : nativeui::voice::kRow, buf);
+        if (const int knob = Router::seqKnobOf (vid); knob >= 0)
+            return seqEditorText (inst, opcode, nativeui::seqeditor::kKnobs[knob], buf);
+
         if (vid >= Router::kPlayOsc && vid <= Router::kPlayLfo)
         {
             const int group = vid - Router::kPlayOsc;
@@ -1290,11 +1415,10 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             }
             return 1;
         }
-        if (opcode == effGetParamName)
-        {
-            if (real < 0 || ! synthyboy_mpc::macroParamName (inst->overlayView.content(), real, buf, kCap))
-                inst->qBank.proxyName (q, buf, kCap);   // the target's name, shortened by the same word list as the parameter table's names so that name and suffix fit the bound together
-        }
+        if (real >= 0 && inst->qBank.mode (q) == Router::kPlain)
+            knobText (inst, opcode, real, buf);
+        else if (opcode == effGetParamName)
+            inst->qBank.proxyName (q, buf, kCap);   // the two knobs of a split transpose: name and suffix fit the bound together
         else if (opcode == effGetParamLabel)
             inst->qBank.proxyLabel (q, buf, kCap);
         else
@@ -1322,9 +1446,9 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
         else if (real < 0)
             buf[0] = '\0';
         else if (opcode == effGetParamLabel)
-            synthyboy_mpc::putBounded (buf, kCap, synthyboy::unitLabel (synthyboy::paramTable()[real].unit));
+            synthyboy_mpc::putBounded (buf, kCap, usesFormattedNativeValue (synthyboy::paramTable()[real]) ? "" : synthyboy::unitLabel (synthyboy::paramTable()[real].unit));
         else
-            synthyboy::valueToText (synthyboy::paramTable()[real], inst->paramMirror[real].load (std::memory_order_relaxed), buf, kCap);
+            engineParamDisplay (inst, real, inst->paramMirror[real].load (std::memory_order_relaxed), buf, kCap);   // the text of the dial on its own page
                     return 1;
     }
     if (PluginInstance::isPadPressureParam (index))
@@ -1333,9 +1457,9 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
         if (opcode == effGetParamName)
             synthyboy_mpc::putBounded (buf, kCap, amount ? "Pad Pressure Amount" : "Pad Pressure");
         else if (opcode == effGetParamLabel)
-            synthyboy_mpc::putBounded (buf, kCap, amount ? "%" : "");
+            buf[0] = '\0';   // the text carries the unit
         else if (amount)
-            std::snprintf (buf, kCap, "%d", static_cast<int> (inst->padPressureAmount.load (std::memory_order_relaxed) + 0.5f));
+            std::snprintf (buf, kCap, "%d%%", static_cast<int> (inst->padPressureAmount.load (std::memory_order_relaxed) + 0.5f));
         else
             synthyboy_mpc::putBounded (buf, kCap, inst->padPressure.load (std::memory_order_relaxed) ? "On" : "Off");
                     return 1;
@@ -1347,7 +1471,7 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
 
     if (opcode == effGetParamName)
     {
-        synthyboy_mpc::shortName (info->name, buf, kCap, synthyboy_mpc::kParamNameChars);   // 38 of the names are longer than the bound: the word list shortens them
+        synthyboy_mpc::shortName (synthyboy_mpc::ui::shownOscName (info->name), buf, kCap, synthyboy_mpc::kParamNameChars);   // 38 of the names are longer than the bound: the word list shortens them
     }
     else if (opcode == effGetParamLabel)
     {

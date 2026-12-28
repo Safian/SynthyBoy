@@ -44,7 +44,7 @@ public:
     virtual bool takeVirtual (int id, float& normalised) noexcept = 0;
     virtual unsigned long writeCount() const noexcept = 0;
     virtual void describe (std::string& out) const = 0;
-    /** effGetParamName / effGetParamLabel / effGetParamDisplay of a proxy: the TARGET's name, unit and value text ("Q n", "" and "" while it has none). At most cap - 1 characters are written. */
+    /** effGetParamName / effGetParamLabel / effGetParamDisplay of a proxy: the TARGET's name, unit and value text (all empty while it has none). At most cap - 1 characters are written. */
     virtual void proxyName (int q, char* out, size_t cap) const noexcept = 0;
     virtual void proxyLabel (int q, char* out, size_t cap) const noexcept = 0;
     virtual void proxyDisplay (int q, char* out, size_t cap) const noexcept = 0;
@@ -77,7 +77,7 @@ public:
         const int t = router_.target (q);
         if (t < 0)
         {
-            std::snprintf (out, cap, "Q %d", q + 1);
+            synthyboy_mpc::putBounded (out, cap, "");   // a free knob: its display stays empty
             return;
         }
         const int m = router_.mode (q);
@@ -120,7 +120,13 @@ public:
     template <class Write>
     QRouter::Write hostWrite (int q, float host, bool restoring, Write&& write) noexcept
     {
-        return router_.hostWrite (q, host, restoring, [this] (int t) noexcept { return readNorm (t); }, write, [this] (int t) noexcept { return params_.stepCount (t); });
+        return hostWrite (q, host, restoring, write, [this] (int t) noexcept { return params_.stepCount (t); });
+    }
+    /** As above for a plugin whose parameters change their kind with the state: `stepCount (parameterIndex)` answers for the present one. */
+    template <class Write, class Steps>
+    QRouter::Write hostWrite (int q, float host, bool restoring, Write&& write, Steps&& stepCount) noexcept
+    {
+        return router_.hostWrite (q, host, restoring, [this] (int t) noexcept { return readNorm (t); }, write, stepCount);
     }
     /** The display thread, every tick (QRouter::poll): reportQ (q, value) tells the host the value of a proxy, reportReal (parameterIndex) that a real parameter changed, groupChanged () that the names,
         units and texts of the proxies are other now (audioMasterUpdateDisplay). */

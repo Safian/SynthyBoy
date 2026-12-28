@@ -8,7 +8,7 @@
 //   Starting  spawned, waiting for its `ready` (time-out: kStartTimeoutMs)
 //   Running   acknowledged; pictures go to it
 //   Backoff   it failed (died, reported an error, did not answer in time): plane 38 and the helper's DRM objects were cleaned, the CPU draws; a new start after 1, 2, 4 s
-//   Exhausted more than kMaxRestarts failures: the CPU draws for the life of the process
+//   Exhausted more than maxRestarts failures: the CPU draws; one new start every healthyResetMs
 // A failure is: the channel closed or the process gone, an `error` message, no `ready` in time, a scene without an acknowledgement for kAckTimeoutMs, a hide without `hidden`.
 // Whatever the cause, the helper is killed and reaped FIRST (so nothing can touch the plane any more), then the plane is taken off and the framebuffers / GEM handles of the ledger
 // are removed through the plugin's own descriptor, then the state moves on. All calls are made by the overlay thread (shutdown () by the thread that stopped it).
@@ -110,10 +110,12 @@ public:
     virtual ~IGpuOverlay() = default;
     /** Every tick: reads the helper's messages, checks the time-outs, finishes a back-off. Never blocks. */
     virtual void poll (double nowMs) = 0;
-    /** The overlay wants to show something: starts the helper when it is not running (and not in back-off, exhausted or switched off). */
+    /** The overlay wants to show something: starts the helper when it is not running (and not switched off or in the pause after a failure). */
     virtual void request (double nowMs) = 0;
     /** The helper is running and has said it is ready: pictures go to it. */
     virtual bool active() const noexcept = 0;
+    /** A helper that has not failed yet is on its way to `ready`: the first picture waits for it (bounded by startTimeoutMs). */
+    virtual bool starting() const noexcept { return false; }
     /** No picture of the helper is on the plane and none is about to be (the CPU path may use the plane). */
     virtual bool planeFree() const noexcept = 0;
     /** Shows the region: `panel` is the plane rectangle on the panel, `ui` the landscape region (the canvas of the scenes). Sent again only when something changed. false: not active. */
@@ -126,6 +128,10 @@ public:
     virtual bool scenePresented (uint32_t /*seq*/) const noexcept { return false; }
     /** True when the most recently submitted scene is confirmed presented on scanout (and not waiting on an unacked scene or guard). */
     virtual bool latestPresented() const noexcept { return false; }
+    /** Before the first page: the helper makes the buffers of this region and draws with every program once, with the plane off. Once per start of the helper; nothing while something is shown. */
+    virtual void warm (const Rect& /*ui*/, const Rect& /*panel*/, int /*rotation*/, double /*nowMs*/) {}
+    /** The plane goes off at once and the helper keeps its buffers: the next scene comes on again without the pace grid. A scene that was not presented yet is dropped. */
+    virtual void blank (double /*nowMs*/) {}
     /** The plane goes off (the helper takes it off and answers `hidden`). planeFree () becomes true with the answer, or after the clean-up when the helper does not answer. */
     virtual void hide (double nowMs) = 0;
     /** True once per page guard report of the helper (kMsgGuard) read by poll (): the controller then runs one page detection at once, in the same tick. */
@@ -153,7 +159,7 @@ struct GpuConfig
     double startTimeoutMs = 3000.0;     // spawn -> ready (the device needs about 100 ms)
     double ackTimeoutMs = 700.0;        // a scene (or a show) without a frame acknowledgement: the helper hangs
     double hideTimeoutMs = 700.0;
-    int maxRestarts = 3;                // restarts after a failure; the fourth failure keeps the CPU for good
+    int maxRestarts = 3;                // restarts after a failure; after the fourth failure in a row the starts are healthyResetMs apart
     double backoffMs = 1000.0;          // before the first restart; doubles
     double healthyResetMs = 300000.0;   // a helper that ran this long without a failure gets its failure count back to zero
     int quitWaitMs = 400;               // how long shutdown () waits for the helper to leave by itself
@@ -223,7 +229,7 @@ public:
             if (now >= retryAt_)
                 startHelper (now);
         }
-        else if (state_ == State::Backoff && now >= retryAt_)
+        else if ((state_ == State::Backoff || state_ == State::Exhausted) && now >= retryAt_)
         {
             ++restarts_;
             startHelper (now);
@@ -231,6 +237,7 @@ public:
     }
 
     bool active() const noexcept override { return state_ == State::Running && ! forceCpu_; }
+    bool starting() const noexcept override { return state_ == State::Starting && failures_ == 0 && ! forceCpu_; }
     bool planeFree() const noexcept override { return ! shown_ && ! hiding_; }
 
     bool show (const Rect& ui, const Rect& panel, int rotation, int viewIndex, const char* name, double now) override
@@ -254,7 +261,7 @@ public:
         viewIndex_ = viewIndex;
         showFloorSeq_ = lastSeq_;
         presentedValid_ = false;
-        shown_ = true;
+        shown_ = everShown_ = true;
         return true;
     }
 
@@ -274,6 +281,29 @@ public:
             unackedSince_ = now;
         }
         return true;
+    }
+
+    void warm (const Rect& ui, const Rect& panel, int rotation, double now) override
+    {
+        if (warmed_ || ! active() || shown_ || hiding_)
+            return;
+        warmed_ = true;
+        if (! tr_.send (makeMsg (kMsgWarm, static_cast<uint32_t> (ui.w), static_cast<uint32_t> (ui.h), static_cast<uint32_t> (panel.x), static_cast<uint32_t> (panel.y), static_cast<uint32_t> (rotation), static_cast<uint32_t> (-1))))
+            fail (now, "cannot send to the helper");
+    }
+
+    void blank (double now) override
+    {
+        if (! active() || ! shown_ || hiding_)
+            return;
+        if (! tr_.send (makeMsg (kMsgBlank)))
+        {
+            fail (now, "cannot send to the helper");
+            return;
+        }
+        showFloorSeq_ = lastSeq_;
+        presentedValid_ = false;
+        unacked_ = false;   // the scene before it is dropped
     }
 
     uint32_t submittedSeq() const noexcept override { return lastSeq_; }
@@ -431,6 +461,7 @@ private:
             return;
         }
         ++starts_;
+        warmed_ = everShown_ = false;
         state_ = State::Starting;
         startedAt_ = now;
         shown_ = hiding_ = unacked_ = presentedValid_ = false;
@@ -557,15 +588,15 @@ private:
 
     void cleanDisplay (bool planeOff = true) noexcept
     {
-        // the plane is taken off only when the helper may have put something on it (it was told to show, or it has objects in the ledger): a helper that failed before that (a missing
-        // library, a protocol version of another build) leaves the plane to the CPU picture that may be on it
+        // the plane is taken off only when the helper may have put something on it (it was told to show): a helper that failed before that (a missing library, a protocol version of another
+        // build) or was only warmed, which leaves objects in the ledger, leaves the plane to the CPU picture that may be on it
         bool touched = shown_ || hiding_;
         if (SharedBlock* b = tr_.block())
             for (int i = 0; i < kMaxLedger; ++i)
             {
                 uint32_t handle, fb;
                 ledgerGet (b, i, handle, fb);
-                touched = touched || handle || fb;
+                touched = touched || (everShown_ && (handle || fb));
             }
         if (touched && planeOff)
             plane_.forceDisablePlane();
@@ -602,6 +633,7 @@ private:
         if (failures_ > cfg_.maxRestarts)
         {
             state_ = State::Exhausted;
+            retryAt_ = now + cfg_.healthyResetMs;
             return;
         }
         double wait = cfg_.backoffMs;
@@ -635,6 +667,7 @@ private:
     double startedAt_ = 0.0, runningSince_ = 0.0, retryAt_ = 0.0, unackedSince_ = 0.0, hideAt_ = 0.0;
     uint32_t lastSeq_ = 0, acked_ = 0, showFloorSeq_ = 0;
     bool presentedValid_ = false;
+    bool warmed_ = false, everShown_ = false;   // warm () / show () was sent to this helper
     int failures_ = 0, rotation_ = 90, viewIndex_ = -1;
     unsigned starts_ = 0, restarts_ = 0, totalFailures_ = 0;
     unsigned long frames_ = 0, skipped_ = 0, late_ = 0, lastHelperFrames_ = 0;

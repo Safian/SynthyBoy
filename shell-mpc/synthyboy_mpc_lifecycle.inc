@@ -69,6 +69,8 @@
             return status; });
         const int slot = synthyboy_mpc::overlay::Service::instance().attach (&overlayView, &mpckit::synthyboy_adapter::PageSet::get(), &pageFactory);   // the slot stays this instance's until effClose; -1: more than 16 instances
         overlaySlot.store (slot, std::memory_order_relaxed);
+        if (slot < 0)
+            overlayView.displayLayerOff ("LAYER UNAVAILABLE");
 #if SYNTHYBOY_MPC_WRITE_FILES
         if (slot >= 0 && slot < 16)
         {
@@ -151,6 +153,7 @@
         display.add ("content loading", [&] { contentPoll(); });                                          // a sample or an instrument the browser asked for
         display.add ("LFO shape", [&] { lfoShapePoll (e); });                                                 // a drawn LFO shape the LFO page wrote
         display.add ("Scalar curve", [&] { scalarCurvePoll (e); });                                                                  // a NOTE / VELO curve the curve editor wrote
+        display.add ("Sequencer steps", [&] { sequencerStepsPoll (e); });
         display.add ("PZ filter curve", [&] { filterCurvePoll (e); });
         display.add ("content undo", [&] { contentUndoPoll(); });                                              // an undo step the host asked for through setParameter
         display.addUnguarded ([&]
@@ -241,7 +244,9 @@
             {
                 // 256 MiB holds ~80 full 256-frame tables (3.1 MB each, m-120) while bounding flash growth.
                 constexpr uint64_t kWavetableCacheMaxBytes = 256ull * 1024ull * 1024ull;
-                synthyboy::configureWavetableCache (wtCacheDir, true, kWavetableCacheMaxBytes);   // asynchronous: a table that was built is written to the cache by a worker thread, never by the thread that wanted the table (a 3.1 MB write on the Key 61's flash took part of effSetProgram's 514 ms, m-120)
+                // The four tables used last (3.6 MB each) stay in RAM, shared by all instances: stepping back and forth in the browser does not read them again.
+                constexpr size_t kWavetableRetainedBytes = 16u * 1024u * 1024u;
+                synthyboy::configureWavetableCache (wtCacheDir, true, kWavetableCacheMaxBytes, kWavetableRetainedBytes);   // asynchronous: a table that was built is written to the cache by a worker thread, never by the thread that wanted the table (a 3.1 MB write on the Key 61's flash took part of effSetProgram's 514 ms, m-120)
             }
             // A content directory that is missing or cannot be used must not keep the plugin from loading: it then runs without a store.
             try

@@ -25,28 +25,6 @@ class TestSkinActiveOverlap(unittest.TestCase):
         validator.check_active_overlaps(page, findings)
         self.assertEqual(findings.errors, [])
 
-    def test_each_remaining_stack_has_a_reviewed_reason(self):
-        review = ROOT / "SynthyBoyVST-review.md"
-        if not review.exists():
-            self.skipTest("Internal review is omitted from public exports")
-        inventory = subprocess.check_output(
-            [sys.executable, str(ROOT / "scripts/check-skin-overlap.py"), str(ROOT / "skin/TUI.json"), "--stacks"],
-            text=True,
-        ).splitlines()
-        expected = []
-        for line in inventory[:-1]:
-            owner, bounds, kind, count, *names = line.split(" | ")
-            self.assertEqual(len(names), int(count))
-            box = " ".join(f"{float(v):g}" for v in bounds.strip("()").split(", "))
-            expected.append([owner, box, kind, ", ".join(names)])
-        reviewed = []
-        table = review.read_text(encoding="utf-8").split("<!-- skin-stacks -->")[1]
-        for line in table.strip().splitlines()[2:]:
-            owner, box, kind, names, reason = line.strip("|").strip().split(" | ")
-            self.assertTrue(reason.strip(), line)
-            reviewed.append([owner, box, kind, names])
-        self.assertCountEqual(expected, reviewed)
-
     def test_same_box_across_types_ignores_decoration_and_non_draggable_knob(self):
         entries = [_entry("on", "Button", BOX), _entry("indicator", "Knob", BOX, data={"dragOrientation": "None"}),
                    _entry("focus", "Focus", BOX), _entry("caption", "Label", BOX), _entry("face", "Image", BOX)]

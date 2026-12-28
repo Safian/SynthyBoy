@@ -4,28 +4,36 @@
 
 ![Numbered Grain Window controls](images/osc-grain-window.jpg)
 
-Open GRAIN > WINDOW with a sample loaded. Shape selects the window; Amount and Skew alter its envelope and the two Rand controls vary those settings between grains.
+A sample is loaded. The window shows the curve of one grain and the limits of its random variation.
 
 ### 1. Back
 
 Returns to the main oscillator page.
 
-### 2. Shape
+### 2. Cloud
+
+Opens the density, length and spawn settings.
+
+### 3. Warp
+
+Opens the two warps of the grains.
+
+### 4. Shape
 
 Chooses the amplitude window that shapes each grain.
 
-### 3. Amount
+### 5. Amount
 
 Adjusts the selected window shape.
 
-### 4. Rand (Amount)
+### 6. Skew
 
-Adds grain-to-grain variation to the window amount.
+Shifts the window shape toward the beginning or end of the grain. It is dimmed for shapes it does not change.
 
-### 5. Skew
+### 7. Amount (Random)
 
-Shifts the window shape toward the beginning or end of the grain.
+Adds grain-to-grain variation to the amount.
 
-### 6. Rand (Skew)
+### 8. Skew (Random)
 
-Adds grain-to-grain variation to the window skew.
+Adds grain-to-grain variation to the skew.

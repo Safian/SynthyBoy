@@ -25,6 +25,27 @@ Select a screen and match the numbers to the controls. FX subpages share the [ra
 [Name Macro](macro-rename.md)\
 [![Name Macro preview](../../screens/macro_rename.jpg)](macro-rename.md)
 
+[Arpeggiator](arp.md)\
+[![Arpeggiator preview](../../screens/arp.jpg)](arp.md)
+
+[Arpeggiator pattern](arp-pattern.md)\
+[![Arpeggiator pattern preview](../../screens/arp_pattern.jpg)](arp-pattern.md)
+
+[Step sequencer](seq.md)\
+[![Step sequencer preview](../../screens/seq.jpg)](seq.md)
+
+[Sequencer step](seq-step.md)\
+[![Sequencer step preview](../../screens/seq_step.jpg)](seq-step.md)
+
+[Feel of a step](arp-feel.md)\
+[![Feel of a step preview](../../screens/arp_feel.jpg)](arp-feel.md)
+
+[ARP / SEQ setup](arp-setup.md)\
+[![ARP / SEQ setup preview](../../screens/arp_setup.jpg)](arp-setup.md)
+
+[ARP / SEQ commands](arp-more.md)\
+[![ARP / SEQ commands preview](../../screens/arp_more.jpg)](arp-more.md)
+
 [Oscillator](osc.md)\
 [![Oscillator preview](../../screens/osc.jpg)](osc.md)
 
@@ -37,8 +58,14 @@ Select a screen and match the numbers to the controls. FX subpages share the [ra
 [Noise sample](noise-sample.md)\
 [![Noise sample preview](../../screens/noise_sample.jpg)](noise-sample.md)
 
-[Oscillator Setup](osc-setup.md)\
-[![Oscillator Setup preview](../../screens/osc_setup.jpg)](osc-setup.md)
+[Oscillator Setup: Voice](osc-setup.md)\
+[![Oscillator Setup: Voice preview](../../screens/osc_setup.jpg)](osc-setup.md)
+
+[Oscillator Setup: Unison](osc-setup-unison.md)\
+[![Oscillator Setup: Unison preview](../../screens/osc_setup_unison.jpg)](osc-setup-unison.md)
+
+[Oscillator Setup: Snap](osc-setup-snap.md)\
+[![Oscillator Setup: Snap preview](../../screens/osc_setup_snap.jpg)](osc-setup-snap.md)
 
 [Envelopes](env.md)\
 [![Envelopes preview](../../screens/env.jpg)](env.md)
@@ -112,17 +139,17 @@ Select a screen and match the numbers to the controls. FX subpages share the [ra
 [Sample Slices and Scan](osc-sample-slice.md)\
 [![Sample Slices and Scan preview](../../screens/osc_sample_slice.jpg)](osc-sample-slice.md)
 
-[Grain Engine](osc-grain-engine.md)\
-[![Grain Engine preview](../../screens/osc_grain_engine.jpg)](osc-grain-engine.md)
+[Grain Cloud](osc-grain-engine.md)\
+[![Grain Cloud preview](../../screens/osc_grain_engine.jpg)](osc-grain-engine.md)
 
 [Grain Window](osc-grain-window.md)\
 [![Grain Window preview](../../screens/osc_grain_window.jpg)](osc-grain-window.md)
 
-[Spectral Filter](osc-spec-filter.md)\
-[![Spectral Filter preview](../../screens/osc_spec_filter.jpg)](osc-spec-filter.md)
+[Grain Warp](osc-grain-warp.md)\
+[![Grain Warp preview](../../screens/osc_grain_warp.jpg)](osc-grain-warp.md)
 
-[Spectral Scan](osc-spec-scan.md)\
-[![Spectral Scan preview](../../screens/osc_spec_scan.jpg)](osc-spec-scan.md)
+[Spectral](osc-spectral.md)\
+[![Spectral preview](../../screens/osc_spectral.jpg)](osc-spectral.md)
 
 [Multisample root](osc-multi-root.md)\
 [![Multisample root preview](../../screens/osc_multi_root.jpg)](osc-multi-root.md)
@@ -148,11 +175,8 @@ Select a screen and match the numbers to the controls. FX subpages share the [ra
 [FX · Compressor · Main](fx-compressor-main.md)\
 [![FX · Compressor · Main preview](../../screens/fx_compressor_main.jpg)](fx-compressor-main.md)
 
-[FX · Compressor · Bands](fx-compressor-bands.md)\
-[![FX · Compressor · Bands preview](../../screens/fx_compressor_bands.jpg)](fx-compressor-bands.md)
-
-[FX · Compressor · Upward](fx-compressor-upward.md)\
-[![FX · Compressor · Upward preview](../../screens/fx_compressor_upward.jpg)](fx-compressor-upward.md)
+[FX · Compressor · Band](fx-compressor-bands.md)\
+[![FX · Compressor · Band preview](../../screens/fx_compressor_bands.jpg)](fx-compressor-bands.md)
 
 [FX · Delay · Main](fx-delay-main.md)\
 [![FX · Delay · Main preview](../../screens/fx_delay_main.jpg)](fx-delay-main.md)
@@ -190,9 +214,6 @@ Select a screen and match the numbers to the controls. FX subpages share the [ra
 [FX · Reverb · Main](fx-reverb-main.md)\
 [![FX · Reverb · Main preview](../../screens/fx_reverb_main.jpg)](fx-reverb-main.md)
 
-[FX · Reverb · Tone](fx-reverb-tone.md)\
-[![FX · Reverb · Tone preview](../../screens/fx_reverb_tone.jpg)](fx-reverb-tone.md)
-
 [FX · Reverb · Mod](fx-reverb-mod.md)\
 [![FX · Reverb · Mod preview](../../screens/fx_reverb_mod.jpg)](fx-reverb-mod.md)
 
@@ -216,9 +237,6 @@ Select a screen and match the numbers to the controls. FX subpages share the [ra
 
 [FX · Splitter L/H](fx-splitter-l-h.md)\
 [![FX · Splitter L/H preview](../../screens/fx_splitter_lh.jpg)](fx-splitter-l-h.md)
-
-[FX · Splitter L/M/H · Bypass](fx-splitter-bypass.md)\
-[![FX · Splitter L/M/H · Bypass preview](../../screens/fx_splitter_bypass.jpg)](fx-splitter-bypass.md)
 
 [FX · Splitter M/S](fx-splitter-m-s.md)\
 [![FX · Splitter M/S preview](../../screens/fx_splitter_ms.jpg)](fx-splitter-m-s.md)

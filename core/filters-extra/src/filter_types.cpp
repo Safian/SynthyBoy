@@ -105,18 +105,27 @@ constexpr FilterMeta kFilterMetadata[kFilterTypeCount] = {
     { "PZ SVF", "New", nullptr },
     { "Comb 2", "New", "FRQ2" },
     { "Exp MM", "New", "MIX" },
-    { "Exp BPF", "New", nullptr }
+    { "Exp BPF", "New", nullptr },
+
+    // Multi, continued (5)
+    { "LH 6", "Multi", "FREQ" },
+    { "LBH 24", "Multi", "MORPH" },
+    { "LPH 24", "Multi", "MORPH" },
+    { "LNH 24", "Multi", "MORPH" },
+    { "BPN 24", "Multi", "MORPH" },
+
+    { "K35", "New", "LP HP" }
 };
 
 struct ModelTypes {
   int count;
-  FilterType types[12];
+  FilterType types[16];
 };
 
 // the model of the table (8 + index) -> the types of its styles
-const ModelTypes kModels[19] = {
-  { 12, { FilterType::LH, FilterType::LB, FilterType::LP, FilterType::LN, FilterType::HB, FilterType::HP, FilterType::HN, FilterType::BP,
-          FilterType::BN, FilterType::PP, FilterType::PN, FilterType::NN } },                                          // 8  Multi SVF
+const ModelTypes kModels[21] = {
+  { 13, { FilterType::LH, FilterType::LB, FilterType::LP, FilterType::LN, FilterType::HB, FilterType::HP, FilterType::HN, FilterType::BP,
+          FilterType::BN, FilterType::PP, FilterType::PN, FilterType::NN, FilterType::LH6 } },                                          // 8  Multi SVF
   { 6, { FilterType::MGLow6, FilterType::MGLow18, FilterType::Low6, FilterType::Low18, FilterType::High6, FilterType::High18 } }, // 9  Slope
   { 3, { FilterType::LowEQ6, FilterType::BandEQ6, FilterType::HighEQ6 } },                                              // 10 EQ 6 dB
   { 2, { FilterType::RingMod, FilterType::RingModX2 } },                                                                // 11 Ring Mod
@@ -132,13 +141,15 @@ const ModelTypes kModels[19] = {
   { 1, { FilterType::PZSVF } },                                                                                         // 21 PZ SVF
   { 12, { FilterType::MGLow12, FilterType::MGLow24, FilterType::Low12, FilterType::Low24, FilterType::High12, FilterType::High24,
           FilterType::Band12, FilterType::Band24, FilterType::Peak12, FilterType::Peak24, FilterType::Notch12, FilterType::Notch24 } }, // 22 Normal
-  { 4, { FilterType::LBH, FilterType::LPH, FilterType::LNH, FilterType::BPN } },                                       // 23 Multi Morph
-  { 9, { FilterType::CmbL, FilterType::FlgL, FilterType::PhsL, FilterType::CmbH, FilterType::FlgH, FilterType::PhsH,
-         FilterType::CmbHL, FilterType::FlgHL, FilterType::PhsHL } },                                                  // 24 Flanges
+  { 8, { FilterType::LBH, FilterType::LPH, FilterType::LNH, FilterType::BPN, FilterType::LBH24, FilterType::LPH24, FilterType::LNH24, FilterType::BPN24 } },                                       // 23 Multi Morph
+  { 8, { FilterType::CmbL, FilterType::CmbL, FilterType::CmbL, FilterType::CmbL, FilterType::CmbH, FilterType::CmbH, FilterType::CmbHL, FilterType::CmbHL } }, // 24 Comb +/-
   { 12, { FilterType::LowEQ12, FilterType::BandEQ12, FilterType::HighEQ12, FilterType::GermanLP,
           FilterType::FormantI, FilterType::FormantII, FilterType::FormantIII, FilterType::Bandreject,
           FilterType::DistComb1LP, FilterType::DistComb1BP, FilterType::DistComb2LP, FilterType::DistComb2BP } },       // 25 Misc
-  { 6, { FilterType::MGLadder, FilterType::AcidLadder, FilterType::MGDirty, FilterType::Comb2, FilterType::ExpMM, FilterType::ExpBPF } }, // 26 New
+  { 7, { FilterType::MGLadder, FilterType::AcidLadder, FilterType::MGDirty, FilterType::Comb2, FilterType::ExpMM, FilterType::ExpBPF, FilterType::K35 } }, // 26 New
+  { 8, { FilterType::FlgL, FilterType::FlgL, FilterType::FlgL, FilterType::FlgL, FilterType::FlgH, FilterType::FlgH, FilterType::FlgHL, FilterType::FlgHL } }, // 27 Flange +/-
+  { 16, { FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL,
+          FilterType::PhsL, FilterType::PhsL, FilterType::PhsH, FilterType::PhsH, FilterType::PhsHL, FilterType::PhsHL, FilterType::PhsHL, FilterType::PhsHL } }, // 28 Phase +/-
 };
 // Classic filter style names (models 0 .. 7)
 static constexpr const char* const kClassicAnalogStyles[6] = {
@@ -149,7 +160,7 @@ static constexpr const char* const kClassicDiodeStyles[2] = {
     "Style A (12 dB)", "Style B (24 dB)"
 };
 static constexpr const char* const kClassicFormantStyles[3] = {
-    "A-O-I-E", "A-I-U-O", "Vocal Tract"
+    "A-E-I-O-U", "I-E-A-O", "Vocal Tract"
 };
 // the six styles of the Comb: feedback_style = style mod 3 (comb, positive flange, negative flange), filter_style = style div 3 (blend filter, band filter); style 0 is the plain comb of old
 static constexpr const char* const kClassicCombStyles[6] = {
@@ -159,9 +170,9 @@ static constexpr const char* const kClassicPhaserStyles[2] = {
     "Positive Feedback", "Negative Feedback"
 };
 
-// classic wavetable synth filter model style names (models 8 .. 26)
-static constexpr const char* const kMultiSvfStyles[12] = {
-    "LH", "LB", "LP", "LN", "HB", "HP", "HN", "BP", "BN", "PP", "PN", "NN"
+// classic wavetable synth filter model style names (models 8 .. 28)
+static constexpr const char* const kMultiSvfStyles[13] = {
+    "LH", "LB", "LP", "LN", "HB", "HP", "HN", "BP", "BN", "PP", "PN", "NN", "LH 6"
 };
 static constexpr const char* const kSlopeStyles[6] = {
     "MG Low 6", "MG Low 18", "Low 6", "Low 18", "High 6", "High 18"
@@ -206,22 +217,29 @@ static constexpr const char* const kNormalStyles[12] = {
     "MG Low 12", "MG Low 24", "Low 12", "Low 24", "High 12", "High 24",
     "Band 12", "Band 24", "Peak 12", "Peak 24", "Notch 12", "Notch 24"
 };
-static constexpr const char* const kMultiMorphStyles[4] = {
-    "LBH", "LPH", "LNH", "BPN"
+static constexpr const char* const kMultiMorphStyles[8] = {
+    "LBH", "LPH", "LNH", "BPN", "LBH 24", "LPH 24", "LNH 24", "BPN 24"
 };
-static constexpr const char* const kFlangesStyles[9] = {
-    "Cmb L", "Flg L", "Phs L", "Cmb H", "Flg H", "Phs H", "Cmb HL", "Flg HL", "Phs HL"
+static constexpr const char* const kCombStyles[8] = {
+    "Comb +", "Comb -", "Comb L6 +", "Comb L6 -", "Comb H6 +", "Comb H6 -", "Comb HL6 +", "Comb HL6 -"
+};
+static constexpr const char* const kFlangeStyles[8] = {
+    "Flange +", "Flange -", "Flange L6 +", "Flange L6 -", "Flange H6 +", "Flange H6 -", "Flange HL6 +", "Flange HL6 -"
+};
+static constexpr const char* const kPhaseStyles[16] = {
+    "Phase 12 +", "Phase 12 -", "Phase 24 +", "Phase 24 -", "Phase 36 +", "Phase 36 -", "Phase 48 +", "Phase 48 -",
+    "Phase 48 L6 +", "Phase 48 L6 -", "Phase 48 H6 +", "Phase 48 H6 -", "Phase 48 HL6 +", "Phase 48 HL6 -", "Flange Phase +", "Flange Phase -"
 };
 static constexpr const char* const kMiscStyles[12] = {
     "Low EQ 12", "Band EQ 12", "High EQ 12", "German LP",
     "Formant-I", "Formant-II", "Formant-III", "Bandreject",
     "Dist.Comb 1 LP", "Dist.Comb 1 BP", "Dist.Comb 2 LP", "Dist.Comb 2 BP"
 };
-static constexpr const char* const kNewStyles[6] = {
-    "MG Ladder", "Acid Ladder", "MG Dirty", "Comb 2", "Exp MM", "Exp BPF"
+static constexpr const char* const kNewStyles[7] = {
+    "MG Ladder", "Acid Ladder", "MG Dirty", "Comb 2", "Exp MM", "Exp BPF", "K35"
 };
 
-static constexpr const char* const* kModelStyles[27] = {
+static constexpr const char* const* kModelStyles[29] = {
     kClassicAnalogStyles,  // 0 Analog
     kClassicAnalogStyles,  // 1 Dirty
     kClassicAnalogStyles,  // 2 Ladder
@@ -246,9 +264,11 @@ static constexpr const char* const* kModelStyles[27] = {
     kPzSvfStyles,          // 21 PZ SVF
     kNormalStyles,         // 22 Normal
     kMultiMorphStyles,     // 23 Multi Morph
-    kFlangesStyles,        // 24 Flanges
+    kCombStyles,           // 24 Comb +/-
     kMiscStyles,           // 25 Misc
-    kNewStyles             // 26 New
+    kNewStyles,            // 26 New
+    kFlangeStyles,         // 27 Flange +/-
+    kPhaseStyles           // 28 Phase +/-
 };
 } // namespace
 
@@ -310,16 +330,50 @@ int extraFilterTypeOf (int model, int style) noexcept
     return static_cast<int> (m.types[s]);
 }
 
-bool filterUsesVar (int model, int style) noexcept
+FilterVariant extraFilterVariantOf (int model, int style) noexcept
 {
-    return model >= kFirstExtraModel && model <= kLastExtraModel
-        && kFilterMetadata[extraFilterTypeOf (model, style)].varName != nullptr;
+    FilterVariant v;
+    if (model != 24 && model != 27 && model != 28)
+        return v;
+    const int s = style < 0 ? 0 : (style > extraModelStyleCount (model) - 1 ? extraModelStyleCount (model) - 1 : style);
+    v.negative = (s & 1) != 0;
+    if (model == 28)
+        v.stages = s < 8 ? 2 * (s / 2 + 1) : (s < 14 ? 8 : 2);
+    v.branchFilter = model == 28 ? s >= 8 : s >= 2;
+    return v;
 }
 
-bool filterUsesDrive (int model, int style) noexcept
+bool filterUses (int model, int style, FilterControl control) noexcept
 {
-    // Digital shelf copies the input at unity. Formant and Comb have no drive stage.
-    return model != 5 && model != 6 && !(model == 3 && style == 5);
+    using C = FilterControl;
+    using T = FilterType;
+    if (model < kFirstExtraModel)   // the classic models: no VAR
+    {
+        if (control == C::Var || (model == 3 && style == 5))   // the Digital shelf is a copy of the input
+            return false;
+        if (model == 5)   // Formant: its own dials
+            return control == C::Mix;
+        if (model == 6)   // Comb
+            return control != C::Drive && control != C::Clean && ! (control == C::Blend && style == 0);
+        return true;
+    }
+    const T type = static_cast<T> (extraFilterTypeOf (model, style));
+    const auto is = [type] (auto... types) { return ((type == types) || ...); };
+    switch (control)
+    {
+        case C::Blend: return false;
+        case C::Resonance: return ! is (T::Low6, T::High6, T::LH6, T::LowEQ6, T::BandEQ6, T::HighEQ6, T::RingMod, T::RingModX2);
+        case C::Drive: return type != T::DJMixerXfer;
+        case C::Clean: return ! is (T::DJMixerXfer, T::NewWsp, T::EMSLadder, T::MGLadder, T::AcidLadder, T::ExpMM, T::ExpBPF);
+        case C::Var:
+            if ((model == 24 || model == 27 || model == 28) && ! extraFilterVariantOf (model, style).branchFilter)
+                return false;
+            return ! is (T::Low6, T::High6, T::RingMod, T::SampHold, T::SampHoldMinus, T::Notch12, T::Notch24, T::GermanLP,
+                         T::DJMixerXfer, T::MGLadder, T::AcidLadder, T::EMSLadder, T::PZSVF, T::ExpBPF);
+        case C::Cutoff:
+        case C::Mix: break;
+    }
+    return true;
 }
 
 } // namespace synthyboy::filters

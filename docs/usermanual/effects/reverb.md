@@ -6,19 +6,19 @@ Place a sound in a simulated space with a controllable tail.
 
 ![FX · Reverb · Main on MPC](../../screens/fx_reverb_main.jpg)
 
-**Numbered controls** · [Main](../controls/fx-reverb-main.md) · [Tone](../controls/fx-reverb-tone.md) · [Mod](../controls/fx-reverb-mod.md)
+**Numbered controls** · [Main](../controls/fx-reverb-main.md) · [Mod](../controls/fx-reverb-mod.md)
 
 ## How it works
 
-- **MAIN** offers Dense, Plate, Hall, Vintage, Nitrous and Basin. **PRE-DELAY** separates the note from its reflections. **DECAY** spans 20 to 30,000 ms. **DAMP**, **WIDTH** and **MIX** shape the tail. **ROOM** appears for Nitrous.
-- **TONE** adjusts input filtering, frequency-dependent damping, **SIZE** and **LEVEL**. **FORCE ALL** exempts every Reverb in this instrument from the effect budget. Switch it in any rack and check the same setting in a second Reverb. This leaves less processing time for voices.
-- **MOD** controls early reflection size, diffusion and chorus movement. Nitrous and Basin offer **FEEDBACK**. The graph estimates wet decay and early reflections.
+- **ALGORITHM** picks the space. Plate is dense and still. Hall is wide and gently moving. Vintage is a classic studio tank with every part adjustable. Space is one long loop with audible repeats. Abyss smears the sound into an endless wash.
+- **MAIN** has **PRE-DELAY**, **SIZE**, **DECAY**, the two cuts, **MIX** and **LEVEL**. A knob shows only where the algorithm uses it: a Plate gets longer with SIZE alone. In Hall and Space the cuts work on every pass, so the tail loses more the longer it rings.
+- **MOD** holds the movement: **RATE** and **DEPTH** (in Plate: **DAMPING** and **WIDTH**). Abyss adds **DIFFUSION** and **PATTERN**, Vintage its diffusion and the sizes of its tank and input. **FORCE ALL** exempts every Reverb in this instrument from the effect budget. This leaves less processing time for voices.
 
 ## Try it · Keep a lead clear in a hall
 
-1. Play a short melody. Choose Hall, set DECAY near 1,500 ms and MIX near 15%.
+1. Play a short melody. Choose Hall, set DECAY near 35% and MIX near 15%.
 2. Increase PRE-DELAY from zero toward 25 ms. Leave a rest after the final note.
-3. Increase high-frequency damping if the tail competes with the next phrase.
+3. Turn HIGH CUT up if the tail competes with the next phrase.
 
 **Listen for** — The lead’s first transient comes through before the room blooms. A short pause reveals the length and brightness of the tail.
 

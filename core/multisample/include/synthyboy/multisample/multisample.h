@@ -6,6 +6,7 @@
 // Instrument::build () runs on a non real-time thread (it decodes the samples); selectZones () and LayerVoice are real time safe (no allocation, no locks).
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -118,8 +119,8 @@ public:
     /** The gain of the key / velocity crossfades (xfin_* / xfout_*) of a zone for a note: 1 for a zone without any. Equal power curves. */
     float crossfadeGain (int zoneIndex, int key, int velocity) const noexcept;
 
-    /** The key to look a zone up with: TIMBRE -1 .. 1 moves it against the pitch (1: the mapping is inverted: key 0 plays the highest zone), -1 stretches it (3 key - 127). */
-    static int timbreKey (int key, float timbre) noexcept;
+    /** The key that picks the zones when the timbre is moved up by `semitones`: a lower zone is played higher. */
+    static int timbreKey (int key, float semitones) noexcept;
 
 private:
     int selectZonesOf (bool release, int key, int velocity, float rand, uint32_t counter, int switchKey, int* out, int maxOut) const noexcept;
@@ -144,15 +145,18 @@ public:
     void prepare (double hostSampleRate) noexcept;
     void reset() noexcept;
     /** `velocity` 1 .. 127. `velTrackPercent` < 0: the zone's amp_veltrack. `envelope` null: the zone's ampeg_* (a zone without any plays at once and releases in 3 ms, or
-        `fallbackReleaseSec` when >= 0). `classicVelocityCurve`: the imported gain law (power 2t of the velocity) instead of linear velocity. `velocity01` >= 0: the velocity the gain reads (else velocity / 127).
-        `classicRelease`: exponential release curve (`approximately -80 dB over rel`, zeroed at `t >= rel`) when true, linear when false. */
+        `fallbackReleaseSec` when >= 0). The gain is the power 2t of the velocity, t = amp_veltrack / 100. `velocity01` >= 0: the velocity the gain reads (else velocity / 127).
+        Decay and release are exponential, 80 dB in their time. */
     void noteOn (const Instrument& instrument, int zoneIndex, int key, int velocity, const EnvelopeSettings* envelope, float velTrackPercent, uint32_t startSequence,
-                 sampleosc::QualityTier quality, float fallbackReleaseSec = -1.0f, bool classicVelocityCurve = false, float velocity01 = -1.0f, bool classicRelease = false) noexcept;
+                 float fallbackReleaseSec = -1.0f, float velocity01 = -1.0f) noexcept;
     void seekFraction (double fraction) noexcept { voice_.seekFraction (fraction); }
+    /** The zone and its envelope start `frames` later than the note; a note that ends before that stays silent. */
+    void startAfter (int frames) noexcept { wait_ = std::max (0, frames); }
     /** Measurements only: the sample voice renders with its per sample reference (the same bits). */
     void setReferenceKernels (bool on) noexcept { voice_.setReferenceKernels (on); }
     /** Phase-distortion self-modulation delay in sample frames. */
     void setSelfPdFrames (double frames) noexcept { voice_.setSelfPdFrames (frames); }
+    void setModulationStops (bool stops) noexcept { voice_.setModulationStops (stops); }
     /** Note off: a one shot zone plays on, loop_sustain leaves its loop, every zone releases (`fast`: the 10 ms of off_mode=fast). */
     void noteOff (bool fast) noexcept;
     bool isActive() const noexcept { return active_; }
@@ -165,9 +169,9 @@ public:
     uint32_t startSequence() const noexcept { return startSequence_; }
     /** Renders numFrames and ADDS them to left / right (tmpLeft / tmpRight are the work buffers of the caller, numFrames long). `semitones` = the pitch relative to the recorded pitch
         of the zone (note - key centre + tune + transpose + unison detune); `gain` an extra linear gain (the unison weight). */
-    void processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, float gainLeft, float gainRight, const double* extPdFrames = nullptr) noexcept;
+    void processAdd (float* left, float* right, float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* stepMod, float gainLeft, float gainRight, const double* extPdFrames = nullptr) noexcept;
     /** Renders the raw zone sample + zone filter into tmpLeft / tmpRight before region volume, velocity gain, pan and ampeg envelope. */
-    void processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* rateMod, const double* extPdFrames = nullptr) noexcept;
+    void processDry (float* tmpLeft, float* tmpRight, int numFrames, float semitones, const float* stepMod, const double* extPdFrames = nullptr) noexcept;
     /** Applies region gain, pan, ampeg envelope and adds tmpLeft / tmpRight into left / right. */
     void finishAdd (float* left, float* right, const float* tmpLeft, const float* tmpRight, int numFrames, float gainLeft, float gainRight) noexcept;
 
@@ -175,13 +179,13 @@ private:
     enum class Stage : uint8_t { delay, attack, hold, decay, sustain, release, done };
     sampleosc::SampleVoice voice_;
     double rate_ = 48000.0;
-    bool active_ = false, oneShot_ = false, sustainLoop_ = false, released_ = false, classicRelease_ = false;
+    bool active_ = false, oneShot_ = false, sustainLoop_ = false, released_ = false;
     Stage stage_ = Stage::done;
+    int wait_ = 0, lead_ = 0; // frames until the start; the silent frames in front of the zone in the block processDry () has rendered
     EnvelopeSettings env_;
-    float level_ = 0.0f, gain_ = 1.0f, pan_ = 0.0f, panL_ = 1.0f, panR_ = 1.0f;
+    float level_ = 0.0f, gain_ = 1.0f, panL_ = 1.0f, panR_ = 1.0f;
     double stageSamples_ = 0.0, stageLength_ = 0.0, invStageLength_ = 1.0;
-    float releaseFrom_ = 0.0f, releaseHalfStep_ = 1.0f;
-    bool classicEnvelope2x_ = false;
+    float releaseHalfStep_ = 1.0f, decayHalfStep_ = 1.0f;
     int group_ = 0, offBy_ = 0, offMode_ = 0, zone_ = -1;
     uint32_t startSequence_ = 0;
     double tuneSemitones_ = 0.0f;

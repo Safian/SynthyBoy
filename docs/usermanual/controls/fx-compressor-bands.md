@@ -1,29 +1,31 @@
-# FX · Compressor · Bands controls
+# FX · Compressor · Band controls
 
 [Manual chapter](../en/fx.md#the-16-effects) · [All screens](README.md) · [Function index](functions.md)
 
-![Numbered FX · Compressor · Bands controls](images/fx-compressor-bands.jpg)
+![Numbered FX · Compressor · Band controls](images/fx-compressor-bands.jpg)
 
-### 1. LOW GAIN
+The controls belong to the band chosen with BAND. They take effect with Multiband selected.
 
-Sets the low band’s output gain.
+### 1. BAND
 
-### 2. MID GAIN
+Selects the band whose settings are shown.
 
-Sets the mid band’s output gain.
+### 2. GAIN
 
-### 3. HIGH GAIN
+Sets the output gain of the band.
 
-Sets the high band’s output gain.
+### 3. THRESH
 
-### 4. LOW XOVER
+Offsets the threshold of the band from the main THRESHOLD. 100% leaves it unchanged.
 
-Sets the low crossover frequency when the low band is active.
+### 4. RATIO
 
-### 5. HIGH XOVER
+Sets how much of the main RATIO the band uses.
 
-Sets the high crossover frequency when the high band is active.
+### 5. UPWARD
 
-### 6. LAT COMP
+Sets how much of the main UPWARD the band uses. Below 50% the band expands downward instead.
 
-Enables latency compensation in Limit mode. *(Not shown.)*
+### 6. DEADBAND
+
+Sets the distance between the threshold and the lower threshold where UPWARD starts.

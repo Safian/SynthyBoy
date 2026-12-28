@@ -11,7 +11,7 @@ Use MPC OS 3.10.1 or later. Select the matching package for your MPC.
 | MPC Key 61 | `armv7` | `/sdcard/VST2 Plugins/` |
 | MPC XL | `aarch64` | `/nvme/VST2 Plugins/` |
 
-Both devices were tested on MPC OS 3.10.1.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
+Version 0.5.9 was tested on both devices with MPC OS 3.11.0.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
 
 ## Where to copy the package
 
@@ -30,7 +30,7 @@ Both devices were tested on MPC OS 3.10.1.12. Other models in the [release archi
 1. In Main Mode, create or select a **Plugin** track.
 2. Open the **Plugin** field and choose **SynthyBoy** under **External Plugins**. The browser filters include *Synth / Instrument* (Type) and *Safian* (Manufacturer).
 3. Tap **Select**, then open the plugin preview or choose **Edit Instrument** in Sounds Mode.
-4. Tap **PRESET**, choose **Fat Reese** and play a note. You should hear a sustained bass.
+4. Tap **PRESET**, choose **Elephant Walk** and hold a note. You should hear a bass that pulses with the tempo.
 
 [Continue with the five-minute walkthrough](quick-start.md) · [Browse, load and save presets](en/presets.md)
 

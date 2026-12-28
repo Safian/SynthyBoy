@@ -12,6 +12,10 @@ Fixed and pooled modules receive their first reset on the preparing thread. A pr
 
 The rack builds [Convolve impulses](../../core/fx-extra-b/README.md) on the helper thread. No selected impulse means bypass. While the first selected impulse builds, only the dry contribution of the mix law is audible. The wet signal fades in if audio ran during that wait. Replacements overlap the two wet paths for 10 ms with complementary linear gains. Both convolvers can execute FFT stages during the overlap. Builds resume with the latest settings after the fade, and the worker frees the outgoing state before allocating its replacement.
 
+## Rest
+
+`FxChain::process` stops running a rack once its input was zero and its output stayed below 1e-6 for 0.5 s plus the longest reach of the modules that are on: Delay 4.2 s, Reverb 3.0 s, Bode 5.1 s, Convolve 19.5 s, all others 0. The reach is that of the memory, not of the knobs, so an echo that is still to come is not cut. A fade or a reorder keeps the rack running.
+
 ## Admission
 
 `kFxBudgetLowPct` sets the low tier budget to 35% of a block. Admit a prefix in rack and chain order: Main, Bus 1, Bus 2. Splitters and Reverb with `reverb.force_enable` count toward the budget and are always admitted. `fx=all` lifts the budget. The bypass retains stored parameters and applies loudness compensation.
@@ -20,32 +24,26 @@ The rack builds [Convolve impulses](../../core/fx-extra-b/README.md) on the help
 
 ## Calibration
 
-Key 61 calibration uses core 3 at 1608 MHz, low tier, Acid Saw Reso with eight notes and 16 identical Main instances. Cost is `(median - base) / 16` per configuration, retaining higher final-run figures. `fx_budget.cpp` stores hundredths of a percent. Unlisted settings use the cost measured at their defaults.
+Key 61 calibration uses core 3 at 1608 MHz, low tier, Acid Saw Reso with eight notes and 16 identical Main instances. Cost is `(median - base) / 16` per configuration, retaining higher final-run figures. `fx_budget.cpp` stores hundredths of a percent. Unlisted settings use the cost measured at their defaults, except the distortion types 14 .. 18 and the filter models 24, 27 and 28: their figures in `fx_budget.cpp` are estimates from the measured rows.
 
 | Module | Config | Measured / Policy |
 |---|---|---|
-| Compressor | Three bands | Compress and Limit use the screening costs ([m-034](../measurements/README.md#m-034), [m-005](../measurements/README.md#m-005)). Classic peak uses the largest paired median of the three Key 61 rounds with a reserve for variation and DSP changes ([m-158](../measurements/README.md#m-158)). |
-| Compressor | Single band: Compress / Limit / wavetable synth | [m-035](../measurements/README.md#m-035) |
-| Compressor | Low / High band (two bands) | uses the original multiband screening figures |
+| Compressor | Three bands / one band / Limit | the largest paired costs of the peak detector and the limiter ([m-158](../measurements/README.md#m-158), [m-035](../measurements/README.md#m-035)) |
 | Chorus | default settings | [m-006](../measurements/README.md#m-006) |
 | Phaser | default settings | [m-007](../measurements/README.md#m-007) |
-| Flanger | — | not measured: uses Chorus figure |
+| Flanger | — | uses the Chorus figure |
 | Delay | hq off, by style (Mono / Stereo / Ping pong / Mid ping pong / Tap) | [m-036](../measurements/README.md#m-036) (summary [m-008](../measurements/README.md#m-008)) |
 | Delay | hq on, same styles | [m-037](../measurements/README.md#m-037) (summary [m-008](../measurements/README.md#m-008)) |
 | Distortion | type 0 .. 13, no filter | [m-038](../measurements/README.md#m-038) |
-| Distortion | type 0 .. 13, filter Pre (Post: not measured, uses Pre figure) | [m-039](../measurements/README.md#m-039) |
-| EQ | SVF shelf law / RBJ law with second mid band (without: not measured, uses same) | [m-040](../measurements/README.md#m-040) |
-| FX filter | model 0 .. 26 | [m-041](../measurements/README.md#m-041) |
-| Utility | mono bass on (off: not measured, uses same) | [m-042](../measurements/README.md#m-042) |
-| Reverb, Hyper / Dimension, Bode, Convolve | conservative reservation across configurations; device probes cover specific settings ([m-085](../measurements/README.md#m-085)) | 20.00 % placeholder (twice the dearest measured) |
-| Splitters | L/H, M/S ; L/M/H (not measured) | 1.50% and 3.00% reservations respectively |
+| Distortion | type 0 .. 13, filter Pre (Post uses the Pre figure) | [m-039](../measurements/README.md#m-039) |
+| EQ | second mid band on (off uses the same figure) | [m-040](../measurements/README.md#m-040) |
+| FX filter | model 0 .. 28 (24, 27, 28 estimated) | [m-041](../measurements/README.md#m-041) |
+| Utility | mono bass on (off uses the same figure) | [m-042](../measurements/README.md#m-042) |
+| Reverb, Hyper / Dimension, Bode, Convolve | conservative reservation across configurations; device probes cover specific settings ([m-085](../measurements/README.md#m-085); Reverb [m-068](../measurements/README.md#m-068), Convolve [m-069](../measurements/README.md#m-069)) | 20.00 % placeholder (twice the dearest measured) |
+| Splitters | L/H, M/S ; L/M/H | 1.50% and 3.00% reservations respectively |
 
 ## Measurement scope
 
 The low rack admission test covers the Strings chain including its final EQ.
 
 Host-only comparisons for compressor, delay and full preset rendering: [m-011](../measurements/README.md#m-011) through [m-014](../measurements/README.md#m-014). The splitter `DbGainCache` uses the exact float bits as a per-parameter key and returns 1 for either sign of zero dB. `test_splitter_gain_cache.cpp` covers special floating-point cases and randomized blocks.
-
-## Reverb & non-uniform Convolve on-device cost
-
-- **Reverb (`types 0..5`) & 3-stage non-uniform `ConvPlan` Convolve:** Measured on MPC Key 61 (core 3, 44.1 kHz): Reverb [m-068](../measurements/README.md#m-068), Convolve [m-069](../measurements/README.md#m-069). `test: core/tests/test_fx_*.cpp`, `core/fx-extra-b/tests/test_convolve.cpp`.

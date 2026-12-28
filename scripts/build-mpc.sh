@@ -405,7 +405,7 @@ if [[ "$validate" == 1 ]]; then
     filtered_report="$report"
     if [[ -n "$allowed_tab_finding" ]] && grep -Fxq "$allowed_tab_finding" <<< "$report"; then
         filtered_report="$(grep -Fxv "$allowed_tab_finding" <<< "$report" || true)"
-        echo "$me: note: the SDK tab-limit finding matches the device-proven skin"
+        echo "$me: note: the SDK tab-limit finding is accepted, the tab count ran on a device (validate_synthyboy_skin.py)"
     fi
     report_before_binary_filter="$filtered_report"
     if [[ "$skin_only" == 1 ]]; then

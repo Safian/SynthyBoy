@@ -284,11 +284,7 @@
     std::atomic<float> tierTrimDb { 0.0f };
     float tierGainDbNow() const noexcept
     {
-        // The Spectral start budget changes scheduling, not the calibrated sound profile.
-        auto profile = synthyboy_mpc::profileInForce().profile;
-        const auto low = synthyboy_mpc::profileLow();
-        profile.startBudgetUs = low.startBudgetUs;
-        const bool isLow = profile == low;
+        const bool isLow = synthyboy_mpc::profileInForce().profile == synthyboy_mpc::profileLow();
         const float trim = isLow ? tierTrimDb.load (std::memory_order_relaxed) : 0.0f;
         return synthyboy::kMakeupGainDb + trim;
     }
@@ -344,6 +340,20 @@
         float param (int tableIndex) const noexcept override { return static_cast<unsigned> (tableIndex) < synthyboy::kMaxParams ? inst.paramMirror[tableIndex].load (std::memory_order_relaxed) : 0.0f; }
         uint64_t programAppliedUs() const noexcept override { return inst.programAppliedUs.load (std::memory_order_acquire); }
         uint64_t stateGeneration() const noexcept override { return inst.stateGeneration.load (std::memory_order_acquire); }
+        uint64_t stateTransition() const noexcept override
+        {
+            std::atomic_thread_fence (std::memory_order_acquire);   // the parameter reads before this call come first (the relaxed mirror; the writer's fence is in applyStateImpl)
+            const uint64_t serial = inst.programLoadSerial.load (std::memory_order_acquire);
+            const bool open = inst.localModTransition.load (std::memory_order_acquire) || inst.programLoadPending.load (std::memory_order_acquire);
+            return (serial << 1) | (open ? 1u : 0u);
+        }
+        void displayLayerOff (const char* reason) noexcept override
+        {
+            char text[nativeui::nativetext::kLineLen] = "";
+            if (reason[0] != '\0')
+                std::snprintf (text, sizeof text, "NO GRAPHICS: %s", reason);
+            inst.nativeText.set (nativeui::nativetext::OscMessage, text);
+        }
         void nativeTouch (int offset) noexcept override { inst.restoreTouchOffset.store (offset, std::memory_order_release); }
         bool live (synthyboy::LiveValues& out) const noexcept override
         {
@@ -353,6 +363,13 @@
         {
             return inst.engine ? inst.engine->takeClipFlag() : false;
         }
+        void takeOutputPeak (float (&peak)[2]) noexcept override
+        {
+            for (int c = 0; c < 2; ++c)
+                peak[c] = inst.outputPeak[c].exchange (0.0f, std::memory_order_relaxed);
+        }
+        int voiceCap() const noexcept override { return synthyboy_mpc::profileInForce().profile.maxVoices; }
+        bool outputLimiter() const noexcept override { return inst.outputStage.limiter(); }
         bool fxBudgetStatus (synthyboy::FxBudgetStatus& out) const noexcept override { return inst.engine && inst.engine->fxBudgetStatus (out); }
         void requestMeters() noexcept override { if (inst.engine) inst.engine->requestMeters(); }
         bool nativeMixerCellsAvailable() const noexcept override { return true; }
@@ -393,6 +410,16 @@
             const bool taken = inst.nativeLfoEditor.take (state, field, value);
             if (taken && nativeui::lfoeditor::kFields[field].type == nativeui::lfoeditor::kAction)
                 inst.nativeLfoEditorAcks[field] = true;
+            return taken;
+        }
+        void setNativeSeqEditor (const nativeui::seqeditor::State& state) noexcept override { inst.nativeSeqEditor.publish (state); }
+        void suspendNativeSeqEditor() noexcept override { inst.nativeSeqEditor.suspend(); }
+        bool takeNativeSeqEditor (const nativeui::seqeditor::State& state, int field, float& value) noexcept override
+        {
+            namespace n = nativeui::seqeditor;
+            const bool taken = inst.nativeSeqEditor.takeForPreset (field, state.cell (field), value, state.preset);
+            if (taken && n::knobOf (field) < 0)   // a button: the host shows what the page made of the tap
+                inst.nativeSeqEditorAcks[static_cast<size_t> (field)].store (true, std::memory_order_release);
             return taken;
         }
         bool nativeLfoShapeDetails() const noexcept override { return true; }
@@ -468,10 +495,10 @@
             return inst.nativeLfo.take (wanted, field, value);
         }
         // The overlay thread publishes the FX banks; prepareFxPresentation() (program / chunk restore) publishes them from another thread: one writer at a time.
-        void setNativeFxCells (int layout, const nativeui::FxCell* cells) noexcept override
+        void setNativeFxCells (int layout, const nativeui::FxCell* cells, const char* const* names = nullptr) noexcept override
         {
             std::lock_guard<std::recursive_mutex> guard (inst.fxPresentationMutex);
-            inst.nativeFxCells.publish (layout, cells, ! inst.fxPublishReadOnly);
+            inst.nativeFxCells.publish (layout, cells, ! inst.fxPublishReadOnly, nullptr, names);
         }
         bool takeNativeFxCell (int slot, const nativeui::FxCell& expected, float& value) noexcept override
         {
@@ -547,7 +574,10 @@
         }
         bool takeNativeFilterSlot (int slot, const nativeui::FxCell& expected, float& value) noexcept override
         {
-            return inst.nativeFilter.takeForPreset (slot, expected, value, stateGeneration());
+            const bool taken = inst.nativeFilter.takeForPreset (slot, expected, value, stateGeneration());
+            if (taken && slot == nativeui::FilterAction)
+                inst.nativeFilterActionAck = true;
+            return taken;
         }
         bool nativePzToolbarSupported() const noexcept override { return true; }
         void setNativePzToolbar (int filter, int availability) noexcept override
@@ -620,11 +650,7 @@
                 return;
             inst.nativeOscDetail.publish (state);
         }
-        void setNativeOscDetailMenu (int menu) noexcept override
-        {
-            std::lock_guard<std::mutex> guard (inst.oscPresentationMutex);
-            inst.nativeOscDetail.setMenu (menu);
-        }
+
         bool takeNativeOscDetail (const nativeui::oscdetail::State& state, int field, float& value) noexcept override
         {
             std::lock_guard<std::mutex> guard (inst.oscPresentationMutex);
@@ -700,21 +726,7 @@
         {
             return inst.nativeMasterClearPending.exchange (false, std::memory_order_relaxed);
         }
-        void setNativeMasterOutput (const nativeui::master::OutputReadout& state) noexcept override
-        {
-            namespace m = nativeui::master;
-            auto* const value = inst.nativeMasterValues;
-            const int polyphony = std::clamp (state.polyphony, 1, m::kVoiceCountLimit);
-            const int voices = std::clamp (state.activeVoices, 0, m::kVoiceCountLimit);
-            inst.nativeMasterPolyphony.store (polyphony, std::memory_order_relaxed);
-            value[m::PeakL].store (nativeui::meterValue (state.peakL), std::memory_order_relaxed);
-            value[m::PeakR].store (nativeui::meterValue (state.peakR), std::memory_order_relaxed);
-            value[m::HoldL].store (nativeui::meterValue (state.holdL), std::memory_order_relaxed);
-            value[m::HoldR].store (nativeui::meterValue (state.holdR), std::memory_order_relaxed);
-            value[m::VoiceRatio].store (nativeui::meterValue (static_cast<float> (voices) / polyphony), std::memory_order_relaxed);
-            value[m::VoiceCount].store (static_cast<float> (voices) / m::kVoiceCountLimit, std::memory_order_relaxed);
-            value[m::Clip].store (state.clipped ? 1.0f : 0.0f, std::memory_order_relaxed);
-        }
+        void setNativeMasterClip (bool lit) noexcept override { inst.nativeMasterClip.store (lit, std::memory_order_relaxed); }
         bool nativeMacroTargetsSupported() const noexcept override { return true; }
         void publishNativeMacroTargets (bool visible) noexcept override
         {
@@ -791,6 +803,10 @@
         {
             return inst.nativeModNavigation.take (field, expected, value);
         }
+        void setNativeModDetailApplies (unsigned bits) noexcept override
+        {
+            inst.nativeModDetailApplies.store (bits, std::memory_order_relaxed);
+        }
         void setNativeModDetailNavigation (const nativeui::FxCell* fields) noexcept override
         {
             inst.nativeModDetailNavigation.publish (fields != nullptr ? 1 : 0, fields);
@@ -836,10 +852,6 @@
         int takeNativeTextKey() noexcept override { return inst.nativeTextKeys.take(); }
         int takePlayListRequest() noexcept override { return inst.playListPort.take (nativeui::choicelist::ChoiceList::PlayNone); }
         bool nativeChoiceListOpen() const noexcept override { return inst.choiceListOpen.load (std::memory_order_acquire); }
-        bool editorPopupBound() const noexcept override
-        {
-            return inst.nativeLfoDetail.pointTargetBound (stateGeneration());
-        }
         bool nativeListInputBlocked() const noexcept override { return inst.choiceListHeld() || nativeScreenListOpen(); }
         bool takeNativePopupClose() noexcept override
         {
@@ -987,6 +999,17 @@
         }
         int playSelection (int group) const noexcept override { return group >= 0 && group < synthyboy_mpc::play::kGroups ? inst.playSel[group].load (std::memory_order_relaxed) : 1; }
         void setQGroup (const int* targets, int n) noexcept override { inst.qBank.setGroup (targets, n); }
+        int takeListStep (int opener) noexcept override
+        {
+            const int field = opener - nativeui::screenlist::OscSource;
+            return field >= 0 && field < nativeui::screenlist::kSteppers ? inst.nativeListSteps[static_cast<size_t> (field)].exchange (0, std::memory_order_relaxed) : 0;
+        }
+        void setQFrameOff (bool off) noexcept override { inst.nativeQFrameOff.store (off, std::memory_order_relaxed); }
+        void setIgnored (int control, bool ignored) noexcept override
+        {
+            if (control >= 0 && control < nativeui::ignored::kControls)
+                inst.nativeIgnored[static_cast<size_t> (control)].store (ignored, std::memory_order_relaxed);
+        }
         uint64_t qBindingRevision() const noexcept override { return inst.qBindingState.load (std::memory_order_acquire); }
         void finishQBindingUpdate (uint64_t revision) noexcept override
         {
@@ -1053,6 +1076,9 @@
         std::string installedPackRoot() const override { return inst.contentDirPath.empty() ? std::string() : inst.contentDirPath + "/packs"; }
         void contentRoots (std::vector<ContentRoot>& out) const override { inst.contentRootsOf (out); }
         void requestContent (int osc, int kind, const std::string& path) override { inst.requestContentLoad (osc, kind, path); }
+        bool takeImpulseBrowse() noexcept override { return inst.impulseBrowseDue.exchange (false, std::memory_order_acq_rel); }
+        void requestImpulse (int param, const std::string& path) override { inst.requestImpulseLoad (param, path); }
+        void cancelImpulse() override { inst.cancelContentLoad (PluginInstance::kImpulseLane, 3); }
         int contentLoad (std::string* message) const override { return inst.contentLoadState (message); }
         void wavetableSources (synthyboy::CatalogueSources& out) const override { inst.wavetableSourcesOf (out); }
         void requestWavetable (int osc, const synthyboy::ContentFileRef& ref) override { inst.requestWavetableLoad (osc, ref); }
@@ -1060,13 +1086,15 @@
         int takeWavetableSteps (int osc) noexcept override { return osc >= 1 && osc <= 4 ? inst.wtStepMail[osc - 1].exchange (0, std::memory_order_relaxed) : 0; }
         bool lfoShapePending (int lfo) const noexcept override { return lfo >= 1 && lfo <= synthyboy::kMaxContentLfoShapes && inst.lfoShapeWrites.pending (lfo - 1); }
         bool scalarCurvePending (int which) const noexcept override { return which >= 0 && which < 2 && inst.scalarCurveWrites.pending (which); }
+        bool sequencerStepsPending (int which) const noexcept override { return which >= 0 && which < 2 && inst.sequencerStepsWrites.pending (which); }
+        void setSequencerSteps (int which, const std::vector<synthyboy::ContentStepNote>& steps, bool final = true) override { inst.requestSequencerSteps (which, steps, final); }
         void setLfoShape (int lfo, const synthyboy::ContentLfoShape& shape, bool final = true) override { inst.requestLfoShape (lfo, shape, final); }
         void setScalarCurve (int which, const std::vector<synthyboy::ContentPoint>& points, bool final = true) override { inst.requestScalarCurve (which, points, final); }
-        void setFilterCurve (int filter, const std::vector<synthyboy::ContentFilterCurvePoint>& points, uint64_t generation, bool final = true) override
+        void setFilterDrawing (int filter, const synthyboy::ContentFilterDrawing& drawing, uint64_t generation, bool final = true) override
         {
             if (filter >= 1 && filter <= 2 && final)
                 inst.filterCurveFinalDue[filter - 1].store (true, std::memory_order_release);
-            inst.filterCurveEdits.post (filter, points, generation);
+            inst.filterCurveEdits.post (filter, drawing.graphs, generation);
         }
         void setMacroName (int macro, const std::string& name, uint64_t generation) override
         {

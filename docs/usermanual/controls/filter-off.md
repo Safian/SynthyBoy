@@ -12,7 +12,7 @@ Turns the selected filter on or off. Filter 2 is off by default.
 
 ### 2. Chain
 
-Chooses parallel routing, Filter 1 into Filter 2, or Filter 2 into Filter 1.
+Shows and chooses the order of the two filters: parallel, Filter 1 into Filter 2, or Filter 2 into Filter 1. One setting for both filters.
 
 ### 3. Style
 

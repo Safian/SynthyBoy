@@ -11,11 +11,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include "synthyboy/content_state.h"
 
 namespace synthyboy_mpc { namespace ui { namespace lfo {
 
 constexpr int kMaxPoints = 128, kMinPoints = 2, kNumBuiltin = 12, kShapeCustom = 12, kNumShapes = 13;
-constexpr float kMaxPower = 20.0f;
+constexpr float kMaxPower = 20.0f;                                                     // the range of the CURVE controls
+constexpr float kMaxStoredPower = static_cast<float> (synthyboy::kMaxPointPower);      // a loaded shape keeps a steeper segment
 constexpr float kEps = 1.0e-6f;
 
 /** The built-in shapes as the engine reads them (core/engine/env_lfo/lfo.h, lfoShape): the cycle position p 0 .. 1 -> -1 .. 1. */
@@ -47,18 +49,18 @@ inline float powerScale (float t, float power) noexcept
     if (t <= 0.0f) return 0.0f;
     if (t >= 1.0f) return 1.0f;
     if (std::fabs (power) < 0.001f) return t;
-    const float p = std::clamp (power, -25.0f, 25.0f);
+    const float p = std::clamp (power, -kMaxStoredPower, kMaxStoredPower);
     const float den = std::expm1 (p);
     if (std::fabs (den) < 1.0e-7f) return t;
     return std::clamp (std::expm1 (p * t) / den, 0.0f, 1.0f);
 }
 
-/** The modulation of one value of a point: `source` = the choice id of the modulation source (1 .. the number of sources of the engine, 0 = none), `amount` -1 .. 1 (the engine adds amount * source to the value; the curve: 1 = 10 power units). */
+/** The modulation of one value of a point: `source` = the choice id of the modulation source (1 .. the number of sources of the engine, 0 = none), `amount` -1 .. 1, `offset` -1.5 .. 1.5 (the engine adds amount * source + offset to the value; the curve: 1 = 10 power units). */
 struct PointMod
 {
     int source = 0;
-    float amount = 0.0f;
-    bool operator== (const PointMod& o) const noexcept { return source == o.source && amount == o.amount; }
+    float amount = 0.0f, offset = 0.0f;
+    bool operator== (const PointMod& o) const noexcept { return source == o.source && amount == o.amount && offset == o.offset; }
     bool on() const noexcept { return source > 0; }
 };
 
@@ -177,7 +179,7 @@ struct ShapeModel
         return a.y + powerScale (t, a.power) * (b.y - a.y);
     }
 
-    // ---- editing. Every operation keeps the invariants of the engine's sanitize: 2 .. 128 points, x ascending, the first x = 0, the last x = 1, y 0 .. 1, |power| <= 20. They return false (and change nothing) when
+    // ---- editing. Every operation keeps the invariants of the engine's sanitize: 2 .. 128 points, x ascending, the first x = 0, the last x = 1, y 0 .. 1, |power| <= kMaxStoredPower. They return false (and change nothing) when
     // they cannot be done.
     void clean() noexcept
     {
@@ -186,7 +188,7 @@ struct ShapeModel
         {
             p[i].x = std::clamp (p[i].x, 0.0f, 1.0f);
             p[i].y = std::clamp (p[i].y, 0.0f, 1.0f);
-            p[i].power = std::clamp (p[i].power, -kMaxPower, kMaxPower);
+            p[i].power = std::clamp (p[i].power, -kMaxStoredPower, kMaxStoredPower);
             if (i > 0 && p[i].x < p[i - 1].x) p[i].x = p[i - 1].x;
         }
         p[0].x = 0.0f;
@@ -428,10 +430,11 @@ struct ShapeModel
             q[i] = a;
             q[i].x = 1.0f - a.x;
             q[i].mx.amount = -a.mx.amount;
+            q[i].mx.offset = -a.mx.offset;
             if (i + 1 < n)   // the segment from q[i] to q[i + 1] is the old one from p[n - 2 - i] to p[n - 1 - i]: its curve belongs to the old point p[n - 2 - i]
             {
                 q[i].power = -p[n - 2 - i].power;
-                q[i].mc = { p[n - 2 - i].mc.source, -p[n - 2 - i].mc.amount };
+                q[i].mc = { p[n - 2 - i].mc.source, -p[n - 2 - i].mc.amount, -p[n - 2 - i].mc.offset };
             }
             else
             {
@@ -452,6 +455,7 @@ struct ShapeModel
         {
             p[i].y = 1.0f - p[i].y;
             p[i].my.amount = -p[i].my.amount;
+            p[i].my.offset = -p[i].my.offset;
         }
     }
     /** Turns the shape in time by `d` of a cycle (0 .. 1, to the right; what leaves at the right end enters at the left): the point where the shape is cut gets a point at both ends and splits its segment (the
@@ -581,7 +585,7 @@ struct ShapeModel
         if (distance != nullptr) *distance = bd;
         return best;
     }
-    /** Sets the modulation of one value of every point of `s`: `which` 0 = the time, 1 = the level, 2 = the curve; source 0 removes it. */
+    /** Sets the modulation of one value of every point of `s`: `which` 0 = the time, 1 = the level, 2 = the curve; source 0 removes it, another source keeps the offset. */
     void setMod (const PointSet& s, int which, int source, float amount) noexcept
     {
         for (int i = 0; i < n; ++i)
@@ -590,7 +594,18 @@ struct ShapeModel
                 PointMod& m = which == 0 ? p[i].mx : (which == 1 ? p[i].my : p[i].mc);
                 m.source = std::max (0, source);
                 m.amount = source > 0 ? std::clamp (amount, -1.0f, 1.0f) : 0.0f;
+                if (source <= 0)
+                    m.offset = 0.0f;
             }
+    }
+    /** Sets the offset of the modulation of one value (`which` as in setMod) of every point of `s` that has a source. */
+    void setModOffset (const PointSet& s, int which, float offset) noexcept
+    {
+        constexpr float kLimit = static_cast<float> (synthyboy::kMaxPointModOffset);
+        for (int i = 0; i < n; ++i)
+            if (s.has (i))
+                if (PointMod& m = which == 0 ? p[i].mx : (which == 1 ? p[i].my : p[i].mc); m.on())
+                    m.offset = std::clamp (offset, -kLimit, kLimit);
     }
 
     bool operator== (const ShapeModel& o) const noexcept

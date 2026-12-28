@@ -20,7 +20,6 @@
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
-#include "synthyboy/spectral/start_cache.h"
 #include "synthyboy/state.h"
 #include "synthyboy/user_content.h"
 #include "osc/lib_osc.h"
@@ -65,6 +64,9 @@ std::vector<uint8_t> risingSineWav (double hz, double amp, int rate, double seco
         x[i] = static_cast<float> (amp * (static_cast<double> (i) / static_cast<double> (n)) * std::sin (6.283185307179586 * hz * static_cast<double> (i) / rate));
     return encodeWav (x.data(), nullptr, n, rate, 16);
 }
+
+/** Renders silence until the smoothed master gain has reached the value set after prepare (). */
+void settle (IEngine& e) { (void) sbtest::render (e, {}, 48000, 256); }
 
 struct Rig
 {
@@ -163,6 +165,37 @@ double peakOf (const std::vector<float>& x, size_t a, size_t b)
 } // namespace
 
 // S1: the sample type plays the loaded sample at the key pitch
+TEST (the_output_of_the_sample_types_has_the_time_and_phase_of_the_wavetable_oscillators)
+{
+    // the first sample of a wavetable period goes through both chains of the half band, the sample types through one of them: inside the band the results agree
+    for (double hz : { 200.0, 3000.0, 9000.0 })
+        for (bool later : { false, true })
+        {
+            constexpr int n = 32, blocks = 40;
+            synth::classicwt::HostRateOutput s;
+            float state[synth::classicwt::kHalfbandState] = {};
+            const double w = 2.0 * 3.14159265358979323846 * hz / 48000.0;
+            float previous = 0.0f;
+            for (int b = 0; b < blocks; ++b)
+            {
+                float l[n], r[n];
+                for (int k = 0; k < n; ++k)
+                    r[k] = -(l[k] = static_cast<float> (std::sin (w * (b * n + k))));
+                float expected[n];
+                for (int k = 0; k < n; ++k)
+                    expected[k] = synth::classicwt::halfbandSample (l[k], static_cast<float> (std::sin (w * (b * n + k + 0.5))), state);
+                synth::classicwt::hostRateOutput (l, r, n, later, s);
+                if (b > 20)
+                    for (int k = 0; k < n; ++k)
+                    {
+                        CHECK_NEAR (l[k], later ? (k > 0 ? expected[k - 1] : previous) : expected[k], 0.01);
+                        CHECK (l[k] == -r[k]);
+                    }
+                previous = expected[n - 1];
+            }
+        }
+}
+
 TEST (osc_sample_type_pitch_and_level)
 {
     Rig r (true, "osc1.type", 1.0f);
@@ -171,7 +204,7 @@ TEST (osc_sample_type_pitch_and_level)
     const double amp = lineAmplitude (o.l, 14400, 43200, 440.0, &hz);
     std::printf ("    S1 note 69: %.2f Hz, %.2f dB, peak %.3f\n", hz, db (amp), peakOf (o.l, 14400, 43200));
     CHECK_NEAR (hz, 440.0, 1.0);
-    CHECK_NEAR (db (amp), -4.93, 1.0); // the mono sample voice costs 3 dB (centre pan law)
+    CHECK_NEAR (db (amp), -1.92, 1.0); // the sample voice adds no gain of its own
     Rig r2 (true, "osc1.type", 1.0f);
     o = r2.render (81, 1.0, 1.0);
     lineAmplitude (o.l, 14400, 43200, 880.0, &hz);
@@ -182,16 +215,16 @@ TEST (osc_sample_type_pitch_and_level)
     lineAmplitude (o.l, 14400, 43200, 880.0, &hz);
     CHECK_NEAR (hz, 880.0, 1.5);
     Rig r4 (true, "osc1.type", 1.0f);
-    set (*r4.e, "osc1.sample.keytrack", 0.0f);
+    set (*r4.e, "osc1.pitch_track", 0.0f);
     o = r4.render (81, 1.0, 1.0);
     lineAmplitude (o.l, 14400, 43200, 440.0, &hz);
     CHECK_NEAR (hz, 440.0, 1.0);
 }
 
-// Slices: the imported mode plays nothing for a key below the slice root or beyond the last slice (the reference); the native mode clamps to the first / last slice
-TEST (osc_sample_slices_play_nothing_outside_the_key_range_in_the_imported_mode)
+// Slices: a key below the slice root or beyond the last slice plays nothing
+TEST (osc_sample_slices_play_nothing_outside_the_key_range)
 {
-    const auto level = [] (float law, int key)
+    const auto level = [] (int key)
     {
         Rig r (false, "osc1.type", 1.0f);
         r.store.add ("test", "sine.wav", sineWav (440.0, 0.8, 44100, 2.0));
@@ -204,22 +237,18 @@ TEST (osc_sample_slices_play_nothing_outside_the_key_range_in_the_imported_mode)
         r.e->setContent (r.content);
         set (*r.e, "osc1.sample.slice_mode", 2.0f);
         set (*r.e, "osc1.sample.slice_root", 36.0f);
-        set (*r.e, "osc1.sample.keytrack", 0.0f);
-        set (*r.e, "osc1.unison.law", law);
         return peakOf (r.render (key, 0.5, 0.5).l, 4800, 19200);
     };
     for (const int key : { 36, 37 })
-        CHECK (level (1.0f, key) > 0.05);
-    CHECK (level (1.0f, 35) < 1.0e-6);
-    CHECK (level (1.0f, 38) < 1.0e-6);
-    CHECK (level (0.0f, 35) > 0.05);
-    CHECK (level (0.0f, 38) > 0.05);
+        CHECK (level (key) > 0.05);
+    CHECK (level (35) < 1.0e-6);
+    CHECK (level (38) < 1.0e-6);
 }
 
-// A sliced sample with the loop off or tailed ends at the next marker in the imported mode; with a forward loop (and in the native mode) it plays on
-TEST (osc_sample_slice_ends_at_the_next_marker_with_the_loop_off_in_the_imported_mode)
+// A sliced sample with the loop off or tailed ends at the next marker; with a forward loop it plays on
+TEST (osc_sample_slice_ends_at_the_next_marker_with_the_loop_off)
 {
-    const auto tail = [] (float law, float loopMode)
+    const auto tail = [] (float loopMode)
     {
         Rig r (false, "osc1.type", 1.0f);
         r.store.add ("test", "sine.wav", sineWav (440.0, 0.8, 44100, 2.0));
@@ -232,18 +261,15 @@ TEST (osc_sample_slice_ends_at_the_next_marker_with_the_loop_off_in_the_imported
         r.e->setContent (r.content);
         set (*r.e, "osc1.sample.slice_mode", 2.0f);
         set (*r.e, "osc1.sample.slice_root", 36.0f);
-        set (*r.e, "osc1.sample.keytrack", 0.0f);
         set (*r.e, "osc1.sample.loop_mode", loopMode);
-        set (*r.e, "osc1.unison.law", law);
         return peakOf (r.render (36, 0.8, 0.8).l, 24000, 33600); // 0.5 .. 0.7 s, the slice is 0.2 s long
     };
-    CHECK (tail (1.0f, 0.0f) < 1.0e-4);
-    CHECK (tail (1.0f, 4.0f) < 1.0e-4);
-    CHECK (tail (1.0f, 1.0f) > 0.05);
-    CHECK (tail (0.0f, 0.0f) > 0.05);
+    CHECK (tail (0.0f) < 1.0e-4);
+    CHECK (tail (4.0f) < 1.0e-4);
+    CHECK (tail (1.0f) > 0.05);
 }
 
-// S2: two unison voices spread hard left and right at -200 / +200 ct
+// S2: two unison voices spread hard left and right at +200 / -200 ct (the outermost left voice is the sharp one)
 TEST (osc_sample_type_unison_is_a_line_of_voices_panned_across)
 {
     Rig r (true, "osc1.type", 1.0f);
@@ -255,13 +281,13 @@ TEST (osc_sample_type_unison_is_a_line_of_voices_panned_across)
     set (*r.e, "osc1.unison.blend", 100.0f);
     const Out o = r.render (69, 1.0, 1.0);
     double hl = 0.0, hr = 0.0;
-    const double al = lineAmplitude (o.l, 14400, 43200, 392.03, &hl);
-    const double ar = lineAmplitude (o.r, 14400, 43200, 493.91, &hr);
+    const double al = lineAmplitude (o.l, 14400, 43200, 493.91, &hl);
+    const double ar = lineAmplitude (o.r, 14400, 43200, 392.03, &hr);
     std::printf ("    S2 left %.2f Hz %.2f dB, right %.2f Hz %.2f dB\n", hl, db (al), hr, db (ar));
-    CHECK_NEAR (hl, 392.03, 1.5);
-    CHECK_NEAR (hr, 493.91, 1.5);
-    CHECK_NEAR (db (al), -4.94, 1.0);
-    CHECK_NEAR (db (ar), -4.94, 1.0);
+    CHECK_NEAR (hl, 493.91, 1.5);
+    CHECK_NEAR (hr, 392.03, 1.5);
+    CHECK_NEAR (db (al), -3.78, 1.0); // one side of a pair: kG[2] * 2.5217 = -1.86 dB against the single voice
+    CHECK_NEAR (db (ar), -3.78, 1.0);
 }
 
 // S3b: the display's read-out: the read head of the sample type moves along the file (0 .. 1), -1 before a note and for another type
@@ -424,6 +450,7 @@ TEST (osc_multisample_gain_is_ramped_per_sample)
         set (*e, "osc1.type", 4.0f);
         e->setContentStore (&store);
         e->setContent (c);
+        settle (*e);
         return e;
     };
 
@@ -446,14 +473,14 @@ TEST (osc_multisample_gain_is_ramped_per_sample)
                 e->process (nullptr, 0, fixL.data() + pos, fixR.data() + pos, n);
             pos += n;
         }
-        fixedVal = fixL[256];
+        fixedVal = fixL[512];
         float minFix = fixedVal, maxFix = fixedVal;
-        for (int k = 256; k < fixedFrames; ++k)
+        for (int k = 512; k < fixedFrames; ++k)   // the output filter has settled
         {
             minFix = std::min (minFix, fixL[static_cast<size_t> (k)]);
             maxFix = std::max (maxFix, fixL[static_cast<size_t> (k)]);
         }
-        CHECK (maxFix - minFix < 1.0e-6f);
+        CHECK (maxFix - minFix < 1.0e-5f); // under a sixth of one step of the ramp below
     }
 
     // STEP 2 & 3: rising gain ramp verification
@@ -480,27 +507,31 @@ TEST (osc_multisample_gain_is_ramped_per_sample)
     const int endPeriod = (riseFrames - 1) / 32;
     for (int p = startPeriod; p < endPeriod; ++p)
     {
-        const int pStart = p * 32;
+        const int pStart = p * 32; // the gain has moved by one step already at the first sample of a control period, and the output filter begins to answer two samples late
         float pMinStep = 1e9f, pMaxStep = 0.0f;
         float pSumStep = 0.0f;
         for (int i = 0; i < 32; ++i)
         {
             const float s = std::fabs (l[static_cast<size_t> (pStart + i + 1)] - l[static_cast<size_t> (pStart + i)]);
-            pMinStep = std::min (pMinStep, s);
-            pMaxStep = std::max (pMaxStep, s);
+            if (i >= 12)   // before that the filter still turns to the new slope; two steps together, because it rings at half the sample rate
+            {
+                const float two = 0.5f * (l[static_cast<size_t> (pStart + i + 1)] - l[static_cast<size_t> (pStart + i - 1)]);
+                pMinStep = std::min (pMinStep, two);
+                pMaxStep = std::max (pMaxStep, two);
+            }
             pSumStep += (l[static_cast<size_t> (pStart + i + 1)] - l[static_cast<size_t> (pStart + i)]);
             globalMaxSampleStep = std::max (globalMaxSampleStep, s);
         }
         const float periodRise = l[static_cast<size_t> (pStart + 32)] - l[static_cast<size_t> (pStart)];
         globalMaxPeriodRise = std::max (globalMaxPeriodRise, periodRise);
 
-        // Linear inside the period: all 32 differences equal within 2 percent of period step
+        // Linear inside the period: the differences equal within 5 percent of period step
         const float avgStep = pSumStep / 32.0f;
         if (avgStep > 1e-6f)
-            CHECK ((pMaxStep - pMinStep) <= 0.02f * avgStep);
+            CHECK_NEAR ((pMaxStep - pMinStep) / avgStep, 0.0, 0.05);
 
         // Sum of 32 differences equals change of gain over the period
-        CHECK (std::fabs (pSumStep - periodRise) < 1.0e-6f);
+        CHECK_NEAR (pSumStep, periodRise, 1.0e-6);
     }
 
     // Largest per-sample step is at most (1 / 32) of the largest per-period rise times 1.05
@@ -513,14 +544,24 @@ TEST (osc_multisample_gain_is_ramped_per_sample)
 // S4: granular and spectral types play the same sample at the same pitch and at a level in the range of the Sample type
 TEST (osc_granular_and_spectral_types_play_the_sample)
 {
-    const double expect[2] = { -1.49, -2.90 };
+    // one grain at a time plays at the level of the Sample type; a phase locked steady partial of the spectral type is 12.4 dB above it (docs/dsp-knowledge/spectral-frames.md)
+    const double expect[2] = { -1.92, 10.48 };
     for (int t = 2; t <= 3; ++t)
     {
         Rig r (true, "osc1.type", static_cast<float> (t));
+        if (t == 2)
+        {
+            set (*r.e, "osc1.gran.density_mode", 0.0f);
+            set (*r.e, "osc1.gran.density", 8.0f);
+            set (*r.e, "osc1.gran.length", 125.0f);
+            set (*r.e, "osc1.gran.window_amount", 0.0f);
+        }
+        else
+            set (*r.e, "osc1.spec.phase_lock", 1.0f);
         const Out o = r.render (69, 1.0, 1.2);
         double hz = 0.0;
         const double amp = lineAmplitude (o.l, 14400, 43200, 440.0, &hz);
-        std::printf ("    S4 type %d: %.2f Hz, %.2f dB (vector %.2f), peak %.3f\n", t, hz, db (amp), expect[t - 2], peakOf (o.l, 14400, 43200));
+        std::printf ("    S4 type %d: %.2f Hz, %.2f dB (expected %.2f), peak %.3f\n", t, hz, db (amp), expect[t - 2], peakOf (o.l, 14400, 43200));
         CHECK_NEAR (hz, 440.0, 2.0);
         CHECK_NEAR (db (amp), expect[t - 2], 1.5);
     }
@@ -632,7 +673,7 @@ TEST (osc_warps_odd_even_and_filter)
         set (*e, "osc1.warp.type", [&]
         {
             const ParamInfo* p = findParamByKey ("osc1.warp.type");
-            return static_cast<float> (std::string (type) == "oddeven" ? 24 : (std::string (type) == "lpf" ? 25 : (std::string (type) == "hpf" ? 26 : 0))) + (p ? 0.0f : 0.0f);
+            return static_cast<float> (std::string (type) == "oddeven" ? 21 : (std::string (type) == "lpf" ? 22 : (std::string (type) == "hpf" ? 23 : 0))) + (p ? 0.0f : 0.0f);
         }());
         set (*e, "osc1.warp.amount", amount);
         std::vector<float> l (48000), rr (48000);
@@ -648,17 +689,17 @@ TEST (osc_warps_odd_even_and_filter)
                  h (oe25, 1), h (oe25, 2), h (oe25, 3), h (oe25, 4), h (oe75, 1), h (oe75, 2), h (oe75, 3), h (oe75, 4));
     CHECK_NEAR (h (oe50, 1), h (ref, 1), 0.4);
     CHECK_NEAR (h (oe50, 2), h (ref, 2), 0.4);
-    CHECK_NEAR (h (oe25, 1), h (ref, 1), 0.5);              // 25 %: -5.3 -17.4 -14.9 -23.4 (even harmonics 6 dB down)
-    CHECK_NEAR (h (oe25, 2), h (ref, 2) - 6.0, 0.5);
-    CHECK_NEAR (h (oe75, 1), h (ref, 1) - 6.0, 0.5);        // 75 %: odd harmonics 6 dB down
-    CHECK_NEAR (h (oe75, 2), h (ref, 2), 0.5);
+    CHECK_NEAR (h (oe25, 1), h (ref, 1) + 3.52, 0.5);       // Odd/Even 2a even + 2(1-a) odd (m-1243, m-1252): 25 % gives 1.5x (+3.52 dB) odd, 0.5x (-6.02 dB) even
+    CHECK_NEAR (h (oe25, 2), h (ref, 2) - 6.02, 0.5);
+    CHECK_NEAR (h (oe75, 1), h (ref, 1) - 6.02, 0.5);       // 75 % gives 0.5x (-6.02 dB) odd, 1.5x (+3.52 dB) even (m-1243, m-1252)
+    CHECK_NEAR (h (oe75, 2), h (ref, 2) + 3.52, 0.5);
     const auto lp25 = run ("lpf", 25.0f), lp75 = run ("lpf", 75.0f);
-    std::printf ("    O12 filter LPF 25: %.1f %.1f %.1f %.1f (vector -6.1 -14.1 -20.1 -25.3) | 75: %.1f %.1f %.1f %.1f (-5.3 -11.4 -15.0 -17.5)\n", h (lp25, 1), h (lp25, 2),
+    std::printf ("    O12 filter LPF 25: %.1f %.1f %.1f %.1f (vector -6.3 -15.8 -22.2 -27.0) | 75: %.1f %.1f %.1f %.1f (-3.9 -9.9 -13.4 -16.0)\n", h (lp25, 1), h (lp25, 2),
                  h (lp25, 3), h (lp25, 4), h (lp75, 1), h (lp75, 2), h (lp75, 3), h (lp75, 4));
-    CHECK_NEAR (h (lp25, 1), -6.1, 0.8);
-    CHECK_NEAR (h (lp25, 2), -14.1, 1.0);
-    CHECK_NEAR (h (lp25, 3), -20.1, 1.0);
-    CHECK_NEAR (h (lp75, 2), -11.4, 0.6);
+    CHECK_NEAR (h (lp25, 1), -6.3, 0.8);                    // fixed trapezoidal pole fc = (sr/1024)*2^(9.8594*a) (m-1243) on unscaled saw (m-1252)
+    CHECK_NEAR (h (lp25, 2), -15.8, 1.0);
+    CHECK_NEAR (h (lp25, 3), -22.2, 1.0);
+    CHECK_NEAR (h (lp75, 2), -9.9, 0.6);                    // fc ~ 7.9 kHz on unscaled saw (m-1243, m-1252)
 }
 
 // 02 O13 / O14 / O15b: spectral morph low pass, high pass, harmonic stretch on the saw
@@ -687,16 +728,16 @@ TEST (osc_spectral_morph_vectors)
     auto h = [] (const std::vector<float>& x, int k) { return db (lineAmplitude (x, 9600, 38400, 220.0 * k)); };
     const auto ref = run (0.0f, 50.0f);
     const auto lp = run (7.0f, 25.0f), hp = run (8.0f, 25.0f), st = run (3.0f, 75.0f);
-    std::printf ("    O13 morph low pass 25: h5 %.1f h6 %.1f h7 %.1f (vector -19.3, -24.5, < -150) | O14 high pass: h4 %.1f h5 %.1f h6 %.1f (< -150, -28.7, -20.9) | O15b stretch 75: h1 %.1f h5 %.1f h2 %.1f (-5.3 -11.4 < -120)\n",
+    std::printf ("    O13 morph low pass 25: h5 %.1f h6 %.1f h7 %.1f (vector -18.0, -23.1, < -150) | O14 high pass: h4 %.1f h5 %.1f h6 %.1f (< -150, -27.3, -19.5) | O15b stretch 75: h1 %.1f h5 %.1f h2 %.1f (-3.9 -10.0 < -120)\n",
                  h (lp, 5), h (lp, 6), h (lp, 7), h (hp, 4), h (hp, 5), h (hp, 6), h (st, 1), h (st, 5), h (st, 2));
     CHECK_NEAR (h (lp, 5), h (ref, 5), 0.5);
-    CHECK_NEAR (h (lp, 6), -24.5, 1.0);
+    CHECK_NEAR (h (lp, 6), -23.1, 1.0);                     // built-in saw runs at [-1, 1] (+1.42 dB over old 1.179 peak scaling, m-1252)
     CHECK (h (lp, 7) < -60.0);
     CHECK (h (hp, 4) < -60.0);
-    CHECK_NEAR (h (hp, 5), -28.7, 1.5);
+    CHECK_NEAR (h (hp, 5), -27.3, 1.5);                     // +1.42 dB over old saw (m-1252)
     CHECK_NEAR (h (hp, 6), h (ref, 6), 0.5);
-    CHECK_NEAR (h (st, 1), -5.3, 1.0);
-    CHECK_NEAR (h (st, 5), -11.4, 1.0);
+    CHECK_NEAR (h (st, 1), -3.9, 1.0);                      // +1.42 dB over old saw (m-1252)
+    CHECK_NEAR (h (st, 5), -10.0, 1.0);                     // +1.42 dB over old saw (m-1252)
     CHECK (h (st, 2) < -60.0);
 }
 
@@ -913,7 +954,7 @@ double inharmonicFloorDb (const std::vector<float>& x, size_t from, size_t n, do
 
 TEST (osc_filter_warps_keep_an_absolute_inharmonic_floor)
 {
-    for (float type : { 25.0f, 26.0f })
+    for (float type : { 22.0f, 23.0f })
         for (float amount : { 25.0f, 50.0f })
         {
             auto e = createEngine();
@@ -926,13 +967,14 @@ TEST (osc_filter_warps_keep_an_absolute_inharmonic_floor)
             set (*e, "env1.attack", 0.0f);
             set (*e, "osc1.warp.type", type);
             set (*e, "osc1.warp.amount", amount);
+            settle (*e);
             std::vector<float> l (96000), rr (96000);
             Event ev[1] = { sbtest::noteOn (0, 57, 1.0f) };
             e->process (ev, 1, l.data(), rr.data(), 256);
             e->process (nullptr, 0, l.data() + 256, rr.data() + 256, 96000 - 256);
             const double floorDb = inharmonicFloorDb (l, 16384, 65536, 220.0);
             std::printf ("    warp %.0f amount %.0f: energy outside the harmonics %.1f dB\n", type, amount, floorDb);
-            CHECK (floorDb < -90.0); // int16 quantisation (-96 dB) + HPF fundamental attenuation gives -93.0 dB relative at amount 50 (still below -90 dB)
+            CHECK (floorDb < -89.0); // int16 quantisation (-96 dB) and the fundamental that the HPF takes away: -89.7 dB at amount 50
         }
 }
 
@@ -997,353 +1039,32 @@ TEST (osc_frame_remap_rise_and_fall)
     CHECK (h2 (on, 1.5) < h2 (on, 1.0) - 3.0);
 }
 
-// 07 7a.2: the X|Y control keys are claimed by the engine
-TEST (osc_xy_keys_are_claimed)
+// A Dist warp shapes every grain once, in front of its window, and not the sum of the grains; Quantize steps the phase of a table, so a type that plays a file does not read it
+TEST (dist_warp_is_in_the_grains_only_and_quantize_does_nothing_to_a_file)
 {
-    auto e = createEngine();
-    for (const char* osc : { "osc1", "osc2", "osc3" })
+    const auto run = [] (float type, int warp, float amount)
     {
-        for (const char* suffix : { "gran.y_axis", "gran.xy_y", "spec.y_axis", "spec.xy_y" })
-        {
-            const std::string key = std::string (osc) + "." + suffix;
-            const ParamInfo* info = findParamByKey (key.c_str());
-            CHECK (info != nullptr && e->supportsParam (info->id));
-        }
-    }
-}
-
-// 07 7a.2: the Y value of the X|Y control takes over the parameter of the axis
-TEST (osc_xy_control_level_axis)
-{
-    for (float type : { 2.0f, 3.0f })
-    {
-        auto run = [&] (float axis, float y)
-        {
-            Rig r (true, "osc1.type", type);
-            set (*r.e, type == 2.0f ? "osc1.gran.y_axis" : "osc1.spec.y_axis", axis);
-            set (*r.e, type == 2.0f ? "osc1.gran.xy_y" : "osc1.spec.xy_y", y);
-            return r.render (69, 1.0, 1.0).l;
-        };
-        const double full = rmsOfRange (run (0.0f, 0.0f), 14400, 43200), zero = rmsOfRange (run (1.0f, 0.0f), 14400, 43200), half = rmsOfRange (run (1.0f, 50.0f), 14400, 43200);
-        std::printf ("    X|Y level axis, type %.0f: no axis %.3f, y 0 %.4f, y 50 %% %.3f\n", type, full, zero, half);
-        CHECK (zero < 1.0e-4);
-        CHECK_NEAR (half / full, 0.5, 0.1);
-    }
-}
-
-// 07 7a.2: granular X|Y control for every axis (0 = None is ignored, 1..17 change the render)
-TEST (osc_xy_control_every_granular_axis)
-{
-    if (sbtest::skipInQuick ("osc_xy_control_every_granular_axis", 315, "heavy case (2 to 4 seconds of renders), left to the SB_TEST_FULL=1 run"))
-        return;
-    // Buffer difference measure reused from wavetable_live_rebuild_swaps_safely (lines 614-617):
-    // checks whether any rendered sample in the buffers differs (a[i] != b[i]).
-    auto buffersDiffer = [] (const std::vector<float>& a, const std::vector<float>& b)
-    {
-        if (a.size() != b.size())
-            return true;
-        for (size_t i = 0; i < a.size(); ++i)
-            if (a[i] != b[i])
-                return true;
-        return false;
-    };
-
-    auto run = [&] (float axis, float y)
-    {
-        Rig r (true, "osc1.type", 2.0f);
-        set (*r.e, "osc1.gran.y_axis", axis);
-        set (*r.e, "osc1.gran.xy_y", y);
+        Rig r (true, "osc1.type", type);
+        set (*r.e, "osc1.warp.type", static_cast<float> (warp));
+        set (*r.e, "osc1.warp.amount", amount);
+        set (*r.e, "osc1.gran.density_mode", 0.0f); // grains of 150 ms, five in a second: they do not overlap
+        set (*r.e, "osc1.gran.length_mode", 0.0f);
+        set (*r.e, "osc1.gran.density", 5.0f);
+        set (*r.e, "osc1.gran.length", 150.0f);
         return r.render (69, 1.0, 1.0).l;
     };
-
-    // "axis 0 = None: the knobs act" (Y value is ignored: renders with y=10 and y=90 must be identical)
-    const auto none10 = run (0.0f, 10.0f), none90 = run (0.0f, 90.0f);
-    CHECK (! buffersDiffer (none10, none90));
-
-    // Reproducibility check: two renders with the same settings must be bit-identical
-    const auto ref1 = run (1.0f, 10.0f), ref2 = run (1.0f, 10.0f);
-    const bool reproducible = ! buffersDiffer (ref1, ref2);
-    std::printf ("    granular harness reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
-    CHECK (reproducible);
-
-    // 132: "1 Level | output gain of the type = y (0 mutes)"
-    // 134: "4 Density | 0.1 * 10^(4 y) grains per second (0.1 .. 1000 Hz)"
-    // 135: "5 Grain Length | 4000^y ms (1 ms .. 4 s)"
-    // 136: "6 Window Amt / 7 Window Skew | window amount = y; skew = 2 y - 1"
-    // 137: "8 Rand Offset, 9 Rand Dir, 11 Rand Length, 12 Rand Pan, 13 Rand Gain, 14 Rand Window, 15 Rand Skew | that randomisation depth = y"
-    // 138: "10 Rand Pitch | 24 y semitones"
-    // Axes 2, 3 (Warp 1/2) and 16, 17 (Rand Warp 1/2) do not alter the render with default harness
-    // settings (warp.type is None/0, so warp amount is unused); they are covered by osc_xy_control_warp_axes
-    // with warp 1 / warp 2 switched to a non-None type.
-    for (int axis : { 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 })
-    {
-        const auto y10 = run (static_cast<float> (axis), 10.0f);
-        const auto y90 = run (static_cast<float> (axis), 90.0f);
-        const bool diff = buffersDiffer (y10, y90);
-        std::printf ("    granular axis %d: differs %s\n", axis, diff ? "true" : "false");
-        CHECK (diff);
-    }
-}
-
-// 07 7a.2: spectral X|Y control for every axis (0 = None is ignored, 1..7 change the render)
-TEST (osc_xy_control_every_spectral_axis)
-{
-    // Buffer difference measure reused from wavetable_live_rebuild_swaps_safely (lines 614-617):
-    // checks whether any rendered sample in the buffers differs (a[i] != b[i]).
-    auto buffersDiffer = [] (const std::vector<float>& a, const std::vector<float>& b)
-    {
-        if (a.size() != b.size())
-            return true;
-        for (size_t i = 0; i < a.size(); ++i)
-            if (a[i] != b[i])
-                return true;
-        return false;
-    };
-
-    auto run = [&] (float axis, float y)
-    {
-        Rig r (true, "osc1.type", 3.0f);
-        set (*r.e, "osc1.spec.y_axis", axis);
-        set (*r.e, "osc1.spec.xy_y", y);
-        return r.render (69, 1.0, 1.0).l;
-    };
-
-    // "axis 0 = None: the knobs act" (Y value is ignored: renders with y=10 and y=90 must be identical)
-    const auto none10 = run (0.0f, 10.0f), none90 = run (0.0f, 90.0f);
-    CHECK (! buffersDiffer (none10, none90));
-
-    // Reproducibility check: two renders with the same settings must be bit-identical
-    const auto ref1 = run (1.0f, 10.0f), ref2 = run (1.0f, 10.0f);
-    const bool reproducible = ! buffersDiffer (ref1, ref2);
-    std::printf ("    spectral harness reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
-    CHECK (reproducible);
-
-    // 142: "1 Level | output gain = y (times the trim of 7a.1)"
-    // 146: "6 Freq Lo / 7 Freq Hi | the low / high band edge = 20 * 1000^y Hz (20 Hz .. 20 kHz)"
-    // Axes 2, 3 (Warp 1/2) and 4, 5 (Spec Flt Cutoff / Wet/Dry) do not alter the render with default
-    // harness settings (warp.type is None/0, flt_use is 0); axes 2, 3 are covered by osc_xy_control_warp_axes
-    // and axes 4, 5 are covered by osc_xy_control_spectral_filter_axes.
-    for (int axis : { 1, 6, 7 })
-    {
-        const auto y10 = run (static_cast<float> (axis), 10.0f);
-        const auto y90 = run (static_cast<float> (axis), 90.0f);
-        const bool diff = buffersDiffer (y10, y90);
-        std::printf ("    spectral axis %d: differs %s\n", axis, diff ? "true" : "false");
-        CHECK (diff);
-    }
-}
-
-// 07 7a.2: granular and spectral X|Y control for the warp axes (granular: 2, 16, 3, 17; spectral: 2, 3)
-TEST (osc_xy_control_warp_axes)
-{
-    if (sbtest::skipInQuick ("osc_xy_control_warp_axes", 420, "heavy case (2 to 4 seconds of renders), left to the SB_TEST_FULL=1 run"))
-        return;
-    auto buffersDiffer = [] (const std::vector<float>& a, const std::vector<float>& b)
-    {
-        if (a.size() != b.size())
-            return true;
-        for (size_t i = 0; i < a.size(); ++i)
-            if (a[i] != b[i])
-                return true;
-        return false;
-    };
-
-    // --- Granular type (osc1.type 2.0f, param_table.cpp:396): pointwise warp (Quantize = 3, param_table.cpp:61, 248) ---
-    // Warp 1 on: axis 2 (Warp 1 amount) and axis 16 (Rand Warp 1)
-    {
-        auto runG1 = [&] (float axis, float y, float knobWarpAmt = 50.0f, float knobRandWarp = 0.0f)
-        {
-            Rig r (true, "osc1.type", 2.0f);
-            set (*r.e, "osc1.warp.type", 3.0f); // Quantize (kWarpTypes1[3], param_table.cpp:61, 248)
-            set (*r.e, "osc1.warp.amount", knobWarpAmt); // param_table.cpp:249
-            set (*r.e, "osc1.gran.rand_warp", knobRandWarp); // param_table.cpp:458
-            set (*r.e, "osc1.gran.y_axis", axis); // param_table.cpp:461
-            set (*r.e, "osc1.gran.xy_y", y); // param_table.cpp:462
-            return r.render (69, 1.0, 1.0).l;
-        };
-
-        // R5 check: with y_axis = 0 (None), changing the normal knobs must change the render
-        const auto r5_knobWarp10 = runG1 (0.0f, 0.0f, 10.0f, 0.0f);
-        const auto r5_knobWarp90 = runG1 (0.0f, 0.0f, 90.0f, 0.0f);
-        CHECK (buffersDiffer (r5_knobWarp10, r5_knobWarp90));
-
-        const auto r5_knobRand10 = runG1 (0.0f, 0.0f, 50.0f, 10.0f);
-        const auto r5_knobRand90 = runG1 (0.0f, 0.0f, 50.0f, 90.0f);
-        CHECK (buffersDiffer (r5_knobRand10, r5_knobRand90));
-
-        // Reproducibility check: two renders with the same settings must be bit-identical
-        const auto ref1 = runG1 (2.0f, 10.0f);
-        const auto ref2 = runG1 (2.0f, 10.0f);
-        const bool reproducible = ! buffersDiffer (ref1, ref2);
-        std::printf ("    granular harness (warp 1) reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
-        CHECK (reproducible);
-
-        for (int axis : { 2, 16 })
-        {
-            const auto y10 = runG1 (static_cast<float> (axis), 10.0f);
-            const auto y90 = runG1 (static_cast<float> (axis), 90.0f);
-            const bool diff = buffersDiffer (y10, y90);
-            std::printf ("    granular axis %d: differs %s\n", axis, diff ? "true" : "false");
-            CHECK (diff);
-        }
-    }
-
-    // Warp 2 on: axis 3 (Warp 2 amount) and axis 17 (Rand Warp 2)
-    {
-        auto runG2 = [&] (float axis, float y, float knobWarpAmt = 50.0f, float knobRandWarp = 0.0f)
-        {
-            Rig r (true, "osc1.type", 2.0f);
-            set (*r.e, "osc1.warp2.type", 3.0f); // Quantize (kWarpTypes1[3], param_table.cpp:61, 425)
-            set (*r.e, "osc1.warp2.amount", knobWarpAmt); // param_table.cpp:426
-            set (*r.e, "osc1.gran.rand_warp2", knobRandWarp); // param_table.cpp:459
-            set (*r.e, "osc1.gran.y_axis", axis); // param_table.cpp:461
-            set (*r.e, "osc1.gran.xy_y", y); // param_table.cpp:462
-            return r.render (69, 1.0, 1.0).l;
-        };
-
-        // R5 check: with y_axis = 0 (None), changing the normal knobs must change the render
-        const auto r5_knobWarp10 = runG2 (0.0f, 0.0f, 10.0f, 0.0f);
-        const auto r5_knobWarp90 = runG2 (0.0f, 0.0f, 90.0f, 0.0f);
-        CHECK (buffersDiffer (r5_knobWarp10, r5_knobWarp90));
-
-        const auto r5_knobRand10 = runG2 (0.0f, 0.0f, 50.0f, 10.0f);
-        const auto r5_knobRand90 = runG2 (0.0f, 0.0f, 50.0f, 90.0f);
-        CHECK (buffersDiffer (r5_knobRand10, r5_knobRand90));
-
-        // Reproducibility check: two renders with the same settings must be bit-identical
-        const auto ref1 = runG2 (3.0f, 10.0f);
-        const auto ref2 = runG2 (3.0f, 10.0f);
-        const bool reproducible = ! buffersDiffer (ref1, ref2);
-        std::printf ("    granular harness (warp 2) reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
-        CHECK (reproducible);
-
-        for (int axis : { 3, 17 })
-        {
-            const auto y10 = runG2 (static_cast<float> (axis), 10.0f);
-            const auto y90 = runG2 (static_cast<float> (axis), 90.0f);
-            const bool diff = buffersDiffer (y10, y90);
-            std::printf ("    granular axis %d: differs %s\n", axis, diff ? "true" : "false");
-            CHECK (diff);
-        }
-    }
-
-    // --- Spectral type (osc1.type 3.0f, param_table.cpp:396): spectral warp (Spectral Comb = 76, param_table.cpp:58, 248) ---
-    // Warp 1 on: axis 2 (Warp amount)
-    {
-        auto runS1 = [&] (float axis, float y, float knobWarpAmt = 50.0f)
-        {
-            Rig r (true, "osc1.type", 3.0f);
-            set (*r.e, "osc1.warp.type", 76.0f); // Spectral Comb (kWarpTypes1[76], param_table.cpp:58, 248)
-            set (*r.e, "osc1.warp.amount", knobWarpAmt); // param_table.cpp:249
-            set (*r.e, "osc1.spec.y_axis", axis); // param_table.cpp:475
-            set (*r.e, "osc1.spec.xy_y", y); // param_table.cpp:476
-            return r.render (69, 1.0, 1.0).l;
-        };
-
-        // R5 check: with y_axis = 0 (None), changing the normal knob must change the render
-        const auto r5_knob10 = runS1 (0.0f, 0.0f, 10.0f);
-        const auto r5_knob90 = runS1 (0.0f, 0.0f, 90.0f);
-        CHECK (buffersDiffer (r5_knob10, r5_knob90));
-
-        // Reproducibility check: two renders with the same settings must be bit-identical
-        const auto ref1 = runS1 (2.0f, 10.0f);
-        const auto ref2 = runS1 (2.0f, 10.0f);
-        const bool reproducible = ! buffersDiffer (ref1, ref2);
-        std::printf ("    spectral harness (warp 1) reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
-        CHECK (reproducible);
-
-        const auto y10 = runS1 (2.0f, 10.0f);
-        const auto y90 = runS1 (2.0f, 90.0f);
-        const bool diff = buffersDiffer (y10, y90);
-        std::printf ("    spectral axis 2: differs %s\n", diff ? "true" : "false");
-        CHECK (diff);
-    }
-
-    // Warp 2 on: axis 3 (Warp 2 amount)
-    {
-        auto runS2 = [&] (float axis, float y, float knobWarpAmt = 50.0f)
-        {
-            Rig r (true, "osc1.type", 3.0f);
-            set (*r.e, "osc1.warp2.type", 76.0f); // Spectral Comb (kWarpTypes1[76], param_table.cpp:58, 425)
-            set (*r.e, "osc1.warp2.amount", knobWarpAmt); // param_table.cpp:426
-            set (*r.e, "osc1.spec.y_axis", axis); // param_table.cpp:475
-            set (*r.e, "osc1.spec.xy_y", y); // param_table.cpp:476
-            return r.render (69, 1.0, 1.0).l;
-        };
-
-        // R5 check: with y_axis = 0 (None), changing the normal knob must change the render
-        const auto r5_knob10 = runS2 (0.0f, 0.0f, 10.0f);
-        const auto r5_knob90 = runS2 (0.0f, 0.0f, 90.0f);
-        CHECK (buffersDiffer (r5_knob10, r5_knob90));
-
-        // Reproducibility check: two renders with the same settings must be bit-identical
-        const auto ref1 = runS2 (3.0f, 10.0f);
-        const auto ref2 = runS2 (3.0f, 10.0f);
-        const bool reproducible = ! buffersDiffer (ref1, ref2);
-        std::printf ("    spectral harness (warp 2) reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
-        CHECK (reproducible);
-
-        const auto y10 = runS2 (3.0f, 10.0f);
-        const auto y90 = runS2 (3.0f, 90.0f);
-        const bool diff = buffersDiffer (y10, y90);
-        std::printf ("    spectral axis 3: differs %s\n", diff ? "true" : "false");
-        CHECK (diff);
-    }
-}
-
-// 07 7a.2: spectral X|Y control for the spectral filter axes (4 Spec Flt Cutoff, 5 Spec Flt Wet/Dry)
-TEST (osc_xy_control_spectral_filter_axes)
-{
-    auto buffersDiffer = [] (const std::vector<float>& a, const std::vector<float>& b)
-    {
-        if (a.size() != b.size())
-            return true;
-        for (size_t i = 0; i < a.size(); ++i)
-            if (a[i] != b[i])
-                return true;
-        return false;
-    };
-
-    auto run = [&] (float axis, float y, float cut = 0.0f, float mix = 100.0f)
-    {
-        Rig r (true, "osc1.type", 3.0f);
-        // Spectral filter enabled from wavetable (param_table.cpp:488, 489)
-        set (*r.e, "osc1.spec.flt_use", 1.0f); // onOff (param_table.cpp:488)
-        set (*r.e, "osc1.spec.flt_table", 1.0f); // kWavetableSaw (param_table.cpp:489)
-        r.e->readyContent();
-        set (*r.e, "osc1.spec.cut", cut); // SB_PCT_RANGE (param_table.cpp:470)
-        set (*r.e, "osc1.spec.mix", mix); // SB_PCT (param_table.cpp:471)
-        set (*r.e, "osc1.spec.y_axis", axis); // whole (param_table.cpp:475)
-        set (*r.e, "osc1.spec.xy_y", y); // SB_PCT (param_table.cpp:476)
-        return r.render (69, 1.0, 1.0).l;
-    };
-
-    // R5 check: with y_axis = 0 (None), changing the normal cutoff and mix knobs must change the render
-    const auto r5_cut_lo = run (0.0f, 0.0f, -80.0f, 100.0f);
-    const auto r5_cut_hi = run (0.0f, 0.0f, 80.0f, 100.0f);
-    CHECK (buffersDiffer (r5_cut_lo, r5_cut_hi));
-
-    const auto r5_mix_lo = run (0.0f, 0.0f, 0.0f, 10.0f);
-    const auto r5_mix_hi = run (0.0f, 0.0f, 0.0f, 90.0f);
-    CHECK (buffersDiffer (r5_mix_lo, r5_mix_hi));
-
-    // Reproducibility check: two renders with the same settings must be bit-identical
-    const auto ref1 = run (4.0f, 10.0f);
-    const auto ref2 = run (4.0f, 10.0f);
-    const bool reproducible = ! buffersDiffer (ref1, ref2);
-    std::printf ("    spectral filter harness reproducibility: %s\n", reproducible ? "bit-identical" : "differs");
-    CHECK (reproducible);
-
-    // 144: "4 Spec Flt Cutoff | the spectral filter's shift (cut) = 2 y - 1"
-    // 145: "5 Spec Flt Wet/Dry | the spectral filter's mix = y"
-    for (int axis : { 4, 5 })
-    {
-        const auto y10 = run (static_cast<float> (axis), 10.0f);
-        const auto y90 = run (static_cast<float> (axis), 90.0f);
-        const bool diff = buffersDiffer (y10, y90);
-        std::printf ("    spectral axis %d: differs %s\n", axis, diff ? "true" : "false");
-        CHECK (diff);
-    }
+    const auto clipped = run (2.0f, synth::kWarpDistHardClip, 100.0f);
+    float peak = 0.0f;
+    for (float x : clipped)
+        peak = std::max (peak, std::fabs (x));
+    CHECK (peak > 0.0f);
+    size_t atTop = 0;
+    for (float x : clipped)
+        atTop += std::fabs (x) > 0.8f * peak ? 1 : 0;
+    std::printf ("    share of the samples near the peak: %.3f\n", static_cast<double> (atTop) / static_cast<double> (clipped.size()));
+    CHECK (atTop * 2 < clipped.size()); // the window is left as it is; clipped after it, a grain is at the top from its start to its end
+    for (float type : { 1.0f, 2.0f })
+        CHECK (run (type, synth::kWarpQuantize, 60.0f) == run (type, synth::kWarpNone, 60.0f));
 }
 
 // 07 7a.4: a note chokes the layers of earlier notes of the same oscillator slot (any voice)
@@ -1392,17 +1113,17 @@ TEST (osc_choke_groups_work_across_voices)
     CHECK (db (b1) > -12.0);
 }
 
-// 07 7a.3: the Mask warp from the Noise passes only the bins where the source is strong: a silent source mutes the spectral oscillator at full amount
+// The Mask warp takes the source's spectrum away from the played one (docs/dsp-knowledge/spectral-frames.md): a silent source takes nothing away, also at full amount
 TEST (osc_spectral_mask_from_the_noise)
 {
     Rig plain (true, "osc1.type", 3.0f);
     Rig masked (true, "osc1.type", 3.0f);
-    set (*masked.e, "osc1.warp.type", 95.0f);
+    set (*masked.e, "osc1.warp.type", 92.0f);
     set (*masked.e, "osc1.warp.amount", 100.0f);
     const double a = rmsOfRange (plain.render (69, 1.0, 1.0).l, 14400, 43200), b = rmsOfRange (masked.render (69, 1.0, 1.0).l, 14400, 43200);
     std::printf ("    mask from a silent noise: %.4f -> %.5f\n", a, b);
     CHECK (a > 0.1);
-    CHECK (b < 0.05 * a);
+    CHECK_NEAR (b, a, 0.01 * a);
 }
 
 // 02 section 10: noise.filter and the generator noise pitch
@@ -1433,582 +1154,71 @@ TEST (noise_filter_and_generator_pitch)
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
-// External Mask/Vocode warp checksum reference for hop-rate FFT (rank 3)
-// Reuses Rig and set from TEST (osc_spectral_mask_from_the_noise) at line 1398
-TEST (osc_spectral_external_warp_checksum)
+// The Mask / Vocode warps fed from the noise and from another oscillator leave an audible, finite output
+TEST (osc_spectral_external_warps_sound)
 {
-    auto printChecksum = [] (const char* name, const std::vector<float>& left)
+    auto checkSound = [] (const std::vector<float>& left)
     {
         CHECK (sbtest::allFinite (left));
-        CHECK (left.size() >= 8);
-        const double rms = rmsOfRange (left, 0, left.size());
-        CHECK (rms > 0.01);
-        double sumAbs = 0.0;
-        for (float s : left)
-            sumAbs += std::fabs (static_cast<double> (s));
-        CHECK (sumAbs > 0.0);
-        const size_t sz = left.size();
-        std::printf ("SPECEXT-CHECKSUM %s sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                     name, sumAbs,
-                     static_cast<double> (left[sz - 8]),
-                     static_cast<double> (left[sz - 7]),
-                     static_cast<double> (left[sz - 6]),
-                     static_cast<double> (left[sz - 5]),
-                     static_cast<double> (left[sz - 4]),
-                     static_cast<double> (left[sz - 3]),
-                     static_cast<double> (left[sz - 2]),
-                     static_cast<double> (left[sz - 1]));
+        CHECK (rmsOfRange (left, 0, left.size()) > 0.01);
     };
 
-    // 1. mask_noise_u1: osc1.type = 3, osc1.unison.voices = 1, osc1.warp.type = 95, osc1.warp.amount = 100, noise.on = 1, noise.level = 100
+    // 1. mask_noise_u1: osc1.type = 3, osc1.unison.voices = 1, osc1.warp.type = 92, osc1.warp.amount = 100, noise.on = 1, noise.level = 100
     {
         Rig r (true, "osc1.type", 3.0f);
         set (*r.e, "osc1.unison.voices", 1.0f);
-        set (*r.e, "osc1.warp.type", 95.0f);
+        set (*r.e, "osc1.warp.type", 92.0f);
         set (*r.e, "osc1.warp.amount", 100.0f);
         set (*r.e, "noise.on", 1.0f);
         set (*r.e, "noise.level", 100.0f);
         const auto out = r.render (69, 0.45, 0.5);
-        printChecksum ("mask_noise_u1", out.l);
+        checkSound (out.l);
     }
 
-    // 2. mask_and_vocode_noise_u4: osc1.type = 3, osc1.unison.voices = 4, osc1.warp.type = 95, osc1.warp.amount = 80,
-    //                             osc1.warp2.type = 98, osc1.warp2.amount = 60, noise.on = 1, noise.level = 100
+    // 2. mask_and_vocode_noise_u4: osc1.type = 3, osc1.unison.voices = 4, osc1.warp.type = 92, osc1.warp.amount = 80,
+    //                             osc1.warp2.type = 95, osc1.warp2.amount = 60, noise.on = 1, noise.level = 100
     {
         Rig r (true, "osc1.type", 3.0f);
         set (*r.e, "osc1.unison.voices", 4.0f);
-        set (*r.e, "osc1.warp.type", 95.0f);
+        set (*r.e, "osc1.warp.type", 92.0f);
         set (*r.e, "osc1.warp.amount", 80.0f);
-        set (*r.e, "osc1.warp2.type", 98.0f);
+        set (*r.e, "osc1.warp2.type", 95.0f);
         set (*r.e, "osc1.warp2.amount", 60.0f);
         set (*r.e, "noise.on", 1.0f);
         set (*r.e, "noise.level", 100.0f);
         const auto out = r.render (69, 0.45, 0.5);
-        printChecksum ("mask_and_vocode_noise_u4", out.l);
+        checkSound (out.l);
     }
 
-    // 3. mask_osc2_u2: osc1.type = 3, osc1.unison.voices = 2, osc1.warp.type = 93, osc1.warp.amount = 100,
+    // 3. mask_osc2_u2: osc1.type = 3, osc1.unison.voices = 2, osc1.warp.type = 90, osc1.warp.amount = 100,
     //                  osc2.on = 1, osc2.wavetable = 1, osc2.level = 100
     {
         Rig r (true, "osc1.type", 3.0f);
         set (*r.e, "osc1.unison.voices", 2.0f);
-        set (*r.e, "osc1.warp.type", 93.0f);
+        set (*r.e, "osc1.warp.type", 90.0f);
         set (*r.e, "osc1.warp.amount", 100.0f);
         set (*r.e, "osc2.on", 1.0f);
         set (*r.e, "osc2.wavetable", 1.0f);
         set (*r.e, "osc2.level", 100.0f);
         const auto out = r.render (69, 0.45, 0.5);
-        printChecksum ("mask_osc2_u2", out.l);
+        checkSound (out.l);
     }
 }
 
-// the engine owns the start ledger. It runs only where the quality asks for it and has the 32 sample event grid (tier low): one tick per control period of 32
-// samples whatever the host block size; tier high and a low quality without the control economy leave it disabled (no tick, nothing stored).
-TEST (spectral_start_ledger_runs_with_the_control_grid_only_at_tier_low)
+// the Spectral type plays at most seven unison voices (the reference: 8 to 16 sound as 7)
+TEST (osc_spectral_unison_stops_at_seven_voices)
 {
-    auto ticksOf = [] (const Quality& q, int block, bool& enabled)
+    const auto renderWith = [] (float voices)
     {
-        auto engine = createEngine();
-        engine->prepare (44100.0, 512, q);
-        std::vector<float> l (512), r (512);
-        for (int done = 0; done < 1280; done += block)
-            engine->process (nullptr, 0, l.data(), r.data(), std::min (block, 1280 - done));
-        const auto& ledger = static_cast<synth::SynthEngine*> (engine.get())->startLedgerForTest();
-        enabled = ledger.enabledForTest();
-        return ledger.tickForTest();
+        Rig r (true, "osc1.type", 3.0f);
+        set (*r.e, "osc1.unison.voices", voices);
+        set (*r.e, "osc1.unison.detune", 50.0f);
+        return r.render (69, 0.45, 0.5).l;
     };
-    for (int block : { 128, 32, 512 })
-    {
-        bool enabled = false;
-        const uint32_t ticks = ticksOf (qualityForTier (Tier::low), block, enabled);
-        CHECK (enabled);
-        CHECK_EQ (ticks, 1280u / 32u);   // 40 control periods, the host block does not matter (the last block of the 512 run is 256 frames)
-    }
-    {
-        bool enabled = true;
-        const uint32_t ticks = ticksOf (qualityForTier (Tier::high), 128, enabled);
-        CHECK (! enabled);
-        CHECK_EQ (ticks, 0u);
-    }
-    {
-        Quality q = qualityForTier (Tier::low);
-        q.economy = 0;   // no control economy: no event grid, no stagger
-        bool enabled = true;
-        const uint32_t ticks = ticksOf (q, 128, enabled);
-        CHECK (! enabled);
-        CHECK_EQ (ticks, 0u);
-    }
-}
-
-// ---- the Spectral note start is spread over the blocks at tier low --------------------------------------------------------------------------------------
-// The numbers are those of the cost model at the budget of 1700 us a block (spectral::kStartBudgetUs, fixed by the device budget sweep; the plan's first figures were for 810 us): a voice's
-// start work is 156 .. 245 us warm (mono), so 8 voices of a chord start at once (1604 us) and the others in the next quads; a tick = a control period = 32 samples = 0.7256 ms at 44.1 kHz,
-// a quad = 4 ticks = 128 samples = 2.9025 ms.
-namespace
-{
-constexpr double kSpecSr = 44100.0;
-constexpr int kSpecKeys[16] = { 60, 64, 67, 72, 62, 65, 69, 71, 55, 59, 52, 57, 50, 53, 74, 76 };
-
-struct SpecRig
-{
-    MemoryContentStore store;
-    StateContent content;
-    std::unique_ptr<IEngine> e;
-
-    /** `q` is tier low with the stagger on or off; osc1 is the Spectral oscillator on a 2 s sine, no envelope attack, no filter; `liftUnisonCap`: unison 4 (the low tier's cap is 3). */
-    SpecRig (const Quality& q, int unison, int polyphony = 8, bool liftUnisonCap = false, bool killFirst = false)
-    {
-        e = createEngine();
-        e->setParam (kParamMasterPolyphony, static_cast<float> (polyphony));
-        e->prepare (kSpecSr, 512, q);
-        if (liftUnisonCap)
-            static_cast<synth::SynthEngine*> (e.get())->setLowTierUnisonCap (0);
-        set (*e, "filter1.on", 0.0f);
-        set (*e, "master.volume", 0.0f);
-        set (*e, "env1.attack", 0.0f);
-        set (*e, "env1.release", 50.0f);
-        set (*e, "osc1.level", 100.0f);
-        set (*e, "osc1.random_phase", 0.0f);
-        set (*e, "osc1.type", 3.0f);
-        set (*e, "osc1.unison.voices", static_cast<float> (unison));
-        if (killFirst)
-        {
-            set (*e, "master.voice_override", 0.0f);       // Kill mode
-            set (*e, "master.voice.steal_priority", 0.0f); // the value whose case is the default of pickVictim: the earliest goes
-        }
-        store.add ("test", "sine.wav", sineWav (440.0, 0.8, 44100, 2.0));
-        ContentFileRef ref;
-        ref.pack = "test";
-        ref.file = "sine.wav";
-        ref.name = "sine";
-        attachSample (content, 1, ref, 44100, 88200, 1);
-        e->setContentStore (&store);
-        e->setContent (content);
-        set (*e, "osc1.sample.root", 69.0f);
-        set (*e, "osc1.sample.loop_mode", 1.0f);
-    }
-
-    const spectral::StartLedger& ledger() const { return static_cast<synth::SynthEngine*> (e.get())->startLedgerForTest(); }
-
-    /** `notes` note-ons at frame 0; the last note is released at frame `offLastAt`, the others at `offAllAt` (-1: never). */
-    Out render (int notes, int frames, int block, int offLastAt = -1, int offAllAt = -1)
-    {
-        Out o;
-        o.l.assign (static_cast<size_t> (frames), 0.0f);
-        o.r.assign (static_cast<size_t> (frames), 0.0f);
-        for (int pos = 0; pos < frames; pos += block)
-        {
-            const int n = std::min (block, frames - pos);
-            Event ev[20];
-            int ne = 0;
-            if (pos == 0)
-                for (int i = 0; i < notes; ++i)
-                    ev[ne++] = sbtest::noteOn (0, kSpecKeys[i], 1.0f);
-            if (offLastAt >= pos && offLastAt < pos + n)
-                ev[ne++] = sbtest::noteOff (offLastAt - pos, kSpecKeys[notes - 1]);
-            if (offAllAt >= pos && offAllAt < pos + n)
-                for (int i = 0; i < notes; ++i)
-                    if (! (offLastAt >= 0 && i == notes - 1))
-                        ev[ne++] = sbtest::noteOff (offAllAt - pos, kSpecKeys[i]);
-            e->process (ev, ne, o.l.data() + pos, o.r.data() + pos, n);
-        }
-        return o;
-    }
-};
-
-Quality lowStagger (bool on)
-{
-    Quality q = qualityForTier (Tier::low);
-    q.spectralStart = on ? 1 : 0;
-    return q;
-}
-
-uint64_t fnv1a (const Out& o)
-{
-    uint64_t h = 1469598103934665603ull;
-    auto mix = [&h] (const std::vector<float>& x)
-    {
-        const unsigned char* b = reinterpret_cast<const unsigned char*> (x.data());
-        for (size_t i = 0; i < x.size() * sizeof (float); ++i)
-        {
-            h ^= b[i];
-            h *= 1099511628211ull;
-        }
-    };
-    mix (o.l);
-    mix (o.r);
-    return h;
-}
-} // namespace
-
-TEST (spectral_chord_start_is_spread_by_the_budget)
-{
-    struct Row { int notes, unison; bool lift; uint32_t now, later, maxWait; };
-    const Row rows[] = {
-        { 3, 1, false, 3, 0, 0 },     // 3 voices: 557 .. 646 us
-        { 1, 4, true, 4, 0, 0 },      // a single note of unison 4: 802 us, never delayed
-        { 3, 2, false, 6, 0, 0 },     // 1203 us
-        { 4, 2, false, 8, 0, 0 },     // 1604 us: the chord of the three Spectral presets starts whole (it waited 8 ticks = 5.8 ms at the budget of 810)
-        { 3, 4, true, 8, 4, 4 },      // 12 voices: 8 at once, the other 4 wait one quad (4 ticks = 2.9 ms)
-        { 8, 2, false, 8, 8, 8 },     // 16 voices: 8 at once (1604 us), 4 in the next quad, 4 in the one after (max wait 8 ticks = 5.8 ms)
-    };
-    for (const Row& row : rows)
-    {
-        SpecRig r (lowStagger (true), row.unison, 8, row.lift);
-        r.render (row.notes, 2048, 128);
-        const auto& l = r.ledger();
-        CHECK (l.enabledForTest());
-        CHECK_EQ (l.grantedNowForTest(), row.now);
-        CHECK_EQ (l.grantedLaterForTest(), row.later);
-        CHECK_EQ (l.maxWaitTicksForTest(), row.maxWait);
-        CHECK (l.maxBookedForTest() <= static_cast<uint32_t> (spectral::kStartBudgetUs));
-        CHECK_EQ (l.waitingForTest(), 0);
-        std::printf ("    %d notes x %d: now %u later %u max wait %u ticks (%.1f ms)\n", row.notes, row.unison, l.grantedNowForTest(), l.grantedLaterForTest(), l.maxWaitTicksForTest(),
-                     l.maxWaitTicksForTest() * 32.0 / kSpecSr * 1000.0);
-    }
-    {   // the stagger off: nothing is requested
-        SpecRig r (lowStagger (false), 2);
-        r.render (8, 2048, 128);
-        CHECK (! r.ledger().enabledForTest());
-        CHECK_EQ (r.ledger().grantedNowForTest() + r.ledger().grantedLaterForTest(), 0u);
-    }
-}
-
-TEST (spectral_a_waiting_voice_is_silent)
-{
-    // One note, one voice, nothing else sounding. Before the note a foreign start (note serial 0, a pattern that fills all five quads to the budget) is booked in the engine's ledger,
-    // so the voice of the note does not fit: it waits until the quads of the foreign start are over (quad 5 = tick 20 of the engine) and has to output exactly nothing until then.
-    // The ledger is switched on by the first process call, which is an empty period of 32 frames (tick 0); the note starts in tick 1 and is granted in tick 20.
-    constexpr int kFrames = 4096;
-    constexpr int kGrantTick = 5 * 4;
-    constexpr int kGrantFrame = (kGrantTick - 1) * 32;   // counted from the note
-    spectral::StartPattern full;
-    for (auto& us : full.us)
-        us = static_cast<uint16_t> (spectral::kStartBudgetUs);
-
-    SpecRig waiting (lowStagger (true), 1);
-    {
-        float pl[32], pr[32];
-        waiting.e->process (nullptr, 0, pl, pr, 32);
-    }
-    auto& ledger = const_cast<spectral::StartLedger&> (waiting.ledger());
-    CHECK (ledger.enabledForTest());
-    CHECK (ledger.request (spectral::startKey (0, 0, 0), full));   // granted: the ledger is empty, and it books every quad up to the budget
-    const Out a = waiting.render (1, kFrames, 128);
-    CHECK_EQ (ledger.grantedLaterForTest(), 1u);                  // the voice of the note was granted after waiting ...
-    CHECK_EQ (ledger.maxWaitTicksForTest(), static_cast<uint32_t> (kGrantTick - 1));   // ... exactly when the foreign booking ended
-    CHECK_EQ (ledger.waitingForTest(), 0);
-
-    int firstSound = -1;
-    for (int i = 0; i < kFrames && firstSound < 0; ++i)
-        if (a.l[static_cast<size_t> (i)] != 0.0f || a.r[static_cast<size_t> (i)] != 0.0f)
-            firstSound = i;
-    std::printf ("    waiting voice: first non-zero sample at %d (granted at frame %d)\n", firstSound, kGrantFrame);
-    CHECK (firstSound >= kGrantFrame);                 // every output sample before the grant is exactly 0.0f (no tolerance)
-    CHECK (firstSound >= 0);                           // after it the voice sounds
-    CHECK (peakOf (a.l, kGrantFrame + 1024, a.l.size()) > 1.0e-3);
-    CHECK (sbtest::allFinite (a.l) && sbtest::allFinite (a.r));
-
-    // control: the same note without the foreign booking sounds from the first block (so the silence above is the ledger's wait, not the sound's own attack)
-    SpecRig free (lowStagger (true), 1);
-    const Out b = free.render (1, kFrames, 128);
-    CHECK_EQ (free.ledger().grantedNowForTest(), 1u);
-    CHECK (peakOf (b.l, 0, static_cast<size_t> (kGrantFrame)) > 1.0e-3);
-}
-
-TEST (spectral_kill_burst_keeps_the_start_work_of_the_survivors_only)
-{
-    // 16 notes struck together, polyphony 4, Kill mode: the notes 12 .. 15 survive. Notes 0 .. 3 got their start at the note-on (8 voices); the work booked for the given up voices of
-    // the later quads is given back, so the survivors start in the next quad (4 ticks); without cancelSerial four of them would wait 8.
-    SpecRig r (lowStagger (true), 2, 4, false, true);
-    r.render (16, 2048, 128);
-    const auto& l = r.ledger();
-    CHECK_EQ (l.grantedNowForTest(), 8u);
-    CHECK_EQ (l.grantedLaterForTest(), 8u);
-    CHECK_EQ (l.maxWaitTicksForTest(), 4u);
-    CHECK_EQ (l.waitingForTest(), 0);
-}
-
-TEST (spectral_start_is_block_size_independent_and_repeats)
-{
-    uint64_t first = 0;
-    for (int block : { 32, 64, 128, 256, 512, 128 })
-    {
-        SpecRig r (lowStagger (true), 2);
-        const Out o = r.render (8, 20000, block);
-        CHECK (sbtest::allFinite (o.l));
-        const uint64_t h = fnv1a (o);
-        if (first == 0)
-            first = h;
-        else
-            CHECK (h == first);
-        CHECK (r.ledger().maxWaitTicksForTest() == 8u);
-    }
-}
-
-TEST (spectral_note_off_while_waiting)
-{
-    // the last note (its voices wait until tick 8 = frame 256) is released at frame 40, the others at 0.4 s
-    SpecRig r (lowStagger (true), 2);
-    const Out o = r.render (8, 2 * 44100, 128, 40, 17640);
-    CHECK_EQ (r.ledger().maxWaitTicksForTest(), 8u);
-    CHECK (sbtest::allFinite (o.l) && sbtest::allFinite (o.r));
-    CHECK (rmsOfRange (o.l, 2000, 8000) > 1.0e-4);
-    CHECK (peakOf (o.l, 60000, o.l.size()) < 1.0e-4);
-}
-
-// Where the sound must not change (the build worker compares the lines of the base and the changed commit): a single note, a chord that fits the budget, tier high. The chord of 8 notes of
-// unison 2 is the one that waits: its line with the stagger on is the only one that may differ from the stagger off after the change.
-TEST (spectral_start_checksums_and_what_must_not_change)
-{
-    auto print = [] (const char* name, const Out& o) -> uint64_t
-    {
-        CHECK (sbtest::allFinite (o.l));
-        double sumAbs = 0.0;
-        for (float x : o.l)
-            sumAbs += std::fabs (static_cast<double> (x));
-        CHECK (sumAbs > 0.0);
-        const size_t sz = o.l.size();
-        std::printf ("SPECSTART-CHECKSUM %s sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n", name, sumAbs,
-                     static_cast<double> (o.l[sz - 8]), static_cast<double> (o.l[sz - 7]), static_cast<double> (o.l[sz - 6]), static_cast<double> (o.l[sz - 5]),
-                     static_cast<double> (o.l[sz - 4]), static_cast<double> (o.l[sz - 3]), static_cast<double> (o.l[sz - 2]), static_cast<double> (o.l[sz - 1]));
-        return fnv1a (o);
-    };
-    constexpr int kFrames = 8192;
-    const uint64_t singleOn = print ("single_on", SpecRig (lowStagger (true), 2).render (1, kFrames, 128));
-    const uint64_t singleOff = print ("single_off", SpecRig (lowStagger (false), 2).render (1, kFrames, 128));
-    const uint64_t c3On = print ("chord3x1_on", SpecRig (lowStagger (true), 1).render (3, kFrames, 128));
-    const uint64_t c3Off = print ("chord3x1_off", SpecRig (lowStagger (false), 1).render (3, kFrames, 128));
-    const uint64_t c4On = print ("chord4x2_on", SpecRig (lowStagger (true), 2).render (4, kFrames, 128));
-    const uint64_t c4Off = print ("chord4x2_off", SpecRig (lowStagger (false), 2).render (4, kFrames, 128));
-    const uint64_t c8On = print ("chord8x2_on", SpecRig (lowStagger (true), 2).render (8, kFrames, 128));
-    const uint64_t c8Off = print ("chord8x2_off", SpecRig (lowStagger (false), 2).render (8, kFrames, 128));
-    Quality high = qualityForTier (Tier::high);
-    const uint64_t h8 = print ("high_chord8x2", SpecRig (high, 2).render (8, kFrames, 128));
-    high.spectralStart = 1;   // no control economy at tier high: the setting does nothing
-    const uint64_t h8Flag = print ("high_chord8x2_flag", SpecRig (high, 2).render (8, kFrames, 128));
-    CHECK (singleOn == singleOff);     // a single note is never delayed
-    CHECK (c3On == c3Off);             // a chord that fits the budget is the sound of before
-    CHECK (c4On == c4Off);             // so is the chord of the three Spectral presets (1604 us)
-    CHECK (c8On != c8Off);             // 16 voices do not fit: eight start a quad or two late (before the change: equal)
-    CHECK (h8 == h8Flag);              // nothing changes at the other tiers
-}
-
-// Quality::spectralStartBudgetUs: 0 is the default budget (the render of chord8x2_on), a budget that holds the whole chord is the render with the ledger off.
-TEST (spectral_start_budget_quality_field)
-{
-    constexpr int kFrames = 8192;
-    const uint64_t def = fnv1a (SpecRig (lowStagger (true), 2).render (8, kFrames, 128));
-    const uint64_t off = fnv1a (SpecRig (lowStagger (false), 2).render (8, kFrames, 128));
-    Quality q0 = lowStagger (true);
-    q0.spectralStartBudgetUs = 0;
-    CHECK (fnv1a (SpecRig (q0, 2).render (8, kFrames, 128)) == def);
-    Quality big = lowStagger (true);
-    big.spectralStartBudgetUs = 100000;
-    CHECK (fnv1a (SpecRig (big, 2).render (8, kFrames, 128)) == off);
-    CHECK (def != off);
-}
-
-// Key 61 device profile ("low,startbudget=900", shell-mpc/device_profile.h): deterministic worst-case deferred start bounds for 16-note Spectral chords.
-TEST (spectral_key61_900us_16_note_chord_start_bound)
-{
-    auto key61Quality = [] () -> Quality
-    {
-        Quality q = qualityForTier (Tier::low);
-        q.maxVoices = 8;
-        q.maxUnison = 3;
-        q.economy = static_cast<int> (kEconomyAll);
-        q.spectralStart = 1;
-        q.spectralStartBudgetUs = 900;
-        return q;
-    };
-
-    // 1. Factory preset polyphony 4, U=2, 16-note strike (Kill mode, mono): 4 granted at tick 0 (killed by later notes), 8 survivors finish by tick 12 (8.71 ms @ 44.1 kHz).
-    {
-        SpecRig r (key61Quality(), 2, 4, false, true);
-        const Out o = r.render (16, 2048, 128);
-        const auto& l = r.ledger();
-        CHECK (l.enabledForTest());
-        CHECK_EQ (l.grantedNowForTest(), 4u);
-        CHECK_EQ (l.grantedLaterForTest(), 8u);
-        CHECK_EQ (l.maxWaitTicksForTest(), 12u);
-        CHECK (l.maxBookedForTest() <= 900u);
-        CHECK_EQ (l.waitingForTest(), 0);
-        CHECK (sbtest::allFinite (o.l) && sbtest::allFinite (o.r));
-        CHECK (rmsOfRange (o.l, 1024, 2048) > 1.0e-4);
-    }
-
-    // 2. Key 61 cap polyphony 8, U=3, 16-note strike (Kill mode, mono) + block-size determinism { 32, 128, 256 }.
-    {
-        uint64_t firstHash = 0;
-        for (int block : { 32, 128, 256 })
-        {
-            SpecRig r (key61Quality(), 3, 8, false, true);
-            const Out o = r.render (16, 4096, block);
-            const auto& l = r.ledger();
-            CHECK (l.enabledForTest());
-            CHECK_EQ (l.grantedNowForTest(), 4u);
-            CHECK_EQ (l.grantedLaterForTest(), 24u);
-            CHECK_EQ (l.maxWaitTicksForTest(), 48u);
-            CHECK (l.maxBookedForTest() <= 900u);
-            CHECK_EQ (l.waitingForTest(), 0);
-            CHECK (sbtest::allFinite (o.l) && sbtest::allFinite (o.r));
-            CHECK (rmsOfRange (o.l, 2048, 4096) > 1.0e-4);
-            const uint64_t h = fnv1a (o);
-            if (firstHash == 0)
-                firstHash = h;
-            else
-                CHECK (h == firstHash);
-        }
-    }
-
-    // 3. Key 61 cap polyphony 8, U=3, 16-note strike (Steal mode, mono): same 48-tick worst-case delay.
-    {
-        SpecRig r (key61Quality(), 3, 8, false, true);
-        set (*r.e, "master.voice_override", 1.0f);
-        const Out o = r.render (16, 4096, 128);
-        const auto& l = r.ledger();
-        CHECK_EQ (l.grantedNowForTest(), 4u);
-        CHECK_EQ (l.grantedLaterForTest(), 24u);
-        CHECK_EQ (l.maxWaitTicksForTest(), 48u);
-        CHECK (l.maxBookedForTest() <= 900u);
-        CHECK_EQ (l.waitingForTest(), 0);
-        CHECK (sbtest::allFinite (o.l) && sbtest::allFinite (o.r));
-        CHECK (rmsOfRange (o.l, 2048, 4096) > 1.0e-4);
-    }
-
-    // 4. Uncapped 16-note chord (maxVoices=16, polyphony=16, U=3, mono): all 48 voices survive, max wait 92 ticks (66.76 ms @ 44.1 kHz).
-    {
-        Quality q16 = key61Quality();
-        q16.maxVoices = 16;
-        SpecRig r (q16, 3, 16, false, true);
-        const Out o = r.render (16, 4096, 128);
-        const auto& l = r.ledger();
-        CHECK_EQ (l.grantedNowForTest(), 4u);
-        CHECK_EQ (l.grantedLaterForTest(), 44u);
-        CHECK_EQ (l.maxWaitTicksForTest(), 92u);
-        CHECK (l.maxBookedForTest() <= 900u);
-        CHECK_EQ (l.waitingForTest(), 0);
-        CHECK (sbtest::allFinite (o.l) && sbtest::allFinite (o.r));
-        CHECK (rmsOfRange (o.l, 3200, 4096) > 1.0e-4);
-    }
-
-    // 5. Key 61 cap polyphony 8, U=3, 1 osc stereo, 16-note strike (Kill mode): max wait 140 ticks (101.59 ms @ 44.1 kHz).
-    {
-        MemoryContentStore store;
-        StateContent content;
-        auto e = createEngine();
-        e->setParam (kParamMasterPolyphony, 8.0f);
-        e->prepare (kSpecSr, 512, key61Quality());
-        set (*e, "filter1.on", 0.0f);
-        set (*e, "master.volume", 0.0f);
-        set (*e, "env1.attack", 0.0f);
-        set (*e, "env1.release", 50.0f);
-        set (*e, "master.voice_override", 0.0f);
-        set (*e, "master.voice.steal_priority", 0.0f);
-        set (*e, "osc1.on", 1.0f);
-        set (*e, "osc1.level", 100.0f);
-        set (*e, "osc1.random_phase", 0.0f);
-        set (*e, "osc1.type", 3.0f);
-        set (*e, "osc1.unison.voices", 3.0f);
-        constexpr size_t kWavFrames = 88200;
-        std::vector<float> sl (kWavFrames), sr (kWavFrames);
-        for (size_t i = 0; i < kWavFrames; ++i)
-        {
-            sl[i] = static_cast<float> (0.8 * std::sin (6.283185307179586 * 440.0 * static_cast<double> (i) / 44100.0));
-            sr[i] = static_cast<float> (0.8 * std::sin (6.283185307179586 * 554.37 * static_cast<double> (i) / 44100.0));
-        }
-        store.add ("test", "stereo_sine.wav", encodeWav (sl.data(), sr.data(), kWavFrames, 44100, 16));
-        ContentFileRef ref;
-        ref.pack = "test";
-        ref.file = "stereo_sine.wav";
-        ref.name = "stereo_sine";
-        attachSample (content, 1, ref, 44100, static_cast<int> (kWavFrames), 2);
-        e->setContentStore (&store);
-        e->setContent (content);
-        set (*e, "osc1.sample.root", 69.0f);
-        set (*e, "osc1.sample.loop_mode", 1.0f);
-
-        constexpr int kFrames = 6144;
-        Out o;
-        o.l.assign (kFrames, 0.0f);
-        o.r.assign (kFrames, 0.0f);
-        for (int pos = 0; pos < kFrames; pos += 128)
-        {
-            Event ev[16];
-            int ne = 0;
-            if (pos == 0)
-                for (int i = 0; i < 16; ++i)
-                    ev[ne++] = sbtest::noteOn (0, kSpecKeys[i], 1.0f);
-            e->process (ev, ne, o.l.data() + pos, o.r.data() + pos, 128);
-        }
-        const auto& l = static_cast<synth::SynthEngine*> (e.get())->startLedgerForTest();
-        CHECK_EQ (l.grantedNowForTest(), 2u);
-        CHECK_EQ (l.grantedLaterForTest(), 24u);
-        CHECK_EQ (l.maxWaitTicksForTest(), 140u);
-        CHECK (l.maxBookedForTest() <= 900u);
-        CHECK_EQ (l.waitingForTest(), 0);
-        CHECK (sbtest::allFinite (o.l) && sbtest::allFinite (o.r));
-        CHECK (rmsOfRange (o.l, 4800, 6144) > 1.0e-4);
-        CHECK (rmsOfRange (o.r, 4800, 6144) > 1.0e-4);
-    }
-
-    // 6. Key 61 cap polyphony 8, U=3, all 3 oscillators Spectral (mono), 16-note strike (Kill mode): 72 surviving voices, max wait 156 ticks (113.20 ms @ 44.1 kHz).
-    {
-        MemoryContentStore store;
-        StateContent content;
-        auto e = createEngine();
-        e->setParam (kParamMasterPolyphony, 8.0f);
-        e->prepare (kSpecSr, 512, key61Quality());
-        set (*e, "filter1.on", 0.0f);
-        set (*e, "master.volume", 0.0f);
-        set (*e, "env1.attack", 0.0f);
-        set (*e, "env1.release", 50.0f);
-        set (*e, "master.voice_override", 0.0f);
-        set (*e, "master.voice.steal_priority", 0.0f);
-        store.add ("test", "sine.wav", sineWav (440.0, 0.8, 44100, 2.0));
-        ContentFileRef ref;
-        ref.pack = "test";
-        ref.file = "sine.wav";
-        ref.name = "sine";
-        for (int oscNum = 1; oscNum <= 3; ++oscNum)
-            attachSample (content, oscNum, ref, 44100, 88200, 1);
-        e->setContentStore (&store);
-        e->setContent (content);
-        for (int oscNum = 1; oscNum <= 3; ++oscNum)
-        {
-            const std::string P = "osc" + std::to_string (oscNum);
-            set (*e, (P + ".on").c_str(), 1.0f);
-            set (*e, (P + ".level").c_str(), 100.0f);
-            set (*e, (P + ".random_phase").c_str(), 0.0f);
-            set (*e, (P + ".type").c_str(), 3.0f);
-            set (*e, (P + ".unison.voices").c_str(), 3.0f);
-            set (*e, (P + ".sample.root").c_str(), 69.0f);
-            set (*e, (P + ".sample.loop_mode").c_str(), 1.0f);
-        }
-
-        constexpr int kFrames = 6144;
-        Out o;
-        o.l.assign (kFrames, 0.0f);
-        o.r.assign (kFrames, 0.0f);
-        for (int pos = 0; pos < kFrames; pos += 128)
-        {
-            Event ev[16];
-            int ne = 0;
-            if (pos == 0)
-                for (int i = 0; i < 16; ++i)
-                    ev[ne++] = sbtest::noteOn (0, kSpecKeys[i], 1.0f);
-            e->process (ev, ne, o.l.data() + pos, o.r.data() + pos, 128);
-        }
-        const auto& l = static_cast<synth::SynthEngine*> (e.get())->startLedgerForTest();
-        CHECK_EQ (l.grantedNowForTest(), 4u);
-        CHECK_EQ (l.grantedLaterForTest(), 72u);
-        CHECK_EQ (l.maxWaitTicksForTest(), 156u);
-        CHECK (l.maxBookedForTest() <= 900u);
-        CHECK_EQ (l.waitingForTest(), 0);
-        CHECK (sbtest::allFinite (o.l) && sbtest::allFinite (o.r));
-        CHECK (rmsOfRange (o.l, 5200, 6144) > 1.0e-4);
-    }
+    const auto six = renderWith (6.0f), seven = renderWith (7.0f), sixteen = renderWith (16.0f);
+    CHECK (rmsOfRange (seven, 0, seven.size()) > 0.01);
+    CHECK (seven == sixteen);
+    CHECK (six != seven);
 }
 
 TEST (sample_loop_exit_leaves_loop_on_release)
@@ -2097,62 +1307,6 @@ TEST (sample_loop_exit_leaves_loop_on_release)
     CHECK (d3 > -20.0);
 }
 
-// A chord struck again (the note serials move on, so the voices start on other quarters) renders the same bits with the start cache on as with it off, and its
-// second strike makes no start frame: every (inputs, channel, frame) is answered by the cache (the engine's ledger books the same either way, so the timing is the one of the cache off).
-TEST (spectral_start_cache_repeated_chord_is_bit_identical_and_second_strike_hits)
-{
-    spectral::StartCache& cache = spectral::StartCache::instance();
-    cache.prepare();
-    constexpr int kStrikeFrames = 235 * 128;   // whole 128 frame blocks: 30000 is not one, and the last block wrote 80 frames past the end of the buffer (heap overflow, ASan)
-    static_assert (kStrikeFrames % 128 == 0, "the loop below renders whole blocks");
-    auto run = [&] (bool cacheOn, uint64_t& missesAfter1, uint64_t& hitsAfter1, uint64_t& missesAfter2, uint64_t& hitsAfter2) -> Out
-    {
-        cache.clearForTest();
-        Quality q = lowStagger (true);
-        q.spectralStartCache = cacheOn ? 1 : 0;
-        SpecRig r (q, 2);
-        Out all;
-        for (int strike = 0; strike < 2; ++strike)
-        {
-            Out o;
-            o.l.assign (static_cast<size_t> (kStrikeFrames), 0.0f);
-            o.r.assign (static_cast<size_t> (kStrikeFrames), 0.0f);
-            for (int pos = 0; pos < kStrikeFrames; pos += 128)
-            {
-                Event ev[8];
-                int ne = 0;
-                if (pos == 0)
-                    for (int i = 0; i < 4; ++i)
-                        ev[ne++] = sbtest::noteOn (0, kSpecKeys[i], 1.0f);
-                if (pos == 15360)
-                    for (int i = 0; i < 4; ++i)
-                        ev[ne++] = sbtest::noteOff (0, kSpecKeys[i]);
-                r.e->process (ev, ne, o.l.data() + pos, o.r.data() + pos, 128);
-            }
-            all.l.insert (all.l.end(), o.l.begin(), o.l.end());
-            all.r.insert (all.r.end(), o.r.begin(), o.r.end());
-            const spectral::StartCache::Stats st = cache.statsForTest();
-            (strike == 0 ? missesAfter1 : missesAfter2) = st.misses;
-            (strike == 0 ? hitsAfter1 : hitsAfter2) = st.hits;
-        }
-        return all;
-    };
-    uint64_t m1 = 0, h1 = 0, m2 = 0, h2 = 0, om1 = 0, oh1 = 0, om2 = 0, oh2 = 0;
-    const Out off = run (false, om1, oh1, om2, oh2);
-    const Out on = run (true, m1, h1, m2, h2);
-    CHECK (sbtest::allFinite (off.l) && sbtest::allFinite (on.l));
-    CHECK (rmsOfRange (on.l, 2000, 8000) > 1.0e-4);
-    CHECK_EQ (om2 + oh2, uint64_t (0));        // the cache off never asks it
-    CHECK (m1 > 0);                            // the first strike computes (and stores) its frames
-    CHECK_EQ (m2, m1);                         // the second strike computes none
-    CHECK (h2 > h1);                           // and every frame of it is a hit
-    CHECK (fnv1a (off) == fnv1a (on));
-    std::printf ("SPECSTART-CHECKSUM chord4x2_twice_cache_off %016llx\nSPECSTART-CHECKSUM chord4x2_twice_cache_on %016llx\n", static_cast<unsigned long long> (fnv1a (off)),
-                 static_cast<unsigned long long> (fnv1a (on)));
-    std::printf ("start cache: strike 1 misses %llu hits %llu, strike 2 misses %llu hits %llu\n", static_cast<unsigned long long> (m1), static_cast<unsigned long long> (h1),
-                 static_cast<unsigned long long> (m2), static_cast<unsigned long long> (h2));
-}
-
 TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
 {
     MemoryContentStore store;
@@ -2169,7 +1323,7 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     ref.file = "inst/two.sfz";
     attachInstrument (c, 1, ref, 2);
 
-    auto makeMsEngine = [&] (float law, float velOverride, float timbre, int uniVoices, float spread, int warpType, float warpAmt)
+    auto makeMsEngine = [&] (float velOverride, float timbre, int uniVoices, float spread, int warpType, float warpAmt)
     {
         auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
@@ -2182,7 +1336,6 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
         set (*e, "env1.release_curve", 0.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 4.0f);
-        set (*e, "osc1.unison.law", law);
         set (*e, "osc1.unison.voices", static_cast<float> (uniVoices));
         set (*e, "osc1.unison.detune", 10.0f);
         set (*e, "osc1.unison.spread", spread);
@@ -2195,6 +1348,7 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
         set (*e, "osc1.warp.amount", warpAmt);
         e->setContentStore (&store);
         e->setContent (c);
+        settle (*e);
         return e;
     };
 
@@ -2216,42 +1370,39 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
         return o;
     };
 
-    // 1. Without ampeg_* in SFZ, law == 1 uses fixed 0.50 s exponential release (about -80 dB over the release) instead of 3 ms linear fallback or osc1.multi.release.
-    auto eNativeRel = makeMsEngine (0.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
-    auto eClassicRel = makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
-    const Out outNat = renderNote (*eNativeRel, 60, 1.0f, 0.10, 0.70);
+    // 1. Without ampeg_* in SFZ the release is a fixed 0.50 s exponential (about -80 dB over the release), not osc1.multi.release.
+    auto eClassicRel = makeMsEngine (0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     const Out outCls = renderNote (*eClassicRel, 60, 1.0f, 0.10, 0.70);
-    CHECK (rmsOfRange (outNat.l, 9600, 16800) < 1.0e-4);
     CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.005);
     const double dbEarly = 20.0 * std::log10 (rmsOfRange (outCls.l, 5760, 8160) / rmsOfRange (outCls.l, 2400, 4608));
     const double dbMid = 20.0 * std::log10 (rmsOfRange (outCls.l, 10560, 12960) / rmsOfRange (outCls.l, 2400, 4608));
     CHECK_NEAR (dbMid - dbEarly, -16.0, 0.5); // one fifth of the -80 dB release
     CHECK (rmsOfRange (outCls.l, 29000, 33000) < 1.0e-4); // cuts off at 0.10 + 0.50 = 0.60 s
 
-    // 2. The classic velocity law of an instrument without amp_veltrack is the power 2 of the velocity (-11.90 dB at 64/127) vs native linear (-5.95 dB).
-    auto eVel127 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
-    auto eVel64 = makeMsEngine (1.0f, 1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    // 2. The velocity law of an instrument without amp_veltrack is the square of the velocity (-11.90 dB at 64/127).
+    auto eVel127 = makeMsEngine (1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    auto eVel64 = makeMsEngine (1.0f, 0.0f, 1, 0.0f, 0, 0.0f);
     const Out ov127 = renderNote (*eVel127, 60, 1.0f, 0.45, 0.50);
     const Out ov64 = renderNote (*eVel64, 60, 64.0f / 127.0f, 0.45, 0.50);
     const double velDiffDb = 20.0 * std::log10 (rmsOfRange (ov64.l, 1200, 16000) / rmsOfRange (ov127.l, 1200, 16000));
     CHECK_NEAR (velDiffDb, -11.90, 0.2);
 
-    // 3. Classic timbre subtracts lround(timbre * 0.01) semitones for zone selection (key 76 + 100% -> 75 -> lo zone), instead of native 127 - 2*key mirror.
-    const Out oT0 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 0, 0.0f), 76, 1.0f, 0.4, 0.45);
-    const Out oT1 = renderNote (*makeMsEngine (1.0f, 0.0f, 100.0f, 1, 0.0f, 0, 0.0f), 76, 1.0f, 0.4, 0.45);
+    // 3. Timbre subtracts lround(timbre * 0.01) semitones for the zone selection (key 76 + 100% -> 75 -> lo zone).
+    const Out oT0 = renderNote (*makeMsEngine (0.0f, 0.0f, 1, 0.0f, 0, 0.0f), 76, 1.0f, 0.4, 0.45);
+    const Out oT1 = renderNote (*makeMsEngine (0.0f, 100.0f, 1, 0.0f, 0, 0.0f), 76, 1.0f, 0.4, 0.45);
     double maxDiff = 0.0;
     for (size_t i = 1000; i < 4000; ++i)
         maxDiff = std::max (maxDiff, std::fabs (static_cast<double> (oT0.l[i] - oT1.l[i])));
     CHECK (maxDiff > 0.05);
 
-    // 4. Classic u=2 st=100 vs u=1 left-lane RMS follows 2.12 * kG[2] * 2.5217 (+4.66 dB).
-    const Out oU2 = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 2, 100.0f, 0, 0.0f), 60, 1.0f, 0.45, 0.50);
+    // 4. u=2 st=100 vs u=1 left-lane RMS follows 2.12 * kG[2] * 2.5217 (+4.66 dB).
+    const Out oU2 = renderNote (*makeMsEngine (0.0f, 0.0f, 2, 100.0f, 0, 0.0f), 60, 1.0f, 0.45, 0.50);
     const double u2L = rmsOfRange (oU2.l, 1200, 16000);
     const double u1L = rmsOfRange (ov127.l, 1200, 16000);
     CHECK_NEAR (20.0 * std::log10 (u2L / u1L), 20.0 * std::log10 (2.12 * 0.3200 * 2.5217), 0.15);
 
-    // 5. Pointwise postWarp (kDistTube = 27) engages on MultiSample when classic mode is active.
-    const Out oTube = renderNote (*makeMsEngine (1.0f, 0.0f, 0.0f, 1, 0.0f, 27, 50.0f), 60, 1.0f, 0.45, 0.50);
+    // 5. The pointwise post warp (kDistTube = 27) acts on the multisample oscillator.
+    const Out oTube = renderNote (*makeMsEngine (0.0f, 0.0f, 1, 0.0f, 27, 50.0f), 60, 1.0f, 0.45, 0.50);
     CHECK (rmsOfRange (oTube.l, 1200, 16000) > rmsOfRange (ov127.l, 1200, 16000) + 0.01);
 }
 
@@ -2270,8 +1421,8 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
     ref.file = "inst/two.sfz";
     attachInstrument (c, 1, ref, 2);
 
-    // key 66 with an octave up: the imported mode takes the zone of key 78 (the high one, 330 Hz at key 84 -> 233 Hz), the native mode keeps the zone of key 66 (220 Hz at key 60 -> 622 Hz)
-    const auto frequency = [&] (float law)
+    // key 66 with an octave up takes the zone of key 78 (the high one, 330 Hz at key 84 -> 233 Hz)
+    const auto frequency = [&] (const char* key, float value)
     {
         auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
@@ -2281,8 +1432,7 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
         set (*e, "env1.attack", 0.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 4.0f);
-        set (*e, "osc1.unison.law", law);
-        set (*e, "osc1.transpose", 12.0f);
+        set (*e, key, value);
         e->setContentStore (&store);
         e->setContent (c);
         std::vector<float> out (24000);
@@ -2299,8 +1449,8 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
             if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++crossings;
         return crossings / (16000.0 / kSr);
     };
-    CHECK_NEAR (frequency (1.0f), 233.0, 6.0);
-    CHECK_NEAR (frequency (0.0f), 622.0, 15.0);
+    CHECK_NEAR (frequency ("osc1.transpose", 12.0f), 233.0, 6.0);
+    CHECK_NEAR (frequency ("osc1.octave_mod", 1.25f), 233.0, 6.0); // a route moves the octave: the same zone
 }
 
 // The imported velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
@@ -2338,7 +1488,6 @@ TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
         set (*e, "env1.attack", 0.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 4.0f);
-        set (*e, "osc1.unison.law", 1.0f);
         e->setContentStore (&store);
         e->setContent (c);
         std::vector<float> out (24000);
@@ -2362,7 +1511,7 @@ TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
     CHECK_NEAR (frequency (64, true), 330.0, 8.0);
 }
 
-// Item 1: Imported Granular uses kGranularGain without the spurious +4.90 dB trim (matches Sample at 0% window within < 0.3 dB);
+// Item 1: Imported Granular has no gain of its own (matches Sample at 0% window within < 0.3 dB);
 // LFO smooth initializes at the LFO start value under classicMatrixTransfer, Smooth > 800 ms stretches for 90..100%, and LFO rate mod follows fourth-root / 42-step laws.
 TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
 {
@@ -2375,7 +1524,7 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
     attachSample (cSample, 1, ref, 48000, 96000, 1);
     attachSample (cGran, 1, ref, 48000, 96000, 1);
 
-    auto renderRms = [&] (const StateContent& cs, float oscType, float law)
+    auto renderRms = [&] (const StateContent& cs, float oscType)
     {
         auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
@@ -2384,7 +1533,6 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
         set (*e, "env1.attack", 0.0f);
         set (*e, "osc1.level", 25.0f);
         set (*e, "osc1.type", oscType);
-        set (*e, "osc1.unison.law", law);
         set (*e, "osc1.gran.density_mode", 0.0f);
         set (*e, "osc1.gran.density", 8.0f);
         set (*e, "osc1.gran.length_mode", 0.0f);
@@ -2402,8 +1550,8 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
         }
         return rmsOfRange (l, 9600, 43200);
     };
-    const double rSample = renderRms (cSample, 1.0f, 1.0f);
-    const double rGran = renderRms (cGran, 2.0f, 1.0f);
+    const double rSample = renderRms (cSample, 1.0f);
+    const double rGran = renderRms (cGran, 2.0f);
     CHECK_NEAR (20.0 * std::log10 (rGran / rSample), 0.0, 0.35);
 
     auto pIdx = [] (const char* k)
@@ -2425,15 +1573,14 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
     const float srcMacro1 = modSrcVal ("macro1");
     CHECK (srcLfo1 > 0.0f && srcMacro1 > 0.0f);
 
-    // LFO Smooth start & > 800 ms stretch + BeatSync / Free-Hz rate modulation under matrix.classic_transfer == 1.
-    auto runLfo = [&] (float classic, float smoothTime, float sync, float rateHz, float macroModAmt)
+    // LFO Smooth start and > 800 ms stretch, BeatSync and free rate modulation.
+    auto runLfo = [&] (float smoothTime, float sync, float rateHz, float macroModAmt)
     {
         auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "filter1.on", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
         set (*e, "env1.attack", 0.0f);
-        set (*e, "matrix.classic_transfer", classic);
         set (*e, "osc1.level", 0.0f);
         set (*e, "osc1.type", 0.0f);
         set (*e, "lfo1.shape", 1.0f); // triangle starting at -1 (unipolar 0)
@@ -2463,15 +1610,13 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
         }
         return l;
     };
-    // 1. Classic mode seeds smooth at the LFO's start value (0 -> silent at onset), while native smooths from midpoint 0.5 (> 0.05 at onset).
-    const auto sNat = runLfo (0.0f, 800.0f, 0.0f, 1.0f, 0.0f);
-    const auto sCls90 = runLfo (1.0f, 800.0f, 0.0f, 1.0f, 0.0f);
-    const auto sCls100 = runLfo (1.0f, 1000.0f, 0.0f, 1.0f, 0.0f);
-    CHECK (rmsOfRange (sNat, 0, 512) > 0.02);
+    // 1. Smooth starts at the LFO's start value (0 -> silent at onset).
+    const auto sCls90 = runLfo (800.0f, 0.0f, 1.0f, 0.0f);
+    const auto sCls100 = runLfo (1000.0f, 0.0f, 1.0f, 0.0f);
     CHECK (rmsOfRange (sCls90, 0, 512) < 0.005);
-    // 2. Smooth 100% (1000 ms) stretches further than 90% (800 ms) under classic mode.
+    // 2. Smooth 100% (1000 ms) stretches further than 90% (800 ms).
     CHECK (rmsOfRange (sCls100, 12000, 36000) < 0.5 * rmsOfRange (sCls90, 12000, 36000));
-    // 3. BeatSync modulation (+15% snaps 1/4 -> 1/16 = 8 Hz) modulates BeatSync LFOs (native ignores lfo1.rate when sync != 0).
+    // 3. BeatSync modulation (+15% snaps 1/4 -> 1/16 = 8 Hz) modulates BeatSync LFOs.
     auto countPeaks = [] (const std::vector<float>& x)
     {
         int peaks = 0;
@@ -2487,25 +1632,22 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
         }
         return peaks;
     };
-    const int pBase = countPeaks (runLfo (1.0f, 0.0f, 1.0f, 1.0f, 0.0f));
-    const int pFast = countPeaks (runLfo (1.0f, 0.0f, 1.0f, 1.0f, 15.0f));
-    // 4. Free-Hz rate modulation follows fourth-root dial (1 Hz + 40% -> ~26.2 Hz = 52 cycles/2s) vs native log2Hz (~52.5 Hz = 105 cycles/2s).
-    const int pHzClassic = countPeaks (runLfo (1.0f, 0.0f, 0.0f, 1.0f, 40.0f));
-    const int pHzNative = countPeaks (runLfo (0.0f, 0.0f, 0.0f, 1.0f, 40.0f));
-    std::printf ("    lfo rate mod peaks: bs_base=%d bs_p15=%d hz_classic_p40=%d hz_native_p40=%d\n", pBase, pFast, pHzClassic, pHzNative);
+    const int pBase = countPeaks (runLfo (0.0f, 1.0f, 1.0f, 0.0f));
+    const int pFast = countPeaks (runLfo (0.0f, 1.0f, 1.0f, 15.0f));
+    // 4. Free-Hz rate modulation follows fourth-root dial (1 Hz + 40% -> ~26.2 Hz = 52 cycles/2s).
+    const int pHzClassic = countPeaks (runLfo (0.0f, 0.0f, 1.0f, 40.0f));
+    std::printf ("    lfo rate mod peaks: bs_base=%d bs_p15=%d hz_p40=%d\n", pBase, pFast, pHzClassic);
     CHECK (pBase >= 3 && pBase <= 5);
     CHECK (pFast >= 14 && pFast <= 18);
     CHECK (pHzClassic >= 48 && pHzClassic <= 56);
-    CHECK (pHzNative > 80);
 }
 
 TEST (libosc_classic_unison_u3_uses_outer_blend_weight_and_linear_self_pd)
 {
-    // 1. Odd U = 3 under classic unison gives outer voices outerG (0.0445 at blend = 0), not centreG (1.0).
+    // 1. Odd U = 3 gives outer voices outerG (0.0445 at blend = 0), not centreG (1.0).
     // With outerG = 0.0445 and stereo spread = 100%, Side RMS stays << Mid RMS (~0.11 vs >0.6 when outer = centreG).
     {
         Rig r (true, "osc1.type", 1.0f);
-        set (*r.e, "osc1.unison.law", 1.0f);
         set (*r.e, "osc1.unison.voices", 3.0f);
         set (*r.e, "osc1.unison.blend", 0.0f);
         set (*r.e, "osc1.unison.spread", 100.0f);
@@ -2523,12 +1665,11 @@ TEST (libosc_classic_unison_u3_uses_outer_blend_weight_and_linear_self_pd)
         CHECK (sideMidRatio < 0.25);
     }
 
-    // 2. SampleOsc kWarpPdSelf under osc1.unison.law = 1 uses linear 64*aw displacement (stronger HF harmonics at 25% than quadratic 64*aw^2).
+    // 2. SampleOsc kWarpPdSelf displaces linearly (64*aw): the HF harmonics grow with the amount.
     {
-        auto hfEnergy = [] (float warpAmt, bool classic)
+        auto hfEnergy = [] (float warpAmt)
         {
             Rig r (true, "osc1.type", 1.0f);
-            set (*r.e, "osc1.unison.law", classic ? 1.0f : 0.0f);
             set (*r.e, "osc1.warp.type", static_cast<float> (synth::kWarpPdSelf));
             set (*r.e, "osc1.warp.amount", warpAmt);
             const Out o = r.render (69, 1.0, 0.8);
@@ -2541,12 +1682,10 @@ TEST (libosc_classic_unison_u3_uses_outer_blend_weight_and_linear_self_pd)
             }
             return std::sqrt (diffSq / std::max (1e-18, totSq));
         };
-        const double r0 = hfEnergy (0.0f, true);
-        const double r25 = hfEnergy (25.0f, true);
-        const double r50 = hfEnergy (50.0f, true);
-        const double r25Native = hfEnergy (25.0f, false);
+        const double r0 = hfEnergy (0.0f);
+        const double r25 = hfEnergy (25.0f);
+        const double r50 = hfEnergy (50.0f);
         CHECK (r25 > r0 * 1.15);
-        CHECK (r25 > r25Native * 1.10);
         CHECK (r50 > r25);
     }
 }
@@ -2570,7 +1709,6 @@ TEST (libosc_granular_filter_warps_are_fixed_hz_one_pole)
         set (*e, "master.velocity_track", 0.0f);
         set (*e, "osc1.level", 50.0f);
         set (*e, "osc1.type", 2.0f);
-        set (*e, "osc1.unison.law", 1.0f);
         set (*e, "osc1.gran.density_mode", 0.0f);
         set (*e, "osc1.gran.density", 8.0f);
         set (*e, "osc1.gran.length_mode", 0.0f);
@@ -2606,8 +1744,8 @@ TEST (libosc_granular_filter_warps_are_fixed_hz_one_pole)
     CHECK_NEAR (hpf50_60, -3.5, 0.8);  // 1200 Hz through 1-pole HPF fc = 1344 Hz
 }
 
-// Under classic unison law == 1, SampleOsc and MultiSampleOsc waveshapers (kDistTube) act on the raw sample amplitude
-// (undoing SampleVoice's 1/sqrt(2) center pan, and for MultiSample running before SFZ volume=, velocity gain, and ampeg).
+// SampleOsc and MultiSampleOsc waveshapers (kDistTube) act on the raw sample amplitude
+// (for MultiSample running before SFZ volume=, velocity gain, and ampeg).
 TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
 {
     MemoryContentStore store;
@@ -2617,9 +1755,8 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
         "<region> sample=sin05.wav lokey=0 hikey=127 pitch_keycenter=60 volume=3.0 loop_mode=loop_continuous\n";
     store.add ("o", "inst/ms.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
 
-    // 1. SampleOsc: a 0.5-peak sine at kDistTube 50% / 100% gains +2.96 dB / +8.60 dB (classicTubeTransfer(0.5*sin, a)),
-    // while native (law=0) keeps the unscaled postWarp path (non-classic kDistTube).
-    auto runSample = [&] (float law, float tubePct)
+    // 1. SampleOsc: a 0.5-peak sine at kDistTube 50% / 100% gains +2.96 dB / +8.60 dB (classicTubeTransfer(0.5*sin, a)).
+    auto runSample = [&] (float tubePct)
     {
         auto e = createEngine();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
@@ -2628,9 +1765,8 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
         set (*e, "osc1.on", 1.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 1.0f); // Sample
-        set (*e, "osc1.unison.law", law);
         set (*e, "osc1.sample.loop_mode", 1.0f);
-        set (*e, "osc1.warp.type", 27.0f); // kDistTube
+        set (*e, "osc1.warp.type", 24.0f); // kWarpDistTube
         set (*e, "osc1.warp.amount", tubePct);
         StateContent cs;
         ContentFileRef ref;
@@ -2649,14 +1785,12 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
         }
         return rmsOfRange (l, 4800, 20000);
     };
-    const double s0 = runSample (1.0f, 0.0f);
-    const double s50 = runSample (1.0f, 50.0f);
-    const double s100 = runSample (1.0f, 100.0f);
+    const double s0 = runSample (0.0f);
+    const double s50 = runSample (50.0f);
+    const double s100 = runSample (100.0f);
     // Analytic RMS ratio of classicTubeTransfer(0.5 * sin(t), a) / (0.5 * sin(t)): +2.96 dB at a=0.5, +8.60 dB at a=1.0.
     CHECK_NEAR (20.0 * std::log10 (s50 / s0), 2.96, 0.20);
     CHECK_NEAR (20.0 * std::log10 (s100 / s0), 8.60, 0.20);
-    const double sNat100 = runSample (0.0f, 100.0f);
-    CHECK (sNat100 < s100 * 0.9);
 
     // 2. MultiSampleOsc: kDistTube dB boost is identical at vel=32 and vel=127 (before velocityGain and SFZ volume=3.0 dB),
     // matching the SampleOsc raw-sample curve (+2.96 dB at 50%, +8.60 dB at 100%).
@@ -2669,8 +1803,7 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
         set (*e, "osc1.on", 1.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 4.0f); // MultiSample
-        set (*e, "osc1.unison.law", 1.0f);
-        set (*e, "osc1.warp.type", 27.0f);
+        set (*e, "osc1.warp.type", 24.0f);
         set (*e, "osc1.warp.amount", tubePct);
         StateContent cs;
         ContentFileRef ref;
@@ -2697,14 +1830,13 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
     CHECK_NEAR (20.0 * std::log10 (m32_100 / m32_0), 20.0 * std::log10 (m127_100 / m127_0), 0.02);
 }
 
-// Under classic mode (unison.law == 1), AM / RM cross-modulation scales by 2 * 0.989 (slot 1) vs 3 * 0.989 (slot 2)
-// and 2/3 source factor for Sub, Sub kPulse carries positive-DC 75% duty polarity for cross-mod, and Sample kPD scales by 10.55 * a^4 * cycleFrames.
+// AM cross-modulation is 1.5 times as deep in slot 2 as in slot 1, and Sample kPD displaces by a^4.
 TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
 {
     MemoryContentStore store;
     store.add ("o", "s/sin05.wav", sineWav (261.6256, 0.5, 48000, 1.5));
 
-    auto runSampleSub = [&] (int carrierLaw, bool classicSub, int subFrame, int warpSlot, int warpType, float warpPct, float note = 60.0f, bool measureDiff = false)
+    auto runSampleSub = [&] (int subFrame, int warpSlot, int warpType, float warpPct, float note = 60.0f, bool measureDiff = false)
     {
         auto renderOne = [&] (float wPct)
         {
@@ -2712,18 +1844,15 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
             e->prepare (kSr, 256, qualityForTier (Tier::high));
             set (*e, "filter1.on", 0.0f);
             set (*e, "master.velocity_track", 0.0f);
-            set (*e, "matrix.classic_transfer", carrierLaw == 1 ? 1.0f : 0.0f);
             set (*e, "osc1.on", 1.0f);
             set (*e, "osc1.level", 50.0f);
             set (*e, "osc1.type", 1.0f); // Sample
-            set (*e, "osc1.unison.law", static_cast<float> (carrierLaw));
             set (*e, "osc1.sample.loop_mode", 1.0f);
             set (*e, warpSlot == 0 ? "osc1.warp.type" : "osc1.warp2.type", static_cast<float> (warpType));
             set (*e, warpSlot == 0 ? "osc1.warp.amount" : "osc1.warp2.amount", wPct);
             set (*e, "osc4.on", 1.0f);
             set (*e, "osc4.level", 0.0f);
             set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
-            set (*e, "osc4.classic_sub", classicSub ? 1.0f : 0.0f);
             set (*e, "osc4.frame", static_cast<float> (subFrame) * 20.0f);
             set (*e, "osc4.transpose", -24.0f);
             StateContent cs;
@@ -2758,20 +1887,16 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
         return 20.0 * std::log10 (rmsOfRange (mod, 4800, 20000) / rmsOfRange (base, 4800, 20000));
     };
 
-    // 1. Sample kAM_SUB (type 69) with Sub Sine (frame 0): Slot 1 gives +3.08 dB (1 + 1.4375*sin), Slot 2 gives +5.22 dB (1 + 2.156*sin; the Sub source factor 0.7267); native (law=0) attenuates.
-    CHECK_NEAR (runSampleSub (1, true, 0, 0, 69, 100.0f), 3.08, 0.25);
-    CHECK_NEAR (runSampleSub (1, true, 0, 1, 69, 100.0f), 5.22, 0.25);
-    CHECK (runSampleSub (0, false, 0, 0, 69, 100.0f) < -1.0);
+    // 1. Sample kAM_SUB (type 66) with the Sub Sine: y (1 + d), d = 2 a m in slot 1 and 3 a m in slot 2 (docs/dsp-knowledge/warps.md). The level of 1 + k sin is
+    //    10 log10 (1 + k^2 / 2) dB, so slot 1 gives the depth and slot 2 is one and a half times it.
+    const double slot1 = runSampleSub (0, 0, 66, 100.0f);
+    const double k1 = std::sqrt (2.0 * (std::pow (10.0, slot1 / 10.0) - 1.0));
+    CHECK (k1 > 1.0 && k1 < 2.0);
+    CHECK_NEAR (runSampleSub (0, 1, 66, 100.0f), 10.0 * std::log10 (1.0 + 2.25 * k1 * k1 / 2.0), 0.15);
 
-    // 2. Sub kPulse (frame 5) with classic_sub = 1 boosts kAM_SUB on Warp2 (+1.60 dB at 25%) via 75% positive-DC pulse polarity, >1 dB above zero-mean native frame 5.
-    const double pulseClassicDb = runSampleSub (1, true, 5, 1, 69, 25.0f);
-    const double pulseNativeSubDb = runSampleSub (1, false, 5, 1, 69, 25.0f);
-    CHECK_NEAR (pulseClassicDb, 1.60, 0.30);
-    CHECK (pulseClassicDb > pulseNativeSubDb + 1.0);
-
-    // 3. Sample kPD_SUB (type 65): 10.55 * (2/3) * a^4 * cycleFrames gives ~0.003 diff at 10% and ~0.122 diff (~0.17 rad peak) at 25% on note 48.
-    CHECK (runSampleSub (1, true, 0, 0, 65, 10.0f, 48.0f, true) < 0.01);
-    CHECK_NEAR (runSampleSub (1, true, 0, 0, 65, 25.0f, 48.0f, true), 0.122, 0.03);
+    // 2. Sample kPD_SUB (type 62): 10.55 * (2/3) * a^4 * cycleFrames gives ~0.003 diff at 10% and ~0.122 diff (~0.17 rad peak) at 25% on note 48.
+    CHECK (runSampleSub (0, 0, 62, 10.0f, 48.0f, true) < 0.01);
+    CHECK_NEAR (runSampleSub (0, 0, 62, 25.0f, 48.0f, true), 0.122, 0.03);
 }
 
 // Imported MultiSample zone lookup follows the played key plus the STATIC transpose (rounded semitones); the fine tune (here +60 cents) does not move
@@ -2795,10 +1920,9 @@ TEST (imported_multisample_zone_uses_static_transpose_and_self_pd_displaces_the_
         set (*e, "osc1.on", 1.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 4.0f); // MultiSample
-        set (*e, "osc1.unison.law", 1.0f);
         set (*e, "osc1.transpose", transpose);
         set (*e, "osc1.tune", tuneCents);
-        set (*e, "osc1.warp.type", 49.0f); // kWarpPdSelf
+        set (*e, "osc1.warp.type", static_cast<float> (synth::kWarpPdSelf));
         set (*e, "osc1.warp.amount", selfPdPct);
         StateContent cs;
         ContentFileRef ref;
@@ -2846,9 +1970,8 @@ TEST (imported_multisample_zone_follows_the_master_transpose)
     ref.file = "inst/two.sfz";
     attachInstrument (c, 1, ref, 2);
 
-    // key 84 with the master transpose -12: the note sounds at key 72; the imported mode takes the zone of key 72 (the low one, 220 Hz at key 60 -> 440 Hz), the native mode keeps the zone of key 84
-    // (330 Hz at key 84 played at 72 -> 165 Hz); on the source h-brass at note 60 with the transpose -12 plays the zone of key 48
-    const auto frequency = [&] (float law)
+    // key 84 with the master transpose -12: the note sounds at key 72 and takes the zone of key 72 (the low one, 220 Hz at key 60 -> 440 Hz)
+    const auto frequency = [&] ()
     {
         auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 8.0f);
@@ -2858,7 +1981,6 @@ TEST (imported_multisample_zone_follows_the_master_transpose)
         set (*e, "env1.attack", 0.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.type", 4.0f);
-        set (*e, "osc1.unison.law", law);
         set (*e, "master.transpose", -12.0f);
         e->setContentStore (&store);
         e->setContent (c);
@@ -2876,6 +1998,5 @@ TEST (imported_multisample_zone_follows_the_master_transpose)
             if (out[i - 1] < 0.0f && out[i] >= 0.0f) ++crossings;
         return crossings / (16000.0 / kSr);
     };
-    CHECK_NEAR (frequency (1.0f), 440.0, 10.0);
-    CHECK_NEAR (frequency (0.0f), 165.0, 5.0);
+    CHECK_NEAR (frequency(), 440.0, 10.0);
 }

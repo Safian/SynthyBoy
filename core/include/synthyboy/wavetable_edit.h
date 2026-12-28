@@ -126,8 +126,8 @@ public:
     static void polarToReal(const float* magnitudes, const float* phases, float* timeSamples, size_t size = kWaveformSize) noexcept;
 };
 
-/// Resamples buffer of arbitrary inLength to 2048 samples using cubic interpolation.
-void resampleBuffer(const float* in, size_t inLength, float* out, size_t outLength = kWaveformSize) noexcept;
+/// Reads one cycle of any length into a frame of 2048 samples by its harmonics 0 .. 1023: periodic, and nothing above them folds back. 2048 samples are copied bit for bit.
+void resampleCycle(const float* in, size_t inLength, float* out) noexcept;
 
 //==============================================================================
 /// Wavetable audio export formats.

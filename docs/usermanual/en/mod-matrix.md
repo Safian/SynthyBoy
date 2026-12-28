@@ -33,27 +33,30 @@ On four-knob devices the selected row is a Q group: Q 1 steps through the rows, 
 
 The title shows the slot and route, for example “01 LFO 1 > Filter 1 Cutoff”. On long routes the title gives priority to the destination. The source remains visible in the selector below. External assignments appear immediately. Their live dot lights only when the bridge accepts a contribution.
 
-| Block | Control | Range and default |
+| Group | Control | Range and default |
 | :--- | :--- | :--- |
-| AUXILIARY SOURCE | SOURCE | a second source that multiplies the first |
-| | SCALE (Output Scale) | 0 .. 200 percent, default 100 |
-| | INVERT | LED switch |
-| | CURVE (Aux Curve) | -10 .. +10 |
-| SHAPE | CURVE | -10 .. +10 |
-| | STEREO | Second Q-Link in SHAPE for an internal destination such as Filter 1 Cutoff. For an external MPC track parameter this Q-Link is unassigned. |
-| TIME | RISE | 0 .. 5000 ms |
-| | FALL | 0 .. 5000 ms |
-| | DELAY, or BEATS when tempo sync is on | 0 .. 4000 ms, or 0 .. 8 beats |
-| | SYNC | LED switch (Delay Tempo Sync) |
+| Top row | SOURCE, TARGET, AMOUNT | the two lists and the depth bar, -100 .. +100 percent |
+| POLARITY | UNI / BI | LED choice |
+| ROUTE | ON | the route acts while ON is lit |
+| | STEREO | shown for an internal destination, not for an external one |
+| SHAPE | CURVE | -10 .. +10; not shown while the slot has a drawn curve |
+| TIME | DELAY | 0 .. 4000 ms |
+| | RISE, FALL | 0 .. 5000 ms |
+| SCALED BY | SOURCE | a second (auxiliary) source that multiplies the first |
+| | INVERT, CURVE (-10 .. +10) | shown once a source is chosen; CURVE is not shown for a drawn auxiliary curve |
+
+The window shows two graphs. **SHAPE** is the output of the route over the value of its source, with the CURVE, POLARITY and AMOUNT of the slot; the dashed line is the straight response. **TIME** shows what DELAY, RISE and FALL make of a source that steps up at note-on (dashed). The rise starts at note-on; DELAY holds the output at zero until it has passed.
+
+On Q-Links the page has four groups: ROUTE (AMOUNT, POLARITY, ON, STEREO), SHAPE (CURVE), TIME (DELAY, RISE, FALL) and SCALED BY (SOURCE, INVERT, CURVE).
 
 ### Example: control the strength of an LFO with a macro
 
 Start with a sustained saw wave through Filter 1, a low-pass cutoff around 500 Hz and LFO 1 set to a 2 Hz sine. Use an unassigned Macro 1 so you can hear only this route.
 
 1. Set SOURCE to LFO 1 and TARGET to Filter 1 Cutoff, then set AMOUNT to +50% UNI.
-2. Tap EDIT and choose Macro 1 as AUX SOURCE. Leave SCALE at 100%, INVERT off and both curves at 0.
+2. Tap EDIT and choose Macro 1 as the SOURCE under SCALED BY. Leave INVERT off and both curves at 0.
 3. With Macro 1 at zero the LFO contributes nothing; at 50% the route contributes half its normal depth; at 100% the full route depth is available. The cutoff's base setting still applies.
-4. Switch SYNC on and set BEATS to 1 if you want the route to start one beat after note-on. Set it back to zero for immediate modulation.
+4. Raise DELAY to 500 ms if you want the route to start half a second after note-on. Set it back to zero for immediate modulation.
 
 **What you should hear** — The note stays steady at zero. Turning up the macro makes the filter sweep deeper while the speed stays at two cycles per second.
 
@@ -65,7 +68,7 @@ For an external target the same auxiliary controls operate at control rate; STER
 
 Tap **DELETE** twice in the slot editor. **BACK** cancels confirmation. Choosing NONE for the source or destination also frees the slot. Use **OFF** to keep the route and its slot for later. Deleting the route also clears its settings, imported curves and saved external destination.
 
-On **TARGETS** or **Control Modulations**, tap **×** on the route you want to remove. For example, if LFO 1 and Env 1 both drive Osc A LEVEL, removing the LFO row leaves Env 1 assigned. After removing the last source, use **ADD SOURCE** to choose another or **BACK** to return.
+On **TARGETS** or **Control Modulations**, tap **×** on the route you want to remove. For example, if LFO 1 and Env 1 both drive Osc A LEVEL, removing the LFO row leaves Env 1 assigned. After removing the last source, use **ADD SOURCE** (top right) to choose another or **BACK** to return.
 
 ## The source board
 

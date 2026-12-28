@@ -130,16 +130,15 @@ bool sameBits (const Out& a, const Out& b)
 } // namespace
 
 /** The defaults of the options are the plain oscillator: each option at its default renders the very bits of the same option set to a value that by its own definition changes nothing in
-    the scenario (osc_options.h, voice.cpp): Transpose Snap off = snapping into all twelve pitch classes (an integer transpose is in the scale already); Fixed Pitch 0 = C3 (60) for an
-    oscillator without pitch tracking, and any Fixed Pitch for one with tracking; Key Fold and Key Warp off = on with the full key range (no key is outside it). Both renders are made in
+    the scenario (osc_options.h, voice.cpp): Transpose Snap off = snapping into all twelve pitch classes (an integer transpose is in the scale already); any Fixed Pitch for an oscillator with pitch
+    tracking; Key Fold and Key Warp off = on with the full key range (no key is outside it). Both renders are made in
     the same run, so the comparison holds on every platform and compiler. A tracked oscillator plays the key's equal tempered pitch (within 1 %, the zero crossing estimate's resolution). */
 TEST (osc_options_defaults_keep_the_render_bit_identical)
 {
     const Settings saw = { { "osc1.wavetable", 1.0f }, { "osc1.unison.voices", 3.0f }, { "osc1.random_phase", 100.0f } };
     const Settings two = { { "osc2.on", 1.0f }, { "osc2.level", 70.0f }, { "osc2.pitch_coarse", 7.0f }, { "osc2.wavetable", 1.0f }, { "osc1.transpose", 5.0f },
                            { "osc1.warp.type", 1.0f }, { "osc1.warp.amount", 60.0f } };
-    const Settings legato = { { "master.poly_legato", 1.0f }, { "osc1.wavetable", 1.0f } };
-    const Settings untracked = { { "osc1.pitch_track", 0.0f }, { "osc1.wavetable", 2.0f } };
+    const Settings legato = { { "master.legato", 1.0f }, { "osc1.wavetable", 1.0f } };
     const std::vector<Note> twoNotes = { { 0, 20000, 57 }, { 4096, 24000, 64 } }, legatoNotes = { { 0, 30000, 60 }, { 7168, 30000, 67 } };
     struct Case
     {
@@ -152,7 +151,6 @@ TEST (osc_options_defaults_keep_the_render_bit_identical)
         { "transpose snap: all 12 pitch classes, saw", &saw, { { "osc1.transpose_snap", 4095.0f } }, &twoNotes },
         { "transpose snap: all 12 pitch classes, two oscillators (transpose 5)", &two, { { "osc1.transpose_snap", 4095.0f }, { "osc2.transpose_snap", 4095.0f } }, &twoNotes },
         { "transpose snap: all 12 pitch classes, poly legato", &legato, { { "osc1.transpose_snap", 4095.0f } }, &legatoNotes },
-        { "fixed pitch 60, untracked", &untracked, { { "osc1.fixed_pitch", 60.0f } }, &twoNotes },
         { "fixed pitch 30, tracked", &saw, { { "osc1.fixed_pitch", 30.0f } }, &twoNotes },
         { "key fold and key warp on, full key range", &two, { { "osc1.map.key_fold", 1.0f }, { "osc1.map.key_warp", 1.0f }, { "osc2.map.key_fold", 1.0f }, { "osc2.map.key_warp", 1.0f } }, &twoNotes },
     };
@@ -198,10 +196,10 @@ TEST (osc_fixed_pitch_is_the_note_of_an_oscillator_without_pitch_tracking)
         r.set ("osc1.pitch_track", 0.0f);
         if (fixed != nullptr)
             r.set ("osc1.fixed_pitch", static_cast<float> (std::atof (fixed)));
-        const Out o = r.render ({ { 0, -1, key } }, 16384);
-        return frequencyOf (o.l, 4096, 16384);
+        const Out o = r.render ({ { 0, -1, key } }, 49152);
+        return frequencyOf (o.l, 4096, 49152);
     };
-    CHECK (std::fabs (hz (nullptr, 40) / hzOfKey (60) - 1.0) < 0.01);   // the default: the oscillator's own C3, whatever the key
+    CHECK (std::fabs (hz (nullptr, 40) / hzOfKey (0) - 1.0) < 0.01);   // no fixed note (the default): MIDI note 0, whatever the key
     CHECK (std::fabs (hz ("72", 40) / hzOfKey (72) - 1.0) < 0.01);
     CHECK (std::fabs (hz ("72", 90) / hzOfKey (72) - 1.0) < 0.01);       // and the key changes nothing
     CHECK (std::fabs (hz ("48", 40) / hzOfKey (48) - 1.0) < 0.01);
@@ -253,7 +251,7 @@ TEST (osc_key_fold_plays_the_notes_outside_the_range_inside_it)
 
 TEST (osc_key_warp_keeps_an_oscillator_out_of_its_range_running_as_a_warp_source)
 {
-    const int fm = choiceIndex ("osc1.warp.type", "FM from Osc 2");
+    const int fm = choiceIndex ("osc1.warp.type", "FM Linear from Osc 2");
     const int none = choiceIndex ("osc2.destination", "None");
     CHECK (fm > 0 && none >= 0);
     auto render = [&] (int osc2High, bool keyWarp, bool osc2Silent) {
@@ -330,12 +328,12 @@ TEST (osc_phase_memory_contiguous_continues_with_the_phase_of_the_previous_note)
     CHECK (corr (minus (pair (0), one), allVoicesAt (0.0)) > 0.99);
 }
 
-TEST (osc_phase_memory_per_voice_starts_every_note_with_the_same_phase)
+TEST (osc_phase_memory_per_voice_starts_every_note_with_phase_and_random)
 {
-    auto starts = [] (int memory) {
+    auto starts = [] (int memory, float random) {
         Rig r;
         r.set ("osc1.phase_memory", static_cast<float> (memory));
-        r.set ("osc1.random_phase", 100.0f);
+        r.set ("osc1.random_phase", random);
         const int gap = 256 * 32;
         const Out o = r.render ({ { 0, 2048, 60 }, { gap, gap + 2048, 60 }, { 2 * gap, 2 * gap + 2048, 60 } }, 3 * gap);
         return std::vector<Out> { Out { std::vector<float> (o.l.begin(), o.l.begin() + 400), {} }, Out { std::vector<float> (o.l.begin() + gap, o.l.begin() + gap + 400), {} },
@@ -347,37 +345,48 @@ TEST (osc_phase_memory_per_voice_starts_every_note_with_the_same_phase)
         for (size_t i = 100; i < a.l.size(); ++i) { ab += static_cast<double> (a.l[i]) * b.l[i]; aa += static_cast<double> (a.l[i]) * a.l[i]; bb += static_cast<double> (b.l[i]) * b.l[i]; }
         return ab / std::sqrt (aa * bb);
     };
-    const auto per = starts (2);
-    CHECK (corr (per[0], per[1]) > 0.98 && corr (per[0], per[2]) > 0.98 && corr (per[1], per[2]) > 0.9999);
-    const auto all = starts (0);
-    CHECK (corr (all[0], all[1]) < 0.9 && corr (all[1], all[2]) < 0.9);   // the random start phases differ from note to note
+    for (int memory : { 0, 2 })   // All Voices and Per Voice
+    {
+        const auto plain = starts (memory, 0.0f);
+        CHECK (corr (plain[0], plain[1]) > 0.98 && corr (plain[1], plain[2]) > 0.9999);
+        const auto random = starts (memory, 100.0f);
+        CHECK (corr (random[0], random[1]) < 0.9 && corr (random[1], random[2]) < 0.9);   // the random start phases differ from note to note
+    }
 }
 
-TEST (osc_phase_legato_makes_a_note_continue_the_phase_of_the_previous_note_while_its_key_is_held)
+TEST (master_phase_legato_makes_a_note_continue_the_phase_of_the_previous_note_while_its_key_is_held)
 {
-    const int t2 = 256 * 20;
-    // oscillator switch, global switch (voice.phase_legato), previous key held or released
-    auto pair = [&] (bool polyLegato, bool oscLegato, bool voiceLegato, bool firstReleased) {
+    const int t2 = 256 * 22;
+    // the switch, previous key held or released
+    auto pair = [&] (bool phaseLegato, bool firstReleased) {
         Rig r;
-        r.set ("master.poly_legato", polyLegato ? 1.0f : 0.0f);
-        r.set ("osc1.phase_legato", oscLegato ? 1.0f : 0.0f);
-        r.set ("voice.phase_legato", voiceLegato ? 1.0f : 0.0f);
+        r.set ("master.phase_legato", phaseLegato ? 1.0f : 0.0f);
         r.set ("osc1.random_phase", 0.0f);
         r.set ("env1.release", 2000.0f);   // the released first note still sounds (a voice that is active but whose key is up)
         return r.render ({ { 0, firstReleased ? t2 - 256 : -1, 60 }, { t2, -1, 72 } }, 8192);
     };
-    const Out off = pair (false, false, false, false);
-    const Out osc = pair (false, true, false, false), global = pair (false, false, true, false);
-    CHECK (maxDiff (off, osc, 0, static_cast<size_t> (t2)) == 0.0);                    // the first note is the same
-    CHECK (maxDiff (off, osc, static_cast<size_t> (t2), 8192) > 0.1);                  // the second one starts at another phase
-    CHECK (maxDiff (osc, global, 0, 8192) == 0.0);                                     // the global switch is the same as the switch of the oscillator
+    const Out off = pair (false, false);
+    const Out on = pair (true, false);
+    CHECK (maxDiff (off, on, 0, static_cast<size_t> (t2)) == 0.0);                    // the first note is the same
+    CHECK (maxDiff (off, on, static_cast<size_t> (t2), 8192) > 0.1);                  // the second one starts at another phase
     // the key of the first note is up: nothing to continue
-    CHECK (maxDiff (pair (false, false, false, true), pair (false, true, true, true), 0, 8192) == 0.0);
-    // the continued phase is the one the first note has reached: the sum starts as twice the first voice's value (both voices in phase, the same level)
-    const size_t i = static_cast<size_t> (t2);
-    const double firstAlone = off.l[i - 1];
-    CHECK (std::fabs (static_cast<double> (osc.l[i]) - 2.0 * firstAlone) < 0.15 * std::max (0.2, std::fabs (firstAlone)) + 0.05);
-    // with poly legato (the envelopes continue) the same holds
-    const Out polyOff = pair (true, false, false, false), polyOn = pair (true, true, false, false);
-    CHECK (maxDiff (polyOff, polyOn, static_cast<size_t> (t2), 8192) > 0.1);
+    CHECK (maxDiff (pair (false, true), pair (true, true), 0, 8192) == 0.0);
+    // the continued phase is the one the first note has reached: the sine of each voice, fitted after the onset and taken back to the note on, has the same phase there
+    Rig single;
+    single.set ("osc1.random_phase", 0.0f);
+    const Out first = single.render ({ { 0, -1, 60 } }, 8192);
+    auto phaseAtNoteOn = [&] (const Out& x, const Out* minus, double hz) {
+        double s = 0.0, c = 0.0;
+        for (size_t n = static_cast<size_t> (t2) + 500; n < 8192; ++n)
+        {
+            const double v = static_cast<double> (x.l[n]) - (minus != nullptr ? static_cast<double> (minus->l[n]) : 0.0);
+            const double a = 2.0 * 3.14159265358979323846 * hz * (static_cast<double> (n) - t2) / kSr;
+            s += v * std::sin (a);
+            c += v * std::cos (a);
+        }
+        return std::atan2 (c, s) * 180.0 / 3.14159265358979323846;
+    };
+    const double reached = phaseAtNoteOn (first, nullptr, hzOfKey (60));
+    CHECK (std::fabs (std::remainder (phaseAtNoteOn (on, &first, hzOfKey (72)) - reached, 360.0)) < 20.0);
+    CHECK (std::fabs (std::remainder (phaseAtNoteOn (off, &first, hzOfKey (72)) - reached, 360.0)) > 40.0);   // without it the second note starts at PHASE
 }

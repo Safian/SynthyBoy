@@ -11,8 +11,14 @@ Shape bass, midrange and treble with an optional fourth band.
 ## How it works
 
 - **MAIN** sets LOW, MID and HIGH frequencies and gains. The gain range is −24 to +24 dB. Adjust **LEVEL** to compensate for the total change.
-- **TONE** selects each band’s mode and resonance or bandwidth. **BAND SHAPE** chooses State variable or Biquad processing.
+- **TONE** sets the resonance or bandwidth of each band and turns the low band into a cut (**LOW CUT**), the mid band into a notch (**MID NOTCH**) and the high band into a cut (**HIGH CUT**).
 - **MID 2** adds an independent Peak or Notch. Switch it Off when three bands are enough.
+
+## What the graph shows
+
+The curve shows how much each frequency is raised or lowered, from 20 Hz on the left to 20 kHz on the right. The middle is 0 dB, the top +24 dB and the bottom −24 dB. Each dot is a band.
+
+Drag a dot sideways to set its frequency and up or down to set its gain.
 
 ## Try it · Clear a muddy chord
 

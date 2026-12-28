@@ -9,12 +9,12 @@ Open the **Env** tab and choose **ENV 1–6**. The [Play](play-and-macros.md) pa
 ## Try a pluck and a swell
 
 1. Load **Init**. Open **Env 1**, turn **BEATS** off and set **DELAY** and **HOLD** to **0 ms**.
-2. Set **ATTACK 5 ms**, **DECAY 250 ms**, **SUSTAIN 0%** and **RELEASE 100 ms**. Hold a key for two seconds.
-3. Set **ATTACK 600 ms**, **SUSTAIN 80%** and **RELEASE 900 ms**. Play the same note, hold it and let go.
+2. Set **ATTACK 5 ms**, **DECAY 250 ms**, **SUSTAIN -inf dB** (fully down) and **RELEASE 100 ms**. Hold a key for two seconds.
+3. Set **ATTACK 600 ms**, **SUSTAIN -4 dB** and **RELEASE 900 ms**. Play the same note, hold it and let go.
 
 **What you should hear** — The pluck fades while the key is still down. The swell grows gradually, holds at a lower level and trails off when you release the key.
 
-**Tip** — Sustain sets a level. At 100%, the peak and sustain level coincide, so changing decay time alone can be hard to hear. Lower sustain first.
+**Tip** — Sustain sets a level. Fully up, the peak and sustain level coincide, so changing decay time alone can be hard to hear. Lower sustain first.
 
 ## Graph
 
@@ -38,9 +38,10 @@ What the envelope modulates is written as small tags in the header: a dot, the n
 
 | Block | Controls |
 | :--- | :--- |
-| ADSR | ATTACK 0 .. 10000 ms (default 5), DECAY 0 .. 10000 ms (400), SUSTAIN 0 .. 100 percent (100), RELEASE 0 .. 10000 ms (200) |
-| SHAPE | A CURVE, D CURVE, R CURVE: -20 .. +20, defaults 0, -3 and -3 |
-| TIME | DELAY 0 .. 4000 ms, HOLD 0 .. 4000 ms; **BEATS** (LED switch: times in beats instead of ms; ranges: delay 0 .. 8, attack 0 .. 16, hold 0 .. 8, decay 0 .. 16, release 0 .. 16); **RETRIG** (LED switch: sets whether the envelope restarts when a note starts while another is held; see LEGATO on the [Master page](master-and-voice.md)) |
+| ADSR | ATTACK 0 .. 32000 ms (default 1), DECAY 0 .. 32000 ms (1000), SUSTAIN: the level held after decay, in dB on ENV 1 (-inf .. 0 dB) and in percent on ENV 2–6 (0 .. 100), default fully up; the middle of the dial holds a quarter of the peak (-12 dB, 25%), RELEASE 0 .. 32000 ms (14.7) |
+| SHAPE | A CURVE, D CURVE, R CURVE: 0 .. 100 percent, default 60. 50 is a straight line, higher values move fast first and lower values slow first |
+| LEVEL | START: the level a note begins at, END: the level the release ends at; 0 .. 100 percent, default 0. With END above 0 the volume envelope does not fade out: the note stops at that level |
+| TIME | DELAY 0 .. 32000 ms, HOLD 0 .. 32000 ms; **BEATS** (LED switch: times in beats instead of ms; ranges: delay 0 .. 8, attack 0 .. 16, hold 0 .. 8, decay 0 .. 16, release 0 .. 16); **RETRIG** (LED switch: sets whether the envelope restarts when a note starts while another is held; see LEGATO on the [Master page](master-and-voice.md)) |
 
 ## Related
 

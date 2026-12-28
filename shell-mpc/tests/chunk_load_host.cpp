@@ -81,7 +81,7 @@ int main (int argc, char** argv)
     };
     if (! checkParamName (hm::internalToHost (hm::kOverlayIndex), "Overlay Instance")
         || ! checkParamName (hm::internalToHost (hm::kPlayBase), "Play Osc")
-        || ! checkParamName (hm::internalToHost (hm::kQBase), "Q 1"))
+        || ! checkParamName (hm::internalToHost (hm::kQBase), ""))   // no page is open: the proxy is free and has no name
         return 1;
 
     for (int i = 0; i < e->numParams; ++i)

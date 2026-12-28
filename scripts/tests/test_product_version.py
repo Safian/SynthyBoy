@@ -29,10 +29,10 @@ class TestProductVersion(unittest.TestCase):
 
     def test_load_repo_root(self):
         version_text, build, vst2_int, four_part = product_version.load(ROOT)
-        self.assertEqual(version_text, "0.5.1")
+        self.assertEqual(version_text, "0.5.9")
         self.assertEqual(build, 1)
-        self.assertEqual(vst2_int, 511)
-        self.assertEqual(four_part, "0.5.1.1")
+        self.assertEqual(vst2_int, 591)
+        self.assertEqual(four_part, "0.5.9.1")
 
     def test_load_custom_version_xml(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

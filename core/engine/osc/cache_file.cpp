@@ -38,11 +38,20 @@ bool writeExact (int fd, const uint8_t* src, size_t size) noexcept
 Reader::Open Reader::open (const std::string& path, uint64_t minBytes, uint64_t maxBytes) noexcept
 {
     close();
-    const int fd = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    readFailed_ = false;
+    int fd;
+    do
+        fd = ::open (path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    while (fd < 0 && errno == EINTR);
     if (fd < 0)
-        return errno == ENOENT ? Open::missing : Open::refused;
+        return errno == ENOENT ? Open::missing : (errno == ELOOP ? Open::refused : Open::unavailable); // ELOOP: a symbolic link (O_NOFOLLOW)
     struct stat st {};
-    if (::fstat (fd, &st) != 0 || ! S_ISREG (st.st_mode) || st.st_size < 0 || static_cast<uint64_t> (st.st_size) < minBytes || static_cast<uint64_t> (st.st_size) > maxBytes)
+    if (::fstat (fd, &st) != 0)
+    {
+        ::close (fd);
+        return Open::unavailable;
+    }
+    if (! S_ISREG (st.st_mode) || st.st_size < 0 || static_cast<uint64_t> (st.st_size) < minBytes || static_cast<uint64_t> (st.st_size) > maxBytes)
     {
         ::close (fd);
         return Open::refused;
@@ -65,7 +74,10 @@ bool Reader::readExact (uint8_t* dst, size_t size) noexcept
         else if (n < 0 && errno == EINTR)
             continue;
         else
+        {
+            readFailed_ = n < 0;
             return false;
+        }
     }
     return true;
 }
@@ -78,20 +90,20 @@ void Reader::close() noexcept
     size_ = 0;
 }
 
-bool readWhole (const std::string& path, uint64_t minBytes, uint64_t maxBytes, std::vector<uint8_t>& out) noexcept
+Reader::Open readWhole (const std::string& path, uint64_t minBytes, uint64_t maxBytes, std::vector<uint8_t>& out) noexcept
 {
     out.clear();
     Reader reader;
-    if (reader.open (path, minBytes, maxBytes) != Reader::Open::ok)
-        return false;
+    if (const Reader::Open opened = reader.open (path, minBytes, maxBytes); opened != Reader::Open::ok)
+        return opened;
     try { out.resize (static_cast<size_t> (reader.size())); }
-    catch (...) { return false; }
+    catch (...) { return Reader::Open::unavailable; }
     if (! reader.readExact (out.data(), out.size()))
     {
         out.clear();
-        return false;
+        return reader.readFailed() ? Reader::Open::unavailable : Reader::Open::refused;
     }
-    return true;
+    return Reader::Open::ok;
 }
 
 bool writeAtomic (const std::string& path, const uint8_t* p0, size_t s0, const uint8_t* p1, size_t s1, const uint8_t* p2, size_t s2, const uint8_t* p3, size_t s3) noexcept

@@ -1,22 +1,23 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Native BandLane: one band of an FX splitter (tile, up to 8 effect cards, ADD card), one definition for every lane.
+"""Native BandLane: one band of an FX splitter, drawn with the parts of the FX chain row (components/native/fx_chain_tile).
 
-A lane is the band tile (a 9-frame FilmStrip face in the colour of its band + 3 labels: name, range, effect
-count), then up to `band_lane.max_cards` (8) effect cards (power toggle, 2-frame FilmStrip face, label, select
-hit target, plus a MOVE grip) and the ADD card. One definition (`fxNativeBandLane`) serves every lane of every
-splitter mode (L/H 2 lanes, L/M/H 3, M/S 2): each lane is an entry of it with its own handles, so the skin
-carries one copy of the lane subtree.
+A lane is the band tile (a 9-frame FilmStrip face in the colour of its band, the name, the number of effects, the
+frequency range and the BYPASS switch of the band), then the effects of the band as chain tiles (icon and short name)
+with the cyan connector, and the `+` tile after the last one. A tap on the band tile opens the chain of the band, a tap
+on an effect opens it with that effect. One definition (`fxNativeBandLane`) serves every lane: an entry binds its own
+handles. A splitter of three bands (L/M/H) has three lanes, one of two bands (L/H, M/S) has two, each beside a row of
+dials: `band_lane.rows` holds the two arrangements.
 """
 from pathlib import Path
 
-from components.native.button.button import (
-    action_art, button as native_button, bold, regular, in_slot, write_transparent_hit)
-from components.native.fx_chain_tile.fx_chain_tile import tile_box
+from components.native.active_text.active_text import named_active_text_cell_definition, render_active_text_art
+from components.native.button.button import TRANSPARENT_HIT, bold, button as native_button, write_transparent_hit
+from components.native.fx_chain_tile import fx_chain_tile as chain
+from components.native.host_params import host_params
 from components.native.name_value.name_value import _label_component
 from components.native.selector.selector import save_png_filter0
-from components.style import (
-    argb as _argb, color as _color, native_color as _native_color, rgb as _rgb, size as _size)
+from components.style import argb as _argb, color as _color, host_font_height as _host_font_height, native_color as _native_color, rgb as _rgb, size as _size
 
 try:
     from PIL import Image, ImageDraw
@@ -26,12 +27,11 @@ except ImportError:
 COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
 
-DEFINITION = "fxNativeBandLane"
+DEFINITION, CARD, BYPASS = "fxNativeBandLane", "fxNativeBandCard", "fxNativeBandBypass"
 FLOW_TOKENS = tuple(f"theme.neon.flow.{index}" for index in range(4))   # the band colours: LOW, MID, HIGH, SIDE look
 STATES = _size("band_lane.states")      # State handle: 0 hidden, then 1 + colour * 2 + dim
 CARDS = _size("band_lane.max_cards")
 LANES = _size("band_lane.max_lanes")
-CARD_KEYS = ("Present", "Select", "Power")
 
 
 # ---- the small JSON builders every FX recipe shares ---------------------------------------------------------------------------------------------------
@@ -50,10 +50,11 @@ def native_entry(name, kind, data, rect, param=None, gates=(), focus=False):
             "handle remapping": {"version": 1, "map": value}, "bounds": _bounds(rect, "Yes" if focus else "No", gates)}
 
 
-def native_label(kind, rect, height, colour=None):
-    child = _label_component(kind.lower(), kind, "Data", rect, height, colour or _argb("text.icon"),
-                             "horizontallyCentred verticallyCentred")
-    return native_entry(kind.lower(), "Label", child["componentData"]["data"], rect)
+def native_label(name, handle, rect, font, token, justification, gates=()):
+    child = _label_component(name, "Value", "Data", tuple(rect), _host_font_height(_size(font)), _argb(token), justification)
+    entry = native_entry(name, "Label", child["componentData"]["data"], rect, gates=gates)
+    entry["handle remapping"]["map"] = [{"key": "Data", "value": handle}]
+    return entry
 
 
 def empty_background():
@@ -80,89 +81,35 @@ def filmstrip_entry(name, filename, frames, handle, rect, gates=()):
             "bounds": _bounds(rect, "No", gates)}
 
 
-# ---- the FX card recipe (the lane's card using fx_tile artwork) ---------------------------------------------------------------------------------------
+# ---- the effect of a band: a narrow chain tile ----------------------------------------------------------------------------------------------------------
 
-def _tile_box(size, fill_tokens, border_token, frame_px=1):
-    """A lane card face: the shared FX box (fx_chain_tile.tile_box) in the lane's radius and art scale."""
-    return tile_box(size, (_rgb(fill_tokens[0]), _rgb(fill_tokens[1])), (_rgb(border_token),) * 2,
-                    radius=_size("band_lane.tile_radius"), frame=frame_px, scale=_size("button.art")["scale"])
+def _card_file(name):
+    return "band_lane_%s_%dx%d.png" % ((name,) + tuple(_size("band_lane.card")))
 
 
-def _card_art(skins_dir, prefix, name, size, glyph="", active=False, inactive=False, power_height=None):
-    if Image is None:
-        raise RuntimeError("Pillow is required for BandLane")
-    filename = f"{prefix}_{name}.png"
-    if glyph == "power":
-        face = action_art(icon="power", colour=_color("text.status.off" if inactive else "text.status.on"), height=power_height)
-        image = in_slot(face, size)
-    elif glyph:
-        if active:
-            fill = ("fx_tile.selected.top", "fx_tile.selected.bottom")
-            border = "fx_tile.selected.border"
-        else:
-            fill = ("fx_tile.surface", "fx_tile.surface.bottom")
-            border = "fx_tile.border"
-        image = _tile_box(size, fill, border, frame_px=2 if active else 1)
-        if glyph != "box":
-            pen = ImageDraw.Draw(image)
-            glyph_font = bold(_size("font.caption"))
-            if glyph_font is None:
-                raise FileNotFoundError("Shared Titillium Web Bold font file not found")
-            pen.text((size[0] / 2, size[1] / 2), glyph, font=glyph_font, fill=_color("fx_tile.add.glyph"), anchor="mm")
-    else:
-        image = Image.new("RGBA", size)
-    save_png_filter0(image, Path(skins_dir) / filename)
-    return filename
+def _icon_file():
+    return f"band_lane_icons_{2 * _size('fx_chain.icon_frames')}f.png"
 
 
-def _card_faces_filmstrip(skins_dir, prefix, size):
-    """2-frame FilmStrip for a lane card select face: frame 0 = idle, frame 1 = selected."""
-    filename = f"{prefix}_card_faces_2f.png"
-    strip = Image.new("RGBA", (size[0], size[1] * 2))
-    strip.alpha_composite(_tile_box(size, ("fx_tile.surface", "fx_tile.surface.bottom"), "fx_tile.border", frame_px=1), (0, 0))
-    strip.alpha_composite(_tile_box(size, ("fx_tile.selected.top", "fx_tile.selected.bottom"), "fx_tile.selected.border", frame_px=2), (0, size[1]))
-    save_png_filter0(strip, Path(skins_dir) / filename)
-    return filename
-
-
-def grip_face(skins_dir, prefix, size):
-    """The MOVE grip of a card: the slate button face with three bars (the drag handle the plugin reads a drag on)."""
-    filename = f"{prefix}_move.png"
-    image = _tile_box(size, ("fx_tile.surface", "fx_tile.surface.bottom"), "fx_tile.border", frame_px=1)
-    pen = ImageDraw.Draw(image)
-    bar = _size("band_lane.grip_bars")
-    for index in range(bar["count"]):
-        y = (size[1] - (bar["count"] * bar["height"] + (bar["count"] - 1) * bar["gap"])) // 2 + index * (bar["height"] + bar["gap"])
-        pen.rectangle((bar["inset"], y, size[0] - bar["inset"] - 1, y + bar["height"] - 1), fill=_color("text.muted"))
-    save_png_filter0(image, Path(skins_dir) / filename)
-    return filename
-
-
-def add_face(skins_dir, prefix, size, label="+ ADD"):
-    """The add card's face (`<prefix>_add.png`)."""
-    return _card_art(skins_dir, prefix, "add", size, label)
-
-
-def fx_card_definition(skins_dir, prefix, power_size, select_size, down, labels, power_height=None):
-    """The trimmed 5-node definition of one FX lane card: power toggle, 2-frame FilmStrip face, label, select button."""
-    power_on = _card_art(skins_dir, prefix, "on", power_size, "power", power_height=power_height)
-    power_off = _card_art(skins_dir, prefix, "off", power_size, "power", inactive=True, power_height=power_height)
-    card_strip = _card_faces_filmstrip(skins_dir, prefix, select_size)
-    toggle = native_button("power", (0, 0) + tuple(power_size), power_on, power_off, index=1, count=1)
-    toggle["handle remapping"]["map"] = [{"key": "Data", "value": "Power"}]
-    select_rect = (0, down) + tuple(select_size)
-    widgets = [
-        toggle,
-        filmstrip_entry("Selection face", card_strip, 2, "Select", select_rect),
-    ]
-    for handle, offsets, height in labels:
-        left, top, reserved, label_height = offsets
-        label = native_label("Value", (left, down + top, select_size[0] - reserved, label_height), height, _argb("text.value"))
-        label["handle remapping"]["map"] = [{"key": "Data", "value": handle}]
-        widgets.append(label)
-    widgets.append(native_button("select", select_rect, write_transparent_hit(skins_dir), index=1, count=2,
-                                 remaps=(("Data", "Select"),)))
-    return transparent_definition(widgets)
+def build_card_definition(skins_dir):
+    """`fxNativeBandCard`: the face and the icon of an effect that is on or off (`On` / `Off`), its short name and the tap (`Data`). The icon strip has the frames of the kinds
+    twice: for an effect that is on and, in the colour of the switched-off name, for one that is off."""
+    skins_dir = Path(skins_dir)
+    size = tuple(_size("band_lane.card"))
+    for state, name in (("idle", "on"), ("bypassed", "off")):
+        save_png_filter0(chain.render_tile_face(state, size), skins_dir / _card_file(name))
+    strip = [chain.render_icon_strip(token) for token in ("fx_tile.icon.idle", "fx_tile.bypassed.text")]
+    save_png_filter0(chain.vertical_strip(strip), skins_dir / _icon_file())
+    face, text = (0, 0) + size, tuple(_size("band_lane.card_label"))
+    centred = "horizontallyCentred verticallyCentred"
+    return transparent_definition([
+        image_entry("Face on", _card_file("on"), face, gates=("On",)),
+        image_entry("Face off", _card_file("off"), face, gates=("Off",)),
+        filmstrip_entry("Icon", _icon_file(), 2 * _size("fx_chain.icon_frames"), "Icon", _size("band_lane.card_icon")),
+        native_label("Name on", "Select", text, "fx_chain.label_font", "fx_tile.text.idle", centred, gates=("On",)),
+        native_label("Name off", "Select", text, "fx_chain.label_font", "fx_tile.bypassed.text", centred, gates=("Off",)),
+        native_button("select", face, write_transparent_hit(skins_dir)),
+    ])
 
 
 # ---- the band tile (9-frame FilmStrip: frame 0 blank + 8 colour/dim states) ---------------------------------------------------------------------------
@@ -171,211 +118,159 @@ def _mix(foreground, background, alpha):
     return tuple(round(b + alpha * (f - b)) for f, b in zip(foreground, background))
 
 
-def _tile_image(colour, dim, size=None):
+def _tile_image(colour, dim, size):
     """Render one tile face of band colour `colour` (0 .. 3) and dimmed state `dim`."""
-    size = tuple(size or _size("band_lane.tile")[2:])
     ground, flow = _rgb("surface.canvas"), _rgb(FLOW_TOKENS[colour])
     alpha = _size("band_lane.tile_fill_alpha")[1 if dim else 0]
     spread = _size("band_lane.tile_fill_spread")
     border = _mix(flow, ground, _size("band_lane.tile_border_alpha")[1 if dim else 0])
-    return tile_box(size, (_mix(flow, ground, alpha + spread), _mix(flow, ground, max(0.0, alpha - spread))), (border, border),
-                    radius=_size("band_lane.tile_radius"), frame=1, scale=_size("button.art")["scale"])
+    return chain.tile_box(size, (_mix(flow, ground, alpha + spread), _mix(flow, ground, max(0.0, alpha - spread))), (border, border),
+                          radius=_size("fx_chain.tile_radius"), frame=_size("fx_chain.tile_border"))
 
 
-def tile_filmstrip(skins_dir, size=None):
+def tile_filmstrip(skins_dir):
     """Render and write the 9-frame FilmStrip `band_lane_tiles_9f.png` (frame 0 blank, frames 1..8 = band states)."""
-    w, h = tuple(size or _size("band_lane.tile")[2:])
-    filename = "band_lane_tiles_9f.png"
+    w, h = tuple(_size("band_lane.tile")[2:])
+    filename = f"band_lane_tiles_{STATES}f.png"
     strip = Image.new("RGBA", (w, h * STATES))
     for state in range(1, STATES):
-        strip.alpha_composite(_tile_image((state - 1) // 2, (state - 1) % 2 == 1, size=(w, h)), (0, state * h))
+        strip.alpha_composite(_tile_image((state - 1) // 2, (state - 1) % 2 == 1, (w, h)), (0, state * h))
     save_png_filter0(strip, Path(skins_dir) / filename)
     return filename
-
-
-def emit_skin_assets(skins_dir):
-    """Write every picture of the lane into `skins_dir`: `band_lane_tiles_9f.png`, `band_lane_card_faces_2f.png`, `band_lane_on.png` / `band_lane_off.png` (card power), `band_lane_move.png` and `band_lane_add.png`
-    (the faces the definition uses; building the definition writes them, the returned tree is dropped)."""
-    out = Path(skins_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    build_band_lane_definition(out)
-    return {"tiles": out / "band_lane_tiles_9f.png"}
 
 
 # ---- the lane definition ---------------------------------------------------------------------------------------------------------------------------
 
 def lane_card_x(index):
-    return _size("band_lane.card_x") + index * _size("band_lane.card_pitch")
+    """The left edge of card `index`; the `+` tile of a band with `index` effects stands there too."""
+    return _size("band_lane.tile")[2] + (index + 1) * _size("fx_chain.connector")[0] + index * _size("band_lane.card")[0]
+
+
+def _connector(name, x, gates=()):
+    w, h = _size("fx_chain.connector")
+    return image_entry(name, f"fx_tile_connector_{w}x{h}.png", (x, _size("band_lane.card_y") + _size("fx_chain.connector_y") - _size("fx_chain.tile_y"), w, h), gates=gates)
 
 
 def build_band_lane_definition(skins_dir):
-    """`fxNativeBandLane`: 1 FilmStrip tile, 3 labels, open button, 8 cards with MOVE grips, and ADD card."""
+    """`fxNativeBandLane`, its card and the definition of its BYPASS switch. The pictures of the `+` tile and the connector are those of the chain row."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for BandLane")
     skins_dir = Path(skins_dir)
-    tile = tuple(_size("band_lane.tile"))
-    children = [
-        filmstrip_entry("Tile face", tile_filmstrip(skins_dir, tile[2:]), STATES, "State", tile),
-    ]
-    for handle, rect, font, colour in _size("band_lane.tile_labels"):
-        label = native_label("Value", tuple(rect), font, _argb(colour))
-        label["componentData"]["data"]["textStyle"]["justification"] = "left verticallyCentred"
-        label["handle remapping"]["map"] = [{"key": "Data", "value": handle}]
-        children.append(label)
-    children.append(native_button("open", tile, write_transparent_hit(skins_dir), index=1, count=2, remaps=(("Data", "Open"),)))
-    card_size = tuple(_size("band_lane.card"))
-    down = _size("band_lane.card_power")[1]
-    grip_image = grip_face(skins_dir, "band_lane", tuple(_size("band_lane.grip")[2:]))
-    card = fx_card_definition(skins_dir, "band_lane", tuple(_size("band_lane.card_power")), tuple(_size("band_lane.card_select")), down,
-                              [(handle, tuple(offsets), font) for handle, offsets, font in _size("band_lane.card_labels")], power_height=_size("band_lane.card_power")[1])
+    chain.emit_skin_assets(skins_dir)
+    tile, top = tuple(_size("band_lane.tile")), _size("band_lane.card_y")
+    children = [filmstrip_entry("Tile face", tile_filmstrip(skins_dir), STATES, "State", tile)]
+    for handle, rect, font, colour, side in _size("band_lane.tile_labels"):
+        children.append(native_label(handle, handle, rect, font, colour, f"{side} verticallyCentred"))
+    children.append(native_button("open", tuple(_size("band_lane.open")), write_transparent_hit(skins_dir), index=1, count=2, remaps=(("Data", "Open"),)))
+    bypass = tuple(_size("band_lane.bypass"))
+    switch = native_entry("Band bypass", BYPASS, {"version": 1, "handleName": "Data"}, bypass)
+    switch["bounds"]["acceptsHWFocus"] = "Yes"
+    switch["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in (("Data", "Bypass"), ("StateOff", "BypassOff"), ("StateOn", "BypassOn"))]
+    children.append(switch)
+    children.append(_connector("Connector", tile[2]))
+    card_w, card_h = _size("band_lane.card")
     for index in range(CARDS):
-        entry = native_entry(f"Card {index + 1}", "fxNativeBandCard", {"version": 1, "handleName": "Present"},
-                             (lane_card_x(index), 0) + card_size, gates=(f"Present{index}",))
-        entry["bounds"]["acceptsHWFocus"] = "Children"
-        entry["handle remapping"]["map"] = ([{"key": "Data", "value": f"Select{index}"}]
-                                            + [{"key": key, "value": f"{key}{index}"} for key in CARD_KEYS])
-        children.append(entry)
-        grip = _size("band_lane.grip")
-        children.append(image_entry(f"Move {index + 1}", grip_image, (lane_card_x(index) + grip[0], grip[1], grip[2], grip[3]),
-                                    gates=(f"Present{index}", f"Powered{index}")))
-    add = tuple(_size("band_lane.add"))
-    add_button = native_button("add", add, add_face(skins_dir, "band_lane", add[2:]), index=1, count=2,
-                               remaps=(("Data", "Add"),), gates=("AddAvail",))
-    children.append(add_button)
-    definition = transparent_definition(children)
-    return {DEFINITION: definition, "fxNativeBandCard": card}
+        entry = native_entry(f"Card {index + 1}", CARD, {"version": 1, "handleName": "Data"}, (lane_card_x(index), top, card_w, card_h), gates=(f"Present{index}",))
+        entry["bounds"]["acceptsHWFocus"] = "Yes"
+        entry["handle remapping"]["map"] = [{"key": key, "value": f"{value}{index}"} for key, value in (("Data", "Press"), ("Select", "Select"), ("Icon", "Icon"), ("On", "On"), ("Off", "Off"))]
+        children += [entry, _connector(f"Connector {index + 1}", lane_card_x(index) + card_w, gates=(f"Present{index}",))]
+    for index in range(CARDS + 1):
+        add = native_entry(f"Add at {index}", "fxChainAddTile", {"version": 1, "handleName": "Data"}, (lane_card_x(index), top) + tuple(_size("fx_chain.add")), gates=("AddAvail", f"Count{index}"))
+        add["bounds"]["acceptsHWFocus"] = "Yes"
+        add["handle remapping"]["map"] = [{"key": "Data", "value": "Add"}, {"key": "ListOpen", "value": "AddList"}]
+        children.append(add)
+    enabled = named_active_text_cell_definition(bypass[2:])
+    # a splitter that is off: the texts without the button (the veil of the page dims them with the tile)
+    inactive = {**enabled, "actions": [], "ignoreMousePresses": True, "componentsData": [part for part in enabled["componentsData"] if part["componentData"]["type"] == "Label"]}
+    return {DEFINITION: transparent_definition(children), CARD: build_card_definition(skins_dir), BYPASS: enabled, "NativeInactive " + BYPASS: inactive}
 
 
 def lane_handles(lane):
-    """The remap of lane `lane` (0 ..): the host numbers of the lane's handles (fxbands fields of `kFxBandLanes + lane * fxbands::kLaneHandles`), asked of the headers
-    (components/native/host_params); only the handles the skin binds are on the host list, so the numbers of a lane are not consecutive."""
-    from components.native.host_params import host_params
-    fields = _size("band_lane.handles")["fields"]
-    place = lambda field, index=0: f"kFxBandLanes + {lane} * fxbands::kLaneHandles + {fields[field]} + {index}"
-    wanted = [place(field) for field in ("State", "Range", "Info", "Count", "Open", "Add", "AddAvail")]
-    wanted += [place(field, index) for index in range(CARDS) for field in ("Select", "Power")]
-    number = host_params.parameter_numbers(*wanted)
-    parameter = lambda field: f"Parameter {number[place(field)]}"
-    values = {"Data": parameter("State"), "State": parameter("State"), "Open": parameter("Open"), "Add": parameter("Add"),
-              "AddAvail": f"IndexedEnabling/1/2/{parameter('AddAvail')}",
-              "Shown": f"RangedEnabling/1/{STATES - 1}/{STATES}/{parameter('State')}"}
-    count = parameter("Count")
+    """The remap of lane `lane` (0 ..): the host numbers of the fields `fxbands::Field` of its block, asked of the headers (components/native/host_params)."""
+    place = lambda field, index=0: f"kFxBandLanes + {lane} * fxbands::kLaneHandles + fxbands::{field} + {index}"
+    wanted = [place(field) for field in ("Tile", "Range", "Info", "Count", "Open", "Add", "AddAvail", "Bypass")]
+    wanted += [place(field, index) for index in range(CARDS) for field in ("Select", "Icon")]
+    number = host_params.parameters(*wanted)
+    tile, count, bypass = number[place("Tile")], number[place("Count")], number[place("Bypass")]
+    values = {"Data": tile, "State": tile, "Range": number[place("Range")], "Info": number[place("Info")],
+              "Open": f"FromGesture/{number[place('Open')]}", "Add": f"FromGesture/{number[place('Add')]}", "AddList": host_params.list_open(place("Add"))[place("Add")],
+              "AddAvail": f"IndexedEnabling/1/2/{number[place('AddAvail')]}",
+              "Bypass": bypass, "BypassOff": f"IndexedEnabling/0/2/{bypass}", "BypassOn": f"IndexedEnabling/1/2/{bypass}"}
+    kinds = _size("fx_chain.icon_frames")
+    for index in range(CARDS + 1):
+        values[f"Count{index}"] = f"IndexedEnabling/{index}/{CARDS + 1}/{count}"
     for index in range(CARDS):
-        select, power = number[place("Select", index)], number[place("Power", index)]
+        select, icon = number[place("Select", index)], number[place("Icon", index)]
         values.update({f"Present{index}": host_params.steps_gate(index + 1, CARDS, CARDS + 1, count),
-                       f"Select{index}": f"Parameter {select}",
-                       f"Power{index}": f"Parameter {power}", f"Powered{index}": f"IndexedEnabling/1/2/Parameter {power}"})
-    values.update({"Range": parameter("Range"), "Info": parameter("Info")})
+                       f"Select{index}": select, f"Press{index}": f"FromGesture/{select}", f"Icon{index}": icon,
+                       f"On{index}": f"RangedEnabling/0/{kinds - 1}/{2 * kinds}/{icon}", f"Off{index}": f"RangedEnabling/{kinds}/{2 * kinds - 1}/{2 * kinds}/{icon}"})
     return values
 
 
-def build_band_lane_instance(name, rect, lane):
-    """One lane of the skin: an entry of `fxNativeBandLane` bound to lane `lane`'s handles; hidden while its State is 0."""
+def lane_rect(bands, lane):
+    """The place of lane `lane` of a splitter of `bands` bands, tab coordinates."""
+    return (_size("band_lane.x"), _size("band_lane.rows")[str(bands)][lane], lane_card_x(CARDS) + _size("fx_chain.add")[0], _size("band_lane.tile")[3])
+
+
+def places():
+    """[(name, bands, lane)] of the skin's lane entries: the splitters of three bands and those of two have their own places."""
+    return [(f"Band lane {lane + 1} of {bands}", bands, lane) for bands in (3, 2) for lane in range(bands)]
+
+
+def build_band_lane_instance(name, bands, lane):
+    """One lane of the skin: an entry of `fxNativeBandLane` bound to the handles of lane `lane`; it shows while the splitter on the page has `bands` bands (the last lane has a State or not)."""
     values = lane_handles(lane)
-    entry = native_entry(name, DEFINITION, {"version": 1, "handleName": "Data"}, rect, gates=(values["Shown"],))
+    shown = lambda index: host_params.parameters(f"kFxBandLanes + {index} * fxbands::kLaneHandles + fxbands::Tile").popitem()[1]
+    gates = [f"RangedEnabling/1/{STATES - 1}/{STATES}/{shown(lane)}"]
+    if lane < LANES - 1:
+        last = shown(LANES - 1)
+        gates.append(f"RangedEnabling/1/{STATES - 1}/{STATES}/{last}" if bands == LANES else f"IndexedEnabling/0/{STATES}/{last}")
+    entry = native_entry(name, DEFINITION, {"version": 1, "handleName": "Data"}, lane_rect(bands, lane), gates=gates)
     entry["bounds"]["acceptsHWFocus"] = "Children"
     entry["handle remapping"]["map"] = [{"key": key, "value": value} for key, value in values.items()]
     return entry
 
 
-def expected_instance(entry, lane):
-    """What `build_band_lane_instance` makes of a skin lane entry (`entry`, lane index `lane`): the entry's own name and the lane's rect (`lane_rect`); the handle numbers come from the
-    headers. The generator's `--check` compares the hand-placed skin instances with this."""
-    return build_band_lane_instance(entry["componentData"]["name"], lane_rect(lane), lane)
-
-
-def lane_rect(lane):
-    return (_size("band_lane.x"), _size("band_lane.y") + lane * _size("band_lane.pitch"),
-            _size("band_lane.add")[0] + _size("band_lane.add")[2], _size("band_lane.height"))
+def expected_instance(entry, index):
+    """What the skin holds as its lane entry number `index` (`places`). The generator's `--check` compares the placed entries with it."""
+    return build_band_lane_instance(*places()[index])
 
 
 # ---- the catalogue picture ----------------------------------------------------------------------------------------------------------------------------
 
 def render_band_lane(path, skins_dir=None):
-    """Three lanes of an L/M/H splitter as the skin draws them (faces from the recipes above, sample texts)."""
+    """The bands of an L/M/H splitter as the skin draws them (faces from the recipes above, sample texts)."""
     if Image is None:
         raise RuntimeError("Pillow is required for BandLane")
-    import tempfile
-    samples = (("LOW", "below 220 Hz", "1 effect", 0, False, [("Distortion", True)]),
-               ("MID", "220 Hz to 2.5 kHz", "2 effects", 1, False, [("Utility", True), ("Chorus", False)]),
-               ("HIGH", "above 2.5 kHz", "BYPASS", 2, True, []))
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(skins_dir) if skins_dir else Path(tmp)
-        build_band_lane_definition(out)
-        width, _ = lane_rect(0)[2:]
-        pad, pitch = _size("gap.column"), _size("band_lane.pitch")
-        canvas = Image.new("RGBA", (width + 2 * pad, pitch * len(samples) + 2 * pad), _color("surface.canvas"))
-        draw = ImageDraw.Draw(canvas)
-        strip = Image.open(out / "band_lane_tiles_9f.png")
-        tile_w, tile_h = _size("band_lane.tile")[2:]
-        card_strip = Image.open(out / "band_lane_card_faces_2f.png")
-        sel_w, sel_h = _size("band_lane.card_select")
-        idle_face = card_strip.crop((0, 0, sel_w, sel_h))
-        for row, (name, span, info, colour, dim, cards) in enumerate(samples):
-            top = pad + row * pitch
-            state_idx = 1 + colour * 2 + (1 if dim else 0)
-            canvas.alpha_composite(strip.crop((0, state_idx * tile_h, tile_w, (state_idx + 1) * tile_h)), (pad, top))
-            for text, rect, font, token in _size("band_lane.tile_labels"):
-                value = {"State": name, "Range": span, "Info": info}[text]
-                lbl_font = bold(font)
-                if lbl_font is None:
-                    raise FileNotFoundError("Shared Titillium Web Bold font file not found")
-                draw.text((pad + rect[0], top + rect[1] + rect[3] / 2), value, font=lbl_font, fill=_color(token), anchor="lm")
-            card_font = _size("band_lane.card_labels")[0][2]
-            card_label_fonts = {True: bold(card_font), False: regular(card_font)}   # an on card is Bold, an off card Regular
-            if None in card_label_fonts.values():
-                raise FileNotFoundError("Shared Titillium Web font file not found")
-            for index, (label, on) in enumerate(cards):
-                x = pad + lane_card_x(index)
-                power = _card_art(out, "band_lane", "on" if on else "off", tuple(_size("band_lane.card_power")), "power",
-                                  inactive=not on, power_height=_size("band_lane.card_power")[1])
-                canvas.alpha_composite(Image.open(out / power), (x, top))
-                grip = _size("band_lane.grip")
-                canvas.alpha_composite(Image.open(out / "band_lane_move.png"), (x + grip[0], top + grip[1]))
-                canvas.alpha_composite(idle_face, (x, top + _size("band_lane.card_power")[1]))
-                draw.text((x + sel_w / 2, top + _size("band_lane.card_power")[1] + sel_h / 2), label, font=card_label_fonts[on],
-                          fill=_color("text.value" if on else "fx_tile.bypassed.text"), anchor="mm")
-            add = _size("band_lane.add")
-            canvas.alpha_composite(Image.open(out / "band_lane_add.png"), (pad + add[0], top + add[1]))
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        canvas.save(path)
-    return str(path)
-
-
-class BandLane:
-    """Component namespace of the BandLane."""
-    build_definitions = staticmethod(build_band_lane_definition)
-    build_instance = staticmethod(build_band_lane_instance)
-    render_preview = staticmethod(render_band_lane)
-
-
-__all__ = [
-    "COMPONENT_DIR",
-    "IMG_DIR",
-    "DEFINITION",
-    "FLOW_TOKENS",
-    "STATES",
-    "CARDS",
-    "LANES",
-    "CARD_KEYS",
-    "native_entry",
-    "native_label",
-    "empty_background",
-    "transparent_definition",
-    "image_entry",
-    "filmstrip_entry",
-    "grip_face",
-    "add_face",
-    "fx_card_definition",
-    "tile_filmstrip",
-    "emit_skin_assets",
-    "lane_card_x",
-    "build_band_lane_definition",
-    "lane_handles",
-    "build_band_lane_instance",
-    "expected_instance",
-    "lane_rect",
-    "render_band_lane",
-    "BandLane",
-]
+    samples = (("LOW", "below 220 Hz", "1 effect", 0, False, [("Dist", 4, True)]),
+               ("MID", "220 Hz to 2.5 kHz", "2 effects", 1, False, [("Util", 11, True), ("Chor", 1, False)]),
+               ("HIGH", "above 2.5 kHz", "no effect", 3, True, []))
+    rows = [lane_rect(3, lane) for lane in range(3)]
+    pad, first = _size("gap.column"), rows[0][1]
+    canvas = Image.new("RGBA", (rows[0][2] + 2 * pad, rows[-1][1] + rows[-1][3] - first + 2 * pad), _color("surface.panel"))
+    draw = ImageDraw.Draw(canvas)
+    connector, add, card_y = chain.render_connector(), chain.render_add_tile(), _size("band_lane.card_y")
+    icon, label = _size("band_lane.card_icon"), _size("band_lane.card_label")
+    anchors = {"left": "lm", "right": "rm"}
+    for (name, span, info, colour, off, cards), (_, y, _, h) in zip(samples, rows):
+        top = pad + y - first
+        canvas.alpha_composite(_tile_image(colour, off, tuple(_size("band_lane.tile")[2:])), (pad, top))
+        for handle, rect, font, token, side in _size("band_lane.tile_labels"):
+            text = {"State": name, "Range": span, "Info": info}[handle]
+            draw.text((pad + rect[0] + (rect[2] if side == "right" else 0), top + rect[1] + rect[3] / 2), text, font=bold(_size(font)), fill=_color(token), anchor=anchors[side])
+        bx, by, bw, bh = _size("band_lane.bypass")
+        draw.text((pad + bx + bw / 2, top + by + bh / 2), "BYPASS", font=bold(_size("active_text.skin_cell_font")), fill=_color("active_text.on" if off else "active_text.off"), anchor="mm")
+        link_y = top + card_y + _size("fx_chain.connector_y") - _size("fx_chain.tile_y")
+        canvas.alpha_composite(connector, (pad + _size("band_lane.tile")[2], link_y))
+        for index, (text, kind, on) in enumerate(cards):
+            x = pad + lane_card_x(index)
+            canvas.alpha_composite(chain.render_tile_face("idle" if on else "bypassed", tuple(_size("band_lane.card"))), (x, top + card_y))
+            canvas.alpha_composite(chain.render_icon(kind, _color("fx_tile.icon.idle" if on else "fx_tile.bypassed.text")), (x + icon[0], top + card_y + icon[1]))
+            draw.text((x + label[0] + label[2] / 2, top + card_y + label[1] + label[3] / 2), text, font=bold(_size("fx_chain.label_font")),
+                      fill=_color("fx_tile.text.idle" if on else "fx_tile.bypassed.text"), anchor="mm")
+            canvas.alpha_composite(connector, (x + _size("band_lane.card")[0], link_y))
+        canvas.alpha_composite(add, (pad + lane_card_x(len(cards)), top + card_y))
+    canvas.save(path)
 
 
 if __name__ == "__main__":

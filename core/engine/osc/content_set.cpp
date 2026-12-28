@@ -8,9 +8,13 @@
 #include "content_set.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 #include "../dsp/util.h"
+#include "synthyboy/convolve_shape.h"
+#include "synthyboy/filter_drawing.h"
+#include "synthyboy/wavetable_catalogue.h"
 #include "synthyboy/wavetable_file.h"
 #include "wavetable_registry.h"
 
@@ -61,7 +65,10 @@ std::vector<float> sampleCurve513 (const std::vector<ContentPoint>& pts)
     return sampleCurveN (pts, 513);
 }
 
-std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, const IContentStore* store, unsigned spectralMask)
+/** The same file: only a checksum says that its bytes are the same too. */
+static bool sameFile (const ContentFileRef& a, const ContentFileRef& b) { return ! a.sha256.empty() && a.tie() == b.tie(); }
+
+std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, const IContentStore* store, unsigned spectralMask, const ContentSet* previous)
 {
     auto set = std::make_unique<ContentSet>();
     for (const ContentRemap& r : content.remaps)
@@ -80,34 +87,12 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
                 set->specFilterY[r.osc - 1].push_back (p.y);
             }
         }
-    // the X-Shaper transfer curves of the distortion: 513 points and the cumulative trapezoid integral of each (empty = the identity)
+    // the X-Shaper transfer curves of the distortion: 513 points each (empty = the identity)
     for (int q = 0; q < 2; ++q)
-    {
         set->shaper[q] = sampleCurve513 (q == 0 ? content.shaperA : content.shaperB);
-        if (set->shaper[q].empty())
-            continue;
-        const std::vector<float>& y = set->shaper[q];
-        set->shaperInt[q].resize (y.size());
-        double sum = 0.0;
-        for (size_t i = 0; i < y.size(); ++i)
-        {
-            set->shaperInt[q][i] = static_cast<float> (sum / 512.0);
-            if (i + 1 < y.size())
-                sum += 0.5 * (static_cast<double> (y[i]) + static_cast<double> (y[i + 1]));
-        }
-    }
-    for (const ContentFilterCurve& fc : content.filterCurves)
-    {
-        const int idx = (fc.filter == "filter1") ? 0 : (fc.filter == "filter2") ? 1 : (fc.filter == "fxfilter") ? 2 : -1;
-        if (idx < 0)
-            continue;
-        auto& dst = set->filterCurve[idx];
-        dst.clear();
-        const size_t n = std::min (fc.points.size(), static_cast<size_t> (kMaxFilterCurvePoints));
-        dst.reserve (n);
-        for (size_t i = 0; i < n; ++i)
-            dst.push_back ({ fc.points[i].x, fc.points[i].y });
-    }
+    for (const ContentFilterDrawing& drawing : content.filterDrawings)
+        if (const int filter = filterDrawingIndex (drawing.filter); filter >= 0)
+            poleZeroGraphsOf (drawing, set->filterGraphs[filter]);
     if (store == nullptr)
         return set;
     std::vector<uint8_t> bytes;
@@ -127,9 +112,11 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
             {
                 if (! store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
                     return nullptr;
-                const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
+                WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
                 if (! parsed.ok)
                     return nullptr;
+                if (w.ref.pack == kUserWavetablePack)
+                    scaleWavetableToPeak (parsed.data.samples);
                 return makeWavetableFromSamples (parsed.data.samples.data(), parsed.data.frames, parsed.data.floating);
             }, &createdNew);
         }
@@ -137,9 +124,11 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
         {
             if (! store->readFileBounded (w.ref, bytes, kMaxWavetableFileBytes, nullptr))
                 continue;
-            const WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
+            WavetableParse parsed = parseWavetableWav (bytes.data(), bytes.size());
             if (! parsed.ok)
                 continue;
+            if (w.ref.pack == kUserWavetablePack)
+                scaleWavetableToPeak (parsed.data.samples);
             wt = WavetableRegistry::instance().getOrBuildFromSamples (parsed.data.samples.data(), parsed.data.frames, &createdNew, nullptr, parsed.data.floating);
         }
         if (wt)
@@ -163,13 +152,25 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
         if (! seenEarlier)
             set->bytes += set->userTable[o]->memoryBytes();
     }
-    if (!content.impulses.empty() && store->readFile (content.impulses[0], bytes))
+    for (size_t slot = 0; slot < content.impulses.size() && slot < std::size (set->impulse); ++slot)
     {
+        if (previous != nullptr && previous->impulse[slot] != nullptr && sameFile (previous->impulseRef[slot], content.impulses[slot]))
+        {
+            set->impulse[slot] = previous->impulse[slot];
+            set->impulseRef[slot] = previous->impulseRef[slot];
+            set->bytes += set->impulse[slot]->data.size() * sizeof (float);
+            continue;
+        }
+        if (!store->readFile (content.impulses[slot], bytes))
+            continue;
         std::vector<float> l, r;
         sampleosc::WavInfo info;
         if (sampleosc::readWav (bytes.data(), bytes.size(), l, r, info, nullptr) && !l.empty())
         {
+            static std::atomic<uint64_t> serials { 0 };
             auto imp = std::make_shared<ContentSet::Impulse>();
+            imp->serial = serials.fetch_add (1, std::memory_order_relaxed) + 1;
+            l.resize (std::min (l.size(), static_cast<size_t> (fx::kConvolveMaxIrFrames)));   // Convolve reads no more
             imp->frames = static_cast<int> (l.size());
             imp->rate = info.sampleRate > 0 ? static_cast<double> (info.sampleRate) : 48000.0;
             imp->data.resize (l.size() * 2);
@@ -179,14 +180,28 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
                 imp->data[i * 2 + 1] = i < r.size() ? r[i] : l[i];
             }
             set->bytes += imp->data.size() * sizeof (float);
-            set->impulse = std::move (imp);
+            set->impulse[slot] = std::move (imp);
+            set->impulseRef[slot] = content.impulses[slot];
         }
     }
     for (const ContentSample& s : content.samples)
     {
-        if (s.osc < 1 || s.osc > kNoiseSampleOsc || !store->readFile (s.ref, bytes))
+        if (s.osc < 1 || s.osc > kNoiseSampleOsc)
             continue;
-        ContentSet::Sample& dst = set->sample[s.osc - 1];
+        const size_t slot = static_cast<size_t> (s.osc - 1);
+        const bool analyse = s.osc <= 4 && ((spectralMask >> slot) & 1u) != 0;
+        if (previous != nullptr && previous->sample[slot].valid && sameFile (previous->sampleRef[slot], s.ref) && previous->sample[slot].manualSlices == s.slices
+            && (! analyse || previous->sample[slot].analysis.valid()))
+        {
+            set->sample.owned[slot] = previous->sample.owned[slot];
+            set->sampleRef[slot] = s.ref;
+            set->bytes += static_cast<size_t> (set->sample[slot].data.numFrames()) * 2 * sizeof (float) * 2;
+            continue;
+        }
+        if (!store->readFile (s.ref, bytes))
+            continue;
+        auto made = std::make_shared<ContentSet::Sample>();
+        ContentSet::Sample& dst = *made;
         if (!dst.data.loadFromMemory (bytes.data(), bytes.size(), s.ref.name.empty() ? nullptr : s.ref.name.c_str()))
             continue;
         dst.view = dst.data.view();
@@ -197,17 +212,24 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
         if (s.osc <= 4)
             dst.onsets = dst.data.detectOnsets (256);
         set->bytes += static_cast<size_t> (dst.data.numFrames()) * 2 * sizeof (float) * 2;
-        if (s.osc <= 4 && ((spectralMask >> (s.osc - 1)) & 1u) != 0)
-        {
-            std::vector<uint8_t>().swap (bytes); // release raw WAV buffer before large spectral analysis allocation
+        if (analyse)
             dst.analysis.build (dst.view);
-            set->bytes += static_cast<size_t> (dst.analysis.numFrames()) * static_cast<size_t> (dst.analysis.channels()) * 3 * spectral::kBins * sizeof (float);
-        }
+        set->sample.owned[slot] = std::move (made);
+        set->sampleRef[slot] = s.ref;
     }
     std::vector<uint8_t>().swap (bytes);
     for (const ContentInstrument& in : content.instruments)
     {
-        if (in.osc < 1 || in.osc > 4 || !store->readFile (in.ref, bytes))
+        if (in.osc < 1 || in.osc > 4)
+            continue;
+        const int slot = in.osc - 1;
+        if (previous != nullptr && previous->instrument[slot] != nullptr && sameFile (previous->instrumentRef[slot], in.ref))
+        {
+            set->instrument[slot] = previous->instrument[slot];
+            set->instrumentRef[slot] = previous->instrumentRef[slot];
+            continue;
+        }
+        if (!store->readFile (in.ref, bytes))
             continue;
         const std::string text (bytes.begin(), bytes.end());
         const multisample::SfzInstrument sfz = multisample::parseSfz (text);
@@ -222,9 +244,12 @@ std::unique_ptr<ContentSet> ContentSet::build (const StateContent& content, cons
             ref.file = folder + rel;
             return store->readFile (ref, out);
         };
-        auto inst = std::make_unique<multisample::Instrument>();
+        auto inst = std::make_shared<multisample::Instrument>();
         if (inst->build (sfz, reader) > 0)
-            set->instrument[in.osc - 1] = std::move (inst);
+        {
+            set->instrument[slot] = std::move (inst);
+            set->instrumentRef[slot] = in.ref;
+        }
     }
     return set;
 }

@@ -1,9 +1,9 @@
 // SynthyBoy - MPC plugin-drawn layer: the OSCILLATOR DISPLAY. What the picture of the oscillator in the display rectangle is made of, in the language of theme.h: thin lines of light along a
 // colour gradient. A wavetable has TWO views, a blend by the weight of Data (`stackWeight`; 0 = the first): 2D = only the current wave (the ground, the grid, the curve with its
-// fill and glow, the unison hairlines around it; no frames of the table at all, so none is computed), STACK = the table's frames (`stack`, Detail::stackFrames of them) stacked
-// behind the current wave with a vertical offset and a fade, the current position lighting the frames near it. A steady view has the weight 0 or 1; the animation of a view switch
+// fill and glow, the unison hairlines around it; no frames of the table at all, so none is computed), STACK = the table's frames (`stack`, Detail::stackFrames of them) as
+// an axonometric row of equally faint lines, the first in front, the last up and to the right behind it, with the current wave as the one bright line at its position in the row. A steady view has the weight 0 or 1; the animation of a view switch
 // moves it, and the frames are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their own place (weight 1), their alpha following the weight. Also the min / max picture of a sample, the
-// loop range, the grain window, a faint spectrum under the wave. The data comes in a plain struct (Data); nothing here knows an engine. Every curve is a few hundred vertices: the whole picture stays inside the frame budget measured on the device (docs/MPC.md "Observed on the device", D plan trial 17). No allocation in draw (rule 10).
+// loop range, the grain window. The data comes in a plain struct (Data); nothing here knows an engine. Every curve is a few hundred vertices: the whole picture stays inside the frame budget measured on the device (docs/MPC.md "Observed on the device", D plan trial 17). No allocation in draw (rule 10).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -15,9 +15,11 @@
 
 namespace synthyboy_mpc { namespace ui { namespace display {
 
-constexpr int kMaxStack = 32, kMaxSpectrum = 64, kMaxPoints = 1024;
+constexpr int kMaxStack = 32, kMaxPoints = 1024;
 constexpr int kStackProbeFrames = 5;
 constexpr double kStackMeanSquareThreshold = 0.004;
+// The STACK row: how far the last frame stands above and to the right of the first (shares of the plot's height and width), how much of the remaining height the loudest curve fills, the alpha of the frames.
+constexpr float kStackRise = 0.40f, kStackSkew = 0.16f, kStackFill = 0.95f, kStackAlpha = 70.0f;
 
 struct Data
 {
@@ -26,8 +28,8 @@ struct Data
     const float* cycle = nullptr;
     const float* cycleMax = nullptr;
     int n = 0;
-    // the wavetable: numStack (STACK view) frames of the table at the fixed positions i / (num - 1), `pos` = the current position 0 .. 1 (the frames near it light up, so
-    // moving the position makes the highlight run through the stack)
+    // the wavetable: numStack (STACK view) frames of the table at the fixed positions i / (num - 1), `pos` = the current position 0 .. 1 (the place of
+    // the current wave in the row of the frames)
     const float* stack[kMaxStack] = {};
     int numStack = 0;
     float pos = 0.0f;
@@ -48,9 +50,6 @@ struct Data
     float liveGrainPos[kMaxGrains] = {}, liveGrainLife[kMaxGrains] = {};
     float phases[kMaxHeads] = { -1, -1, -1, -1, -1, -1, -1, -1 };
     float noiseHead = -1.0f;
-    // the faint spectrum under a wave (magnitudes 0 .. 1)
-    const float* spectrum = nullptr;
-    int numSpectrum = 0;
     uint32_t colour = 0x2ee6f0;      // the instance colour (0xRRGGBB)
     const char* message = "";
     // Noise: the picture of the noise colour (0 white .. 8 atmosphere, the order of the engine's noise sources); `dim`: the source is switched off (the picture stays, faint; every kind: a veil over the
@@ -263,7 +262,6 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         dataCell.emplace (sb, r);
     float rows[kMaxPoints], rows2[kMaxPoints];
     const int n = std::min (d.n, static_cast<int> (kMaxPoints));
-    // (no spectrum fill along the bottom: it read as a stray patch at the bottom-left of the display; the wave alone, the zero line and the grid)
     if (wave && n >= 2)
     {
         float mainRows[kMaxPoints], smoothed[kMaxPoints];
@@ -277,25 +275,15 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         const float waveScale = targetAmp / peak;
 
         // The caller supplies the background frames when the table qualifies for STACK. The picture blends the two views by the weight of Data (stackWeight):
-        // 0 = 2D = the current wave alone (no frames, nothing computed for them), 1 = STACK = the frames of the table stacked behind the current wave with a vertical offset and a fade, same x range.
-        // The animation of a view switch moves the weight; while it is between 0 and 1 the frames are drawn between the 2D place of the current wave (weight 0: collapsed onto it, invisible) and their
-        // own place (weight 1), their alpha following the weight.
+        // 0 = 2D = the current wave alone (no frames, nothing computed for them), 1 = STACK = an axonometric row of the table's frames: the first in front (lower left), the last behind (upper right),
+        // all equally faint. The current wave is the only bright line and stands at its own position in the row, so a turn of the position moves it through the row.
+        // The animation of a view switch moves the weight; while it is between 0 and 1 every curve is drawn between the 2D place of the current wave (weight 0) and its own place (weight 1), and the
+        // alpha of the frames follows the weight.
         const float wS = std::clamp (d.stackWeight, 0.0f, 1.0f);
         const int nStack = std::min (d.numStack, static_cast<int> (kMaxStack));
         const bool stackOn = wS > 0.0f && nStack >= 2;
         const float kS = stackOn ? wS : 0.0f;
         const auto lr = [] (float a, float b, float t) { return a * (1.0f - t) + b * t; };   // exact at t = 0 and t = 1
-        constexpr int kMaxLit = kMaxStack;
-        int litFirst[kMaxLit], litPts[kMaxLit], litX[kMaxLit], litW[kMaxLit], numLit = 0;
-        float litAmount[kMaxLit];
-        const auto addLit = [&] (int first, int points, int x, int w, float amount)
-        {
-            if (first >= 0 && numLit < kMaxLit)
-            {
-                litFirst[numLit] = first; litPts[numLit] = points; litX[numLit] = x; litW[numLit] = w; litAmount[numLit] = amount;
-                ++numLit;
-            }
-        };
         int mainFirst = -1;
 
         // The curves are CLIPPED at the frame, not flattened at the plot area: a row is only bounded to a margin around the frame (a frame of a table may be many times taller than the current wave),
@@ -312,18 +300,38 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         }
 
         const float plotHeight = bottom - top;
-        const float mainY = mid, mainAmp = waveScale;
-        const int mainX = ix, mainW = iw;
+        // The row: one scale for all its curves (the loudest one fills the room the row leaves), so the frames keep their size and place while the current wave changes, and none is cut at the frame.
+        const float rise = kStackRise * plotHeight, skew = kStackSkew * static_cast<float> (iw);
+        float rowScale = waveScale;
+        if (stackOn)
+        {
+            float rowPeak = peak;
+            for (int i = 0; i < nStack; ++i)
+                if (d.stack[i] != nullptr)
+                    for (int j = 0; j < n; ++j)
+                        rowPeak = std::max (rowPeak, std::min (1.0f, std::fabs (d.stack[i][j])));   // smoothCycle bounds the curve to +-1
+            rowScale = 0.5f * (plotHeight - rise) * kStackFill / rowPeak;
+        }
+        const float curveAmp = lr (waveScale, rowScale, kS);
+        const int curveW = iw - static_cast<int> (std::lround (skew * kS));
+        // the place of a table position 0 .. 1 in the row: its left edge and its zero line
+        const auto rowX = [&] (float at) { return ix + static_cast<int> (std::lround (skew * at * kS)); };
+        const auto rowY = [&] (float at) { return mid + (0.5f - at) * rise * kS; };
+
+        const float mainPos = std::clamp (d.pos, 0.0f, 1.0f);
+        const float mainY = rowY (mainPos), mainAmp = curveAmp;
+        const int mainX = rowX (mainPos), mainW = curveW;
         const float mainX0 = static_cast<float> (mainX), mainX1 = static_cast<float> (mainX + mainW);
         const float mainBoost = 0.15f * kS;   // the current wave is a little thicker when frames stand around it
 
-        // the current wave: the bipolar fill to its zero line, and the crisp line
+        // the current wave: the crisp line, and in 2D the bipolar fill to its zero line (it fades out towards STACK, where it would cover the row)
         const auto drawMain = [&]
         {
             for (int j = 0; j < m; ++j)
                 rows[j] = rowOf (mainY - mainRows[j] * mainAmp);
             mainFirst = sb.curve (rows, m, mainX, mainW);
-            sb.fill (mainY, dt::a (rgb (d.colour), 50));
+            if (kS < 1.0f)
+                sb.fill (mainY, dt::a (rgb (d.colour), static_cast<int> (50.0f * (1.0f - kS))));
             dt::glowLine (sb, mainX0, mainX1, st, T.curve * 0.5f + mainBoost, 255, false);
             // No vertical line at either edge: a cycle is drawn from its first to its last sample, and the jump from the last sample back to the first is the wrap of the loop, not part of the curve
             // (a line joining them was a closing edge down to the far end of the wave, and flashed at the left edge when the first sample rose above the last). A real discontinuity of the wave
@@ -332,45 +340,30 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
 
         if (stackOn)
         {
-            const int N = nStack;
-            const float dys = static_cast<float> (in.h) * 0.026f;
-            for (int i = 0; i < N; ++i)     // from the back (the first frame) to the front
+            const uint32_t c = rgb (d.colour), faint[4] = { c, c, c, c };
+            for (int i = nStack - 1; i >= 0; --i)     // from the back (the last frame) to the front
             {
                 if (d.stack[i] == nullptr)
                     continue;
-                const float depth = static_cast<float> (N - 1 - i) / static_cast<float> (N - 1);       // 1 = the far one
-                const float pct = static_cast<float> (i) / static_cast<float> (N - 1);
-                const float lit = std::max (0.0f, 1.0f - std::fabs (pct - d.pos) * static_cast<float> (N - 1));
-                const float yOff = -depth * dys * static_cast<float> (N - 1) * 0.5f - 0.006f * plotHeight;
+                const float at = static_cast<float> (i) / static_cast<float> (nStack - 1);
+                const float fy = rowY (at);
+                const int fx = rowX (at);
                 smoothCycle (d.stack[i], smoothed, n);
-                const float fy = lr (mid, mid + yOff, kS), famp = lr (waveScale, waveScale * 0.90f, kS);   // from the 2D place of the current wave (collapsed, weight 0) to the frame's own
-                const int fx = ix, fw = iw;                                                                  // the stack frames cover the same x range as the current wave in 2D
-                const float fx0 = x0, fx1 = x1;
                 for (int j = 0; j < m; ++j)
-                    rows[j] = rowOf (fy - smoothed[j] * famp);   // a frame of the table that is taller than the main cycle runs out of the frame and is clipped there
-                const int fr = sb.curve (rows, m, fx, fw);
-                if (lit > 0.05f)
-                    addLit (fr, m, fx, fw, lit * kS);
-                const int alpha = static_cast<int> ((40.0f + 70.0f * (1.0f - depth) + 110.0f * lit) * kS);
-                const uint32_t dc = rgb (theme::mix (T.flow[0], T.flow[3], depth));                       // the far frames are the end colour of the look, the near ones the start
-                const uint32_t ds[4] = { dc, dc, dc, dc }, lit4[4] = { st[0], st[1], st[2], st[3] };
-                if (lit > 0.01f)
-                    dt::glowLine (sb, fx0, fx1, lit > 0.5f ? lit4 : ds, T.curveBack * 0.5f + 0.5f * lit * T.curve, alpha, false);
-                else
-                {
-                    dt::paintLine (sb, fx0, fx1, ds, 255);
-                    sb.style (1.0f, false);
-                    sb.stroke (T.curveBack * 0.5f, static_cast<uint32_t> (alpha));
-                }
+                    rows[j] = rowOf (fy - smoothed[j] * curveAmp);
+                sb.curve (rows, m, fx, curveW);
+                dt::paintLine (sb, static_cast<float> (fx), static_cast<float> (fx + curveW), faint, 255);
+                sb.style (1.0f, false);
+                sb.stroke (T.curveBack * 0.5f, static_cast<uint32_t> (kStackAlpha * kS));
             }
             sb.paintOff();
             sb.style (1.0f, false);
         }
-        // the unison voices: hairlines only as a thin spread around the current wave over the same x range (rule V1 of review-osc-ui-2), off at UNISON 1
-        if (d.voices > 1)
+        // the unison voices: hairlines only as a thin spread around the current wave over the same x range (rule V1 of review-osc-ui-2), off at UNISON 1; 2D only: they fade out towards STACK
+        if (d.voices > 1 && kS < 1.0f)
         {
             const int v = std::min (std::min (d.voices, 7) - 1, theme::D().unisonHairs);
-            const int alpha = static_cast<int> ((30.0f + 90.0f * d.blend));
+            const int alpha = static_cast<int> ((30.0f + 90.0f * d.blend) * (1.0f - kS));
             for (int k = 1; k <= v; ++k)
             {
                 const float side = (k % 2 == 1 ? 1.0f : -1.0f) * static_cast<float> ((k + 1) / 2) / static_cast<float> ((v + 1) / 2);
@@ -387,17 +380,12 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
         drawMain();
         sb.paintOff();
         frameClip.reset();   // the light below is bounded by the display rectangle itself
-        // the light: the main curve and the lit frames drawn into the bloom layer (a quarter of the size), blurred, added over the picture inside the display: one cheap pass for all the lines
+        // the light: the main curve drawn into the bloom layer (a quarter of the size), blurred, added over the picture inside the display
         if (T.backGlow > 0.0f && theme::D().glow && mainFirst >= 0)
         {
             sb.glowBegin (4);
-            dt::paintLine (sb, x0, x1, st, 255);
+            dt::paintLine (sb, mainX0, mainX1, st, 255);
             sb.style (1.0f, false);
-            for (int i = 0; i < numLit; ++i)
-            {
-                sb.curveAt (litFirst[i], litPts[i], litX[i], litW[i]);
-                sb.stroke (T.curve * 0.5f + 2.0f, static_cast<uint32_t> (120.0f * litAmount[i]));
-            }
             sb.curveAt (mainFirst, m, mainX, mainW);
             sb.stroke (T.curve * 0.5f + 2.4f, 170);
             sb.paintOff();

@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: classic wavetable synth FX 'Bode' implementation.
+// SynthyBoy - core/fx-extra-b: the frequency shifter (Bode).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -13,7 +13,6 @@ namespace synthyboy::fx
 {
 namespace
 {
-constexpr double kPi = 3.14159265358979323846;
 constexpr double kTwoPi = 6.28318530717958647692;
 
 inline float sanitize (float v) noexcept
@@ -26,108 +25,126 @@ inline float sanitize (float v) noexcept
     return ((u & 0x7fffffffu) - tiny < 0x7f800000u - tiny) ? v : 0.0f;
 }
 
-// Loop limit matching the engine's delay effects (fx_effects.h: loopLimit bound = 8.0).
-// Bounds the feedback loop while preserving linear headroom up to +-8.0.
-constexpr float kLoopLimit = 8.0f;
+constexpr float kLoopLimit = 8.0f; // as the delay effects (fx_effects.h): at Feedback 100 % the loop gain is 1
 
-inline float softLimit (float v) noexcept
-{
-    return kLoopLimit * std::clamp (v * (1.0f / kLoopLimit), -1.0f, 1.0f);
-}
+// The delays of the blur at Blur 100 %: four outer ones, then the inner one of each. Samples at 48 kHz.
+constexpr float kBlurDown[8] = { 318.26f, 207.93f, 128.26f, 110.70f, 203.33f, 179.05f, 164.34f, 144.53f };
+constexpr float kBlurUp[8] = { 254.22f, 181.88f, 148.93f, 107.25f, 230.38f, 197.94f, 177.90f, 157.90f };
+constexpr double kBlurGlide = 0.146; // seconds: the time constant of the blur's delays
+constexpr double kDelayOffset = 22.96, kShortestDelay = 3.0; // samples at 48 kHz: the loop is this much shorter than Delay
+
 } // namespace
+
+double Bode::realShift (double hz) noexcept
+{
+    const double f = std::fabs (hz);
+    return hz / (1.0 + f * std::sqrt (f) * (2.145e-7 - 2.4e-11 * std::pow (f, 0.8)));
+}
+
+void BodeBlur::prepare (double sampleRate)
+{
+    scale = std::min (sampleRate, 192000.0) / 48000.0;
+    for (Line& l : line)
+        l.buf.assign (static_cast<size_t> (kSize), 0.0f);
+    step = 1.0 - std::exp (-1.0 / (kBlurGlide * std::min (sampleRate, 192000.0)));
+    on = false;
+    reset();
+}
+
+void BodeBlur::reset() noexcept
+{
+    for (Line& l : line)
+    {
+        std::fill (l.buf.begin(), l.buf.end(), 0.0f);
+        l.last = 0.0f;
+    }
+    length.fill (0.0);
+    now = -1.0f;
+    heard = false;
+}
+
+void BodeBlur::set (float blur, const float (&lengths)[8]) noexcept
+{
+    blur = std::clamp (blur, 0.0f, 1.0f);
+    if (blur == now)
+        return;
+    now = blur;
+    const bool next = blur > 0.0f;
+    if (next && !on)
+    {
+        for (Line& l : line)
+        {
+            std::fill (l.buf.begin(), l.buf.end(), 0.0f);
+            l.last = 0.0f;
+        }
+        length.fill (0.0);
+    }
+    on = next;
+    gliding = next;
+    for (int k = 0; k < 8; ++k)
+    {
+        target[static_cast<size_t> (k)] = lengths[k] * static_cast<double> (blur) * blur;
+        tune (k);
+    }
+}
+
+void BodeBlur::tune (int k) noexcept
+{
+    // the measured lengths are one sample longer where the fraction is below a half
+    double d = std::max (1.5, length[static_cast<size_t> (k)]);
+    d = (d - std::floor (d) < 0.5 ? d + 1.0 : d) * scale;
+    d = std::clamp (d, 1.5, kSize - 2.0);
+    Line& l = line[static_cast<size_t> (k)];
+    l.whole = static_cast<int> (d - 0.5);
+    const double frac = d - l.whole; // 0.5 .. 1.5
+    l.c = static_cast<float> ((1.0 - frac) / (1.0 + frac));
+}
+
+void BodeBlur::glide() noexcept
+{
+    bool moving = false;
+    for (int k = 0; k < 8; ++k)
+    {
+        const auto i = static_cast<size_t> (k);
+        const double left = target[i] - length[i];
+        const bool far = std::fabs (left) > 0.01;
+        length[i] = far ? length[i] + step * left : target[i];
+        moving = moving || far;
+        tune (k);
+    }
+    gliding = moving;
+}
 
 Bode::Bode() noexcept
 {
-    initHilbertFilter();
-}
-
-void Bode::initHilbertFilter() noexcept
-{
-    // Kaiser-windowed (beta = 4.5) FIR Hilbert transformer of odd length kHilbertTaps:
-    // preserves 64-sample latency while narrowing the <800 Hz transition band (600 Hz image <-50 dBc vs -28 dBc Blackman).
-    auto besselI0 = [] (double x) noexcept -> double
-    {
-        double sum = 1.0, term = 1.0;
-        const double halfX = 0.5 * x;
-        for (int m = 1; term > 1e-16 * sum && m < 64; ++m)
-        {
-            const double ratio = halfX / static_cast<double> (m);
-            term *= ratio * ratio;
-            sum += term;
-        }
-        return sum;
-    };
-    constexpr double kKaiserBeta = 4.5;
-    const double invDenom = 1.0 / besselI0 (kKaiserBeta);
-    const int M = kHilbertLatency;
-    for (int i = 0; i < kHilbertTaps; ++i)
-    {
-        const int k = i - M;
-        if (k == 0 || (k % 2) == 0)
-        {
-            m_hilbertCoeffs[static_cast<size_t> (i)] = 0.0f;
-        }
-        else
-        {
-            // Ideal impulse response: h[k] = 2 / (pi * k) for odd k
-            const double idealH = 2.0 / (kPi * static_cast<double> (k));
-            const double norm = static_cast<double> (k) / static_cast<double> (M);
-            const double w = besselI0 (kKaiserBeta * std::sqrt (std::max (0.0, 1.0 - norm * norm))) * invDenom;
-            m_hilbertCoeffs[static_cast<size_t> (i)] = static_cast<float> (idealH * w);
-        }
-    }
-    for (int j = 0; j < kHilbertLatency / 2; ++j)
-        m_hilbertOdd[static_cast<size_t> (j)] = m_hilbertCoeffs[static_cast<size_t> (M + 2 * j + 1)];
 }
 
 void Bode::prepare (double sampleRate, int)
 {
     m_sampleRate = std::clamp (sampleRate, 22050.0, 192000.0);
-
-    m_histL.assign (static_cast<size_t> (2 * kHilbertTaps), 0.0f);
-    m_histR.assign (static_cast<size_t> (2 * kHilbertTaps), 0.0f);
-    m_histPos = 0;
-
-    m_dryDelayL.assign (static_cast<size_t> (kHilbertLatency), 0.0f);
-    m_dryDelayR.assign (static_cast<size_t> (kHilbertLatency), 0.0f);
-    m_dryPos = 0;
-
-    // Up to 2.5 seconds delay buffer
-    m_delayCapacity = static_cast<int> (std::ceil (2.5 * m_sampleRate));
-    m_delayBufL.assign (static_cast<size_t> (m_delayCapacity), 0.0f);
-    m_delayBufR.assign (static_cast<size_t> (m_delayCapacity), 0.0f);
-    m_delayWritePos = 0;
-
-    m_classicL.prepare (m_sampleRate);
-    m_classicR.prepare (m_sampleRate);
+    m_delay.assign (static_cast<size_t> (std::ceil (5.2 * m_sampleRate)), 0.0f);
+    for (int c = 0; c < 2; ++c)
+    {
+        m_pair[c].prepare (m_sampleRate);
+        m_blur[c].prepare (m_sampleRate);
+    }
     classicDryDelay = std::clamp (static_cast<int> (std::lround (bode_classic::kDryDelay * m_sampleRate / 48000.0)), 1, 63);
-
     reset();
 }
 
 void Bode::reset() noexcept
 {
-    std::fill (m_histL.begin(), m_histL.end(), 0.0f);
-    std::fill (m_histR.begin(), m_histR.end(), 0.0f);
-    m_histPos = 0;
-
-    std::fill (m_dryDelayL.begin(), m_dryDelayL.end(), 0.0f);
-    std::fill (m_dryDelayR.begin(), m_dryDelayR.end(), 0.0f);
-    m_dryPos = 0;
-
-    std::fill (m_delayBufL.begin(), m_delayBufL.end(), 0.0f);
-    std::fill (m_delayBufR.begin(), m_delayBufR.end(), 0.0f);
+    std::fill (m_delay.begin(), m_delay.end(), 0.0f);
     m_delayWritePos = 0;
-
-    m_classicL.reset();
-    m_classicR.reset();
-    m_classicDryL.fill (0.0f);
-    m_classicDryR.fill (0.0f);
-    m_classicDryPos = 0;
-
+    for (int c = 0; c < 2; ++c)
+    {
+        m_pair[c].reset();
+        m_blur[c].reset();
+    }
+    m_dryL.fill (0.0f);
+    m_dryR.fill (0.0f);
+    m_dryPos = 0;
     m_carrierPhase = 0.0;
-    m_blurPhaseL = 0.0;
-    m_blurPhaseR = 0.0;
 }
 
 void Bode::retrig() noexcept
@@ -137,292 +154,89 @@ void Bode::retrig() noexcept
 
 void Bode::process (float* l, float* r, int n) noexcept
 {
-    if (l == nullptr || r == nullptr || n <= 0)
+    const int size = static_cast<int> (m_delay.size());
+    if (l == nullptr || r == nullptr || n <= 0 || size == 0)
         return;
 
-    const bool classic = params.classic;
-    // classic: Direction carries the sign of the source Shift, the Shift knob is 0 .. 1
-    const float shiftNorm = classic ? std::clamp (params.shift, 0.0f, 1.0f) * (params.dir < 0.0f ? -1.0f : 1.0f) : std::clamp (params.shift, -1.0f, 1.0f);
-    const float rangeHz = std::clamp (params.range, 0.0f, 5000.0f);
-    const double deltaFreq = static_cast<double> (shiftNorm * rangeHz);
-    const double phaseInc = kTwoPi * deltaFreq / m_sampleRate;
-
-    // DIR and WIDTH sideband gains
-    const float dir = std::clamp (params.dir, -1.0f, 1.0f);
-    const float width = std::clamp (params.width, 0.0f, 1.0f);
-    const float u = 0.5f * (dir + 1.0f);
-    const float w = 0.5f * width * (1.0f - std::abs (dir));
-    // classic: Width alone weighs the sidebands, the left channel takes the lower one (Width 1: left down, right up; Width 0: both sidebands in both channels)
-    // the Output Mix m moves the sideband weights: upper U = (1 + m) / 2, the width splits them by p = Width (1 - |m|) / 2 (L: upper U - p, R: upper U + p; the lower weights are the complements)
-    const float outMix = std::clamp (params.outMix, -1.0f, 1.0f);
-    const float classicU = 0.5f * (1.0f + outMix);
-    const float classicP = 0.5f * width * (1.0f - std::abs (outMix));
-    const float wUpL = classic ? classicU - classicP : std::clamp (u + w, 0.0f, 1.0f);
-    const float wUpR = classic ? classicU + classicP : std::clamp (u - w, 0.0f, 1.0f);
-
-    // Feedback and balance
-    const float feedback = std::clamp (params.feedback, -0.95f, 0.95f);
-    const float balance = std::clamp (params.balance, -1.0f, 1.0f);
-    const float b = 0.5f * (balance + 1.0f);
-
-    // Delay time in seconds
-    double delaySec = 0.0;
-    if (params.bpm && params.tempoBpm > 10.0)
-        delaySec = params.delayBeats * (60.0 / params.tempoBpm);
-    else
-        delaySec = static_cast<double> (params.delay);
-    delaySec = std::clamp (delaySec, 0.0001, 2.0);
-
-    const float blurAmount = std::clamp (params.blur, 0.0f, 1.0f);
-    const bool blurOff = blurAmount == 0.0f; // (a NaN is not 0)
-    const double blurIncL = kTwoPi * 1.3 / m_sampleRate;
-    const double blurIncR = kTwoPi * 1.9 / m_sampleRate;
-
-    // Output trim and wet/dry mix
-    const float mix = std::clamp (params.mix, 0.0f, 1.0f);
-    const float omMix = 1.0f - mix;
-    const float clampedLevel = std::clamp (params.level, -60.0f, 24.0f);
-    const float outGain = (clampedLevel == 0.0f) ? 1.0f : std::pow (10.0f, clampedLevel * 0.05f);
-    const float omWUpL = 1.0f - wUpL, omWUpR = 1.0f - wUpR, omB = 1.0f - b;
+    const double phaseInc = kTwoPi * realShift (static_cast<double> (std::clamp (params.shift, -1.0f, 1.0f)) * std::clamp (params.range, 0.0f, 5000.0f)) / m_sampleRate;
+    float upL, upR;
+    upShares (params.outMix, params.width, params.swap, upL, upR);
+    const float feedback = std::clamp (params.feedback, 0.0f, 1.0f), upBack = 0.5f * (1.0f + std::clamp (params.balance, -1.0f, 1.0f));
+    const float mix = std::clamp (params.mix, 0.0f, 1.0f), dryMix = 1.0f - mix;
+    const float level = params.level == 0.0f ? 1.0f : std::pow (10.0f, std::clamp (params.level, -60.0f, 24.0f) * 0.05f);
     const bool monoInput = params.monoInput;
-    const bool hasFeedback = feedback != 0.0f;
 
-    static_assert ((kHilbertLatency & (kHilbertLatency - 1)) == 0, "kHilbertLatency must be a power of two");
-    constexpr int kDryMask = kHilbertLatency - 1;
-    constexpr int M = kHilbertLatency;
+    double seconds = params.bpm && params.tempoBpm > 10.0 ? params.delayBeats * (60.0 / params.tempoBpm) : static_cast<double> (params.delay);
+    seconds = std::clamp (seconds, 0.0, 5.0);
+    const double rate = m_sampleRate / 48000.0, samples = std::max (kShortestDelay * rate, seconds * m_sampleRate - kDelayOffset * rate);
+    const int whole = static_cast<int> (samples);
+    const float frac = static_cast<float> (samples - whole);
+    float* const delay = m_delay.data();
+    int w = m_delayWritePos;
 
-    float* const histL = m_histL.data();
-    float* const histR = m_histR.data();
-    float* const dryDelayL = m_dryDelayL.empty() ? nullptr : m_dryDelayL.data();
-    float* const dryDelayR = m_dryDelayR.empty() ? nullptr : m_dryDelayR.data();
-    float* const delayBufL = m_delayCapacity > 0 ? m_delayBufL.data() : nullptr;
-    float* const delayBufR = m_delayCapacity > 0 ? m_delayBufR.data() : nullptr;
-    const float* const hOdd = m_hilbertOdd.data();
+    m_blur[0].set (params.blur, kBlurDown);
+    m_blur[1].set (params.blur, kBlurUp);
 
-    int histPos = m_histPos;
-    int dryPos = m_dryPos;
-    int delayWritePos = m_delayWritePos;
-    const int delayCap = m_delayCapacity;
-    const double delayCapD = static_cast<double> (delayCap);
-    const double sr = m_sampleRate;
-
-    // Precompute constant delay split when blur is off (bit-identical, eliminates fmod/floor/div in the loop)
-    const double fixedDelay = delaySec * sr;
-    const int fixedDelayCeil = static_cast<int> (std::ceil (fixedDelay));
-    const float fixedDelayFrac = static_cast<float> (static_cast<double> (fixedDelayCeil) - fixedDelay);
-    const float fixedDelayOmFrac = 1.0f - fixedDelayFrac;
-
-    // Double-precision phasor recurrence for carrier & blur LFOs (re-anchored every 64 samples: bit-identical in float, eliminates per-sample libm sin/cos)
-    double carrierPhase = m_carrierPhase;
-    double oscCos = std::cos (carrierPhase), oscSin = std::sin (carrierPhase);
-    const bool carrierMoves = phaseInc != 0.0;
-    const double oscStepCos = carrierMoves ? std::cos (phaseInc) : 1.0;
-    const double oscStepSin = carrierMoves ? std::sin (phaseInc) : 0.0;
-
-    double blurPhaseL = m_blurPhaseL, blurPhaseR = m_blurPhaseR;
-    const bool needBlurTrig = hasFeedback && !blurOff && delayCap > 0;
-    double bLCos = needBlurTrig ? std::cos (blurPhaseL) : 1.0;
-    double bLSin = needBlurTrig ? std::sin (blurPhaseL) : 0.0;
-    double bRCos = needBlurTrig ? std::cos (blurPhaseR) : 1.0;
-    double bRSin = needBlurTrig ? std::sin (blurPhaseR) : 0.0;
-    const double bLStepCos = needBlurTrig ? std::cos (blurIncL) : 1.0;
-    const double bLStepSin = needBlurTrig ? std::sin (blurIncL) : 0.0;
-    const double bRStepCos = needBlurTrig ? std::cos (blurIncR) : 1.0;
-    const double bRStepSin = needBlurTrig ? std::sin (blurIncR) : 0.0;
-    const double blurDepth = static_cast<double> (blurAmount) * 0.002;
+    // the carrier as a rotating phasor in doubles, set again from the phase every 64 samples
+    double phase = m_carrierPhase, c = std::cos (phase), s = std::sin (phase);
+    const bool moves = phaseInc != 0.0;
+    const double stepC = std::cos (phaseInc), stepS = std::sin (phaseInc);
 
     for (int i = 0; i < n; ++i)
     {
-        if (i != 0 && (i & 63) == 0)
+        if (moves && i != 0 && (i & 63) == 0)
         {
-            if (carrierMoves)
-            {
-                oscCos = std::cos (carrierPhase);
-                oscSin = std::sin (carrierPhase);
-            }
-            if (needBlurTrig)
-            {
-                bLCos = std::cos (blurPhaseL);
-                bLSin = std::sin (blurPhaseL);
-                bRCos = std::cos (blurPhaseR);
-                bRSin = std::sin (blurPhaseR);
-            }
+            c = std::cos (phase);
+            s = std::sin (phase);
         }
+        float inL = sanitize (l[i]), inR = sanitize (r[i]);
 
-        float inL = sanitize (l[i]);
-        float inR = sanitize (r[i]);
+        // the dry signal waits for the all-pass pair
+        const auto at = static_cast<size_t> (m_dryPos), from = static_cast<size_t> ((m_dryPos - classicDryDelay) & 63);
+        m_dryL[at] = inL;
+        m_dryR[at] = inR;
+        const float dryL = m_dryL[from], dryR = m_dryR[from];
+        m_dryPos = (m_dryPos + 1) & 63;
+        if (monoInput)   // the shifters only: the dry signal stays stereo
+            inL = inR = 0.5f * (inL + inR);
 
-        if (monoInput)
+        if (feedback != 0.0f)
         {
-            const float mono = 0.5f * (inL + inR);
-            inL = mono;
-            inR = mono;
+            int a = w - whole;
+            if (a < 0) a += size;
+            const int b = a == 0 ? size - 1 : a - 1;
+            const float back = feedback * (delay[a] + (delay[b] - delay[a]) * frac);
+            inL += back;
+            inR += back;
         }
+        inL = std::clamp (inL, -kLoopLimit, kLoopLimit);
+        inR = std::clamp (inR, -kLoopLimit, kLoopLimit);
 
-        // Align dry signal with Hilbert filter latency
-        float dryL = inL;
-        float dryR = inR;
-        if (classic)
+        double i0, q0, i1, q1;
+        m_pair[0].process (static_cast<double> (m_blur[0].process (inL)), i0, q0);
+        m_pair[1].process (static_cast<double> (m_blur[1].process (inR)), i1, q1);
+        if ((i & 1023) == 1023)
         {
-            const int rp = (m_classicDryPos - classicDryDelay) & 63;
-            m_classicDryL[static_cast<size_t> (m_classicDryPos)] = inL;
-            m_classicDryR[static_cast<size_t> (m_classicDryPos)] = inR;
-            dryL = m_classicDryL[static_cast<size_t> (rp)];
-            dryR = m_classicDryR[static_cast<size_t> (rp)];
-            m_classicDryPos = (m_classicDryPos + 1) & 63;
+            m_pair[0].flushTiny();
+            m_pair[1].flushTiny();
         }
-        else if (dryDelayL != nullptr)
+        const float down = static_cast<float> (i0 * c + q0 * s), up = static_cast<float> (i1 * c - q1 * s);
+        if (moves)
         {
-            dryL = dryDelayL[dryPos];
-            dryR = dryDelayR[dryPos];
-            dryDelayL[dryPos] = inL;
-            dryDelayR[dryPos] = inR;
-            dryPos = (dryPos + 1) & kDryMask;
+            phase += phaseInc;
+            if (phase >= kTwoPi) phase -= kTwoPi;
+            if (phase < 0.0) phase += kTwoPi;
+            const double next = c * stepC - s * stepS;
+            s = s * stepC + c * stepS;
+            c = next;
         }
-
-        // Delay line reading with Blur modulation
-        float delOutL = 0.0f;
-        float delOutR = 0.0f;
-        if (delayCap > 0)
-        {
-            if (hasFeedback)
-            {
-                if (blurOff)
-                {
-                    int idx0 = delayWritePos - fixedDelayCeil;
-                    if (idx0 < 0) idx0 += delayCap;
-                    const int idx1 = (idx0 + 1 == delayCap) ? 0 : (idx0 + 1);
-                    delOutL = delayBufL[idx0] * fixedDelayOmFrac + delayBufL[idx1] * fixedDelayFrac;
-                    delOutR = delayBufR[idx0] * fixedDelayOmFrac + delayBufR[idx1] * fixedDelayFrac;
-                }
-                else
-                {
-                    const double totalDelayL = std::clamp (delaySec + blurDepth * bLSin, 0.0001, 2.2) * sr;
-                    const double totalDelayR = std::clamp (delaySec + blurDepth * bRCos, 0.0001, 2.2) * sr;
-
-                    auto readDelay = [delayCap, delayCapD, delayWritePos] (const float* buf, double delaySamples) noexcept -> float
-                    {
-                        // delaySamples < delayCap, so rpos lies in (-delayCap, delayCap): one add wraps without fmod/floor; clamp idx0 against rounding to delayCap.
-                        double wrapPos = static_cast<double> (delayWritePos) - delaySamples;
-                        if (wrapPos < 0.0) wrapPos += delayCapD;
-                        int idx0 = static_cast<int> (wrapPos);
-                        if (idx0 >= delayCap) idx0 = 0;
-                        const int idx1 = (idx0 + 1 == delayCap) ? 0 : (idx0 + 1);
-                        const float frac = static_cast<float> (wrapPos - static_cast<double> (idx0));
-                        return buf[idx0] * (1.0f - frac) + buf[idx1] * frac;
-                    };
-
-                    delOutL = readDelay (delayBufL, totalDelayL);
-                    delOutR = readDelay (delayBufR, totalDelayR);
-
-                    const double nbLC = bLCos * bLStepCos - bLSin * bLStepSin;
-                    const double nbLS = bLSin * bLStepCos + bLCos * bLStepSin;
-                    bLCos = nbLC;
-                    bLSin = nbLS;
-                    const double nbRC = bRCos * bRStepCos - bRSin * bRStepSin;
-                    const double nbRS = bRSin * bRStepCos + bRCos * bRStepSin;
-                    bRCos = nbRC;
-                    bRSin = nbRS;
-                }
-            }
-            blurPhaseL += blurIncL;
-            if (blurPhaseL > kTwoPi) blurPhaseL -= kTwoPi;
-            blurPhaseR += blurIncR;
-            if (blurPhaseR > kTwoPi) blurPhaseR -= kTwoPi;
-        }
-
-        // Add feedback to input before Hilbert frequency shifter
-        const float shiftInL = hasFeedback ? softLimit (inL + feedback * delOutL) : softLimit (inL);
-        const float shiftInR = hasFeedback ? softLimit (inR + feedback * delOutR) : softLimit (inR);
-
-        float iL, iR, qL = 0.0f, qR = 0.0f;
-        if (classic)
-        {
-            // the allpass pair of the source: the in-phase and the quadrature path of both channels
-            double ia, qa, ib, qb;
-            m_classicL.process (static_cast<double> (shiftInL), ia, qa);
-            m_classicR.process (static_cast<double> (shiftInR), ib, qb);
-            iL = static_cast<float> (ia);
-            qL = static_cast<float> (qa);
-            iR = static_cast<float> (ib);
-            qR = static_cast<float> (qb);
-            if ((i & 1023) == 1023)
-            {
-                m_classicL.flushTiny();
-                m_classicR.flushTiny();
-            }
-        }
-        else
-        {
-            // Store into Hilbert history ring buffers (mirrored: write at pos and pos + kHilbertTaps)
-            histL[histPos] = shiftInL;
-            histR[histPos] = shiftInR;
-            histL[histPos + kHilbertTaps] = shiftInL;
-            histR[histPos + kHilbertTaps] = shiftInR;
-
-            // In-phase signal is the center tap (delayed by M)
-            const int centerIdx = histPos - M + kHilbertTaps;
-            const float* const cL = histL + centerIdx;
-            const float* const cR = histR + centerIdx;
-            iL = cL[0];
-            iR = cR[0];
-
-            // Quadrature signal is the anti-symmetric odd-tap FIR convolution (32 taps)
-            for (int j = 0; j < M / 2; ++j)
-            {
-                const int k = 2 * j + 1;
-                const float c = hOdd[j];
-                qL += c * (cL[-k] - cL[k]);
-                qR += c * (cR[-k] - cR[k]);
-            }
-
-            if (++histPos == kHilbertTaps)
-                histPos = 0;
-        }
-
-        // Single-sideband modulation
-        const float cosOsc = static_cast<float> (oscCos);
-        const float sinOsc = static_cast<float> (oscSin);
-        if (carrierMoves)
-        {
-            carrierPhase += phaseInc;
-            if (carrierPhase >= kTwoPi) carrierPhase -= kTwoPi;
-            if (carrierPhase < 0.0) carrierPhase += kTwoPi;
-            const double nextC = oscCos * oscStepCos - oscSin * oscStepSin;
-            const double nextS = oscSin * oscStepCos + oscCos * oscStepSin;
-            oscCos = nextC;
-            oscSin = nextS;
-        }
-
-        const float upL = iL * cosOsc - qL * sinOsc;
-        const float downL = iL * cosOsc + qL * sinOsc;
-
-        const float upR = iR * cosOsc - qR * sinOsc;
-        const float downR = iR * cosOsc + qR * sinOsc;
-
-        // Direction and Width mixing
-        const float shiftedL = wUpL * upL + omWUpL * downL;
-        const float shiftedR = wUpR * upR + omWUpR * downR;
-
-        // Write to delay buffer based on BALANCE parameter
-        if (delayCap > 0)
-        {
-            delayBufL[delayWritePos] = omB * downL + b * upL;
-            delayBufR[delayWritePos] = omB * downR + b * upR;
-            if (++delayWritePos == delayCap)
-                delayWritePos = 0;
-        }
-
-        // Wet/Dry mix and output level
-        l[i] = sanitize ((omMix * dryL + mix * shiftedL) * outGain);
-        r[i] = sanitize ((omMix * dryR + mix * shiftedR) * outGain);
+        delay[w] = sanitize (down + (up - down) * upBack);
+        if (++w == size)
+            w = 0;
+        l[i] = sanitize ((dryMix * dryL + mix * (down + (up - down) * upL)) * level);
+        r[i] = sanitize ((dryMix * dryR + mix * (down + (up - down) * upR)) * level);
     }
-
-    m_histPos = histPos;
-    m_dryPos = dryPos;
-    m_delayWritePos = delayWritePos;
-    m_carrierPhase = carrierPhase;
-    m_blurPhaseL = blurPhaseL;
-    m_blurPhaseR = blurPhaseR;
+    m_delayWritePos = w;
+    m_carrierPhase = phase;
 }
 } // namespace synthyboy::fx

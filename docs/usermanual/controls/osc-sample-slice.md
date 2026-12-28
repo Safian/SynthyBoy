@@ -4,52 +4,52 @@
 
 ![Numbered Sample Slices and Scan controls](images/osc-sample-slice.jpg)
 
-Open SAMPLE > SLICE with a loaded sample, Manual mode selected and To BPM enabled. Auto mode displays Threshold instead of Slice Select; Off hides the slice-specific playback controls. The scan direction and four speed ranges are independent of the slice mode.
+A drum loop in Auto mode with One Slice and Fit to BPM on. A control the chosen mode does not use is dimmed.
 
 ### 1. Back
 
 Returns to the main oscillator page.
 
-### 2. Load Sample
+### 2. Region
+
+Opens the region and the loop of the sample.
+
+### 3. Load Sample
 
 Opens the file browser when the oscillator has no sample loaded. *(Not shown.)*
 
-### 3. Mode (Slice)
+### 4. File window
 
-Selects Off, Auto or Manual slicing in the header.
+Shows the file with every cut and the key that plays each slice.
 
-### 4. Threshold
+### 5. Slices
 
-Sets the threshold for detecting slice boundaries in Auto mode. *(Not shown.)*
-
-### 5. Slice Select
-
-Selects a slice in Manual mode.
+Selects Off, Auto or Manual slicing.
 
 ### 6. Play
 
-Chooses whether playback continues beyond the selected slice or stops at its end.
+Chooses whether playback goes on to the end or stops at the end of the slice.
 
-### 7. Root (Playback)
+### 7. Scan Range
 
-Sets the root note used for mapping notes to slices.
+Selects one of four scan speed ranges.
 
-### 8. Range
+### 8. Threshold
 
-Selects one of four scan speed ranges (vertical LED radio choices).
+Sets how strong a hit must be to make a cut in Auto mode.
 
-### 9. Reverse (Scan)
+### 9. First Key
 
-Flips the scan direction.
+Sets the key of the first slice.
 
-### 10. Lock
+### 10. Slice
 
-Scales scanning speed with project tempo.
+Selects the slice, with One Slice on.
 
-### 11. To BPM
+### 11. Fit to BPM
 
-Uses project tempo and the specified beat count to scale the scan speed for the selected region.
+Scales the scan speed so the region lasts the set number of beats.
 
 ### 12. Beats
 
-Sets the target duration in beats when To BPM is on. Lock alone does not use this value.
+Sets the length in beats for Fit to BPM.

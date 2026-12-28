@@ -4,44 +4,44 @@
 
 ![Numbered Multisample Envelope controls](images/osc-multi-env.jpg)
 
-Open MULTI > ENV with an instrument loaded. The envelope graph shows the selected delay, attack, hold, decay, sustain and release, and its points can be dragged. Enable Override to use these settings instead of the instrument envelope.
+An instrument is loaded and Use This Envelope is on. While it is off the dials are dimmed and the instrument plays its own envelope.
 
 ### 1. Back
 
 Returns to the main oscillator page.
 
-### 2. Fit
+### 2. Use This Envelope
 
-Makes the envelope fit the graph again after the time axis was zoomed by dragging along the ruler.
+Uses these settings in place of the instrument's envelope.
 
-### 3. Graph
+### 3. Fit
+
+Makes the envelope fit the graph again after the time axis was zoomed.
+
+### 4. Graph
 
 Shows the envelope. Drag a point to set its time; the decay point also sets the sustain level. Drag along the ruler under the graph to zoom the time axis.
 
-### 4. Attack
-
-Sets the time the envelope takes to rise to its peak.
-
-### 5. Decay
-
-Sets the time the envelope takes to fall from the peak to the sustain level.
-
-### 6. Sustain
-
-Sets the level held while the note remains on after decay.
-
-### 7. Release
-
-Sets the time it takes the envelope to fade after the note ends.
-
-### 8. Delay
+### 5. Delay
 
 Sets the time between the note start and the attack.
 
-### 9. Hold
+### 6. Attack
+
+Sets the time the envelope takes to rise to its peak.
+
+### 7. Hold
 
 Sets the time the envelope stays at its peak.
 
-### 10. Override
+### 8. Decay
 
-Uses these envelope settings in place of the instrument's envelope.
+Sets the time the envelope takes to fall from the peak to the sustain level.
+
+### 9. Sustain
+
+Sets the level held while the note remains on after decay.
+
+### 10. Release
+
+Sets the time it takes the envelope to fade after the note ends.

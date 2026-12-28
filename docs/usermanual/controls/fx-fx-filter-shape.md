@@ -14,7 +14,7 @@ Moves the processed signal left or right.
 
 ### 3. VAR
 
-Adjusts variation for the current model and style. Hidden when the style has no variation control.
+Adjusts variation for the current model and style. Dimmed when the style has no variation control.
 
 ### 4. CLEAN
 

@@ -16,6 +16,7 @@
 #include "synthyboy/engine.h"
 #include "synthyboy/params.h"
 #include "synthyboy/quality.h"
+#include "fx_slot.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -29,12 +30,10 @@ std::unique_ptr<IEngine> makeEngine (Tier tier)
     e->setParam (kParamMasterPolyphony, 8.0f);
     e->prepare (48000.0, 128, qualityForTier (tier));
     for (const char* on : { "osc1.on", "osc2.on", "reverb.on", "delay.on", "chorus.on" })
-        if (const ParamInfo* info = findParamByKey (on))
-            e->setParam (info->id, 1.0f);
-    if (const ParamInfo* info = findParamByKey ("osc1.bus1_send"))
-        e->setParam (info->id, 50.0f);
-    if (const ParamInfo* info = findParamByKey ("reverb.rack"))
-        e->setParam (info->id, 1.0f);
+        if (! sbtest::setEffectKey (*e, on, 1.0f))
+            e->setParam (findParamByKey (on)->id, 1.0f);
+    e->setParam (findParamByKey ("osc1.bus1_send")->id, 50.0f);
+    sbtest::setEffectKey (*e, "reverb.rack", 1.0f);
     return e;
 }
 

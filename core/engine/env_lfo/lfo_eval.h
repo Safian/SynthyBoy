@@ -11,27 +11,28 @@
 #include "../matrix/mod_matrix.h"
 #include "../voice/voice_content.h"
 #include "lfo.h"
+#include "synthyboy/env_curve.h"
 #include "synthyboy/shapes/shape.h"
 
 namespace synthyboy
 {
 namespace synth
 {
-/** Convert an engine source to its point-modulation domain. LFO and RND X/Y are bipolar;
-    all other sources retain their value, including macro IDs beyond 63. */
+/** The value of a source for a modulated point: every source counts from 0 to 1, an LFO too (m-1281). */
 inline float lfoPointSourceValue (const float* src, int choice) noexcept
 {
-    const int idx = std::clamp (choice, 0, kNumSourceIds - 1);
-    const bool bipolar = (idx >= kSrcLfo1 && idx < kSrcLfo1 + 8)
-                      || (idx >= kSrcRlfo1 && idx < kSrcRlfo1 + 4)
-                      || (idx >= kSrcLfo9 && idx <= kSrcLfo10)
-                      || (idx >= kSrcRlfo1Y && idx < kSrcRlfo1Y + 4);
-    return bipolar ? 2.0f * src[idx] - 1.0f : src[idx];
+    return src[std::clamp (choice, 0, kNumSourceIds - 1)];
+}
+
+/** How far a point with a source moves. */
+inline float lfoPointShift (const float* src, const PointMod& m) noexcept
+{
+    return m.amount * lfoPointSourceValue (src, m.source) + m.offset;
 }
 
 /** The custom shape `cs` at u (0 .. 1). `src` holds the source values by source id (the voice's array: 0 .. 1, the LFOs as 0.5 + 0.5 value); a shape without point
-    modulation ignores it. `scratch` is the working copy of the points. The points that follow a source move by amount * source (y clamped to 0 .. 1, x between the
-    neighbours, the end points keep x). */
+    modulation ignores it. `scratch` is the working copy of the points. The points that follow a source move by amount * source + offset (y clamped to 0 .. 1, x between the
+    neighbours, the end points keep x; the curve on the scale of its knob, 0 .. 1). */
 inline float evaluateCustomShape (const CompiledShape& cs, const float* src, shapes::ShapeData& scratch, float u) noexcept
 {
     if (!cs.anyMod || src == nullptr)
@@ -42,11 +43,11 @@ inline float evaluateCustomShape (const CompiledShape& cs, const float* src, sha
         const CompiledPoint& p = cs.points[static_cast<size_t> (i)];
         shapes::Point q = p.point;
         if (p.y.source != 0)
-            q.y = clamp01 (q.y + p.y.amount * lfoPointSourceValue (src, p.y.source));
+            q.y = clamp01 (q.y + lfoPointShift (src, p.y));
         if (p.x.source != 0 && i > 0 && i + 1 < cs.num)
-            q.x = std::clamp (q.x + p.x.amount * lfoPointSourceValue (src, p.x.source), scratch.points[static_cast<size_t> (i - 1)].x, cs.points[static_cast<size_t> (i + 1)].point.x);
+            q.x = std::clamp (q.x + lfoPointShift (src, p.x), scratch.points[static_cast<size_t> (i - 1)].x, cs.points[static_cast<size_t> (i + 1)].point.x);
         if (p.curve.source != 0)
-            q.curve = std::clamp (q.curve + 10.0f * p.curve.amount * lfoPointSourceValue (src, p.curve.source), -20.0f, 20.0f);
+            q.curve = segmentBendOfKnob (knobOfSegmentBend (q.curve) + lfoPointShift (src, p.curve));
         scratch.points[static_cast<size_t> (i)] = q;
     }
     return scratch.evaluate (u);
@@ -78,7 +79,7 @@ inline float evaluateCustomStartY (const CompiledShape& cs, const float* src) no
     const CompiledPoint& p = cs.points[0];
     float y = p.point.y;
     if (p.y.source != 0)
-        y += p.y.amount * lfoPointSourceValue (src, p.y.source);
+        y += lfoPointShift (src, p.y);
     return clamp01 (y);
 }
 

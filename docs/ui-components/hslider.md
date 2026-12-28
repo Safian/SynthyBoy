@@ -1,6 +1,6 @@
 # HSLIDER
 
-A horizontal (left-right) slider: title left and value right above the slot, the fader thumb on the slot. Unipolar (0..100 %, sends B1, B2) or bipolar (PAN, -100 L .. +100 R; centre tick at 50 % of the travel). Source: `components/native/hslider/hslider.py`, examples: `components/native/hslider/catalog.json`.
+A horizontal (left-right) slider: title left and value right above the slot, the fader thumb on the slot. Unipolar (0..100 %) or bipolar (-100 .. +100, centre tick at 50 % of the travel). Source: `components/native/hslider/hslider.py`, examples: `components/native/hslider/catalog.json`.
 
 ## Geometry (tokens in `components/sizes.json`)
 

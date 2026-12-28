@@ -119,13 +119,7 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
 
     for (int style = 3; style <= 4; ++style)
     {
-        // 1. Low-rate scaling: 0.1 Hz vs 1.0 Hz at 44100 Hz (500 periods = 0.363 s audio).
-        // Before fix: both rates clamp dt to 0.001f, giving maxDiff == 0.0f.
-        // After fix: 1.0 Hz integrates 10x further in ODE time (totalT = 2.90 vs 0.29).
-        // For Lorenz (style 3), rapid divergence yields maxDiff > 0.5f (~0.98f).
-        // For Rossler (style 4), starting at (0.174, 0, 0) with 0.09 output scale,
-        // x(t) moves from 0.174 to -0.233 at t=2.90, allowing maxDiff <= 0.0367f (~0.0355f).
-        // Expected minDiff: Lorenz > 0.05f, Rossler > 0.02f (both are 0.0f before fix).
+        // 1. Low-rate scaling: 0.1 Hz vs 1.0 Hz at 44100 Hz (500 periods = 0.363 s audio): the faster one runs ten times further.
         {
             RandomLfo lfoA;
             RandomLfo lfoB;
@@ -148,8 +142,6 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
         }
 
         // 2. High-rate scaling: 30.0 Hz vs 60.0 Hz at 44100 Hz.
-        // Before fix: both rates clamp dt to 0.02f, giving maxDiff == 0.0f.
-        // After fix: 60.0 Hz advances 2x faster, giving maxDiff > 0.05f.
         {
             RandomLfo lfoA;
             RandomLfo lfoB;
@@ -201,29 +193,6 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
     std::printf ("    RLFO attractors maxDiff: low=[Lorenz: %.4f, Rossler: %.4f], high=[Lorenz: %.4f, Rossler: %.4f]\n",
                  static_cast<double> (maxDiffLowSummary[0]), static_cast<double> (maxDiffLowSummary[1]),
                  static_cast<double> (maxDiffHighSummary[0]), static_cast<double> (maxDiffHighSummary[1]));
-
-    // 4. Bit-identity verification for styles 0, 1, 2 (Perlin, S&H, Sine interpolate).
-    for (int s = 0; s <= 2; ++s)
-    {
-        RandomLfo lfoCheck;
-        lfoCheck.seed (42u);
-        const float checkCycles = 0.037f;
-        double sum = 0.0;
-        float last8[8] = {};
-        for (int i = 0; i < 256; ++i)
-        {
-            const float val = lfoCheck.advance (s, checkCycles);
-            sum += static_cast<double> (val);
-            if (i >= 256 - 8)
-                last8[i - (256 - 8)] = val;
-        }
-        std::printf ("RLFO-CHECKSUM style=%d sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                     s, sum,
-                     static_cast<double> (last8[0]), static_cast<double> (last8[1]),
-                     static_cast<double> (last8[2]), static_cast<double> (last8[3]),
-                     static_cast<double> (last8[4]), static_cast<double> (last8[5]),
-                     static_cast<double> (last8[6]), static_cast<double> (last8[7]));
-    }
 }
 
 
@@ -234,9 +203,9 @@ TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_
     RandomLfo b;
     a.seed (1u);
     b.seed (999u);
-    const float first = a.advance (3, 1.0e-6f, true);
+    const float first = a.advance (3, 1.0e-6f);
     CHECK_NEAR (first, 0.0f, 2.0e-3f);
-    CHECK_EQ (b.advance (3, 1.0e-6f, true), first);
+    CHECK_EQ (b.advance (3, 1.0e-6f), first);
     // one cycle at rate 1 Hz in 5 ms steps equals 2 system units: the single big step of the same total gives the same state
     RandomLfo c;
     RandomLfo d;
@@ -244,8 +213,8 @@ TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_
     d.seed (6u);
     float lastC = 0.0f;
     for (int i = 0; i < 200; ++i)
-        lastC = c.advance (3, 0.005f, true);
-    const float lastD = d.advance (3, 1.0f, true);
+        lastC = c.advance (3, 0.005f);
+    const float lastD = d.advance (3, 1.0f);
     CHECK_NEAR (lastC, lastD, 0.02f);
 }
 
@@ -266,7 +235,7 @@ TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
         float x = 0.0f;
         while (t < p.t - 0.1f)
         {
-            x = lfo.advance (3, rate * dt, true);
+            x = lfo.advance (3, rate * dt);
             t += dt;
         }
         CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.01f);
@@ -285,7 +254,7 @@ TEST (rlfo_sample_and_hold_smooth_glides_over_its_share_of_the_step)
         lfo.setSmooth (smooth);
         std::vector<float> v;
         for (int i = 0; i < 2000; ++i)
-            v.push_back (lfo.advance (1, 0.001f, true)); // two steps
+            v.push_back (lfo.advance (1, 0.001f)); // two steps
         return v;
     };
     const std::vector<float> hard = series (0.0f), soft = series (0.5f);
@@ -317,17 +286,12 @@ TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
         float x = 0.0f;
         while (t < p.t)
         {
-            x = lfo.advance (4, rate * dt, true);
+            x = lfo.advance (4, rate * dt);
             t += dt;
         }
         CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.01f);
         CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), p.y, 0.01f);
     }
-    // the native (not imported) Rossler keeps its own law and has no Y
-    RandomLfo native;
-    native.seed (3u);
-    (void) native.advance (4, 0.01f, false);
-    CHECK_EQ (native.yOutput(), -1.0f);
 }
 
 TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note)
@@ -348,7 +312,7 @@ TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note
         while (t < p.t)
         {
             lfo.classicClock (freeAttractorHead (4, rate), t < 0.1f ? freeAttractorStart (4) : 0.0f);
-            x = lfo.advance (4, rate * dt, true);
+            x = lfo.advance (4, rate * dt);
             t += dt;
         }
         CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.015f);
@@ -373,7 +337,7 @@ TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
         while (t < p.t)
         {
             lfo.classicClock (0.16f * rate, t < 0.1f ? 0.1875f : 0.0f);
-            x = lfo.advance (3, rate * dt, true);
+            x = lfo.advance (3, rate * dt);
             t += dt;
         }
         CHECK_NEAR (0.5f + 0.5f * x, p.x, 0.01f);
@@ -386,12 +350,12 @@ TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
     for (int i = 0; i < 1000; ++i)
     {
         late.classicClock (0.16f * rate, 0.1875f);
-        xl = late.advance (3, rate * dt, true);
+        xl = late.advance (3, rate * dt);
     }
     RandomLfo ref;
     ref.seed (4u);
     ref.classicClock (0.0f, 0.1875f);
-    const float xr = ref.advance (3, 1.0f, true);
+    const float xr = ref.advance (3, 1.0f);
     CHECK_NEAR (xl, xr, 1.0e-3f);
 }
 
@@ -400,45 +364,8 @@ TEST (rlfo_y_output_of_the_other_styles_reads_its_bottom_value)
     // Only an attractor LFO has a Y output; the sample and hold LFO reads 0 (unipolar) through the Y source
     RandomLfo lfo;
     lfo.seed (2u);
-    lfo.advance (1, 0.3f, true);
+    lfo.advance (1, 0.3f);
     CHECK_NEAR (lfo.yOutput(), -1.0f, 1.0e-6f);
-}
-
-TEST (imported_sample_and_hold_reads_the_measured_stream_of_its_lfo_position)
-{
-    // The sample and hold LFO of the imported mode holds the values of the source instrument (n / 512 - 1), one stream per LFO position, a row of its own at every restart of the clock
-    const auto value = [] (int n) { return static_cast<float> (n - 512) * (1.0f / 512.0f); };
-    RandomLfo lfo0;
-    ClassicSampleHoldState sh0;
-    lfo0.seed (7u);
-    lfo0.restartClassic (sh0);                                           // the first note on while no voice sounds: the first stream
-    CHECK_NEAR (lfo0.advance (1, 0.01f, true, &sh0), value (899), 1.0e-6f);
-    CHECK_NEAR (lfo0.advance (1, 1.0f, true, &sh0), value (420), 1.0e-6f); // one step: the next value of the stream
-    CHECK_NEAR (lfo0.advance (1, 1.0f, true, &sh0), value (454), 1.0e-6f);
-    lfo0.restartClassic (sh0);                                           // the next note on after silence: the first row of restarts
-    CHECK_NEAR (lfo0.advance (1, 0.01f, true, &sh0), value (807), 1.0e-6f);
-    CHECK_NEAR (lfo0.advance (1, 1.0f, true, &sh0), value (86), 1.0e-6f);
-    RandomLfo lfo5;
-    ClassicSampleHoldState sh5;
-    sh5.source = 5;
-    lfo5.seed (7u);
-    CHECK_NEAR (lfo5.advance (1, 0.01f, true, &sh5), value (547), 1.0e-6f);
-    CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (938), 1.0e-6f);
-    CHECK_NEAR (lfo5.advance (1, 1.0f, true, &sh5), value (282), 1.0e-6f);
-    // The positions 1 .. 9 of the source instrument read one and the same stream (captured at all nine), position 0 has its own
-    for (const int position : { 1, 2, 3, 4, 6, 7, 8, 9 })
-    {
-        RandomLfo lfo;
-        ClassicSampleHoldState sh;
-        sh.source = position;
-        lfo.seed (7u);
-        lfo.restartClassic (sh);
-        CHECK_NEAR (lfo.advance (1, 0.01f, true, &sh), value (547), 1.0e-6f);
-        CHECK_NEAR (lfo.advance (1, 1.0f, true, &sh), value (938), 1.0e-6f);
-        lfo.restartClassic (sh);                                         // the second start reads the first row of restarts
-        CHECK_NEAR (lfo.advance (1, 0.01f, true, &sh), value (504), 1.0e-6f);
-        CHECK_NEAR (lfo.advance (1, 1.0f, true, &sh), value (833), 1.0e-6f);
-    }
 }
 
 TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
@@ -451,10 +378,10 @@ TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
     lfo.seed (17u);
     lfo.classicClock (kFreeLorenzStart, 0.0f);
     float t = 0.0f, x = 0.0f;
-    while (t < 0.20955f) { x = lfo.advance (3, rate * dt, true); t += dt; }
+    while (t < 0.20955f) { x = lfo.advance (3, rate * dt); t += dt; }
     CHECK_NEAR (0.5f + 0.5f * x, 0.9783f, 0.02f);
     CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), 0.7018f, 0.03f);
-    while (t < 0.50955f) { x = lfo.advance (3, rate * dt, true); t += dt; }
+    while (t < 0.50955f) { x = lfo.advance (3, rate * dt); t += dt; }
     CHECK_NEAR (0.5f + 0.5f * x, 0.3506f, 0.02f);
     CHECK_NEAR (0.5f + 0.5f * lfo.yOutput(), 0.4678f, 0.02f);
 }

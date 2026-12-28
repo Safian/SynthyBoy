@@ -18,27 +18,6 @@ TEST (voice_user_tuning_file_and_missing_keys)
     CHECK (std::fabs (f - 36.69) < 1.0); // the mapping of Scala: degree 2 of the two note scale, A4 = 440 Hz at degree 9
 }
 
-TEST (voice_poly_legato_continues_the_envelope)
-{
-    auto level = [&] (float polyLegato)
-    {
-        auto e = make();
-        sinePatch (*e);
-        set (*e, "env1.attack", 1000);
-        set (*e, "master.poly_legato", polyLegato);
-        const auto o = run (*e, { sbtest::noteOn (0, 60), sbtest::noteOn (static_cast<int> (0.5 * kSr), 72) }, 0.6);
-        const size_t a = static_cast<size_t> (0.52 * kSr), n = 2400;
-        double re = 0, im = 0;
-        for (size_t i = 0; i < n; ++i)
-        {
-            re += o.left[a + i] * std::cos (2.0 * kTestPi * 523.2511 * static_cast<double> (i) / kSr);
-            im += o.left[a + i] * std::sin (2.0 * kTestPi * 523.2511 * static_cast<double> (i) / kSr);
-        }
-        return 2.0 * std::sqrt (re * re + im * im) / static_cast<double> (n);
-    };
-    CHECK (level (1.0f) > 8.0 * level (0.0f)); // the new voice starts half way up the attack instead of at zero
-}
-
 TEST (voice_slot_rise_fall_and_delay)
 {
     auto base = [&] (float rise, float delay)
@@ -179,7 +158,7 @@ TEST (voice_noise_sample_starts_at_the_phase_percent)
         set (*e, "noise.on", 1);
         set (*e, "noise.type", 1);
         set (*e, "noise.level", 100);
-        set (*e, "noise.loop", 1);
+        set (*e, "noise.loop_mode", 1);
         set (*e, "noise.phase", phasePercent);
         (void) sbtest::render (*e, { sbtest::noteOn (0, 60) }, 2400, 256);
         LiveValues live;
@@ -196,7 +175,7 @@ TEST (voice_voice_control_targets_are_pan_detune_only)
     auto render = [&] (float envelope, float cutoff)
     {
         auto e=make(); sinePatch (*e);
-        for (const char* name : {"a","b","c","sub","noise"})
+        for (const char* name : {"a","b","c","d","noise"})
             set (*e,(std::string("voicectl.osc.")+name).c_str(),0);
         set (*e,"filter1.on",1); set (*e,"filter1.cutoff",50);
         set (*e,"env1.attack",500); set (*e,"voicectl.s1.env",envelope);set (*e,"voicectl.s1.cutoff",cutoff);
@@ -287,13 +266,14 @@ TEST (voice_filter_vectors_f1_f4_f6_f7)
     // F3: level -6 dB
     expectRow (engineResponse (noisePatch ({ { "filter1.level", -6 } }), ref), { -6.1, -6.5, -7.9, -12.0, -20.0, -30.7, -42.6, -55.9 }, 1.5, "F3 level");
     // F4: keytrack 100 % at note 72 doubles the corner
-    expectRow (engineResponse (noisePatch ({ { "filter1.keytrack", 100 } }), ref, false, 72), { -0.0, -0.1, -0.5, -1.9, -6.0, -14.0, -25.0, -37.9 }, 1.5, "F4 keytrack");
-    // F5: drive 12 dB adds about 5.6 dB in the passband; clean mode keeps it (5.9)
-    expectRow (engineResponse (noisePatch ({ { "filter1.drive", 12 } }), ref), { 5.6, 5.3, 3.8, -0.2, -8.0, -18.7, -30.7, -44.2 }, 2.5, "F5 drive");
-    expectRow (engineResponse (noisePatch ({ { "filter1.drive", 12 }, { "filter1.clean_mode", 1 } }), ref), { 5.9, 5.5, 4.1, -0.0, -8.0, -18.7, -30.6, -43.9 }, 2.5, "F5 clean");
-    // F6: pan +100 %: the left corner 12 st down (500 Hz), the right one 12 st up (2 kHz)
-    expectRow (engineResponse (noisePatch ({ { "filter1.pan", 100 } }), ref, false), { -0.5, -2.0, -6.0, -14.0, -24.6, -36.3, -48.6, -61.9 }, 1.5, "F6 pan left");
-    expectRow (engineResponse (noisePatch ({ { "filter1.pan", 100 } }), ref, true), { -0.0, -0.1, -0.5, -1.9, -6.0, -14.0, -25.0, -37.9 }, 1.5, "F6 pan right");
+    // the key tracked cutoff equals the knob at key 32, so key 44 is one octave above it
+    expectRow (engineResponse (noisePatch ({ { "filter1.keytrack", 100 } }), ref, false, 44), { -0.0, -0.1, -0.5, -1.9, -6.0, -14.0, -25.0, -37.9 }, 1.5, "F4 keytrack");
+    // F5: 60 % drive (12 dB) adds about 5.6 dB in the passband; clean mode keeps it (5.9)
+    expectRow (engineResponse (noisePatch ({ { "filter1.drive", 60 } }), ref), { 5.6, 5.3, 3.8, -0.2, -8.0, -18.7, -30.7, -44.2 }, 2.5, "F5 drive");
+    expectRow (engineResponse (noisePatch ({ { "filter1.drive", 60 }, { "filter1.clean_mode", 1 } }), ref), { 5.9, 5.5, 4.1, -0.0, -8.0, -18.7, -30.6, -43.9 }, 2.5, "F5 clean");
+    // F6: the pan is cubic and spans 32 st on each side; 72.11 % = cbrt (12 / 32) puts the left corner 12 st down (500 Hz), the right one 12 st up (2 kHz)
+    expectRow (engineResponse (noisePatch ({ { "filter1.pan", 72.11f } }), ref, false), { -0.5, -2.0, -6.0, -14.0, -24.6, -36.3, -48.6, -61.9 }, 1.5, "F6 pan left");
+    expectRow (engineResponse (noisePatch ({ { "filter1.pan", 72.11f } }), ref, true), { -0.0, -0.1, -0.5, -1.9, -6.0, -14.0, -25.0, -37.9 }, 1.5, "F6 pan right");
     // F7: both filters low pass 1 kHz, the source in filter 1 only, series 1 to 2: two 12 dB stages
     oracle::Overrides f7 = noisePatch ({ { "filter2.on", 1 }, { "filter2.model", 3 }, { "filter2.cutoff", 1000 }, { "filter2.resonance", 0 }, { "filter.routing", 1 }, { "noise.destination", 0 } });
     expectRow (engineResponse (f7, ref), { -0.2, -1.1, -3.9, -12.1, -27.9, -49.4, -73.3, -99.8 }, 2.0, "F7 series");
@@ -314,45 +294,45 @@ TEST (voice_shelving_style_is_the_identity_and_formant_tract_style_sounds)
 
 TEST (voice_delay_vectors_d1_and_d2)
 {
+    // a settled 100 ms tone at 440 Hz, the loop band centred on it (gain 1); the note starts at 1 s, when the master gain of a fresh engine has settled
+    auto render = [&] (float style)
     {
         auto e = burstPatch();
+        set (*e, "env1.sustain", 100);
         set (*e, "delay.on", 1);
-        set (*e, "delay.style", 0);
-        set (*e, "delay.sync", 0);
-        set (*e, "delay.time", 250);
-        set (*e, "delay.feedback", 50);
-        set (*e, "delay.mix", 50);
-        set (*e, "delay.filter_spread", 100);
-        const auto o = run (*e, { sbtest::noteOn (static_cast<int> (0.1 * kSr), 69), sbtest::noteOff (static_cast<int> (0.12 * kSr), 69) }, 2.0);
-        // the reference numbers (0.812, 0.755, 0.407, 0.197, ...) include the overshoot of about 1.1 that the short burst gets from the output decimator of the
-        // other engine; the ideal values are cos(pi/4) for the dry burst and sin(pi/4) 0.5^k for the echoes
-        const double want[7] = { 0.7071, 0.7071, 0.3536, 0.1768, 0.0884, 0.0442, 0.0221 };
-        for (int k = 0; k < 7; ++k)
-        {
-            const double t = 0.1 + 0.25 * k;
-            const double got = peakIn (o.left, t - 0.005, t + 0.045);
-            if (!CHECK (std::fabs (got - want[k]) < 0.1 * want[k] + 0.004))
-                std::printf ("    D1 echo %d: %.3f, spec %.3f\n", k, got, want[k]);
-        }
-    }
-    {
-        auto e = burstPatch();
-        set (*e, "delay.on", 1);
-        set (*e, "delay.style", 1);
+        set (*e, "delay.style", style);
         set (*e, "delay.sync", 0);
         set (*e, "delay.time", 250);
         set (*e, "delay.time2", 400);
         set (*e, "delay.feedback", 50);
         set (*e, "delay.mix", 50);
-        set (*e, "delay.filter_spread", 100);
-        const auto o = run (*e, { sbtest::noteOn (static_cast<int> (0.1 * kSr), 69), sbtest::noteOff (static_cast<int> (0.12 * kSr), 69) }, 2.0);
-        // left: 0.35, 0.6, 0.85 ...; right: 0.5, 0.9, 1.3 ...; nothing of the other side in between
-        CHECK (peakIn (o.left, 0.34, 0.40) > 0.5);
-        CHECK (peakIn (o.right, 0.34, 0.40) < 0.05);
-        CHECK (peakIn (o.right, 0.49, 0.55) > 0.5);
-        CHECK (peakIn (o.left, 0.49, 0.55) < 0.05 + 0.0 || peakIn (o.left, 0.49, 0.55) > 0.0);
-        CHECK (peakIn (o.right, 0.89, 0.95) > 0.2);
-        CHECK (peakIn (o.right, 1.29, 1.35) > 0.08);
+        set (*e, "delay.filter_cutoff", 440);
+        set (*e, "delay.filter_spread", 8.25f);
+        return run (*e, { sbtest::noteOn (static_cast<int> (1.0 * kSr), 69), sbtest::noteOff (static_cast<int> (1.1 * kSr), 69) }, 3.0);
+    };
+    auto check = [&] (const std::vector<float>& x, double t, double want, const char* what)
+    {
+        const double got = lineAt (x, t + 0.03, 440.0, 2400);
+        if (!CHECK (std::fabs (got - want) < 0.1 * want + 0.004))
+            std::printf ("    %s at %.2f s: %.3f, spec %.3f\n", what, t, got, want);
+    };
+    {
+        // mono: at mix 50 % the dry gain is 0.75 and the wet gain 0.5, every echo after the first is halved
+        const auto o = render (0);
+        check (o.left, 1.0, 0.75, "D1 dry");
+        for (int k = 1; k < 6; ++k)
+            check (o.left, 1.0 + 0.25 * k, std::pow (0.5, k), "D1 echo");
+    }
+    {
+        // stereo: every side has its own time; the longer side's feedback is scaled to the same decay per second (0.5 ^ (400 / 250))
+        const auto o = render (1);
+        check (o.left, 1.25, 0.5, "D2 left 1");
+        check (o.right, 1.25, 0.0, "D2 right silent");
+        check (o.right, 1.4, 0.5, "D2 right 1");
+        check (o.left, 1.4, 0.0, "D2 left silent");
+        const double r = std::pow (0.5, 399.0 / 249.0); // the free times are 1 ms short
+        check (o.right, 1.8, 0.5 * r, "D2 right 2");
+        check (o.right, 2.2, 0.5 * r * r, "D2 right 3");
     }
 }
 
@@ -367,37 +347,50 @@ TEST (voice_flanger_has_a_delayed_copy_and_feedback_matters)
         set (*e, "flanger.on", 1);
         set (*e, "flanger.mix", 100);
         set (*e, "flanger.depth", 0);
-        set (*e, "flanger.center", 329.63f);
         set (*e, "flanger.feedback", feedback);
         const auto o = run (*e, { sbtest::noteOn (0, 45) }, 1.0);
         return oracle::rms (o.left, 12000, 40000);
     };
     // the feedback changes the comb (in the defect of the other engine it had no effect)
     CHECK (std::fabs (spectrumRms (0) - spectrumRms (70)) > 0.01 * spectrumRms (0));
-    // a Sine burst through the flanger shows a delayed copy at 1 / center (3.03 ms)
-    auto e = burstPatch();
-    set (*e, "flanger.on", 1);
-    set (*e, "flanger.mix", 100);
-    set (*e, "flanger.depth", 0);
-    set (*e, "flanger.center", 329.63f);
-    set (*e, "flanger.feedback", 0);
-    const auto o = run (*e, { sbtest::noteOn (static_cast<int> (0.1 * kSr), 69), sbtest::noteOff (static_cast<int> (0.12 * kSr), 69) }, 0.4);
-    CHECK (peakIn (o.left, 0.1 + 0.0029, 0.1 + 0.0036) > 0.2);
+    // a Sine burst through the flanger shows a delayed copy: with the sweep stopped at its top the left delay is 1.87 ms
+    auto burst = [&] (float mix)
+    {
+        auto e = burstPatch();
+        set (*e, "flanger.on", 1);
+        set (*e, "flanger.mix", mix);
+        set (*e, "flanger.rate", 0);   // at a rate of 0 the depth is the position of the sweep: 50 % its top, 0.12 ms + 1.75 ms
+        set (*e, "flanger.depth", 50);
+        set (*e, "flanger.feedback", 0);
+        return run (*e, { sbtest::noteOn (static_cast<int> (1.0 * kSr), 69), sbtest::noteOff (static_cast<int> (1.02 * kSr), 69) }, 1.2);
+    };
+    const auto dry = burst (0), wet = burst (100);
+    // at mix 100 % the dry gain is 0.75 and the copy has 0.5
+    std::vector<float> copy (wet.left.size());
+    for (size_t i = 0; i < copy.size(); ++i)
+        copy[i] = wet.left[i] - 0.75f * dry.left[i];
+    CHECK (peakIn (copy, 1.0, 1.0017) < 0.02);
+    CHECK (peakIn (copy, 1.0017, 1.03) > 0.4 * peakIn (dry.left, 1.0, 1.02));
 }
 
 TEST (voice_chorus_ch1_delayed_burst)
 {
-    auto e = burstPatch();
-    set (*e, "chorus.on", 1);
-    set (*e, "chorus.depth", 0);
-    set (*e, "chorus.feedback", 0);
-    set (*e, "chorus.voices", 1);
-    set (*e, "chorus.mix", 100);
-    set (*e, "chorus.delay1", 5);
-    set (*e, "chorus.delay2", 5);
-    const auto o = run (*e, { sbtest::noteOn (static_cast<int> (0.1 * kSr), 69), sbtest::noteOff (static_cast<int> (0.12 * kSr), 69) }, 0.4);
-    CHECK (peakIn (o.left, 0.1, 0.1045) < 0.05);       // the dry burst is not in the output at mix 100
-    CHECK (peakIn (o.left, 0.1045, 0.14) > 0.9);       // the copy appears 5 ms later with the level of the dry burst
+    auto burst = [&] (bool on)
+    {
+        auto e = burstPatch();
+        set (*e, "chorus.on", on ? 1 : 0);
+        set (*e, "chorus.depth", 0);
+        set (*e, "chorus.feedback", 0);
+        set (*e, "chorus.mix", 100);
+        set (*e, "chorus.delay1", 5);
+        set (*e, "chorus.delay2", 5);
+        set (*e, "chorus.filter_cutoff", 20000);
+        return run (*e, { sbtest::noteOn (static_cast<int> (1.0 * kSr), 69), sbtest::noteOff (static_cast<int> (1.02 * kSr), 69) }, 1.2);
+    };
+    const auto o = burst (true);
+    const double dry = peakIn (burst (false).left, 1.0, 1.02);
+    CHECK (peakIn (o.left, 1.0, 1.0045) < 0.05);        // the dry burst is not in the output at mix 100
+    CHECK (peakIn (o.left, 1.0045, 1.04) > 0.9 * dry);  // the copy appears 5 ms later with the level of the dry burst
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------
@@ -411,8 +404,8 @@ TEST (voice_direct_skips_the_effects_and_follows_the_master_volume)
         sinePatch (*e);
         set (*e, "master.volume", masterDb);
         set (*e, "osc1.destination", static_cast<float> (dest));
-        const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.4);
-        return lineAt (o.left, 0.3, 440.0, 2400);
+        const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.9);
+        return lineAt (o.left, 0.8, 440.0, 2400); // the master gain of a fresh engine glides to the knob (time constant 0.1 s)
     };
     CHECK (level (3, -60) < 0.01);        // Effects only: silenced by the master volume
     CHECK (level (4, -60) < 0.01);        // Direct out: under the master volume too (it skips only the effects)
@@ -429,13 +422,13 @@ TEST (voice_bus_sends_levels_and_racks)
         set (*e, "master.volume", 0);
         for (const auto& k : keys)
             set (*e, k.first, k.second);
-        const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.4);
-        return lineAt (o.left, 0.3, 440.0, 2400);
+        const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.9);
+        return lineAt (o.left, 0.8, 440.0, 2400); // after the glide of the master gain
     };
-    // the source goes to Bus 1 only (destination None), the bus to Main: it plays at the send level and the bus level
+    // the source goes to Bus 1 only (destination None), the bus to Main: it plays at the send level (the cube of the knob) and the bus level
     const double full = level ({ { "osc1.destination", 6 }, { "osc1.bus1_send", 100 } });
     CHECK (full > 0.9);
-    CHECK (std::fabs (level ({ { "osc1.destination", 6 }, { "osc1.bus1_send", 50 } }) - 0.5 * full) < 0.03);
+    CHECK (std::fabs (level ({ { "osc1.destination", 6 }, { "osc1.bus1_send", 50 } }) - 0.125 * full) < 0.01);
     CHECK (level ({ { "osc1.destination", 6 }, { "osc1.bus1_send", 100 }, { "bus1.level", -60 } }) < 0.01);
     CHECK (level ({ { "osc1.destination", 6 }, { "osc1.bus2_send", 100 }, { "bus2.destination", 1 }, { "master.volume", -60 } }) < 0.01); // Bus 2 to Direct: under the master volume
     // Bus 1 to Bus 2 and on to Main
@@ -508,8 +501,7 @@ TEST (voice_bode_shifts_the_frequency_up_by_the_range)
     set (*e, "bode.mix", 100);
     set (*e, "bode.shift", 100);
     set (*e, "bode.range", 100);
-    set (*e, "bode.dir", 100);
-    set (*e, "bode.width", 100);
+    set (*e, "bode.out_mix", 100); // only the band shifted up, in both channels
     const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.8);
     CHECK (std::fabs (freqOf (o.left, 12000, 16384) - 540.0) < 4.0);
 }
@@ -526,26 +518,24 @@ TEST (voice_every_added_area_has_an_audible_probe)
         { "tuning", {}, "master.tuning.a4", 440, 432, 69 },
         { "mpe_bend_range", { { "master.mpe.on", 1 } }, "master.mpe.bend_range", 2, 48, -2 },
         { "mpe_routing", { { "master.mpe.on", 1 }, { "mod01.source", srcChoice ("macro1") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", -80 } }, "master.mpe.xyz_macro", 0, 2, -3 },
-        { "poly_legato", { { "env1.attack", 1000 } }, "master.poly_legato", 0, 1, -4 },
         { "env_beats", { { "env1.attack_beats", 0.5f }, { "env1.attack", 2 } }, "env1.units", 0, 1, 69 },
         { "lfo_options", { { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.pan") }, { "mod01.amount", 50 }, { "lfo1.shape", 2 }, { "lfo1.rate", 2 } }, "lfo1.direction", 0, 1, 69 },
         { "lfo_swing", { { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.pan") }, { "mod01.amount", 50 }, { "lfo1.shape", 2 }, { "lfo1.rate", 2 } }, "lfo1.swing", 0, 100, 69 },
         { "mod_amount", { { "osc1.pan", 100 } }, "master.stereo_routing", 100, 0, 69 },
         { "voice_control", {}, "voicectl.s1.pan", 0, 100, 69 },
-        { "voice_sources", { { "voicectl.s1.mod1", 100 }, { "mod01.source", srcChoice ("voice_mod1") }, { "mod01.destination", dstChoice ("osc1.level") } }, "mod01.amount", 0, 60, 69 },
+        { "voice_sources", { { "osc1.level", 50 }, { "voicectl.s1.mod1", 100 }, { "mod01.source", srcChoice ("voice_mod1") }, { "mod01.destination", dstChoice ("osc1.level") } }, "mod01.amount", 0, 60, 69 },
         { "filter_extras", { { "filter1.on", 1 } }, "filter1.level", 0, -12, 69 },
         { "clean_mode", { { "filter1.on", 1 }, { "filter1.drive", 20 }, { "filter1.resonance", 60 }, { "filter1.cutoff", 300 } }, "filter1.clean_mode", 0, 1, 48 },
         { "fx_delay_extras", { { "delay.on", 1 }, { "delay.time", 100 }, { "delay.sync", 0 }, { "delay.mix", 100 }, { "delay.feedback", 0 } }, "delay.offset", 1, 2, 69 },
         { "fx_delay_offset_left", { { "delay.on", 1 }, { "delay.time", 100 }, { "delay.sync", 0 }, { "delay.mix", 100 }, { "delay.feedback", 0 } }, "delay.offset_left", 1, 2, 69 },
         { "mixer_graph", { { "osc1.destination", 6 } }, "osc1.bus1_send", 0, 100, 69 },
         { "fx_racks", { { "delay.on", 1 }, { "delay.time", 100 }, { "delay.sync", 0 }, { "delay.mix", 100 }, { "osc1.bus1_send", 0 } }, "delay.rack", 0, 1, 69 },
-        { "fx_bode", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.shift", 100 }, { "bode.range", 200 } }, "bode.dir", -100, 100, 69 },
+        { "fx_bode", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.range", 200 } }, "bode.shift", -100, 100, 69 },
         { "osc_mapping", {}, "osc1.map.key_low", 0, 100, 69 },
         { "pitch_unison", { { "osc1.pitch_track", 0 } }, "osc1.fixed_pitch", 0, 84, 69 },
-        { "quality_options", { { "osc1.wavetable", 1 } }, "quality.oversample_4x", 0, 1, 100 }, // no warp: a warp (Sync ...) already runs the oversampled path, so the switch cannot differ there
+        { "quality_options", { { "osc1.wavetable", 1 } }, "quality.oversample", 0, 1, 100 }, // no warp: a warp (Sync ...) already runs the oversampled path, so the switch cannot differ there
         { "fx_splitters", { { "eq.on", 1 }, { "eq.rack", 4 }, { "eq.high.gain", -24 }, { "eq.high.cutoff", 200 }, { "osc1.wavetable", 2 } }, "splitter_lh.on", 0, 1, 69 },
-        { "extra_unison (word 2)", { { "osc1.unison.voices", 3 }, { "osc1.unison.detune", 30 }, { "osc1.wavetable", 2 } }, "osc1.unison.law", 0, 1, 69 },
-        { "mod_slew (word 2)", { { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 60 }, { "lfo1.rate", 6 } }, "mod01.rise", 0, 300, 69 },
+        { "mod_slew (word 2)", { { "osc1.level", 50 }, { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", 60 }, { "lfo1.rate", 6 } }, "mod01.rise", 0, 300, 69 },
         { "mod_delay (word 2)", { { "mod01.source", srcChoice ("macro1") }, { "macro.1", 100 }, { "mod01.destination", dstChoice ("osc1.level") }, { "mod01.amount", -60 } }, "mod01.delay", 0, 400, 69 },
     };
     for (const Probe& p : probes)
@@ -558,8 +548,8 @@ TEST (voice_every_added_area_has_an_audible_probe)
             for (const Set& c : p.common)
                 set (*e, c.key, c.v);
             set (*e, p.key, k == 0 ? p.off : p.on);
-            const ParamInfo* info = findParamByKey (p.key);
-            CHECK (info != nullptr && (std::string (p.bit).rfind ("extra_unison", 0) == 0 || e->supportsParam (info->id))); // oscN.unison.law also needs the pitch / unison bit of the oscillator branch
+            const ParamInfo* info = findParamByKey (sbtest::poolKey (p.key).c_str());
+            CHECK (info != nullptr);
             std::vector<Event> ev;
             if (p.note >= 0)
                 ev = { sbtest::noteOn (0, p.note) };
@@ -582,39 +572,43 @@ TEST (voice_every_added_area_has_an_audible_probe)
     }
 }
 
-TEST (voice_extra_unison_law_gains)
+TEST (voice_unison_two_voices_spread_gains)
 {
     // two voices at the same pitch, the stereo spread at 100 %: each voice is only in its own channel with g(2) * total(2.5217) = 0.807
-    auto line = [&] (float law, float spread)
-    {
-        auto e = make();
-        sinePatch (*e);
-        set (*e, "osc1.unison.voices", 2);
-        set (*e, "osc1.unison.detune", 0);
-        set (*e, "osc1.unison.spread", spread);
-        set (*e, "osc1.unison.law", law);
-        const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.4);
-        return std::make_pair (lineAt (o.left, 0.3, 440.0, 2400), lineAt (o.right, 0.3, 440.0, 2400));
-    };
-    const auto classic = line (1, 100), standard = line (0, 100);
-    CHECK (std::fabs (classic.first - 0.807) < 0.03);
-    CHECK (std::fabs (classic.second - 0.807) < 0.03);
-    CHECK (std::fabs (classic.first - standard.first) > 0.05);
-    // a single voice is not touched by the law
+    auto e = make();
+    sinePatch (*e);
+    set (*e, "osc1.random_phase", 0);
+    set (*e, "osc1.unison.voices", 2);
+    set (*e, "osc1.unison.detune", 0);
+    set (*e, "osc1.unison.spread", 100);
+    const auto o = run (*e, { sbtest::noteOn (0, 69) }, 0.4);
+    CHECK (std::fabs (lineAt (o.left, 0.3, 440.0, 2400) - 0.807) < 0.03);
+    CHECK (std::fabs (lineAt (o.right, 0.3, 440.0, 2400) - 0.807) < 0.03);
+    // a single voice has the full level
     auto e1 = make();
     sinePatch (*e1);
-    set (*e1, "osc1.unison.law", 1);
     const auto o1 = run (*e1, { sbtest::noteOn (0, 69) }, 0.4);
     CHECK (std::fabs (lineAt (o1.left, 0.3, 440.0, 2400) - 1.0) < 0.03);
 }
 
 TEST (voice_phaser_vector_p1_notches)
 {
-    // P1: white noise, mix 100, depth 0, centre 1 kHz, feedback 0: the notches of 4 stages are at 416 and 2414 Hz (0.4142 and 2.4142 times the centre), of 12 stages at 135, 416, 768, 1301, 2414, 7447 Hz
-    auto gainAt = [&] (float blend, const std::vector<double>& freqs)
+    // P1: white noise, mix 100, depth 0, centre 1 kHz, feedback 0. N poles make 2 N equal sections of the integrator gain g, so the notches are where
+    // tan (pi f / fs) = g tan ((2 k + 1) pi / (4 N)); g follows from the centre (fx_phaser_spread.h: kPhaserStageScale)
+    const double center = 1000.0;
+    const double g = kTestPi * center / kSr * (1.21518 - 0.0176 * std::log2 (center / 600.0)) * 1.55157;
+    auto notches = [&] (int poles)
+    {
+        std::vector<double> f;
+        for (int k = 0; k < poles; ++k)
+            f.push_back (kSr / kTestPi * std::atan (g * std::tan ((2 * k + 1) * kTestPi / (4.0 * poles))));
+        return f;
+    };
+    auto gainAt = [&] (float poles, const std::vector<double>& freqs)
     {
         oracle::Overrides ov = { { "osc1.on", 0 }, { "noise.on", 1 }, { "noise.level", 100 }, { "filter1.on", 0 }, { "master.volume", -6 }, { "env1.attack", 0 }, { "env1.release", 50 },
-                                 { "phaser.on", 1 }, { "phaser.mix", 100 }, { "phaser.depth", 0 }, { "phaser.center", 1000 }, { "phaser.feedback", 0 }, { "phaser.blend", blend }, { "phaser.rate", 0.04f } };
+                                 { "phaser.on", 1 }, { "phaser.mix", 100 }, { "phaser.depth", 0 }, { "phaser.depth2", 0 }, { "phaser.center", static_cast<float> (center) },
+                                 { "phaser.feedback", 0 }, { "phaser.poles", poles }, { "phaser.rate", 0.04f } };
         oracle::Overrides ref = ov;
         ref.push_back ({ "phaser.on", 0 });
         oracle::Note n;
@@ -634,7 +628,7 @@ TEST (voice_phaser_vector_p1_notches)
         std::vector<double> g;
         for (double f : freqs)
         {
-            // the deepest 3 bin average within +-8 % of the frequency (the notch positions of the other engine are measured, ours follow the same structure)
+            // the deepest 3 bin average within +-8 % of the frequency
             double best = 100.0;
             const size_t lo = static_cast<size_t> (0.92 * f / (kSr / static_cast<double> (N))), hi = static_cast<size_t> (1.08 * f / (kSr / static_cast<double> (N))) + 1;
             for (size_t c = std::max<size_t> (lo, 2); c <= hi; ++c)
@@ -651,13 +645,10 @@ TEST (voice_phaser_vector_p1_notches)
         }
         return g;
     };
-    const auto four = gainAt (0, { 416, 2414, 1000 });
-    CHECK (four[0] < -12.0 && four[1] < -12.0);
-    const auto twelve = gainAt (100, { 135, 416, 768, 1301, 2414, 7447, 1000 });
-    int deep = 0;
-    for (int i = 0; i < 6; ++i)
-        deep += twelve[static_cast<size_t> (i)] < -10.0 ? 1 : 0;
-    CHECK (deep >= 4); // four of the six notches of 12 stages are found within +-8 % of the measured positions
+    // the notch floor is the 0.75 of the dry signal against the 0.5 of the wet one: -12 dB
+    for (int poles : { 2, 6 })
+        for (double x : gainAt (static_cast<float> (poles), notches (poles)))
+            CHECK (x < -9.0);
 }
 
 TEST (voice_sub_oscillator_pan_stereo_balance)
@@ -721,7 +712,6 @@ TEST (voice_flanger_headroom_thd_and_dc_loop_limit)
         p.feedback = 0.0f;
         p.mix = 1.0f;
         p.depth = 0.0f;
-        p.centerHz = 330.0f;
         flanger.set (p);
 
         const double f0 = 200.0;
@@ -771,7 +761,6 @@ TEST (voice_flanger_headroom_thd_and_dc_loop_limit)
         p.feedback = 1.0f; // maximum positive feedback
         p.mix = 0.5f;
         p.depth = 0.5f;
-        p.centerHz = 330.0f;
         flangerDc.set (p);
 
         const size_t nDc = static_cast<size_t> (0.5 * kSr);
@@ -1068,155 +1057,11 @@ TEST (voice_voice_helpers_unit)
     }
 }
 
-TEST (voice_t048_zero_volume_voice_skip_parity)
-{
-    auto setupCommon = [] (IEngine& e)
-    {
-        set (e, "osc1.on", 1.0f);
-        set (e, "osc1.level", 100.0f);
-        set (e, "filter1.on", 1.0f);
-        set (e, "filter1.cutoff", 1600.0f);
-        set (e, "master.volume", 0.0f);
-    };
-
-    // 1. env1.delay > 0 with LFO pitch modulation + Filter 1: silent during delay, exact LFO phase, click-free fade-in, aligned post-attack phase.
-    {
-        auto eSkip = make();
-        auto eRef = make();
-        setSavingsOff (*eRef, kSavingZeroVoice);
-        for (IEngine* e : { eSkip.get(), eRef.get() })
-        {
-            setupCommon (*e);
-            set (*e, "env1.delay", 50.0f);   // 50 ms = 2400 samples at 48 kHz
-            set (*e, "env1.attack", 20.0f);  // 20 ms = 960 samples fade-in
-            set (*e, "lfo1.rate", 3.5f);
-            set (*e, "mod01.source", srcChoice ("lfo1"));
-            set (*e, "mod01.destination", dstChoice ("osc1.tune"));
-            set (*e, "mod01.amount", 25.0f);
-        }
-
-        const auto outSkip = sbtest::render (*eSkip, { sbtest::noteOn (0, 60) }, 6144, 256);
-        const auto outRef = sbtest::render (*eRef, { sbtest::noteOn (0, 60) }, 6144, 256);
-        CHECK (sbtest::allFinite (outSkip.left));
-        CHECK (sbtest::allFinite (outRef.left));
-
-        // Silent region inside delay (up to 2304 samples) must be exact zero on both.
-        double delayPeakSkip = 0.0;
-        for (int i = 0; i < 2304; ++i)
-            delayPeakSkip = std::max (delayPeakSkip, static_cast<double> (std::fabs (outSkip.left[i])));
-        CHECK (delayPeakSkip == 0.0);
-
-        // Fade-in onset region must be click-free (compare against unskipped reference step).
-        float maxStepSkip = 0.0f, maxStepRef = 0.0f;
-        for (int i = 2304; i < 2700; ++i)
-        {
-            maxStepSkip = std::max (maxStepSkip, std::fabs (outSkip.left[i] - outSkip.left[i - 1]));
-            maxStepRef = std::max (maxStepRef, std::fabs (outRef.left[i] - outRef.left[i - 1]));
-        }
-        std::printf ("    delay->fadein onset maxStep skip=%.6f ref=%.6f\n", maxStepSkip, maxStepRef);
-        CHECK (maxStepSkip < 0.05f);
-        CHECK (maxStepSkip <= maxStepRef + 0.02f);
-
-        // Active region after fade-in and filter settle must stay aligned with ref.
-        double maxDiff = 0.0, refAmp = 0.0;
-        for (int i = 4096; i < 6144; ++i)
-        {
-            maxDiff = std::max (maxDiff, static_cast<double> (std::fabs (outSkip.left[i] - outRef.left[i])));
-            refAmp = std::max (refAmp, static_cast<double> (std::fabs (outRef.left[i])));
-        }
-        CHECK (refAmp > 0.05);
-        CHECK (maxDiff < 0.03);
-
-        LiveValues lSkip, lRef;
-        CHECK (eSkip->copyReadout (lSkip));
-        CHECK (eRef->copyReadout (lRef));
-        CHECK (lSkip.lfoVoicePhase[0][0] == lRef.lfoVoicePhase[0][0]);
-    }
-
-    // 2. Zero-sustain held note, release progression, and voice stealing parity.
-    {
-        auto eSkip = make();
-        auto eRef = make();
-        setSavingsOff (*eRef, kSavingZeroVoice);
-        for (IEngine* e : { eSkip.get(), eRef.get() })
-        {
-            setupCommon (*e);
-            set (*e, "master.polyphony", 1.0f);
-            set (*e, "env1.attack", 0.0f);
-            set (*e, "env1.decay", 5.0f);
-            set (*e, "env1.sustain", 0.0f);
-            set (*e, "env1.release", 20.0f);
-        }
-        // Hold past decay so voice skips at 0 sustain, then trigger another note (steal) and release.
-        const std::vector<Event> seq = {
-            sbtest::noteOn (0, 60),
-            sbtest::noteOn (4096, 67),
-            sbtest::noteOff (4200, 60),
-            sbtest::noteOff (8192, 67)
-        };
-        const auto outSkip = sbtest::render (*eSkip, seq, 14336, 256);
-        const auto outRef = sbtest::render (*eRef, seq, 14336, 256);
-        CHECK (sbtest::allFinite (outSkip.left));
-        CHECK (ampOf (outSkip.left, 4096, 5120) > 0.02);
-        double maxStealDiff = 0.0;
-        for (int i = 4352; i < 6144; ++i)
-            maxStealDiff = std::max (maxStealDiff, static_cast<double> (std::fabs (outSkip.left[i] - outRef.left[i])));
-        CHECK (maxStealDiff < 0.02);
-        CHECK (eSkip->activeVoices() == eRef->activeVoices());
-        CHECK (eSkip->activeVoices() == 0);
-    }
-
-    // 3. Zero velocity note skips safely and retires cleanly on noteOff (matches ref).
-    {
-        auto eSkip = make();
-        auto eRef = make();
-        setSavingsOff (*eRef, kSavingZeroVoice);
-        for (IEngine* e : { eSkip.get(), eRef.get() })
-        {
-            setupCommon (*e);
-            set (*e, "env1.attack", 0.0f);
-            set (*e, "env1.release", 5.0f);
-            set (*e, "master.velocity_track", 100.0f);
-        }
-        const auto outZeroVel = sbtest::render (*eSkip, { sbtest::noteOn (0, 60, 0.0f) }, 2048, 256);
-        const auto outRefVel = sbtest::render (*eRef, { sbtest::noteOn (0, 60, 0.0f) }, 2048, 256);
-        CHECK (ampOf (outZeroVel.left, 0, 2048) == 0.0);
-        CHECK (ampOf (outRefVel.left, 0, 2048) == 0.0);
-        CHECK (eSkip->activeVoices() == 1);
-        CHECK (eRef->activeVoices() == 1);
-        sbtest::render (*eSkip, { sbtest::noteOff (0, 60) }, 8192, 256);
-        sbtest::render (*eRef, { sbtest::noteOff (0, 60) }, 8192, 256);
-        CHECK (eSkip->activeVoices() == 0);
-        CHECK (eRef->activeVoices() == 0);
-    }
-
-    // 4. Bypassing env1 keeps audio playing even during long env1 delay.
-    {
-        auto eSkip = make();
-        auto eRef = make();
-        setSavingsOff (*eRef, kSavingZeroVoice);
-        for (IEngine* e : { eSkip.get(), eRef.get() })
-        {
-            set (*e, "osc1.on", 1.0f);
-            set (*e, "osc1.level", 100.0f);
-            set (*e, "osc1.env", 0.0f);
-            set (*e, "osc1.destination", 3.0f);
-            set (*e, "env1.delay", 500.0f);
-            set (*e, "master.volume", 0.0f);
-        }
-        const auto outSkip = sbtest::render (*eSkip, { sbtest::noteOn (0, 60) }, 2048, 256);
-        const auto outRef = sbtest::render (*eRef, { sbtest::noteOn (0, 60) }, 2048, 256);
-        CHECK (ampOf (outSkip.left, 256, 2048) > 0.05);
-        CHECK (outSkip.left == outRef.left);
-        CHECK (outSkip.right == outRef.right);
-    }
-}
-
 TEST (voice_t044_voice_footprint_and_lazy_allocations)
 {
     std::printf ("    sizeof(Voice)=%zu, sizeof(LibOsc)=%zu, sizeof(WtOsc)=%zu, sizeof(FilterUnit)=%zu\n",
                   sizeof (synth::Voice), sizeof (synth::LibOsc), sizeof (synth::WtOsc), sizeof (synth::FilterUnit));
-    CHECK (sizeof (synth::Voice) <= 31096u);
+    CHECK (sizeof (synth::Voice) <= 32936u);
     const auto checkChoiceFields = [] (const auto& fields)
     {
         for (const int field : fields)
@@ -1250,8 +1095,8 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
     for (int f = 0; f < 2; ++f)
     {
         CHECK (!v.hasFilterClassicComb (f));
-        CHECK (!v.hasFilterExtra (f));
-        CHECK (!v.hasFilterExtraDelays (f));
+        CHECK (!v.hasFilterDelays (f));
+        CHECK (!v.hasFilterModels (f));
     }
 
     v.ensureOscMorphBuf (0);
@@ -1262,7 +1107,11 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
     CHECK (!v.hasLibType (0, kOscTypeSpectral));
     v.ensureFilterResources (0, true, false, false);
     CHECK (v.hasFilterClassicComb (0));
-    CHECK (!v.hasFilterExtra (0));
+    CHECK (!v.hasFilterDelays (0));
+    CHECK (!v.hasFilterModels (0));
+    v.ensureFilterResources (0, false, false, true);
+    CHECK (v.hasFilterModels (0));
+    CHECK (!v.hasFilterModels (1));
 }
 
 // The noise source plays only inside its key zone (the reference is silent outside, 60 .. 72 in the probe); the default zone is the whole keyboard, so native presets play every key

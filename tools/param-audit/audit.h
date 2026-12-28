@@ -10,11 +10,13 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "synthyboy/content_state.h"
 #include "synthyboy/content_store.h"
 #include "synthyboy/engine.h"
+#include "synthyboy/fx_types.h"
 #include "synthyboy/params.h"
 #include "synthyboy/quality.h"
 
@@ -33,6 +35,13 @@ struct Ov
     float value = 0.0f;
 };
 using Ovs = std::vector<Ov>;
+
+/** Effect parameters by schema key ("delay.time"), plain values. */
+using FxValues = std::vector<std::pair<const char*, float>>;
+/** The key of a schema parameter in pool slot `slot` (1..24) that holds the effect `type`: "fxiNN.pKK". */
+std::string fxKey (int slot, int type, const char* schemaKey);
+/** Pool slot `slot` switched on with the effect `type`: every parameter at the schema default, then `values` (a later one wins). */
+Ovs fxSlot (int slot, int type, const FxValues& values = {});
 
 /** What is played: sorted events at absolute frames, the length of the render and the windows the metrics are taken in. */
 struct Script
@@ -69,7 +78,7 @@ Metrics analyse (const Audio& audio, const Script& script);
 const char* metricName (int index);
 constexpr int kNumMetrics = 12 + kBands;
 double metricValue (const Metrics& m, int index);
-/** Smallest change of a metric that counts as "moved" (see PARAM-AUDIT-REPORT.md 2.3). */
+/** Smallest change of a metric that counts as "moved". */
 double metricThreshold (int index);
 
 /** The content fixtures every render has available (wavetable "Preset table", samples, impulse, instrument, custom LFO shapes ...). */
@@ -97,7 +106,6 @@ public:
     Audio render (const Script& script);
     /** begin + render in one go. */
     Audio renderWith (const Ovs& ov, const Script& script);
-    bool supports (const std::string& key) const;
     double sampleRate() const { return sr_; }
     /** Renders made by all rigs of the process so far (the cost measure of the audit: a render is a second of audio). */
     static long renderCount();

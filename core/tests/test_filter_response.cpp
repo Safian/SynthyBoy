@@ -126,6 +126,43 @@ TEST (filter_response_resonance_makes_a_peak_near_the_cutoff)
     CHECK (hasSignal (res));
 }
 
+// The level at the cutoff rises with every step of the Analog resonance (it once fell from 0 to 40 percent, where most patches sit).
+TEST (filter_response_analog_resonance_rises_over_the_whole_knob)
+{
+    FilterResponse fr (kSr);
+    for (int style : { 0, 1 })
+    {
+        float last = -100.0f;
+        for (float res : { 0.0f, 10.0f, 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f })
+        {
+            const float db = at (curve (fr, patch (kAnalog, style, 1000.0f, res)), 1000.0f);
+            CHECK (db > last + 0.5f);
+            last = db;
+        }
+    }
+}
+
+// Dirty (1) and Diode (4): every step of the resonance raises the peak against the passband and lowers the passband itself.
+TEST (filter_response_dirty_and_diode_resonance_rises_against_a_falling_passband)
+{
+    FilterResponse fr (kSr);
+    struct Case { int model; float peakHz; }; // the Diode peaks near half its cutoff
+    for (const Case c : { Case { 1, 1000.0f }, Case { 4, 500.0f } })
+        for (int style : { 0, 1 })
+        {
+            float lastPeak = -100.0f, lastPass = 100.0f;
+            for (float res : { 20.0f, 30.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f })
+            {
+                const std::vector<float> v = curve (fr, patch (c.model, style, 1000.0f, res));
+                const float pass = at (v, 100.0f), peak = at (v, c.peakHz) - pass;
+                CHECK (peak > lastPeak + 0.5f);
+                CHECK (pass < lastPass);
+                lastPeak = peak;
+                lastPass = pass;
+            }
+        }
+}
+
 TEST (filter_response_cutoff_octave_translates_the_curve)
 {
     FilterResponse fr (kSr);
@@ -201,7 +238,7 @@ TEST (filter_response_every_model_is_finite_and_fast)
 {
     FilterResponse fr (kSr);
     const int models = static_cast<int> (findParamByKey ("filter1.model")->max) + 1; // the list kFilterModels of the table
-    CHECK (models == 27);
+    CHECK (models == 29);
     double worstMs = 0.0, sumMs = 0.0;
     int worstModel = -1, worstStyle = -1, runs = 0;
     for (int m = 0; m < models; ++m)
@@ -255,10 +292,12 @@ TEST (filter_response_key_tracking_uses_the_reference_note)
     FilterResponse fr (kSr);
     ParamValues v = patch (kAnalog, 0, 1000.0f);
     setv (v, "filter1.keytrack", 100.0f);
-    FilterResponse::Request r72;
-    r72.referenceNote = 72; // one octave up: cutoff 2 kHz
-    const float a = crossing12 (curve (fr, v));
-    const float b = crossing12 (curve (fr, v, r72));
+    FilterResponse::Request r32, r44;
+    r32.referenceNote = 32; // the origin key of the key tracking: the knob's cutoff
+    r44.referenceNote = 44; // one octave up: cutoff 2 kHz
+    CHECK (curve (fr, v, r32) == curve (fr, patch (kAnalog, 0, 1000.0f)));
+    const float a = crossing12 (curve (fr, v, r32));
+    const float b = crossing12 (curve (fr, v, r44));
     CHECK (std::fabs (std::log2 (static_cast<double> (b) / static_cast<double> (a)) - 1.0) < 0.1);
     FilterResponse::Request r60;
     CHECK (curve (fr, v, r60) == curve (fr, v));
@@ -369,7 +408,7 @@ TEST (filter_response_readout_reports_plain_value_without_voice_and_moves_with_l
     CHECK (live.numTargets == 2);
     CHECK (live.activeVoices == 0);
     CHECK (std::fabs (live.target[0] - 1000.0f) < 0.01f);
-    CHECK (std::fabs (live.target[1] - 20.0f) < 0.01f); // default resonance 20 %
+    CHECK (std::fabs (live.target[1] - 10.0f) < 0.01f); // default resonance 10 %
 
     // a note is held: the LFO moves the cutoff, in Hz
     Event on = sbtest::noteOn (0, 60, 0.8f);
@@ -382,7 +421,7 @@ TEST (filter_response_readout_reports_plain_value_without_voice_and_moves_with_l
         CHECK (live.activeVoices >= 1);
         lo = std::min (lo, live.target[0]);
         hi = std::max (hi, live.target[0]);
-        CHECK (std::fabs (live.target[1] - 20.0f) < 0.01f); // the resonance is not modulated
+        CHECK (std::fabs (live.target[1] - 10.0f) < 0.01f); // the resonance is not modulated
     }
     std::printf ("    cutoff readout under an LFO: %.1f .. %.1f Hz (knob 1000 Hz)\n", lo, hi);
     CHECK (lo < 600.0f);
@@ -476,18 +515,21 @@ TEST (live_filter_cutoff_follows_real_voice_pitch_on_both_filters)
     float l[256], r[256];
     LiveValues live;
     CHECK (e->copyReadout (live));
+    // full key tracking: the knob at the origin key 32 (filter_setup.h), an octave of cutoff per octave of keys
+    const auto at = [] (float knobHz, int key) { return knobHz * std::exp2 (static_cast<float> (key - 32) / 12.0f); };
+    const auto near = [] (float got, float want) { return std::fabs (got - want) < 1.0e-4f * want; };
     const auto c4 = sbtest::noteOn (0, 60, 0.8f);
     e->process (&c4, 1, l, r, 256);
     CHECK (e->copyReadout (live));
-    CHECK (std::fabs (live.filterVoiceCutoff[0][0] - 1000.0f) < 0.01f);
-    CHECK (std::fabs (live.filterVoiceCutoff[1][0] - 2000.0f) < 0.01f);
+    CHECK (near (live.filterVoiceCutoff[0][0], at (1000.0f, 60)));
+    CHECK (near (live.filterVoiceCutoff[1][0], at (2000.0f, 60)));
     CHECK (live.filterVoiceCutoff[0][1] == 0.0f);
     const auto c5 = sbtest::noteOn (0, 72, 0.8f);
     e->process (&c5, 1, l, r, 256);
     CHECK (e->copyReadout (live));
-    CHECK (std::fabs (live.filterVoiceCutoff[0][0] - 2000.0f) < 0.01f);
-    CHECK (std::fabs (live.filterVoiceCutoff[1][0] - 4000.0f) < 0.01f);
-    CHECK (std::fabs (live.filterVoiceCutoff[0][1] - 1000.0f) < 0.01f);
+    CHECK (near (live.filterVoiceCutoff[0][0], at (1000.0f, 72)));
+    CHECK (near (live.filterVoiceCutoff[1][0], at (2000.0f, 72)));
+    CHECK (near (live.filterVoiceCutoff[0][1], at (1000.0f, 60)));
     set (*e, "filter2.on", 0.0f);
     e->process (nullptr, 0, l, r, 256);
     CHECK (e->copyReadout (live));

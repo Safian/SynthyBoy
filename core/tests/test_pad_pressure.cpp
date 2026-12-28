@@ -376,12 +376,11 @@ TEST (pad_pressure_preset_with_poly_aftertouch_to_cutoff_does_not_double)
     CHECK (std::fabs (rigOtherDest.semitones() - kPadPressureSemitones) < 0.1f);
 }
 
-TEST (pad_pressure_mpe_pressure_lead_preset_audio_does_not_double)
+TEST (pad_pressure_preset_audio_does_not_double)
 {
-    // Loads content/presets/Lead/mpe_pressure_lead.sbpreset
-    // When rendered with padPressureToCutoff = 1.0f vs 0.0f, the output must be identical
-    // because the preset already has Poly Aftertouch -> Filter 1 Cutoff in its mod matrix.
-    std::ifstream in (std::string (SYNTHYBOY_TEST_SOURCE_DIR) + "/content/presets/Lead/mpe_pressure_lead.sbpreset", std::ios::binary);
+    // A factory sound with a Poly Aftertouch -> Filter 1 Cutoff row added in a free slot.
+    // When rendered with padPressureToCutoff = 1.0f vs 0.0f, the output must be identical because the row already does it.
+    std::ifstream in (std::string (SYNTHYBOY_TEST_SOURCE_DIR) + "/content/presets/Bass/rubber_hammer.sbpreset", std::ios::binary);
     CHECK (in.is_open());
     if (! in)
         return;
@@ -390,6 +389,10 @@ TEST (pad_pressure_mpe_pressure_lead_preset_audio_does_not_double)
     ParamValues vals = ParamValues::defaults();
     StateContent content;
     LoadResult r = loadPreset (data.data(), data.size(), meta, vals, content);
+    const auto& slot = paramIndex().slot[20];
+    vals.plain[static_cast<size_t> (slot.source)] = static_cast<float> (kSrcPolyAftertouch);
+    vals.plain[static_cast<size_t> (slot.destination)] = static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (findParamByKey ("filter1.cutoff")->id))));
+    vals.plain[static_cast<size_t> (slot.amount)] = 30.0f;
     CHECK (r.status == LoadStatus::ok);
 
     auto engineOn = createEngine();

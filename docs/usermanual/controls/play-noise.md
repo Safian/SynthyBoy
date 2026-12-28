@@ -4,7 +4,7 @@
 
 ![Numbered Noise on Play controls](images/play-noise.jpg)
 
-Select Noise in the first Play panel and turn it on. SOUND fills the row. FILTER replaces PAN.
+Select Noise in the first Play panel and turn it on. SOUND fills the row. COLOR replaces PAN.
 
 ### 1. Power
 
@@ -26,6 +26,6 @@ Selects a noise source.
 
 Sets the Noise level.
 
-### 6. Filter
+### 6. Color
 
-Shapes the Noise tone. To adjust pan, use the Mixer.
+Shapes the tone of the generated noise, darker to the left and brighter to the right. For a sample it sets the playback speed. To adjust pan, use the Mixer.

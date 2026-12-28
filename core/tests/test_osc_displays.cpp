@@ -146,16 +146,7 @@ TEST (osc_display_sample_markers)
     CHECK_NEAR (res.loopEnd, 0.75f, 1e-4f);
     CHECK (res.loopOn == true);
 
-    // Relative loop mode: loop positions are relative to [start, end]
-    setv (v, "osc1.sample.loop_relative", 1.0f);
-    res = oc.computeDisplay (v, req, minBuf.data(), maxBuf.data(), 64);
-    const float expLoopStart = 0.15f + 0.25f * (0.85f - 0.15f); // 0.325f
-    const float expLoopEnd = 0.15f + 0.75f * (0.85f - 0.15f);   // 0.675f
-    CHECK_NEAR (res.loopStart, expLoopStart, 1e-4f);
-    CHECK_NEAR (res.loopEnd, expLoopEnd, 1e-4f);
-    CHECK (res.loopOn == true);
-
-    // Loop off (0.0f)
+    // Loop off
     setv (v, "osc1.sample.loop_mode", 0.0f);
     res = oc.computeDisplay (v, req, minBuf.data(), maxBuf.data(), 64);
     CHECK (res.loopOn == false);
@@ -231,8 +222,8 @@ TEST (osc_display_granular_window)
     ParamValues v = ParamValues::defaults();
     setv (v, "osc1.on", 1.0f);
     setv (v, "osc1.type", 2.0f); // Granular
-    setv (v, "osc1.gran.manual", 1.0f); // manual position on
-    setv (v, "osc1.gran.position", 45.0f); // 45% position
+    setv (v, "osc1.sample.manual", 1.0f); // manual position on
+    setv (v, "osc1.sample.position", 45.0f); // 45% position
 
     std::vector<float> minBuf (64), maxBuf (64);
     OscCycle::Request req;
@@ -248,17 +239,60 @@ TEST (osc_display_granular_window)
 
     // Mode 2: Percent (density 1.0 Hz -> period 1.0 s; length_percent 60% -> lengthSec 0.6 s -> grainSize 0.6/2.0 = 0.30)
     setv (v, "osc1.gran.length_mode", 2.0f);
+    setv (v, "osc1.gran.density_mode", 0.0f);
     setv (v, "osc1.gran.density", 1.0f);
     setv (v, "osc1.gran.length_percent", 60.0f);
     res = oc.computeDisplay (v, req, minBuf.data(), maxBuf.data(), 64);
     CHECK_NEAR (res.grainSize, 0.30f, 1e-3f);
 
-    // Mode 1: Beat sync (BPM 120 -> 1 beat = 0.5s; 1/4 note division = index 6 -> 1 beat -> 0.5s / 2.0s = 0.25)
+    // Mode 1: Beat sync (BPM 120 -> 1 beat = 0.5s; 1/4 note division = index 11 -> 1 beat -> 0.5s / 2.0s = 0.25)
     setv (v, "osc1.gran.length_mode", 1.0f);
-    setv (v, "osc1.gran.length_sync", 6.0f); // 1/4 note = 1 beat
+    setv (v, "osc1.gran.length_sync", 11.0f); // 1/4 note = 1 beat
     req.bpm = 120.0;
     res = oc.computeDisplay (v, req, minBuf.data(), maxBuf.data(), 64);
     CHECK_NEAR (res.grainSize, 0.25f, 1e-3f);
+}
+
+// The grains of all notes together (Quality::maxGrains): eight notes share the limit, and the cloud of a note stays even (its grains start further apart, not in a burst with a gap after it)
+TEST (engine_grain_limit_is_shared_by_the_notes)
+{
+    MemoryContentStore store;
+    store.add ("p", "gran.wav", makeSineWav (440.0, 0.7, 44100, 2.0));
+    StateContent content;
+    ContentFileRef ref;
+    ref.pack = "p";
+    ref.file = "gran.wav";
+    attachSample (content, 1, ref, 44100, 88200, 1);
+    for (int limit : { 0, 64 })
+    {
+        auto e = createEngine();
+        Quality q = qualityForTier (Tier::high);
+        q.maxGrains = limit;
+        e->prepare (44100.0, 128, q);
+        for (const auto& [key, value] : { std::pair<const char*, float> { "osc1.type", 2.0f }, { "osc1.gran.density_mode", 0.0f }, { "osc1.gran.density", 100.0f },
+                                          { "osc1.gran.length_mode", 0.0f }, { "osc1.gran.length", 1000.0f }, { "env1.sustain", 100.0f } })
+            e->setParam (findParamByKey (key)->id, value);
+        e->setContentStore (&store);
+        e->setContent (content);
+        std::vector<float> l (128), r (128);
+        std::vector<Event> notes;
+        for (int k = 0; k < 8; ++k)
+            notes.push_back (sbtest::noteOn (0, 48 + 3 * k, 0.8f));
+        int lowest = 1000, highest = 0;
+        for (int block = 0; block < 600; ++block   /* the file lasts 689 */)
+        {
+            e->process (block == 0 ? notes.data() : nullptr, block == 0 ? notes.size() : 0, l.data(), r.data(), 128);
+            LiveValues live;
+            CHECK (e->copyReadout (live));
+            if (block > 360)   // the first grains have ended
+            {
+                lowest = std::min (lowest, live.numGrains[0]);
+                highest = std::max (highest, live.numGrains[0]);
+            }
+        }
+        std::printf ("    limit %d: the newest note plays %d to %d grains\n", limit, lowest, highest);
+        CHECK (limit == 0 ? lowest > 8 : (lowest >= 7 && highest <= 8));
+    }
 }
 
 // 5. Spectral magnitude spectrum: peak at expected frequency

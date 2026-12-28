@@ -9,6 +9,7 @@
 #     DIR/drmgrab      DIR/arm64/drmgrab host screen grabber (drmgrab.c)
 #     DIR/mtouch                         Key 61 touch injector (mtouch.c, armv7)
 #     DIR/xtouch-arm64                   XL touch injector (xtouch.c, aarch64)
+#     DIR/uiwait-arm32 DIR/uiwait-arm64  waits for a page or a resting screen (uiwait.c)
 #   --recorder-only builds screen-stream with Zstandard for the chosen device (default XL).
 #   DIR defaults to $MPC_TOOLS, else .hw-local/mpc-tools above the checkout (scripts/workspace_path.py): where mpc-screen.py looks.
 # Quiet on success (one line); the failing detail on error. Exit 0 / 1. Safe to run twice.
@@ -71,7 +72,9 @@ $a32 /src/drmgrab.c -o /out/drmgrab
 $a64 /src/drmgrab.c -o /out/arm64/drmgrab
 $a32 /src/mtouch.c -o /out/mtouch
 $a64 /src/xtouch.c -o /out/xtouch-arm64
-chown "$HOST_UID:$HOST_GID" /out/pgrab-arm32 /out/pgrab-arm64 /out/drmgrab /out/arm64/drmgrab /out/mtouch /out/xtouch-arm64
+$a32 /src/uiwait.c -o /out/uiwait-arm32
+$a64 /src/uiwait.c -o /out/uiwait-arm64
+chown "$HOST_UID:$HOST_GID" /out/pgrab-arm32 /out/pgrab-arm64 /out/drmgrab /out/arm64/drmgrab /out/mtouch /out/xtouch-arm64 /out/uiwait-arm32 /out/uiwait-arm64
 ' > "$log" 2>&1; then
     cat "$log"; exit 1
 fi

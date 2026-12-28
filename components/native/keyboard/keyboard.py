@@ -145,6 +145,7 @@ def _key_button(name, rect, on_img, off_img, key_code, num_buttons=NUM_KEY_BUTTO
         rect,
         remaps,
         gates,
+        focus="No",   # the keys are for the finger: they share one handle, so a press of the wheel cannot name a key
     )
 
 

@@ -6,10 +6,11 @@
 //   - RIFF / WAVE (PCM 16 / 24 / 32 bit integer or IEEE float 32 bit, also in a WAVE_FORMAT_EXTENSIBLE header) or FLAC ("fLaC", 16 / 24 / 32 bit PCM), 1 channel (a stereo file:
 //     the left channel is the table), any sample rate in range (ignored: a table has no rate). Everything else is refused with a reason (8 bit, ADPCM, 64 bit float, more than 2 channels).
 //   - The frame size: a `clm ` chunk of the "<!>2048 ..." kind names it (digits right after the three characters, 64 .. 8192); without one it is 2048 samples, the common
-//     "wavetable WAV" convention of N frames one after the other. A frame size other than 2048 is resampled to 2048 samples per frame (cubic).
+//     "wavetable WAV" convention of N frames one after the other. A frame size other than 2048 is resampled to 2048 samples per frame by its harmonics 0 .. 1023 (`resampleCycle`).
 //   - A file whose length is a multiple of the frame size has length / frame size frames, at most 257 (more: the first 257 are used, `truncated` says so).
 //   - A file with the 2048 convention whose length is NOT a multiple of 2048 and at most 4096 samples is ONE cycle of that length (an AKWF style single cycle of 600 or 1024
 //     samples), resampled to one frame of 2048. With a `clm ` chunk the frame size is the chunk's and a tail shorter than a frame is dropped; a file shorter than one frame is one cycle.
+//   - The digit after the frame size in the `clm ` chunk: 0 = the frames step; any other = they are crossfaded, and the table is the 256 frames of crossfadeWavetableFrames ().
 //   - Refused: more than 4096 samples that are not a multiple of the frame size (a sample, not a table), fewer than 16 samples, a file above 16 MiB, damaged or truncated data,
 //     a `clm ` chunk that names a frame size outside 64 .. 8192.
 // A non finite sample reads as 0 (the WAV reader). The decode of a file that follows the convention (2048 per frame, no resampling) is the same float values as ever, so a preset that
@@ -55,8 +56,15 @@ struct WavetableParse
     WavetableData data;
 };
 
+/** The table of 256 frames that a file of 2 .. 255 frames with a crossfade digit plays (m-1274): frame q stands on place 1 + round (q 255 / (frames - 1)) of 1 .. 256, and place e between
+    the frames on the places a and b is their linear mix with the share (e - a + 1) / (b - a + 1) of the later one. The digits 1 to 4 play alike. Other frame counts: a copy. */
+std::vector<float> crossfadeWavetableFrames (const float* samples, int frames);
+
 /** Parses the bytes of a WAV or FLAC file as a wavetable (the rules above). Never throws; the bytes are not modified. */
 WavetableParse parseWavetableWav (const void* bytes, size_t size);
+
+/** The level of a table the player loads from a file : the loudest sample over all frames becomes 1. A table inside a preset or a pack keeps its own level. */
+void scaleWavetableToPeak (std::vector<float>& samples);
 
 /** The refusal a FILE SIZE alone gives (an empty file, above kMaxWavetableFileBytes), "" when the size is fine: the catalogue says it in the row without reading the file. */
 std::string wavetableSizeRefusal (uint64_t bytes);

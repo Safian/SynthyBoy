@@ -297,7 +297,7 @@ inline NewFileResult writeNew (const char* path, const char* data, size_t n, mod
     const int fd = ::open (path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode);
     if (fd < 0)
         return errno == EEXIST ? NewFileResult::Exists : NewFileResult::Error;
-    const bool ok = writeAll (fd, data, n);
+    const bool ok = writeAll (fd, data, n) && ::fsync (fd) == 0;   // on the card before the name is used: a power cut leaves no short file
     const bool closed = ::close (fd) == 0;
     if (! ok || ! closed)
     {
@@ -318,9 +318,9 @@ inline bool writeReplacing (const char* path, const char* data, size_t n, mode_t
     const int fd = ::open (tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode);
     if (fd < 0)
         return false;
-    const bool ok = writeAll (fd, data, n);
-    ::close (fd);
-    if (! ok || ::rename (tmp, path) != 0)
+    const bool ok = writeAll (fd, data, n) && ::fsync (fd) == 0;   // the new content is on the card before it takes the old name
+    const bool closed = ::close (fd) == 0;
+    if (! ok || ! closed || ::rename (tmp, path) != 0)
     {
         ::unlink (tmp);
         return false;

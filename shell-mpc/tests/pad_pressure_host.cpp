@@ -188,11 +188,11 @@ int main (int argc, char** argv)
            && overlay == hm::internalToHost (hm::kNativeUiBase - 1) + 1, "Overlay Instance follows the final Q-Link");
     text (e, effGetParamName, hm::hostParamCount(), ok + 2);
     check (! ok[2] && e->getParameter (e, hm::hostParamCount()) == 0.0f, "nothing after the host list");
-    check (text (e, effGetParamLabel, pp + 1) == "%" && text (e, effGetParamLabel, pp).empty(), "labels");
+    check (text (e, effGetParamLabel, pp + 1).empty() && text (e, effGetParamLabel, pp).empty(), "labels are empty: the text carries the unit");
 
     // ---- defaults, writes, display text
     check (e->getParameter (e, pp) == 0.0f && std::fabs (e->getParameter (e, pp + 1) - 0.35f) < 1e-6f, "defaults: OFF (pressure is the preset's business), 35 %");
-    check (text (e, effGetParamDisplay, pp) == "Off" && text (e, effGetParamDisplay, pp + 1) == "35", "display text: Off, 35");
+    check (text (e, effGetParamDisplay, pp) == "Off" && text (e, effGetParamDisplay, pp + 1) == "35%", "display text: Off, 35%");
     VstParameterProperties props;
     check (e->dispatcher (e, effCanBeAutomated, pp, 0, nullptr, 0.0f) == 1 && e->dispatcher (e, effCanBeAutomated, pp + 1, 0, nullptr, 0.0f) == 1, "both are automatable");
     check (e->dispatcher (e, effGetParameterProperties, pp, 0, &props, 0.0f) == 1 && (props.flags & kVstParameterIsSwitch) != 0
@@ -202,13 +202,13 @@ int main (int argc, char** argv)
            && e->dispatcher (e, effGetParameterProperties, hm::hostParamCount(), 0, &props, 0.0f) == 0, "parameter properties: switch and keypad range 0–100 with a 1 % step, none after");
     e->setParameter (e, pp, 0.0f);
     e->setParameter (e, pp + 1, 0.8f);
-    check (e->getParameter (e, pp) == 0.0f && std::fabs (e->getParameter (e, pp + 1) - 0.8f) < 1e-6f && text (e, effGetParamDisplay, pp) == "Off" && text (e, effGetParamDisplay, pp + 1) == "80",
+    check (e->getParameter (e, pp) == 0.0f && std::fabs (e->getParameter (e, pp + 1) - 0.8f) < 1e-6f && text (e, effGetParamDisplay, pp) == "Off" && text (e, effGetParamDisplay, pp + 1) == "80%",
            "writes: value and display text follow");
     e->setParameter (e, pp, 1.0f);
-    check (e->getParameter (e, pp) == 1.0f && text (e, effGetParamDisplay, pp + 1) == "80",
+    check (e->getParameter (e, pp) == 1.0f && text (e, effGetParamDisplay, pp + 1) == "80%",
            "enabling PAD PRESS reveals the stored amount");
     e->setParameter (e, pp, 0.0f);
-    check (e->getParameter (e, pp) == 0.0f && text (e, effGetParamDisplay, pp + 1) == "80",
+    check (e->getParameter (e, pp) == 0.0f && text (e, effGetParamDisplay, pp + 1) == "80%",
            "disabling PAD PRESS keeps the stored amount");
     e->setParameter (e, pp + 1, 7.0f);
     e->setParameter (e, pp + 1, std::nanf (""));
@@ -326,9 +326,12 @@ int main (int argc, char** argv)
         AEffect* matOff = engine (false, 1.0f);
         const synthyboy::ParamInfo* cutInfo = synthyboy::findParamByKey ("filter1.cutoff");
         const float cutChoice = static_cast<float> (synthyboy::modDestinationChoiceOf (static_cast<size_t> (synthyboy::findParamIndex (cutInfo->id))));
+        // the choice value of a source is its place in the table plus one (0 = none)
+        const synthyboy::ModSourceInfo* sources = synthyboy::modSourceTable();
+        const auto* poly = std::find_if (sources, sources + synthyboy::modSourceCount(), [] (const synthyboy::ModSourceInfo& s) { return std::strcmp (s.key, "poly_aftertouch") == 0; });
         for (AEffect* x : { matOn, matOff })
         {
-            setEngineParam (x, "mod01.source", 38.0f); // Poly Aftertouch
+            setEngineParam (x, "mod01.source", static_cast<float> (poly - sources + 1));
             setEngineParam (x, "mod01.destination", cutChoice);
             setEngineParam (x, "mod01.amount", 50.0f);
         }

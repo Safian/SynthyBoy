@@ -41,14 +41,20 @@ constexpr int kClassicOctaveCycleType = -2;
 /** Builds one band limited cycle (the layout of buildMorphCycle: out[-1] .. out[kCycle + 2]) of the table at `framePos` with exactly the harmonics 1 .. `maxHarmonic` kept at their stored level
     (no taper, no mip level: the level 0 cycles of the two neighbouring keys are mixed by the key weight, transformed, cut at `maxHarmonic` and transformed back; DC is kept). The cycle an
     imported plain wavetable reads (`OscTick::exactBand`). Real time safe: the work arrays are the scratch. */
-void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& scratch, bool classicOctave = false) noexcept;
+void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& scratch) noexcept;
+class MorphCache;
+/** The same cut at `top` harmonics (a power of two up to kHarmonics), sampled at its own size: 2 * top samples into `out`. The highest harmonic is at the Nyquist frequency of these samples and keeps
+    its cosine alone. `cache` keeps the spectrum of the frame for the other notes of a chord (may be null). */
+void buildOctaveTable (const Wavetable& wt, float framePos, int top, float* out, MorphScratch& scratch, MorphCache* cache) noexcept;
+/** The cycle (the layout of buildMorphCycle) that an octave table of `top` harmonics holds. */
+void expandOctaveTable (const float* table, int top, float* out, MorphScratch& scratch) noexcept;
 /** The last cycles that buildMorphCycle () made, by their arguments: a chord that is played again (or the same note on several voices) asks for the same cycles again, and a
     copy gives the same samples as a new build. One per engine (allocated in prepare ()); the audio thread only. */
 class MorphCache
 {
 public:
     static constexpr int kEntries = 16;
-    static constexpr int kStride = Wavetable::kCycle + 4; // out[-1] .. out[kCycle + 2]
+    static constexpr int kStride = Wavetable::kCycle + 16; // out[-1] .. out[kCycle + 2], or an octave table with its guard samples
     struct Key
     {
         const Wavetable* wt = nullptr;
@@ -57,33 +63,57 @@ public:
         double hostRate = 0.0;
         bool fast = false;
     };
-    void prepare() { warmMorphTables(); data.assign (static_cast<size_t> (kEntries) * kStride, 0.0f); clear(); }
+    void prepare() { warmMorphTables(); data.assign (static_cast<size_t> (kEntries) * kStride, 0.0f); spectrum.assign (static_cast<size_t> (kSpectra) * 2 * kSpectrum, 0.0f); clear(); }
     void clear() noexcept
     {
         for (auto& e : keys)
             e.valid = false;
         next = 0;
+        for (auto& o : spectrumOf)
+            o = nullptr;
     }
-    /** Copies the cycle (kStride floats starting at out[-1]) if it is cached. */
-    bool fetch (const Key& k, float* outMinus1) const noexcept
+    /** Copies the first `count` floats of the cycle (from out[-1] on) if it is cached. */
+    bool fetch (const Key& k, float* outMinus1, int count = Wavetable::kCycle + 4) const noexcept
     {
         for (int i = 0; i < kEntries; ++i)
             if (keys[i].valid && same (keys[i].key, k))
             {
-                std::copy (data.data() + static_cast<size_t> (i) * kStride, data.data() + static_cast<size_t> (i + 1) * kStride, outMinus1);
+                std::copy_n (data.data() + static_cast<size_t> (i) * kStride, count, outMinus1);
                 return true;
             }
         return false;
     }
-    void store (const Key& k, const float* outMinus1) noexcept
+    void store (const Key& k, const float* outMinus1, int count = Wavetable::kCycle + 4) noexcept
     {
         if (data.empty())
             return;
-        std::copy (outMinus1, outMinus1 + kStride, data.data() + static_cast<size_t> (next) * kStride);
+        std::copy_n (outMinus1, count, data.data() + static_cast<size_t> (next) * kStride);
         keys[next].key = k;
         keys[next].valid = true;
         next = (next + 1) % kEntries;
     }
+    /** The cosines (0 .. kHarmonics) and behind them the sines of a frame that buildOctaveTable () reads: the last frame of each oscillator of a chord is kept. Null before prepare (). `fresh`: they
+        are there already, else the caller fills them. */
+    float* spectrumFor (const Wavetable& wt, float framePos, bool& fresh) noexcept
+    {
+        fresh = false;
+        if (spectrum.empty())
+            return nullptr;
+        int at = 0;
+        while (at < kSpectra && !(spectrumOf[at] == &wt && spectrumPos[at] == framePos))
+            ++at;
+        fresh = at < kSpectra;
+        if (! fresh)
+        {
+            at = nextSpectrum;
+            nextSpectrum = (nextSpectrum + 1) % kSpectra;
+            spectrumOf[at] = &wt;
+            spectrumPos[at] = framePos;
+        }
+        return spectrum.data() + static_cast<size_t> (at) * 2 * kSpectrum;
+    }
+    static constexpr int kSpectra = 4;
+    static constexpr int kSpectrum = Wavetable::kHarmonics + 1;
 
 private:
     static bool same (const Key& a, const Key& b) noexcept
@@ -92,7 +122,10 @@ private:
             && a.fast == b.fast;
     }
     struct Slot { Key key; bool valid = false; };
-    std::vector<float> data;
+    std::vector<float> data, spectrum;
+    const Wavetable* spectrumOf[kSpectra] = {};
+    float spectrumPos[kSpectra] = {};
+    int nextSpectrum = 0;
     Slot keys[kEntries];
     int next = 0;
 };

@@ -15,6 +15,8 @@
 #include <thread>
 #include <vector>
 
+#include <sys/resource.h>
+
 #include "dsp/util.h"
 #include "osc/content_set.h"
 #include "osc/morph.h"
@@ -235,6 +237,29 @@ TEST (wavetable_registry_shares_identical_and_releases_on_drop)
     CHECK_EQ (sNo2->bytes, static_cast<size_t> (0u));
 }
 
+TEST (wavetable_registry_retains_the_tables_used_last_within_the_cap)
+{
+    auto& reg = WavetableRegistry::instance();
+    reg.clearForTests();
+    reg.setCacheDirectory ("");
+    const std::vector<float> a = makeTwoHarmonic (4, 1, 3), b = makeTwoHarmonic (4, 2, 5), c = makeTwoHarmonic (4, 1, 7);
+    const size_t one = reg.getOrBuildFromSamples (a.data(), 4)->memoryBytes();
+    CHECK_EQ (reg.liveCount(), static_cast<size_t> (0u));   // the default keeps nothing
+    reg.setRetainedBytes (one * 2 + one / 2);               // room for two of the three
+    const uint64_t before = reg.buildCount();
+    (void) reg.getOrBuildFromSamples (a.data(), 4);
+    (void) reg.getOrBuildFromSamples (b.data(), 4);
+    (void) reg.getOrBuildFromSamples (a.data(), 4);         // back to the one before: from RAM, and now the newest
+    CHECK_EQ (reg.buildCount(), before + 2u);
+    (void) reg.getOrBuildFromSamples (c.data(), 4);         // pushes out b, not a
+    CHECK (reg.retainedBytes() <= one * 2 + one / 2);
+    CHECK_EQ (reg.liveCount(), static_cast<size_t> (2u));
+    (void) reg.getOrBuildFromSamples (a.data(), 4);
+    CHECK_EQ (reg.buildCount(), before + 3u);
+    reg.setRetainedBytes (0);
+    CHECK_EQ (reg.liveCount(), static_cast<size_t> (0u));
+}
+
 TEST (wavetable_registry_concurrent_build_4_threads_builds_once)
 {
     WavetableRegistry reg;
@@ -313,6 +338,10 @@ TEST (float_wavetable_exact_band_keeps_source_harmonics_on_cold_and_cached_load)
             samples[frame * kCyc + i] = static_cast<float> (0.25 + level * std::sin (kTwoPi * i / kCyc)
                                                             + ((i & 1) != 0 ? endpoint : -endpoint));
         }
+    float peak = 0.0f;
+    for (const float v : samples)
+        peak = std::max (peak, std::abs (v));
+    const double scale = 1.0 / static_cast<double> (peak); // kUserWavetablePack tables are scaled to peak 1, see ContentSet::build
     MemoryContentStore store;
     store.add (kUserWavetablePack, "precise.wav", encodeWav (samples.data(), nullptr, samples.size(), 48000, 32));
     ContentFileRef ref { kUserWavetablePack, "precise.wav", "", "precise" };
@@ -340,18 +369,22 @@ TEST (float_wavetable_exact_band_keeps_source_harmonics_on_cold_and_cached_load)
             double maxError = 0.0;
             for (int i = 0; i < kCyc; ++i)
             {
-                const double expected = 0.25 + 0x1p-21 * std::sin (kTwoPi * i / kCyc);
+                const double expected = scale * (0.25 + 0x1p-21 * std::sin (kTwoPi * i / kCyc));
                 maxError = std::max (maxError, std::abs (cycle[i + 1] - expected));
             }
             CHECK (maxError < 4.0e-8);
-            for (bool classicOctave : { false, true })
+            // a cycle of all harmonics leaves the Nyquist cosine out, the octave table keeps it
+            for (bool octaveTable : { false, true })
             {
                 std::vector<float> full (kCyc + 4);
-                buildBandCycle (*wt, 0.5f, Wavetable::kHarmonics, full.data() + 1, scratch, classicOctave);
+                if (octaveTable)
+                    buildOctaveTable (*wt, 0.5f, Wavetable::kHarmonics, full.data() + 1, scratch, nullptr);
+                else
+                    buildBandCycle (*wt, 0.5f, Wavetable::kHarmonics, full.data() + 1, scratch);
                 double nyquist = 0.0;
                 for (int i = 0; i < kCyc; ++i)
                     nyquist += ((i & 1) != 0 ? -1.0 : 1.0) * full[i + 1];
-                CHECK_NEAR (nyquist / kCyc, classicOctave ? -0.25 : 0.0, 1.0e-7);
+                CHECK_NEAR (nyquist / kCyc, octaveTable ? -0.25 * scale : 0.0, 1.0e-7);
             }
             if (cached)
                 CHECK (std::memcmp (cold.data(), cycle.data(), cycle.size() * sizeof (float)) == 0);
@@ -406,6 +439,60 @@ TEST (wavetable_cache_round_trip_bit_identical)
     CHECK_EQ (reg.buildCount(), static_cast<uint64_t> (2u));
     CHECK_EQ (reg.cacheWriteCount(), static_cast<uint64_t> (2u));
     CHECK_EQ (reg.cacheHitCount(), static_cast<uint64_t> (2u));
+}
+
+TEST (wavetable_cache_file_survives_a_failed_open)
+{
+    TempDir dir ("emfile");
+    WavetableRegistry reg;
+    reg.setCacheDirectory (dir.path.string());
+    const std::vector<float> samp = makeTwoHarmonic (4, 1, 3);
+    const std::filesystem::path cacheFile = dir.path / (WavetableRegistry::keyForSamples (samp.data(), 4) + ".sbwt");
+    reg.getOrBuildFromSamples (samp.data(), 4).reset();
+    const std::vector<uint8_t> written = readRawBytes (cacheFile);
+    if (! CHECK (written.size() > 148u)) return;
+
+    // no descriptor is free: every open () fails with EMFILE
+    struct rlimit saved {};
+    if (! CHECK_EQ (::getrlimit (RLIMIT_NOFILE, &saved), 0)) return;
+    struct rlimit none = saved;
+    none.rlim_cur = 0;
+    if (! CHECK_EQ (::setrlimit (RLIMIT_NOFILE, &none), 0)) return;
+    bool hit = true;
+    auto built = reg.getOrBuildFromSamples (samp.data(), 4, nullptr, &hit);
+    const int restored = ::setrlimit (RLIMIT_NOFILE, &saved);
+    CHECK_EQ (restored, 0);
+    CHECK (built != nullptr && ! hit);
+    CHECK (readRawBytes (cacheFile) == written);
+    built.reset();
+    auto cached = reg.getOrBuildFromSamples (samp.data(), 4, nullptr, &hit);
+    CHECK (cached != nullptr && hit);
+}
+
+TEST (wavetable_cache_stays_under_its_cap_with_writers_side_by_side)
+{
+    TempDir dir ("parallel");
+    WavetableRegistry reg;
+    reg.setCacheDirectory (dir.path.string());
+    const std::vector<float> probe = makeTwoHarmonic (2, 1, 40);
+    reg.getOrBuildFromSamples (probe.data(), 2).reset();
+    const uint64_t cap = reg.cacheBytesOnDisk() * 5u;
+    reg.setCacheMaxBytes (cap);
+    std::vector<std::thread> writers;
+    for (int w = 0; w < 4; ++w)
+        writers.emplace_back ([&reg, w]
+        {
+            for (int i = 0; i < 6; ++i)
+            {
+                const std::vector<float> samp = makeTwoHarmonic (2, 2 + w, 10 + i);
+                reg.getOrBuildFromSamples (samp.data(), 2).reset();
+            }
+        });
+    for (std::thread& t : writers)
+        t.join();
+    CHECK_EQ (reg.cacheWriteCount(), static_cast<uint64_t> (25u));
+    CHECK (reg.cacheBytesOnDisk() > 0u);
+    CHECK (reg.cacheBytesOnDisk() <= cap);
 }
 
 TEST (wavetable_cache_corrupt_truncated_and_version_mismatch_rebuilt)

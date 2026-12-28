@@ -24,19 +24,15 @@ constexpr ModSourceInfo kSources[kNumModSources] = {
     { "macro4", "Macro 4", false },
     { "velocity", "Velocity", false }, { "note", "Note", false },        { "aftertouch", "Aftertouch", false },
     { "pitch_wheel", "Pitch Wheel", true }, { "mod_wheel", "Mod Wheel", false }, { "random", "Random per Note", false },
-    // appended in state version 3 (choice values 29 .. 38)
     { "macro5", "Macro 5", false },   { "macro6", "Macro 6", false },   { "macro7", "Macro 7", false },   { "macro8", "Macro 8", false },
     { "lfo9", "LFO 9", true, true },        { "lfo10", "LFO 10", true, true },
-    { "lift", "Lift", false },        { "slide", "Slide", false },      { "oct_note", "Oct Note", false },
+    { "slide", "Slide", false },      { "oct_note", "Oct Note", false },
     { "poly_aftertouch", "Poly Aftertouch", false },
-    // appended in block B20 (choice value 39, G4)
     { "stereo", "Stereo", true },
-    // appended in block B26 (choice values 40 .. 42): the per voice values of the voice control
     { "voice_index", "Voice Index", false }, { "voice_mod1", "Voice Mod 1", true }, { "voice_mod2", "Voice Mod 2", true },
-    // appended by the output of the sound sources, and the sources that are not a control
     { "osc_a", "Oscillator A", true }, { "osc_b", "Oscillator B", true }, { "osc_c", "Oscillator C", true }, { "osc_d", "Oscillator D", true }, { "noise", "Noise", true },
     { "filter1", "Filter 1", true }, { "filter2", "Filter 2", true },
-    { "active_voices", "Active Voices", false }, { "note_on_alt1", "Note-On Alt 1", false }, { "note_on_alt2", "Note-On Alt 2", false },
+    { "active_voices", "Active Voices", false }, { "note_on_alt", "Note-On Alternate", false },
     { "note_on_rand2", "Note-On Rand 2", false }, { "note_on_rand_discrete", "Note-On Rand (Discrete)", false }, { "release_velocity", "Release Velocity", false },
     { "expression_x", "Expression X", true }, { "fixed", "Fixed", false },
     // the Y output of the random LFOs (an attractor LFO has one; the others read their bottom value)
@@ -109,7 +105,7 @@ namespace
 /** Looks the 64 slots' parameters up by key (a table search per key), once: the UI asks for them on every timer tick. */
 ModSlotParams lookUpModSlotParams (int slot) noexcept
 {
-    ModSlotParams p { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    ModSlotParams p { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
     char key[32];
     const auto find = [&] (const char* field) noexcept
     {
@@ -126,12 +122,9 @@ ModSlotParams lookUpModSlotParams (int slot) noexcept
     p.auxSource = find ("aux_source");
     p.auxInv = find ("aux_inv");
     p.auxPower = find ("aux_power");
-    p.auxOutput = find ("aux_output");
     p.rise = find ("rise");
     p.fall = find ("fall");
     p.delay = find ("delay");
-    p.delayBeats = find ("delay_beats");
-    p.delaySync = find ("delay_sync");
     return p;
 }
 } // namespace
@@ -146,7 +139,7 @@ ModSlotParams modSlotParams (int slot) noexcept
         return t;
     }();
     if (slot < 0 || slot >= kNumModSlots)
-        return ModSlotParams { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        return ModSlotParams { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
     return table[static_cast<size_t> (slot)];
 }
 } // namespace synthyboy

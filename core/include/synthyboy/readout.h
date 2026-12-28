@@ -89,6 +89,11 @@ struct LiveValues
         its output below -120 dBFS for 20 s (FxChain, the silent rack rule), and cleared from the first block the rack runs again (a non zero input). A bypassed rack and a
         rack with no effect on report 0. Written by the audio thread into one atomic when a bit changes, read lock free by the display thread (copyReadout). */
     unsigned fxAsleep = 0;
+    /** The arpeggiator / step sequencer: the step of the pattern (or the place in the chord) that plays, how many steps went before it (both -1 while it stands), and the held keys in the
+        order they were played, those that HOLD keeps included. */
+    static constexpr int kMaxSeqHeld = 64;
+    int seqStep = -1, seqCount = -1, numSeqHeld = 0;
+    uint8_t seqHeld[kMaxSeqHeld] = {};
     int numTargets = 0;
     float target[kMaxTargets] = {};
 };

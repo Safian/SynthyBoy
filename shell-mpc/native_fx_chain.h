@@ -10,7 +10,7 @@
 
 namespace synthyboy_mpc::nativeui::fxchain
 {
-constexpr int kSlots = 16, kVisibleSlots = 8, kTypes = 16, kIconKinds = kTypes + 1;
+constexpr int kVisibleSlots = 8, kTypes = 16, kIconKinds = kTypes + 1;
 constexpr int kIconLastFrame = 2 * kIconKinds - 1, kFaceLastFrame = 3;
 enum Offset
 {
@@ -18,7 +18,7 @@ enum Offset
     Face = Icon + kVisibleSlots, Menu = Icon + kTypes, kHandles = Menu + 1
 };
 enum Mode { Hidden = 0, CanAdd = 1, Full = 2, kModes = 3 };
-static_assert (kSlots == synthyboy::kNumFxSlots);
+
 static_assert (kHandles == kFxChainHandles);
 static_assert (Icon == 18 && Face == 26 && Menu == 34);
 

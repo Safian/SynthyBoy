@@ -88,8 +88,6 @@ public:
         pos = 0;
     }
     void reset() noexcept { if (ptr != nullptr) std::fill (ptr, ptr + (static_cast<size_t> (mask) + 1), 0.0f); pos = 0; }
-    /** Forgets the write position without touching the storage (the owner has zeroed it). */
-    void rewind() noexcept { pos = 0; }
     void push (float x) noexcept { pos = (pos + 1) & mask; ptr[static_cast<size_t> (pos)] = x; }
     /** Exact integer delay read (`d` samples ago, d >= 0). */
     float readInt (int d) const noexcept

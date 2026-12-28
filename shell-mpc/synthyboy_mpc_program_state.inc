@@ -16,6 +16,15 @@ static bool formattedNativeValueByKey (const synthyboy::ParamInfo& info) noexcep
     if (std::strcmp (key, "master.volume") == 0 || std::strcmp (key, "bus1.level") == 0
         || std::strcmp (key, "bus2.level") == 0)
         return true;
+    for (const char* name : { "master.stereo_spread", "master.stereo_routing", "master.tune", "master.transpose", "master.portamento.time", "master.portamento.slope",
+                              "master.bend_range", "master.bend_down_range", "master.velocity_track" })
+        if (std::strcmp (key, name) == 0)
+            return true;
+    if (std::strcmp (key, "noise.filter") == 0)   // COLOR: the same text on Play as on the Noise page
+        return true;
+    // The times, the levels and the rate of the envelopes and LFOs.
+    if (std::strncmp (key, "env", 3) == 0 || std::strncmp (key, "lfo", 3) == 0 || std::strncmp (key, "rlfo", 4) == 0)
+        return info.unit == synthyboy::Unit::ms || info.unit == synthyboy::Unit::Hz || info.unit == synthyboy::Unit::percent;
     const char* sourceField = nullptr;
     mixerGeneratorField (key, sourceField);
     if (mixerGeneratorLevelField (sourceField))
@@ -30,7 +39,7 @@ static bool formattedNativeValueByKey (const synthyboy::ParamInfo& info) noexcep
     return false;
 }
 
-/** True for the direct native controls of the Mixer (levels, pan, bus sends) and the Filter pages (cutoff, resonance, drive, mix, keytrack, var, comb offset, blend and the formant fields).
+/** True for the direct native controls of the Mixer (levels, pan, bus sends), the envelopes, the LFOs and the Filter pages (cutoff, resonance, drive, mix, keytrack, var, comb offset, blend and the formant fields).
     `info` is an entry of paramTable (); the answer comes from a table by position that is built once per process (the host asks per parameter in effGetParamDisplay and effGetParamLabel). */
 static bool usesFormattedNativeValue (const synthyboy::ParamInfo& info) noexcept
 {
@@ -147,6 +156,7 @@ static uint64_t applyStateImpl (PluginInstance* inst, const synthyboy::ParamValu
     const uint64_t serial = inst->programLoadSerial.fetch_add (1, std::memory_order_acq_rel) + 1;
     inst->programLoadFailure.store (PluginInstance::LoadFailure::none, std::memory_order_release);
     inst->programLoadPending.store (! audible, std::memory_order_release);
+    std::atomic_thread_fence (std::memory_order_release);   // whoever reads a new mirror value below also sees the transition (OverlayView::stateTransition)
     const size_t count = synthyboy::paramCount();
     for (size_t i = 0; i < count; ++i)
     {

@@ -83,6 +83,16 @@ public:
         // Granular grain window position and size [0.0 .. 1.0] relative to the whole audio file
         float grainPosition = 0.0f;
         float grainSize = 0.0f;
+        float grainRateHz = 0.0f, grainSeconds = 0.0f;   // the grains per second and the length of one
+        float fileSeconds = 0.0f;                        // sample and granular: the length of the file
+
+        // The arrays belong to the OscCycle and hold until its next call.
+        const float* slices = nullptr;      // sample: the slice starts [0.0 .. 1.0], none with the slice mode Off
+        int numSlices = 0;
+        const float* filterX = nullptr;     // spectral: the filter curve before CUT, x = frequency axis, y = gain [0.0 .. 1.0]
+        const float* filterY = nullptr;
+        int numFilter = 0;                  // 0: no curve
+        int filterFrames = 0;               // spectral: the frames of the table used as the filter, 0 without one
 
         // Noise information
         bool isNoise = false;

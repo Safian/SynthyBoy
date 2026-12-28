@@ -6,11 +6,11 @@
 
 ### 1. OFFSET L
 
-Offsets the left delay relative to its main time setting.
+Multiplies the left delay time by 0.5 to 1.5.
 
 ### 2. OFFSET R
 
-Offsets the right delay relative to its main time setting.
+Multiplies the right delay time by 0.5 to 1.5.
 
 ### 3. LEVEL
 

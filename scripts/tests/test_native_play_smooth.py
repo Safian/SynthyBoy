@@ -11,6 +11,7 @@ from PIL import Image, ImageFont
 from components import style
 from components.native.host_params import host_params
 from components.native.button.button import HIT_ALPHA
+from components.native.focus_stops import focus_order
 
 from components.native.level.level import (
     PLAY_SMOOTH_RECTS,
@@ -176,7 +177,7 @@ class TestNativePlaySmooth(unittest.TestCase):
         defs = {row["key"]: row["value"] for row in play["componentDefinitions"]["localComponentDefinitions"]}
         timing = defs["playLfoTimingButtons"]
         self.assertTrue(timing["ignoreMousePresses"])
-        buttons = timing["componentsData"]
+        buttons = [part for part in timing["componentsData"] if part["componentData"]["type"] == "Button"]   # beside the cursor ring
         self.assertEqual([b["componentData"]["name"] for b in buttons], ["HZ", "BPM", "KEY"])
         visible_rows = []
         for index, button in enumerate(buttons):
@@ -192,19 +193,19 @@ class TestNativePlaySmooth(unittest.TestCase):
         for (_, bottom), (top, _) in zip(visible_rows, visible_rows[1:]):
             self.assertEqual(top - bottom, 24)
 
-        tabs = json.loads((skin / "TUI.json").read_text())["pageData"]["tabs"]
+        tabs = focus_order.strip_plain(json.loads((skin / "TUI.json").read_text()))["pageData"]["tabs"]
         tab = next(tab for tab in tabs if tab["tabName"] == "Play")
         children = {c["componentData"]["name"]: c for c in tab["componentDefinition"]["componentsData"]}
-        row = children["Play Native EnvLfo SYNC 1-3"]
-        self.assertEqual(row["handle remapping"]["map"], [{"key": "Data", "value": host_params.parameter("kPlayLfoStandardSync")}])
-        self.assertEqual(row["bounds"]["acceptsHWFocus"], "Children")
+        row = children["Play Native EnvLfo TIMING 1-6"]
+        self.assertEqual([m for m in row["handle remapping"]["map"] if m["key"] != "QBank"], [{"key": "Data", "value": host_params.parameter("kPlayLfoStandardSync")}])
+        self.assertEqual(row["bounds"]["acceptsHWFocus"], "Yes")   # a row of radio buttons is one cursor stop (components/native/focus_stops)
         x, y, width, height = map(int, row["bounds"]["bounds"].split())
         self.assertEqual((width, height), (96, 108))
         rate_x, _, rate_width, _ = map(int, children["Play Native EnvLfo RATE 1-6"]["bounds"]["bounds"].split())
         smooth_x, _, _, _ = map(int, children["Play LFO Smooth"]["bounds"]["bounds"].split())
         self.assertGreater(x, rate_x + rate_width)
         rise_x, _, rise_width, _ = map(int, children["Play LFO Rise"]["bounds"]["bounds"].split())
-        self.assertEqual((x - rate_x - rate_width, rise_x - x - width, smooth_x - rise_x - rise_width), (4, 4, 4))
+        self.assertEqual((x - rate_x - rate_width, rise_x - x - width, smooth_x - rise_x - rise_width), (8, 8, 8))   # the one gap of the page grid
         self.assertLessEqual(y + height, 628)
         for state in ("on", "off"):
             with Image.open(skin / f"play_smooth_title_{state}.png") as caption:
@@ -221,7 +222,7 @@ class TestNativePlaySmooth(unittest.TestCase):
         skin = Path(__file__).resolve().parents[2] / "skin"
         play = json.loads((skin / "defs_play.json").read_text())
         defs = {row["key"]: row["value"] for row in play["componentDefinitions"]["localComponentDefinitions"]}
-        tabs = json.loads((skin / "TUI.json").read_text())["pageData"]["tabs"]
+        tabs = focus_order.strip_plain(json.loads((skin / "TUI.json").read_text()))["pageData"]["tabs"]
         children = next(tab for tab in tabs if tab["tabName"] == "Play")["componentDefinition"]["componentsData"]
 
         def center_y(node):
@@ -230,8 +231,7 @@ class TestNativePlaySmooth(unittest.TestCase):
 
         attack = next(node for node in children if node["componentData"]["name"] == "Play Env Attack")
         self.assertEqual(attack["componentData"]["type"], "playVerticalDial")
-        knob = next(node for node in defs["playVerticalDial"]["componentsData"]
-                    if node["componentData"]["name"] == "knob")
+
         face = next(node for node in defs["playOscSourceTitled"]["componentsData"]
                     if node["componentData"]["name"] == "Selector face")
         sources = ("Osc A", "Osc B", "Osc C", "Osc D", "Noise")
@@ -270,9 +270,11 @@ class TestNativePlaySmooth(unittest.TestCase):
             y = int(dropdown["bounds"]["bounds"].split()[1])
             attack_y = int(attack["bounds"]["bounds"].split()[1])
             _, dial_y, _, height = map(int, dial["bounds"]["bounds"].split())
-            top, bottom = y, dial_y + height
+            bottom = dial_y + height
             self.assertEqual(y + center_y(face), bottom - 168 - 8 - 20)
-            self.assertEqual(attack_y + center_y(knob), (top + bottom) / 2)
+            # the three panels share one dial line: ATTACK stands on the row of LEVEL and PAN
+            _, _, _, attack_height = map(int, attack["bounds"]["bounds"].split())
+            self.assertEqual((attack_y, attack_height), (dial_y, height))
 
     def test_build_native_smooth_dual_state_pair(self):
         time_idx, switch_idx = 2050, 2051

@@ -221,29 +221,6 @@ inline int panelMinHeight (const PanelPreset& p, bool warpSingle) noexcept
 }
 
 // =============================================================================================================================================================
-// the detail page of a preset (unison settings, grain window, multisample envelope): BACK, the display, the grid
-struct DetailLayout
-{
-    static constexpr int kBarH = 64;
-    Rect back, display, panel;
-    PanelCells cells;
-};
-inline DetailLayout layoutDetail (const PanelPreset& p, const Rect& rect, bool warpSingle = false) noexcept
-{
-    DetailLayout d;
-    d.back = { rect.x + 4, rect.y + 4, 120, DetailLayout::kBarH - 8 };
-    int dh = p.displayH;
-    if (dh > 0)   // the picture takes the room the blocks do not need (their minimum and a little air), never less than the preset says
-        dh = std::max (dh, rect.h - DetailLayout::kBarH - 8 - panelMinHeight (p, warpSingle) - 24);
-    d.display = dh > 0 ? Rect { rect.x + 4, rect.y + DetailLayout::kBarH + 4, rect.w - 8, dh } : Rect {};
-    const int top = rect.y + DetailLayout::kBarH + (dh > 0 ? dh + 8 : 0);
-    d.panel = { rect.x, top, rect.w, std::max (0, rect.bottom() - top) };
-    bool applies[2] = { true, true };
-    d.cells = layoutPanel (p, d.panel, warpSingle, applies);
-    return d;
-}
-
-// =============================================================================================================================================================
 // the compact view (the oscillator third of the Play page)
 struct CompactLayout
 {
@@ -296,7 +273,12 @@ using NativeCells = std::array<Rect, kNativePanelCells>;
 // fits one vertical dial and four granular button rows. Warp selectors sit above the same dial stack.
 namespace abcpage
 {
-constexpr Rect kOutputTune { 940, 56, 332, 336 }, kDisplay { 10, 58, 684, 332 }, kRows { 8, 400, 1264, 212 }, kRight { 704, 56, 228, 336 };
+/** The root page of an oscillator on the page grid (`page.grid` in components/sizes.json), relative to the tab: the wave window, the position dial with the page buttons (A .. D), LEVEL, PAN and TUNE at the right, two halves of dials below. */
+constexpr Rect kWindow { 8, 60, 720, 338 }, kNoiseWindow { 8, 60, 956, 338 }, kSubWindow { 8, 60, 956, 552 };
+constexpr Rect kDisplay { 10, 62, 716, 334 };                       // the picture inside the 2 px frame of the window
+constexpr int kFrameInset = kDisplay.x - kWindow.x;
+constexpr Rect insideOf (const Rect& window) noexcept { return { window.x + kFrameInset, window.y + kFrameInset, window.w - 2 * kFrameInset, window.h - 2 * kFrameInset }; }
+constexpr Rect kNoiseDisplay = insideOf (kNoiseWindow), kSubDisplay = insideOf (kSubWindow);
 /** The wave view radio group of the wavetable display (skin: oscWaveViewButtons, hit twin oscWaveViewHit; `osc.wave_view` in components/sizes.json): two adjacent 79 x 32 segments (2D, STACK) in one face, their 56 px touch slot
     inside the bottom right corner of the display, kWaveViewInset px from its frame so the frame line runs unbroken past the group. The plugin's picture keeps out of the faces (OscPageUi::draw shortens the plot area to the faces'
     top and cuts only the two faces out of the ground). */
@@ -312,74 +294,60 @@ constexpr Rect waveViewFaces (const Rect& display) noexcept
     const Rect slot = waveViewSlot (display);
     return { slot.x, slot.bottom() - kWaveViewFaceH, slot.w, kWaveViewFaceH };
 }
-constexpr int kBlockH = 212, kCellW = 130, kCellY = 35, kVerticalCellH = 168;
-constexpr int kBlockX[4] = { 8, 340, 644, 962 }, kBlockW[4] = { 324, 296, 310, 310 };
-constexpr int kVoicesW = 138, kVoicesInset = 14, kVoicesY = 3, kVoicesH = 32;
-constexpr int kDropX = 14, kDropY = 0, kDropW = 282, kDropH = 54, kWarpDialW = 142, kWarpDialH = 156;
-constexpr Rect kLevel { kOutputTune.x + 16, 60, 142, kVerticalCellH }, kPan { kOutputTune.x + 174, 60, 142, kVerticalCellH };
-constexpr Rect kTune { kOutputTune.x, 240, kOutputTune.w, 152 };
-constexpr Rect kTuneOct { kTune.x + 16, 268, 138, 60 };
-constexpr Rect kFrame { 720, 59, 196, kVerticalCellH }, kScan = kFrame, kMap { 720, 270, 56, 56 };
-constexpr Rect kTrackOther { 720, 348, 196, 40 };
-constexpr Rect kSetup { 1031, 8, 83, 40 };   // SETUP in oscHeaderAbc before Route
-/** The block in the bottom row (col 0..3: UNISON, PHASE/RAND, WARP 1, WARP 2). */
-constexpr Rect blockAt (int col) noexcept { return { kBlockX[col], kRows.y, kBlockW[col], kBlockH }; }
-/** Warp uses the same bottom-row height as the other blocks (all 4 cards align top and bottom, 8 px gaps). */
-constexpr Rect warpBlockAt (int col) noexcept { return { kBlockX[col], kRows.y, kBlockW[col], kRows.h }; }
-/** The native integer field at the upper right of the UNISON block. */
-constexpr Rect voicesOf (const Rect& b) noexcept { return { b.right() - kVoicesInset - kVoicesW, b.y + kVoicesY, kVoicesW, kVoicesH }; }
-/** The type dropdown of a WARP block (it opens the popup list of its choices). */
-constexpr Rect warpChoiceOf (const Rect& b) noexcept { return { b.x + kDropX, b.y + kDropY, kDropW, kDropH }; }
-/** A vertical dial pair below the panel title, or centered when there is no title. */
-constexpr Rect pairOf (const Rect& b, int which, int y = kCellY) noexcept { return { b.x + (b.w / 2 - kCellW) / 2 + which * (b.w / 2), b.y + y, kCellW, kVerticalCellH }; }
-constexpr Rect phasePairOf (const Rect& b, int which) noexcept { return pairOf (b, which, (b.h - kVerticalCellH) / 2); }
-/** The only dial of a block (PHASE alone on sample / spectral, RAND alone on multisample): centered on both axes. */
-constexpr Rect singleOf (const Rect& b) noexcept { return { b.x + (b.w - kCellW) / 2, b.y + (b.h - kVerticalCellH) / 2, kCellW, kVerticalCellH }; }
-/** The Sub page: PHASE (its vertical cell) and under it the MONO text button, one group centred in the right column where the position panel stands on the other types. */
-/** The Noise page on the same grid: the ENVELOPE radio (OFF, ENV 1 .. ENV 4) under the title of the right column (the sample view puts RANDOM, LOOP and BOUNCE beside BLEND in the bottom row), PITCH and FINE in the TUNE panel with KEY TRACK under FINE, FILTER and STEREO (CHARACTER) or START (PLAYBACK) in block 0, BLEND in block 1. */
-constexpr Rect kNoiseKey { 1119, 332, 132, 56 }, kNoiseEnv { 754, 111, 96, 144 }, kNoisePitch { 958, 270, 138, 60 }, kNoiseFine { 1116, 270, 138, 60 };
-constexpr Rect kNoiseRandom { 735, 425, 132, 56 }, kNoiseLoop { 735, 481, 132, 56 }, kNoiseBounce { 735, 537, 132, 56 };
-constexpr int kSubContentY = 41, kSubMonoGap = 24, kSubMonoW = 132, kSubMonoH = 56;
-constexpr Rect kSubPhase { kRight.x + (kRight.w - kCellW) / 2, kRight.y + kSubContentY, kCellW, kVerticalCellH };
-constexpr Rect kSubMono { kRight.x + (kRight.w - kSubMonoW) / 2, kRight.y + kSubContentY + kVerticalCellH + kSubMonoGap, kSubMonoW, kSubMonoH };
-/** Granular centres a single PITCH dial. Other types show AMOUNT and PHASE. */
-constexpr Rect warpCellOf (const Rect& b, int which) noexcept
-{
-    const int left = which < 0 ? (b.w - kWarpDialW) / 2 : kDropX + which * kWarpDialW;
-    return { b.x + left, b.y + kDropY + kDropH + 2, kWarpDialW, kWarpDialH };
-}
-/** The three dials of the granular VARIATION block (98 x 168 cells). */
-constexpr Rect tripleOf (const Rect& b, int which) noexcept { return { b.x + 2 + which * 100, b.y + kCellY, 98, kVerticalCellH }; }
-/** The controls of the right column that the removed page held, and the page buttons it carried (the places by type; an empty rectangle: the control is not on the page of this type). */
+constexpr int kCellW = 130, kVerticalCellH = 168, kFieldRowY = 408, kGroupY = 416, kDialY = 451;   // a dial cell; under the window the fields of the caption row, the captions (their line closes the fields) and the dials
+constexpr Rect kGroups { 8, kGroupY, 1264, 204 };
+constexpr Rect kLevel { 976, 60, 142, kVerticalCellH }, kPan { 1130, 60, 142, kVerticalCellH };
+constexpr Rect kPosition { 787, 60, kCellW, kVerticalCellH };
+constexpr Rect kSetup { 1031, 8, 83, 40 };                          // SETUP in oscHeaderAbc before Route
+/** The two by two buttons under the position dial (MAP / the page buttons of the type, TRACK in the lower left place). */
+constexpr Rect buttonAt (int col, int row) noexcept { return { 752 + col * 104, 268 + row * 60, 96, 56 }; }
+constexpr Rect kTrack = buttonAt (0, 1);
+/** TUNE: the number fields in two by two places under their caption (OCT, SEM / FIN, CRS); the Sub shows OCT and CRS side by side at the bottom of the column. */
+constexpr int kFieldW = 144, kFieldH = 60;
+constexpr Rect kTune { 976, 266, 296, 120 }, kSubTune { 976, 442, 296, kFieldH };
+constexpr Rect tuneField (int col, int row) noexcept { return { kTune.x + col * 152, kTune.y + row * kFieldH, kFieldW, kFieldH }; }
+constexpr Rect subTuneField (int col) noexcept { return { kSubTune.x + col * 152, kSubTune.y, kFieldW, kFieldH }; }
+constexpr Rect kSubPhase { 982, 236, kCellW, kVerticalCellH }, kSubMono { 1130, 292, 142, 56 };
+/** The dials of the left group (UNISON, GRAIN) and of the RANDOM group of the granular type, side by side. */
+constexpr Rect leftCell (int i) noexcept { return { 8 + i * kCellW, kDialY, kCellW, kVerticalCellH }; }
+constexpr Rect randomCell (int i) noexcept { return { 552 + i * kCellW, kDialY, kCellW, kVerticalCellH }; }
+/** VOICES: the number field that closes the caption row of the left group of `dials` cells. */
+constexpr Rect voicesAt (int dials) noexcept { return { dials * kCellW - 138, kFieldRowY, 138, 40 }; }
+/** WARP 1 and WARP 2: the type list in the caption row (its touch cell fills the room from the picture of the window to the dials), AMOUNT and VAR under it; the granular type has the one list of its own at the right. */
+constexpr Rect warpChoice (int warp) noexcept { return { 552 + warp * 372, kFieldRowY - 12, 348, 55 }; }
+constexpr Rect warpDial (int warp, int which) noexcept { return { 574 + warp * 372 + which * 174, kDialY, kCellW, kVerticalCellH }; }
+constexpr Rect kGrainWarp { 1096, 450, 176, 56 };
+/** Noise: the envelope choice and BLEND, then TONE (generator) or PLAYBACK (sample). */
+constexpr Rect kNoiseEnv { 8, 456, 96, 144 }, kNoiseKey { 976, 328, 144, 56 };
+constexpr Rect noiseCell (int i) noexcept { return { 292 + i * kCellW, kDialY, kCellW, kVerticalCellH }; }
+constexpr Rect noiseSwitch (int i) noexcept { return { 564 + i * 140, 507, 132, 56 }; }
+constexpr Rect kNoiseLoop { 704, 493, 120, 84 };   // the three loop modes, one above the other
+/** The controls that the presets do not hold, by type (an empty rectangle: the control is not on the page of this type). */
 enum Extra : int { ExEnv, ExRegion, ExSlice, ExFilter, ExScan, ExGrain, ExWindow, ExOptions, ExVelOverride, ExVelTrack, ExVoices, ExLenRand, ExPanRand, ExLvlRand, ExLoop, ExMono, kExtras };
-constexpr int kColX0 = 722, kColX1 = 822, kBtnW = 96, kWideW = 196, kRowH = 40, kRow0 = 228, kRow1 = 268, kRow2 = 308;
-constexpr int kPairRowMulti = 247, kVelTrackRow = 302, kPairRowSingle = 275;
 constexpr Rect extraRect (int kindIndex, int which) noexcept   // kindIndex: Kind (0 wavetable, 1 multisample, 2 granular, 3 sample, 4 spectral, 5 sub)
 {
     const bool multi = kindIndex == 1, gran = kindIndex == 2, sample = kindIndex == 3, spec = kindIndex == 4, sub = kindIndex == 5;
     switch (which)
     {
-        case ExEnv: return multi ? Rect { kColX0, kPairRowMulti, kBtnW, kRowH } : Rect {};
-        case ExVelOverride: return multi ? Rect { kColX1, kPairRowMulti, kBtnW, kRowH } : Rect {};
-        case ExVelTrack: return multi ? Rect { kColX0, kVelTrackRow, kWideW, kRowH } : Rect {};
-        case ExRegion: return sample ? Rect { kColX0, kPairRowSingle, kBtnW, kRowH } : Rect {};
-        case ExSlice: return sample ? Rect { kColX1, kPairRowSingle, kBtnW, kRowH } : Rect {};
-        case ExFilter: return spec ? Rect { kColX0, kPairRowSingle, kBtnW, kRowH } : Rect {};
-        case ExScan: return spec ? Rect { kColX1, kPairRowSingle, kBtnW, kRowH } : Rect {};
-        case ExGrain: return gran ? Rect { kColX0, kRow0, kBtnW, kRowH } : Rect {};
-        case ExWindow: return gran ? Rect { kColX1, kRow0, kBtnW, kRowH } : Rect {};
-        case ExVoices: return gran ? Rect { kColX0, kRow1, kWideW, kRowH } : Rect {};
-        case ExLoop: return gran ? Rect { kColX0, kRow2, kWideW, kRowH } : Rect {};
-        case ExLenRand: return gran ? tripleOf (blockAt (3), 0) : Rect {};
-        case ExPanRand: return gran ? tripleOf (blockAt (3), 1) : Rect {};
-        case ExLvlRand: return gran ? tripleOf (blockAt (3), 2) : Rect {};
+        case ExEnv: return multi ? buttonAt (0, 0) : Rect {};
+        case ExVelOverride: return multi ? buttonAt (1, 0) : Rect {};
+        case ExVelTrack: return multi ? leftCell (3) : Rect {};
+        case ExRegion: return sample ? buttonAt (0, 0) : Rect {};
+        case ExSlice: return sample ? buttonAt (1, 0) : Rect {};
+        case ExFilter: return spec ? buttonAt (0, 0) : Rect {};   // the one page of the spectral oscillator (ExScan is not used)
+        case ExGrain: return gran ? buttonAt (0, 0) : Rect {};
+        case ExWindow: return gran ? buttonAt (1, 0) : Rect {};
+        case ExLoop: return gran ? buttonAt (1, 1) : Rect {};
+        case ExVoices: return gran ? voicesAt (4) : Rect {};
+        case ExLenRand: return gran ? leftCell (2) : Rect {};
+        case ExPanRand: return gran ? randomCell (2) : Rect {};
+        case ExLvlRand: return gran ? randomCell (3) : Rect {};
         case ExOptions: return kSetup;
         case ExMono: return sub ? kSubMono : Rect {};
         default: return {};
     }
 }
 }
-constexpr Rect tuneAreaAt (int x, int y) noexcept { return { x + abcpage::kTune.x, y + abcpage::kTune.y, abcpage::kTune.w, abcpage::kTune.h }; }
 constexpr Rect legacyTuneAreaAt (int x, int y) noexcept { return { x + 994, y + 202, 278, 154 }; }   // the old card (a screen that is not a page of a tab)
 
 struct FullLayout
@@ -388,6 +356,7 @@ struct FullLayout
     Rect extra[abcpage::kExtras];   // the page of A / B / C: the controls of the right column (abcpage::Extra)
     // the top row (the first Q group): the cells of the members that exist for the instance
     Rect tSelector, tSource, tKind, tSound, tPos, tOct, tStartPhase, tRandomPhase, tWaveMap;
+    Rect tSem, tFin, tCrs, tTrack;   // the page of A .. D: the TUNE fields beside OCT and the TRACK switch
     PanelCells cells;
     const PanelPreset* preset = nullptr;
     bool warpSingle = false;
@@ -398,7 +367,13 @@ inline bool hasNativeTune (const FullState& s) noexcept { return s.nativeRouting
 inline bool isAbcPage (const FullState& s) noexcept { return s.nativeSelector && hasNativeTune (s); }
 /** The Noise on a tab stands on the grid of the oscillator page (display, OUTPUT, TUNE, right column, bottom row). */
 inline bool isNoisePage (const FullState& s) noexcept { return s.nativeSelector && s.inst == Instance::Noise; }
-/** LEVEL followed by PAN: in the OUTPUT panel of Osc A .. D and of the Noise, at the bottom right of every other screen. */
+/** The TUNE fields of the page (Osc A .. D). */
+inline Rect tuneAreaOf (const FullState& s, const Rect& rect) noexcept
+{
+    const Rect& r = s.kind == Kind::Sub ? abcpage::kSubTune : abcpage::kTune;
+    return { rect.x + r.x, rect.y + r.y, r.w, r.h };
+}
+/** LEVEL followed by PAN: at the top right of the pages of Osc A .. D and of the Noise, at the bottom right of every other screen. */
 inline Rect panAreaOf (const FullState& s, const Rect& rect) noexcept
 {
     return isAbcPage (s) || isNoisePage (s) ? Rect { rect.x + abcpage::kPan.x, rect.y + abcpage::kPan.y, abcpage::kPan.w, abcpage::kPan.h } : Rect { rect.right() - 210, rect.bottom() - 48, 202, 48 };
@@ -428,81 +403,59 @@ inline int topRowMembers (const FullState& s, int* out) noexcept
     return n;
 }
 
-/** The warp block of the oscillator page at column col: the type's choice text, the amount dial (it stays while the warp does not apply, read-only) and the phase dial (it stays too, read-only while the warp does not apply). */
-inline void layoutAbcWarp (const Rect& rect, int col, Rect& amount, Rect& phase, Rect& type) noexcept
-{
-    namespace a = abcpage;
-    const Rect b = a::warpBlockAt (col);
-    const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
-    amount = move (a::warpCellOf (b, 0));
-    phase = move (a::warpCellOf (b, 1));
-    type = move (a::warpChoiceOf (b));
-}
-
-/** The items of a preset on the page of A / B / C, in the blocks of `abcpage` (wavetable, sample, spectral, multisample: UNISON (DETUNE, BLEND, voices), PHASE (wavetable), WARP 1, WARP 2 / granular: GRAIN (DENS, LENGTH),
-    RANDOM (OFFSET, DIR), the WARP type, PITCH). The warp amount dials keep their place whatever the warp state is (they are read-only while the type is None). */
-/** The cells of the Noise page (the slots of the noise presets on the grid of `abcpage`). */
+/** The cells of the Noise page (the slots of the noise presets in the places of `abcpage`). */
 inline PanelCells layoutNoiseCells (const PanelPreset& p, const Rect& rect) noexcept
 {
     namespace a = abcpage;
     PanelCells c;
     const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
+    c.blend = move (a::leftCell (1));
     for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
     {
         switch (p.items[i].slot)
         {
-            case PanelSlot::NoisePitch: c.item[i] = move (a::kNoisePitch); break;
-            case PanelSlot::NoiseFine: c.item[i] = move (a::kNoiseFine); break;
+            case PanelSlot::NoisePitch: c.item[i] = move (a::tuneField (0, 0)); break;
+            case PanelSlot::NoiseFine: c.item[i] = move (a::tuneField (1, 0)); break;
             case PanelSlot::NoiseKey: c.item[i] = move (a::kNoiseKey); break;
             case PanelSlot::NoiseEnvelope: c.item[i] = move (a::kNoiseEnv); break;
-            case PanelSlot::Filter: c.item[i] = move (a::phasePairOf (a::blockAt (0), 0)); break;
-            case PanelSlot::NoiseStereo: c.item[i] = move (a::phasePairOf (a::blockAt (0), 1)); break;
-            case PanelSlot::FilterBlend: c.item[i] = move (a::singleOf (a::blockAt (1))); break;
-            case PanelSlot::NoiseStart: c.item[i] = move (a::singleOf (a::blockAt (0))); break;
-            case PanelSlot::NoiseRand: c.item[i] = move (a::kNoiseRandom); break;
+            case PanelSlot::FilterBlend: c.item[i] = c.blend; break;
+            case PanelSlot::Filter: c.item[i] = move (a::noiseCell (0)); break;
+            case PanelSlot::NoiseStart: case PanelSlot::NoiseStereo: c.item[i] = move (a::noiseCell (1)); break;
+            case PanelSlot::NoiseRand: c.item[i] = move (a::noiseSwitch (0)); break;
             case PanelSlot::NoiseLoop: c.item[i] = move (a::kNoiseLoop); break;
-            case PanelSlot::NoiseBounce: c.item[i] = move (a::kNoiseBounce); break;
             default: break;
         }
     }
-    c.blend = move (a::singleOf (a::blockAt (1)));
     return c;
 }
-inline PanelCells layoutAbcCells (const PanelPreset& p, Kind kind, const Rect& rect, bool warpSingle, const bool* /*warpApplies*/) noexcept
+/** The items of a preset on the page of A .. D (`abcpage`). The dials of a warp keep their place whatever its type is (they are read-only while the type is None). */
+inline PanelCells layoutAbcCells (const PanelPreset& p, Kind kind, const Rect& rect) noexcept
 {
     namespace a = abcpage;
-    (void) kind;
     PanelCells c;
     const auto move = [&] (const Rect& r) { return Rect { r.x + rect.x, r.y + rect.y, r.w, r.h }; };
-    c.unisonGear = Rect {};   // retired from root; SETUP in header opens unified Setup
-    c.blend = move (a::pairOf (a::blockAt (0), 1));
+    c.blend = move (a::leftCell (1));
     for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
     {
         switch (p.items[i].slot)
         {
-            case PanelSlot::Unison:
-                c.unisonCount = move (a::voicesOf (a::blockAt (0)));
-                c.item[i] = c.unisonCount;
-                break;
-            case PanelSlot::Detune: c.item[i] = move (a::pairOf (a::blockAt (0), 0)); break;
+            case PanelSlot::Unison: c.item[i] = c.unisonCount = move (a::voicesAt (kind == Kind::Wavetable ? 4 : 3)); break;
+            case PanelSlot::Detune: case PanelSlot::Dens: c.item[i] = move (a::leftCell (0)); break;
+            case PanelSlot::Length: c.item[i] = move (a::leftCell (1)); break;
+            case PanelSlot::Offset: c.item[i] = move (a::leftCell (3)); break;
+            case PanelSlot::Pitch: c.item[i] = move (a::randomCell (0)); break;
+            case PanelSlot::Dir: c.item[i] = move (a::randomCell (1)); break;
+            case PanelSlot::WarpMenu: c.item[i] = move (a::kGrainWarp); break;
             case PanelSlot::Warp:
-            {
-                layoutAbcWarp (rect, 2, c.warpAmount[0], c.warpPhase[0], c.warpType[0]);
-                c.item[i] = move (a::warpBlockAt (2));
-                if (! warpSingle)
+                for (int w = 0; w < 2; ++w)
                 {
-                    layoutAbcWarp (rect, 3, c.warpAmount[1], c.warpPhase[1], c.warpType[1]);
-                    c.item[i] = Rect::unite (c.item[i], move (a::warpBlockAt (3)));
+                    c.warpType[w] = move (a::warpChoice (w));
+                    c.warpAmount[w] = move (a::warpDial (w, 0));
+                    c.warpPhase[w] = move (a::warpDial (w, 1));
+                    c.item[i] = Rect::unite (c.item[i], Rect::unite (c.warpType[w], Rect::unite (c.warpAmount[w], c.warpPhase[w])));
                 }
                 break;
-            }
-            case PanelSlot::Dens: c.item[i] = move (a::pairOf (a::blockAt (0), 0)); break;
-            case PanelSlot::Length: c.item[i] = move (a::pairOf (a::blockAt (0), 1)); break;
-            case PanelSlot::WarpMenu: c.item[i] = move (a::warpChoiceOf (a::warpBlockAt (2))); break;
-            case PanelSlot::Offset: c.item[i] = move (a::pairOf (a::blockAt (1), 0)); break;
-            case PanelSlot::Dir: c.item[i] = move (a::pairOf (a::blockAt (1), 1)); break;
-            case PanelSlot::Pitch: c.item[i] = move (a::warpCellOf (a::warpBlockAt (2), -1)); break;
-            default: break;   // FIN: the tune card's
+            default: break;   // FIN: the TUNE fields'
         }
     }
     return c;
@@ -539,27 +492,19 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
         L.tSource = page ? Rect { x + 131, y, 892, 56 } : Rect { x + 359, y + 8, 755, 40 };
         if (page)
         {
-            // the right column and the bottom row (abcpage): position dial + MAP in the right column, PHASE / RAND in block 1 of the bottom row
             namespace a = abcpage;
-            L.tPos = { x + (waveTools ? a::kFrame.x : a::kScan.x), y + a::kFrame.y, waveTools ? a::kFrame.w : a::kScan.w, a::kFrame.h };
-            L.tWaveMap = { x + a::kMap.x, y + a::kMap.y, a::kMap.w, a::kMap.h };
-            const Rect phase = a::blockAt (1);   // the PHASE block: PHASE and RAND side by side
-            const Rect first = a::phasePairOf (phase, 0), second = a::phasePairOf (phase, 1);
-            L.tStartPhase = { x + first.x, y + first.y, first.w, first.h };
-            L.tRandomPhase = { x + second.x, y + second.y, second.w, second.h };
-            if (s.kind == Kind::Sample || s.kind == Kind::Spectral || s.kind == Kind::Multisample)   // PHASE alone (sample, spectral) or RAND alone (multisample): the dial stands in the middle of the block
-            {
-                const Rect one = a::singleOf (phase);
-                L.tStartPhase = L.tRandomPhase = Rect {};
-                (s.kind == Kind::Multisample ? L.tRandomPhase : L.tStartPhase) = { x + one.x, y + one.y, one.w, one.h };
-            }
-            if (s.kind == Kind::Sub)   // PHASE alone in the right column (MONO below it), where the position panel stands on the other types
-            {
-                L.tStartPhase = { x + a::kSubPhase.x, y + a::kSubPhase.y, a::kSubPhase.w, a::kSubPhase.h };
-                L.tRandomPhase = Rect {};
-                L.tPos = Rect {};   // the Sub has no position dial, no MAP and no TRACK
-            }
-            L.tOct = { x + a::kTuneOct.x, y + (s.kind == Kind::Sub ? 301 : a::kTuneOct.y), a::kTuneOct.w, a::kTuneOct.h };
+            const auto move = [&] (const Rect& r) { return Rect { x + r.x, y + r.y, r.w, r.h }; };
+            const bool sub = s.kind == Kind::Sub, multi = s.kind == Kind::Multisample;
+            L.tPos = sub ? Rect {} : move (a::kPosition);   // the Sub has no position dial, no MAP and no TRACK
+            L.tWaveMap = move (a::buttonAt (0, 0));
+            L.tTrack = sub ? Rect {} : move (a::kTrack);
+            // PHASE and RAND close the UNISON group: both (wavetable), PHASE alone (sample, spectral) or RAND alone (multisample); the Sub has PHASE under LEVEL
+            L.tStartPhase = sub ? move (a::kSubPhase) : multi ? Rect {} : move (a::leftCell (2));
+            L.tRandomPhase = s.kind == Kind::Wavetable ? move (a::leftCell (3)) : multi ? move (a::leftCell (2)) : Rect {};
+            L.tOct = move (sub ? a::subTuneField (0) : a::tuneField (0, 0));
+            L.tSem = sub ? Rect {} : move (a::tuneField (1, 0));
+            L.tFin = sub ? Rect {} : move (a::tuneField (0, 1));
+            L.tCrs = move (sub ? a::subTuneField (1) : a::tuneField (1, 1));
         }
         else
         {
@@ -610,6 +555,7 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
             }
         }
     }
+    const auto at = [&] (const Rect& r) { return Rect { rect.x + r.x, rect.y + r.y, r.w, r.h }; };
     const int routeH = s.nativeRouting ? 48 : 56;
     L.routingArea = page ? Rect { rect.x + 1122, rect.y, 150, 56 } : Rect { r[3].x, topR.y + (topH - routeH) / 2, r[3].w, routeH };
     const int gap = kGap + 4;
@@ -617,26 +563,26 @@ inline FullLayout layoutFull (const Rect& rect, const FullState& s, const bool* 
     const int midY = column ? rect.y + 64 : L.top.bottom() + gap;
     L.display = { rect.x + m, midY, W - 2 * m, std::max (0, panelY - gap - midY) };
     if (page)
-        L.display = { rect.x + abcpage::kDisplay.x, rect.y + abcpage::kDisplay.y, abcpage::kDisplay.w, abcpage::kDisplay.h };
+        L.display = at (s.kind == Kind::Sub ? abcpage::kSubDisplay : abcpage::kDisplay);
     else if (tune)
         L.display.w = legacyTuneAreaAt (rect.x, rect.y).x - m - L.display.x;
     L.power = ui::playrows::powerRect (column ? Rect { rect.x + 50, rect.y, L.display.w, 64 } : L.display);
     L.panel = { rect.x + m, panelY, W - 2 * m - (noise ? 0 : kSideW + m), bottomH };
     if (page)
-        L.panel = { rect.x + abcpage::kRows.x, rect.y + abcpage::kRows.y, abcpage::kRows.w, abcpage::kRows.h };
+        L.panel = at (abcpage::kGroups);
     L.preset = &fullPreset (s.inst, s.kind, s.noiseSample);
     L.warpSingle = abc && s.kind != Kind::Wavetable && ! page;   // the old screens of the other types show warp 1 only; the page of A / B / C shows both warps of every type that has them
     if (isNoisePage (s))   // the display and the cells stand where the oscillator page has them
     {
         L.tKind = { rect.x + 134, rect.y + 5, 96, 46 };
-        const Rect sound { rect.x + 238, rect.y + 8, 854, 40 };
+        const Rect sound { rect.x + 238, rect.y + 8, 876, 40 };
         L.tSource = s.noiseSample ? sound : Rect {};
         L.tSound = s.noiseSample ? Rect {} : sound;
-        L.routingArea = { rect.x + 1100, rect.y, 150, 56 };
-        L.display = { rect.x + abcpage::kDisplay.x, rect.y + abcpage::kDisplay.y, abcpage::kDisplay.w, abcpage::kDisplay.h };
-        L.panel = { rect.x + abcpage::kRows.x, rect.y + abcpage::blockAt (0).y, abcpage::kRows.w, abcpage::kBlockH };
+        L.routingArea = { rect.x + 1122, rect.y, 150, 56 };
+        L.display = at (abcpage::kNoiseDisplay);
+        L.panel = at (abcpage::kGroups);
     }
-    L.cells = page ? layoutAbcCells (*L.preset, s.kind, rect, L.warpSingle, warpApplies) : isNoisePage (s) ? layoutNoiseCells (*L.preset, rect) : layoutPanel (*L.preset, L.panel, L.warpSingle, warpApplies);
+    L.cells = page ? layoutAbcCells (*L.preset, s.kind, rect) : isNoisePage (s) ? layoutNoiseCells (*L.preset, rect) : layoutPanel (*L.preset, L.panel, L.warpSingle, warpApplies);
     if (page)
         for (int e = 0; e < abcpage::kExtras; ++e)
         {

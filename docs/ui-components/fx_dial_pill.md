@@ -4,8 +4,9 @@
 
 ## Geometry (tokens in `components/sizes.json`)
 
-- Cell: `fx_dial_pill.cell_width` 136 wide, as high as the vertical dial cell (`dial.vertical`, 168); the grid starts at `fx_dial_pill.grid_x` 544 with `fx_dial_pill.col_pitch` 142 and rows at `fx_dial_pill.row_ys` 72 and 282 (panel coordinates), 5 columns (`fx_dial_pill.cols`), 10 slots (`fx_dial_pill.slots`).
-- One row: while the page of the open panel has controls in the first row only (the plugin's `kFxCpu + fxcpu::kOneRow` flag), the first-row slots show at `fx_dial_pill.one_row_y` 178, the middle of the panel; each first-row slot has an entry for both places, gated on the flag.
+- Cell: `fx_dial_pill.cell_width` 136 wide, as high as the vertical dial cell (`dial.vertical`, 168); the grid starts at `fx_dial_pill.grid_x` 16 with `fx_dial_pill.col_pitch` 160 and rows at `fx_dial_pill.row_ys` 62 and 268 (panel coordinates), 5 columns (`fx_dial_pill.cols`), 10 slots (`fx_dial_pill.slots`).
+- The grid stands in the same place for every effect: the Q areas of a tab are fixed (`page.q_zones`).
+- A page with one row of controls has it in the first row, level with the top of the display window.
 - Caption, dial and value: the vertical dial cell (`level.vertical_cell`, token `dial.vertical`): the caption above the knob, the value below it, plain text, no box.
 - Switch: `fx_dial_pill.toggle` 136 x 56, centred in the cell; text style `active_text.skin_cell_font`, colours `active_text.on` / `active_text.off`.
 

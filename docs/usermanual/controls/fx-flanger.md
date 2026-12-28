@@ -8,34 +8,26 @@
 
 Chooses free timing or a beat division synchronized to the project tempo.
 
-### 2. DIVISION
+### 2. FEEDBACK
 
-Sets the beat division when tempo synchronization is active. *(Not shown.)*
+Sharpens the peaks of the sweep.
 
-### 3. RATE
-
-Sets the speed of the effect modulation.
-
-### 4. DEPTH
-
-Sets how far the effect modulation moves.
-
-### 5. CENTER
-
-Sets the center frequency of the sweep.
-
-### 6. FEEDBACK
-
-Changes how much signal is fed back into the effect.
-
-### 7. MIX
+### 3. MIX
 
 Balances the original signal with the processed signal.
 
-### 8. PHASE
-
-Sets the phase offset of the sweep modulation.
-
-### 9. LEVEL
+### 4. LEVEL
 
 Sets the output gain of the effect.
+
+### 5. DEPTH
+
+Sets how far the sweep moves.
+
+### 6. PHASE
+
+Offsets the sweep of the right channel.
+
+### 7. RATE
+
+Sets the speed of the effect modulation: hertz in free timing, a note value from Freeze and 32 bars to 1/16 in the Tempo modes of SYNC.

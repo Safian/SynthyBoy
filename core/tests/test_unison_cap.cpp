@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "heavy_patch.h"
+#include "osc/classic_unison_law.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/state.h"
 #include "test_runner.h"
@@ -23,7 +24,10 @@ std::unique_ptr<IEngine> make (int patchUnison, int cap)
     auto e = createEngine();
     bench::applyHeavyPatch (*e); // 3 oscillators with 7 unison voices, morph, warp, 2 filters, effects
     for (int i = 1; i <= 3; ++i)
+    {
         bench::setParamByKey (*e, ("osc" + std::to_string (i) + ".unison.voices").c_str(), static_cast<float> (patchUnison));
+        bench::setParamByKey (*e, ("osc" + std::to_string (i) + ".random_phase").c_str(), 0.0f); // the comparisons need the same start phases
+    }
     setLowTierUnisonCap (*e, cap);
     return e;
 }
@@ -63,6 +67,17 @@ bool same (const std::vector<float>& a, const std::vector<float>& b)
     return a.size() == b.size() && std::memcmp (a.data(), b.data(), a.size() * sizeof (float)) == 0;
 }
 
+/** No sample differs by more than `tol`. */
+bool near (const std::vector<float>& a, const std::vector<float>& b, float tol)
+{
+    if (a.size() != b.size())
+        return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::fabs (a[i] - b[i]) > tol)
+            return false;
+    return true;
+}
+
 bool finite (const std::vector<float>& a)
 {
     for (const float x : a)
@@ -79,6 +94,12 @@ TEST (unison_cap_at_tier_low_sounds_like_a_patch_with_that_many_voices)
     {
         auto capped = make (7, n);
         auto plain = make (n, 0);
+        // the capped oscillator takes the power of the 7 voices of the patch: the same gain on the level knob of the plain one (its gain is the square of the knob)
+        const float level = 35.0f * std::sqrt (synth::classicunison::capGain (7, n, 0.75f, 1.0f));
+        for (const auto& e : { capped.get(), plain.get() })
+            bench::setParamByKey (*e, "mod05.amount", 0.0f); // the velocity route on a level adds on the knob, under the cap gain
+        for (int i = 1; i <= 3; ++i)
+            bench::setParamByKey (*plain, ("osc" + std::to_string (i) + ".level").c_str(), level);
         const Quality low = qualityForTier (Tier::low);
         capped->prepare (44100.0, 128, low);
         plain->prepare (44100.0, 128, low);
@@ -86,7 +107,8 @@ TEST (unison_cap_at_tier_low_sounds_like_a_patch_with_that_many_voices)
         play (*capped, a);
         play (*plain, b);
         CHECK (finite (a));
-        CHECK (same (a, b));
+        // one voice: the plain patch reads its unmorphed table at the exact harmonic count, the capped one keeps the tier's choice for 7 voices; the effects of the patch raise that difference
+        CHECK (near (a, b, n == 1 ? 2.0e-3f : 1.0e-6f));
     }
 }
 
@@ -240,8 +262,9 @@ TEST (kill_fade_of_a_stolen_voice_at_tier_low)
     CHECK (same (run (Tier::high, 0.0f), run (Tier::high, 0.003f))); // medium / high keep the 50 ms
 }
 
-TEST (events_take_effect_on_the_control_period_grid_at_tier_low)
+TEST (note_gates_keep_their_frames_at_every_tier)
 {
+    // eight notes 0, 1 .. 7 samples into a block, against all of them at 0: tier low groups other events on the control grid, not the note gates
     auto run = [] (Tier tier, int spread)
     {
         auto e = make (1, 0);
@@ -257,7 +280,7 @@ TEST (events_take_effect_on_the_control_period_grid_at_tier_low)
                     n.type = Event::NoteOn;
                     n.key = static_cast<int16_t> (40 + k * 3);
                     n.value = 0.7f;
-                    n.frame = k * spread; // 0, 1, .. 7 samples (or all at 0): the same 32 sample period
+                    n.frame = k * spread;
                     ev.push_back (n);
                 }
             e->process (ev.data(), static_cast<int> (ev.size()), l.data(), r.data(), 128);
@@ -266,29 +289,21 @@ TEST (events_take_effect_on_the_control_period_grid_at_tier_low)
         }
         return out;
     };
-    CHECK (same (run (Tier::low, 1), run (Tier::low, 0)));     // tier low: notes inside one period start together, at its start
-    CHECK (!same (run (Tier::high, 1), run (Tier::high, 0)));  // medium / high stay sample accurate
+    for (const Tier tier : { Tier::low, Tier::high })
+        CHECK (!same (run (tier, 1), run (tier, 0)));
 }
 
-TEST (unison_cap_odd_over_an_even_imported_count_keeps_the_pairs)
+TEST (unison_cap_odd_over_an_even_count_keeps_the_pairs)
 {
-    // an imported (classic law) oscillator with 4 voices under the cap 3 plays the 2 voices of the cap 2, the pairs carry the stereo width; a native one plays 3
-    for (const int law : { 1, 0 })
-    {
-        auto capped = make (4, 3);
-        auto plain = law == 1 ? make (4, 2) : make (3, 0); // the same two voices of four through the cap 2 / a native patch of three
-        for (int i = 1; i <= 3; ++i)
-        {
-            bench::setParamByKey (*capped, ("osc" + std::to_string (i) + ".unison.law").c_str(), static_cast<float> (law));
-            bench::setParamByKey (*plain, ("osc" + std::to_string (i) + ".unison.law").c_str(), static_cast<float> (law));
-        }
-        const Quality low = qualityForTier (Tier::low);
-        capped->prepare (44100.0, 128, low);
-        plain->prepare (44100.0, 128, low);
-        std::vector<float> a, b;
-        play (*capped, a);
-        play (*plain, b);
-        CHECK (finite (a));
-        CHECK (same (a, b));
-    }
+    // an oscillator with 4 voices under the cap 3 plays the 2 voices of the cap 2: the pairs carry the stereo width
+    auto capped = make (4, 3);
+    auto plain = make (4, 2);
+    const Quality low = qualityForTier (Tier::low);
+    capped->prepare (44100.0, 128, low);
+    plain->prepare (44100.0, 128, low);
+    std::vector<float> a, b;
+    play (*capped, a);
+    play (*plain, b);
+    CHECK (finite (a));
+    CHECK (same (a, b));
 }

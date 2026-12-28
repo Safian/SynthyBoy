@@ -14,7 +14,7 @@ TEST (imported_noise_loop_continues_on_mono_retrigger_until_the_voice_ends)
     store.add ("voice", "noise.wav", encodeWav (sample.data(), nullptr, sample.size(), 48000, 16));
     StateContent content;
     attachSample (content, kNoiseSampleOsc, { "voice", "noise.wav", "", "Noise" }, 48000, frames, 1);
-    auto playhead = [&] (bool classic, bool loop, int polyphony, int gap)
+    auto playhead = [&] (bool loop, int polyphony, int gap)
     {
         auto e = make();
         e->setContentStore (&store);
@@ -27,8 +27,7 @@ TEST (imported_noise_loop_continues_on_mono_retrigger_until_the_voice_ends)
         set (*e, "noise.on", 1);
         set (*e, "noise.type", 1);
         set (*e, "noise.level", 100);
-        set (*e, "noise.loop", loop ? 1.0f : 0.0f);
-        set (*e, "noise.classic_playback", classic ? 1.0f : 0.0f);
+        set (*e, "noise.loop_mode", loop ? 1.0f : 0.0f);
         const int stop = 4800, retrigger = stop + gap, tail = 512;
         (void) sbtest::render (*e, { sbtest::noteOn (0, 60), sbtest::noteOff (stop, 60),
                                    sbtest::noteOn (retrigger, 65) }, retrigger + tail, 256);
@@ -36,17 +35,17 @@ TEST (imported_noise_loop_continues_on_mono_retrigger_until_the_voice_ends)
         CHECK (e->copyReadout (live));
         return live.noisePos * frames;
     };
-    CHECK_NEAR (playhead (true, true, 1, 0), 5312.0f, 0.02f);
-    CHECK_NEAR (playhead (true, true, 1, 256), 5568.0f, 0.02f);
-    CHECK_NEAR (playhead (true, true, 1, 4096), 512.0f, 0.02f);
-    CHECK_NEAR (playhead (true, false, 1, 0), 512.0f, 0.02f);
-    CHECK_NEAR (playhead (true, true, 2, 0), 512.0f, 0.02f);
-    CHECK_NEAR (playhead (false, true, 1, 0), 512.0f, 0.02f);
+    constexpr float clock = 1.0000070f; // the measured playback clock of the sample read
+    CHECK_NEAR (playhead (true, 1, 0), 5312.0f * clock, 0.02f);
+    CHECK_NEAR (playhead (true, 1, 256), 5568.0f * clock, 0.02f);
+    CHECK_NEAR (playhead (true, 1, 4096), 512.0f * clock, 0.02f);
+    CHECK_NEAR (playhead (false, 1, 0), 512.0f * clock, 0.02f);
+    CHECK_NEAR (playhead (true, 2, 0), 512.0f * clock, 0.02f);
 }
 
 TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
 {
-    auto setup = [] (bool classic)
+    auto setup = []
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
@@ -57,7 +56,6 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
         set (*e, "osc1.frame", 0.0f);
         set (*e, "osc1.destination", 3.0f);
         set (*e, "osc1.env", 1.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         (void) sbtest::render (*e, {}, 48000, 256); // isolate the envelope from the master startup ramp
         return e;
     };
@@ -69,36 +67,25 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
         return std::sqrt (sq / static_cast<double> (end - start));
     };
 
-    // 1. Env1 classic curve=0 (midpoint on the reference curve control) is linear amplitude and sustain=50 is 0.25 (-12.04 dB), whereas native stays squared.
+    // 1. Env1 at the middle of the attack curve control is linear amplitude and sustain 50 is 0.25 (-12.04 dB).
     {
-        auto eClassic = setup (true);
-        auto eNative = setup (false);
-        for (IEngine* e : { eClassic.get(), eNative.get() })
-        {
-            set (*e, "env1.attack", 100.0f);
-            set (*e, "env1.attack_curve", 0.0f);
-            set (*e, "env1.hold", 10.0f);
-            set (*e, "env1.decay", 100.0f);
-            set (*e, "env1.sustain", 50.0f);
-            set (*e, "env1.release", 50.0f);
-        }
-        const auto outC = sbtest::render (*eClassic, { sbtest::noteOn (0, 60) }, 19200, 256);
-        const auto outN = sbtest::render (*eNative, { sbtest::noteOn (0, 60) }, 19200, 256);
+        auto e = setup();
+        set (*e, "env1.attack", 100.0f);
+        set (*e, "env1.attack_curve", 50.0f);
+        set (*e, "env1.hold", 10.0f);
+        set (*e, "env1.decay", 100.0f);
+        set (*e, "env1.sustain", 50.0f);
+        set (*e, "env1.release", 50.0f);
+        const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 19200, 256);
         // Peak inside 10 ms hold plateau (4800..5280 at 48 kHz) and steady sustain (15000..19000).
-        const double pkC = rmsWindow (outC.left, 4850, 5250);
-        const double midAtkC = rmsWindow (outC.left, 2200, 2600); // ~50% attack -> ~0.50 linear amplitude
-        const double midAtkN = rmsWindow (outN.left, 2200, 2600); // ~50% attack -> ~0.25 squared amplitude
-        const double susC = rmsWindow (outC.left, 15000, 19000);
-        const double susN = rmsWindow (outN.left, 15000, 19000);
-        CHECK_NEAR (midAtkC / pkC, 0.50, 0.05);
-        CHECK_NEAR (midAtkN / pkC, 0.25, 0.05);
-        CHECK_NEAR (susC / pkC, 0.25, 0.02);
-        CHECK_NEAR (susN / pkC, 0.25, 0.02);
+        const double peak = rmsWindow (out.left, 4850, 5250);
+        CHECK_NEAR (rmsWindow (out.left, 2200, 2600) / peak, 0.50, 0.05); // half of the attack
+        CHECK_NEAR (rmsWindow (out.left, 15000, 19000) / peak, 0.25, 0.02);
     }
 
     // 2. Classic custom LFO pre-delay holds point[0].y across zero-width vertical jump [(0,0), (0,1), (1,0)].
     {
-        auto e = setup (true);
+        auto e = setup();
         set (*e, "env1.attack", 0.0f);
         set (*e, "osc1.level", 0.0f);
         set (*e, "lfo1.shape", static_cast<float> (kLfoShapeCustom));
@@ -130,7 +117,7 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
     // Change tempo while the initial gate is closed. 32 ms at 120 BPM use
     // 32 ms of the 100 ms dial; the remaining 68 ms take 136 ms at 60 BPM.
     {
-        auto e = setup (true);
+        auto e = setup();
         set (*e, "osc1.level", 0.0f);
         set (*e, "lfo1.shape", static_cast<float> (kLfoShapeCustom));
         set (*e, "lfo1.sync", 1.0f);
@@ -162,7 +149,7 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
     // each LFO on its own oscillator, hard-panned to a separate output.
     for (const int block : { 17, 256 })
     {
-        auto e = setup (true);
+        auto e = setup();
         StateContent content;
         for (int l = 1; l <= 2; ++l)
         {
@@ -205,19 +192,18 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
 
     // 3. Classic pre-fader cross-modulation feeds muted enabled Osc1/Sub into Osc2 warp while silent at mixer.
     {
-        auto renderPd = [&] (bool classic, bool osc1On, bool muteSub, bool enableWarp)
+        auto renderPd = [&] (bool osc1On, bool muteSub)
         {
             auto e = make();
             set (*e, "master.volume", 0.0f);
             set (*e, "master.velocity_track", 0.0f);
-            set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
             set (*e, "osc2.on", 1.0f);
             set (*e, "osc2.level", 100.0f);
             set (*e, "osc2.wavetable", static_cast<float> (kWavetableSub));
             set (*e, "osc2.frame", 0.0f);
             set (*e, "osc2.destination", 3.0f);
-            set (*e, "osc2.warp.type", static_cast<float> (enableWarp ? synth::kWarpFmA : 0));
-            set (*e, "osc2.warp.amount", enableWarp ? 80.0f : 0.0f);
+            set (*e, "osc2.warp.type", static_cast<float> (synth::kWarpFmLinA));
+            set (*e, "osc2.warp.amount", 80.0f);
             set (*e, "osc1.on", osc1On ? 1.0f : 0.0f);
             set (*e, "osc1.level", muteSub ? 0.0f : 100.0f);
             set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
@@ -226,25 +212,56 @@ TEST (voice_classic_env1_lfo_delay_hold_and_prefader_crossmod)
             set (*e, "osc1.destination", 3.0f);
             return sbtest::render (*e, { sbtest::noteOn (0, 60) }, 8192, 256);
         };
-        const auto dryC = renderPd (true, false, true, true);
-        const auto dryN = renderPd (false, false, true, true);
-        const auto modC = renderPd (true, true, true, true);
-        const auto natMuted = renderPd (false, true, true, true);
-        double diffClassic = 0.0, diffNative = 0.0;
-        for (size_t i = 2048; i < modC.left.size(); ++i)
+        const auto dry = renderPd (false, true);
+        const auto mod = renderPd (true, true);
+        double diff = 0.0;
+        for (size_t i = 2048; i < mod.left.size(); ++i)
         {
-            const double dc = modC.left[i] - dryC.left[i];
-            const double dn = natMuted.left[i] - dryN.left[i];
-            diffClassic += dc * dc;
-            diffNative += dn * dn;
+            const double d = mod.left[i] - dry.left[i];
+            diff += d * d;
         }
-        CHECK (diffClassic > 1.0);
-        CHECK (diffNative < 1e-6);
+        CHECK (diff > 1.0);
     }
 }
 
-// An imported VoiceAmp modulation scales every voice linearly (gain 1 + modulation, knob domain [0, 2]); a bipolar velocity at 100 % gives gain 2 at
-// velocity 127, 1 near velocity 64 and about 0 at velocity 1. The native path keeps the dB law of master.volume.
+// The LEVEL that a drawn LFO moves sample by sample keeps the gain of the sub's shape: a route of amount 0 changes nothing (m-1304)
+TEST (voice_imported_lfo_level_route_keeps_the_gain_of_the_sub)
+{
+    auto peak = [] (bool routed)
+    {
+        auto e = make();
+        set (*e, "osc1.on", 0);
+        set (*e, "osc4.on", 1);
+        set (*e, "osc4.type", kOscTypeSub);
+        set (*e, "osc4.wavetable", kWavetableSub);
+        set (*e, "osc4.level", 100);
+        set (*e, "osc4.destination", 4);
+        set (*e, "lfo1.shape", kLfoShapeCustom);
+        set (*e, "lfo1.sync", 1);
+        set (*e, "lfo1.division", 8);
+        set (*e, "lfo1.smooth", 0);
+        if (routed)
+        {
+            set (*e, "mod01.source", srcChoice ("lfo1"));
+            set (*e, "mod01.destination", dstChoice ("osc4.level"));
+            set (*e, "mod01.amount", 0);
+        }
+        StateContent content;
+        ContentLfoShape sh;
+        sh.lfo = 1;
+        sh.points = { { 0, 0, 0 }, { 0.5f, 1, 0 }, { 1, 0, 0 } };
+        content.lfoShapes.push_back (sh);
+        e->setContent (content);
+        float top = 0;
+        for (float x : sbtest::render (*e, { sbtest::noteOn (0, 48) }, 9600, 256).left)
+            top = std::max (top, std::fabs (x));
+        return top;
+    };
+    const float plain = peak (false);
+    CHECK (plain > 0.01f);
+    CHECK_NEAR (peak (true), plain, plain * 0.01f);
+}
+
 TEST (voice_imported_lfo_level_reads_a_corner_between_two_equal_tick_endpoints)
 {
     // At 120 BPM a quarter lasts 24000 frames. The complete notch fits inside
@@ -252,8 +269,6 @@ TEST (voice_imported_lfo_level_reads_a_corner_between_two_equal_tick_endpoints)
     auto render = [] (bool notch, int block)
     {
         auto e = make();
-        set (*e, "matrix.classic_transfer", 1);
-        set (*e, "osc1.unison.law", 1);
         set (*e, "osc1.random_phase", 0);
         set (*e, "osc1.level", 0);
         set (*e, "osc1.destination", 4);
@@ -295,9 +310,11 @@ TEST (voice_imported_lfo_level_reads_a_corner_between_two_equal_tick_endpoints)
     }
 }
 
+// A modulation of the master volume scales every voice linearly (gain 1 + modulation, knob domain [0, 2]); a bipolar velocity at 100 % gives gain 2 at
+// velocity 127, 1 near velocity 64 and about 0 at velocity 1.
 TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
 {
-    auto level = [] (bool classic, int velocity)
+    auto level = [] (int velocity)
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
@@ -307,7 +324,6 @@ TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc1.frame", 0.0f);
         set (*e, "osc1.destination", 3.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         set (*e, "mod01.source", srcChoice ("velocity"));
         set (*e, "mod01.destination", dstChoice ("master.volume"));
         set (*e, "mod01.amount", 100.0f);
@@ -318,18 +334,17 @@ TEST (voice_classic_voice_amp_linear_gain_and_pd_phase)
             sq += static_cast<double> (out.left[i]) * out.left[i];
         return std::sqrt (sq / 6000.0);
     };
-    const double v127 = level (true, 127), v64 = level (true, 64), v1 = level (true, 1);
+    const double v127 = level (127), v64 = level (64), v1 = level (1);
     CHECK_NEAR (v127 / v64, 2.0, 0.08);
-    CHECK_NEAR (v64 / level (true, 65), 1.0, 0.05);
+    CHECK_NEAR (v64 / level (65), 1.0, 0.05);
     CHECK (v1 / v64 < 0.05);
-    CHECK (level (false, 127) / level (false, 64) < 1.9 || level (false, 127) / level (false, 64) > 2.1);
 
-    // Classic phase distortion A: phase moves by modulator * 5.275 * amount^4.
+    // Phase distortion A: the phase moves by modulator * 8 * amount^4.
     float window = 0.0f;
-    const float p0 = synth::warpPhase (synth::kWarpPdAClassic, 0.25f, 0.5f, 0.0f, 0.0f, window);
-    const float p1 = synth::warpPhase (synth::kWarpPdAClassic, 0.25f, 0.5f, 0.0f, 0.1f, window);
+    const float p0 = synth::warpPhase (synth::kWarpPdA, 0.25f, 0.5f, 0.0f, 0.0f, window);
+    const float p1 = synth::warpPhase (synth::kWarpPdA, 0.25f, 0.5f, 0.0f, 0.1f, window);
     CHECK_NEAR (p0, 0.25f, 1e-6f);
-    CHECK_NEAR (p1, 0.25f + 0.1f * 5.275f * 0.0625f, 1e-5f);
+    CHECK_NEAR (p1, 0.25f + 0.1f * 8.0f * 0.0625f, 1e-5f);
 }
 
 // An imported oscillator read as the AM / RM modulator of another is rendered first (no one period lag) and carries the measured source gain: a sine carrier with kAM_OSC
@@ -342,18 +357,15 @@ TEST (voice_classic_osc_modulator_renders_first_and_carries_the_measured_source_
         auto e = make();
         set (*e, "master.volume", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
-        set (*e, "matrix.classic_transfer", 1.0f);
         set (*e, "osc1.on", 1.0f);
         set (*e, "osc1.level", 50.0f);
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSine));
-        set (*e, "osc1.unison.law", 1.0f);
         set (*e, "osc1.destination", 3.0f);
         set (*e, "osc1.warp.type", static_cast<float> (warpType));
         set (*e, "osc1.warp.amount", amount);
         set (*e, "osc2.on", 1.0f);
         set (*e, "osc2.level", 0.0f);
         set (*e, "osc2.wavetable", static_cast<float> (kWavetableSine));
-        set (*e, "osc2.unison.law", 1.0f);
         set (*e, "osc2.destination", 3.0f);
         const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 24000, 256);
         auto amp = [&] (double hz)
@@ -391,7 +403,6 @@ TEST (voice_classic_voice_amp_unipolar_span_reaches_three_and_inverts)
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc1.frame", 0.0f);
         set (*e, "osc1.destination", 3.0f);
-        set (*e, "matrix.classic_transfer", 1.0f);
         set (*e, "macro.1", 100.0f);
         set (*e, "mod01.source", srcChoice ("macro1"));
         set (*e, "mod01.destination", dstChoice ("master.volume"));
@@ -414,21 +425,20 @@ TEST (voice_classic_voice_amp_unipolar_span_reaches_three_and_inverts)
     CHECK_NEAR (gain (-100.0), -1.0, 0.05);
 }
 
-// An imported level destination sums the modulation in the amplitude-squared knob domain and stops at the knob end: a 25 % oscillator level (knob 0.5) with a
+// A level destination sums the modulation on the knob (gain = knob squared) and stops at the knob end: a 50 % oscillator level (gain 0.25) with a
 // constant +100 % modulation reaches the full level (amplitude x4) and stops there.
 TEST (voice_classic_level_modulation_stops_at_the_knob_end)
 {
-    auto rms = [] (bool classic)
+    auto rms = []
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
         set (*e, "osc1.on", 1.0f);
-        set (*e, "osc1.level", 25.0f);
+        set (*e, "osc1.level", 50.0f);
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc1.frame", 0.0f);
         set (*e, "osc1.destination", 3.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         set (*e, "macro.1", 100.0f);
         set (*e, "mod01.source", srcChoice ("macro1"));
         set (*e, "mod01.destination", dstChoice ("osc1.level"));
@@ -446,7 +456,7 @@ TEST (voice_classic_level_modulation_stops_at_the_knob_end)
         set (*e, "master.volume", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
         set (*e, "osc1.on", 1.0f);
-        set (*e, "osc1.level", 25.0f);
+        set (*e, "osc1.level", 50.0f);
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc1.frame", 0.0f);
         set (*e, "osc1.destination", 3.0f);
@@ -458,14 +468,13 @@ TEST (voice_classic_level_modulation_stops_at_the_knob_end)
         return std::sqrt (sq / 6000.0);
     };
     const double b = base();
-    CHECK_NEAR (rms (true) / b, 4.0, 0.15);
+    CHECK_NEAR (rms() / b, 4.0, 0.15);
 }
 
-// Imported Free-mode LFO with fade_in > 0 fades from its phase-knob start value (-1 bipolar for Triangle 0)
-// rather than collapsing pos0 == pos (Bell LFO4 side/mid parity), while native mode stays unchanged.
+// A Free-mode LFO with fade_in > 0 fades from its phase-knob start value (-1 bipolar for Triangle 0) rather than from the position it has.
 TEST (voice_classic_free_lfo_fade_in_and_sample_self_pd)
 {
-    auto lrRatioAtOnset = [] (bool classic)
+    auto lrRatioAtOnset = []
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
@@ -480,7 +489,6 @@ TEST (voice_classic_free_lfo_fade_in_and_sample_self_pd)
         set (*e, "lfo1.smooth", 0.0f);
         set (*e, "lfo1.rate", 8.0f);
         set (*e, "lfo1.fade_in", 2000.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         set (*e, "mod01.source", srcChoice ("lfo1"));
         set (*e, "mod01.destination", dstChoice ("osc1.pan"));
         set (*e, "mod01.amount", 100.0f);
@@ -495,9 +503,7 @@ TEST (voice_classic_free_lfo_fade_in_and_sample_self_pd)
         return std::sqrt ((l2 + 1e-18) / (r2 + 1e-18));
     };
     // Triangle at phase=0 starts at 0.0 unipolar = -1.0 bipolar -> full left while fade_in holds near s0.
-    CHECK (lrRatioAtOnset (true) > 8.0);
-    // Native Free mode keeps pos0 = pos (no-op fade) so note-on at clock=0.5 (+1.0 bipolar) plays right.
-    CHECK (lrRatioAtOnset (false) < 0.25);
+    CHECK (lrRatioAtOnset() > 8.0);
 }
 
 TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
@@ -525,7 +531,6 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
         auto e = make();
         set (*e, "master.volume", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
-        set (*e, "matrix.classic_transfer", 1.0f);
         set (*e, "osc1.on", 1.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
@@ -547,14 +552,12 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
     const double h3High = thdAtVel (127); // ~2.0x pre-filter gain
     CHECK (h3High > h3Low * 1.5);
 
-    // 2. Imported continuous osc1.phase modulation shifts active oscillator phase (+90 deg) while native ignores mid-note phase mods.
-    auto phaseAtMacro = [] (bool classic, float macroVal)
+    // 2. Continuous osc1.phase modulation shifts the running oscillator phase (+90 deg).
+    auto phaseAtMacro = [] (float macroVal)
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
-        set (*e, "osc1.unison.law", classic ? 1.0f : 0.0f);
         set (*e, "osc1.on", 1.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
@@ -579,18 +582,16 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
         }
         return std::atan2 (im, re);
     };
-    const double pC0 = phaseAtMacro (true, 0.0f);
-    const double pC90 = phaseAtMacro (true, 100.0f);
+    const double pC0 = phaseAtMacro (0.0f);
+    const double pC90 = phaseAtMacro (100.0f);
     // Mid-note test: trigger at macro1=0, switch macro1=100 at sample 2000, compare against steady macro1=0
-    auto midNoteShift = [] (bool classic)
+    auto midNoteShift = []
     {
-        auto renderMid = [&] (bool stepMacro)
+        auto renderMid = [] (bool stepMacro)
         {
             auto e = make();
             set (*e, "master.volume", 0.0f);
             set (*e, "master.velocity_track", 0.0f);
-            set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
-            set (*e, "osc1.unison.law", classic ? 1.0f : 0.0f);
             set (*e, "osc1.on", 1.0f);
             set (*e, "osc1.level", 100.0f);
             set (*e, "osc1.wavetable", static_cast<float> (kWavetableSub));
@@ -627,21 +628,18 @@ TEST (voice_classic_voice_amp_prefilter_and_continuous_phase_mod)
         return std::cos (renderMid (true) - renderMid (false));
     };
     CHECK_NEAR (std::cos (pC0 - pC90), 0.0, 0.05); // 90 deg apart at note start
-    CHECK_NEAR (midNoteShift (true), 0.0, 0.05);   // imported mode shifts running phase by 90 deg
-    CHECK_NEAR (midNoteShift (false), 1.0, 0.01);  // native mode ignores mid-note phase changes
+    CHECK_NEAR (midNoteShift(), 0.0, 0.05);        // a step of the macro shifts the running phase by 90 deg
 }
 
-// Under classic_transfer, pre-fader Sub cross-modulation (kPD_SUB) delivers unit-peak oscMono[3] without 1/sqrt(2) excess
+// Pre-fader Sub cross-modulation (kPD_SUB) delivers unit-peak oscMono[3] without 1/sqrt(2) excess
 // and renders Sub before Osc 1..3 so carrier/modulator have zero control-period lag (matching the reference sin(x + b*sin(x))).
 TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
 {
-    auto renderCase = [] (bool classic, float osc4Level, float warpPct)
+    auto renderCase = [] (float osc4Level, float warpPct)
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
         set (*e, "master.velocity_track", 0.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
-        set (*e, "warp.classic_transfer", classic ? 1.0f : 0.0f);
         set (*e, "osc1.on", 0.0f);
         set (*e, "filter1.on", 0.0f);
         set (*e, "osc2.on", 1.0f);
@@ -649,17 +647,14 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
         set (*e, "osc2.wavetable", static_cast<float> (kWavetableSine));
         set (*e, "osc2.phase", 0.0f);
         set (*e, "osc2.random_phase", 0.0f);
-        set (*e, "osc2.unison.law", classic ? 1.0f : 0.0f);
         set (*e, "osc2.destination", 3.0f);
-        set (*e, "osc2.warp.type", 65.0f); // kPD_SUB
+        set (*e, "osc2.warp.type", 62.0f); // PD from Osc 4
         set (*e, "osc2.warp.amount", warpPct);
         set (*e, "osc4.on", 1.0f);
         set (*e, "osc4.type", static_cast<float> (kOscTypeSub));
         set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc4.frame", 0.0f);
         set (*e, "osc4.phase", 0.0f);
-        set (*e, "osc4.unison.law", 0.0f);
-        set (*e, "osc4.classic_sub", classic ? 1.0f : 0.0f);
         set (*e, "osc4.destination", 6.0f); // None
         set (*e, "osc4.level", osc4Level);
         set (*e, "env1.attack", 1.0f);
@@ -701,8 +696,8 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
     };
 
     // 1. At amount 50% (beta = 5.275 * 0.5^4 * 2*pi = 2.071 rad): zero-lag sin(x + b*sin(x)) has |dc| < 2e-3 and h2 > h1 (capture sin_pd_0500 h1=0.056, h2=0.214).
-    const auto out50Mute = renderCase (true, 0.0f, 50.0f);
-    const auto out50Full = renderCase (true, 100.0f, 50.0f);
+    const auto out50Mute = renderCase (0.0f, 50.0f);
+    const auto out50Full = renderCase (100.0f, 50.0f);
     const auto [dc50, h1_50, h2_50, h12_50] = harmonics (out50Mute.left);
     (void) h12_50;
     CHECK (std::fabs (dc50) < 0.015);
@@ -713,23 +708,16 @@ TEST (voice_classic_sub_prefader_crossmod_unit_level_and_zero_lag)
     CHECK (maxDiff50 < 1.0e-5);
 
     // 2. At Keys amount 80.7086% (beta = 2.238 cycles): h12 peaks above h1 (capture sin_pd_0807 h1=0.091, h12=0.146).
-    const auto out807 = renderCase (true, 0.0f, 80.708605f);
+    const auto out807 = renderCase (0.0f, 80.708605f);
     const auto [dc807, h1_807, h2_807, h12_807] = harmonics (out807.left);
     (void) h2_807;
     CHECK (std::fabs (dc807) < 0.005);
     CHECK (h12_807 > h1_807 * 1.2);
-
-    // 3. Native mode (classic_transfer = 0) stays silent from muted Sub (pre-fader crossmod off).
-    const auto natMute = renderCase (false, 0.0f, 50.0f);
-    const auto [dcNat, h1Nat, h2Nat, h12Nat] = harmonics (natMute.left);
-    (void) dcNat; (void) h12Nat;
-    CHECK (h2Nat < 1.0e-3);
-    CHECK (h1Nat > 0.5);
 }
 
-TEST (voice_classic_unison_detune_mod_follows_power_25_curve)
+TEST (voice_classic_unison_detune_mod_moves_the_square_root_knob)
 {
-    // Source ModSlot -> kParamDetune sums linearly on the 0..1 knob ((b/100)^0.4 + d*0.1)^2.5.
+    // The unison detune parameter is the square of its knob and the modulation moves the knob: 100 * (sqrt (b / 100) + mod)^2.
     auto makeUnison = [] (float baseDetunePct, float modAmount)
     {
         auto e = make();
@@ -741,9 +729,7 @@ TEST (voice_classic_unison_detune_mod_follows_power_25_curve)
         set (*e, "osc1.unison.voices", 2.0f);
         set (*e, "osc1.unison.detune", baseDetunePct);
         set (*e, "osc1.unison.spread", 0.0f);
-        set (*e, "osc1.unison.law", 1.0f);
         set (*e, "osc1.random_phase", 0.0f);
-        set (*e, "matrix.classic_transfer", 1.0f);
         if (modAmount != 0.0f)
         {
             set (*e, "macro.1", 100.0f);
@@ -754,9 +740,9 @@ TEST (voice_classic_unison_detune_mod_follows_power_25_curve)
         }
         return sbtest::render (*e, { sbtest::noteOn (0, 60) }, 24000, 256);
     };
-    // base=100%, mod=-30% -> 100 * (1.0 - 0.30)^2.5 = 40.996% detune parameter -> beat rate matches direct 40.996%
+    // base 100 %, mod -30 % -> 100 * (1.0 - 0.30)^2 = 49 % detune parameter: the same render as 49 % set directly
     const auto outMod = makeUnison (100.0f, -30.0f);
-    const auto outDirect = makeUnison (40.996f, 0.0f);
+    const auto outDirect = makeUnison (49.0f, 0.0f);
     const auto outLinDirect = makeUnison (70.0f, 0.0f);
     auto rmsDiff = [] (const std::vector<float>& a, const std::vector<float>& b)
     {
@@ -770,24 +756,6 @@ TEST (voice_classic_unison_detune_mod_follows_power_25_curve)
     };
     CHECK (rmsDiff (outMod.left, outDirect.left) < 1.0e-3);
     CHECK (rmsDiff (outMod.left, outLinDirect.left) > 0.05);
-}
-
-TEST (voice_imported_phaser_cutoff_is_the_measured_table_shifted_by_the_keytrack_semitones)
-{
-    // reference all-pass cutoffs of the Phase48N (Reso 30, Stereo 50) at the knob 0.5 for the keys 36 / 60 / 72 / 84 (keytrack origin key 32: +4 / +28 / +40 / +52 semitones)
-    const float baseHz = 9.177406f * std::exp2 (135.0f * 0.5f / 12.0f);
-    const float expected[4] = { 271.52f, 1112.25f, 2315.33f, 5092.21f };
-    const int semis[4] = { 4, 28, 40, 52 };
-    for (int i = 0; i < 4; ++i)
-    {
-        const float hz = synth::classicPhaserCutoffHz (baseHz, baseHz * std::exp2 (static_cast<float> (semis[i]) / 12.0f));
-        CHECK_NEAR (hz / expected[i], 1.0, 0.04);
-    }
-    // the knob table without key tracking (fits of the reference at the knob 0.25 / 0.5 / 0.75)
-    CHECK_NEAR (synth::classicPhaserCutoffHz (9.177406f * std::exp2 (135.0f * 0.25f / 12.0f), 9.177406f * std::exp2 (135.0f * 0.25f / 12.0f)) / 29.530f, 1.0, 0.01);
-    CHECK_NEAR (synth::classicPhaserCutoffHz (baseHz, baseHz) / 214.073f, 1.0, 0.01);
-    const float b75 = 9.177406f * std::exp2 (135.0f * 0.75f / 12.0f);
-    CHECK_NEAR (synth::classicPhaserCutoffHz (b75, b75) / 1617.437f, 1.0, 0.01);
 }
 
 TEST (voice_imported_phaser_dry_branch_is_divided_by_one_plus_resonance)
@@ -808,18 +776,14 @@ TEST (voice_imported_phaser_dry_branch_is_divided_by_one_plus_resonance)
         set (*e, "master.volume", 0.0f);
         set (*e, "osc1.level", 100.0f);
         set (*e, "osc1.unison.voices", 1.0f);
-        set (*e, "osc1.unison.law", 1.0f);
         set (*e, "filter1.on", 1.0f);
         set (*e, "filter1.model", static_cast<float> (phsModel));
         set (*e, "filter1.style", static_cast<float> (phsStyle));
-        set (*e, "filter1.phaser_stages", 8.0f);
-        set (*e, "filter1.source_drive", 0.0f);
         set (*e, "filter1.cutoff", 420.0f);
         set (*e, "filter1.resonance", resonance);
         set (*e, "filter1.blend", 0.0f);
         set (*e, "filter1.mix", 0.0f);
         set (*e, "osc1.destination", 0.0f);
-        set (*e, "matrix.classic_transfer", 1.0f);
         const auto out = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 24000, 256);
         double acc = 0.0;
         for (size_t i = 4800; i < 24000; ++i)
@@ -839,12 +803,11 @@ TEST (voice_classic_audio_source_mod_matrix_unclamped_prefader_and_audio_rate_fi
         for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
             if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::MGLow24))
                 mgModel = m, mgStyle = s;
-    auto renderWith = [&] (bool classic, bool enableFm, float osc1Level, int osc1Dest, const char* modSrc)
+    auto renderWith = [&] (bool enableFm, float osc1Level, int osc1Dest, const char* modSrc)
     {
         auto e = make();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
         set (*e, "master.volume", 0.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         set (*e, "osc1.level", osc1Level);
         set (*e, "osc1.destination", static_cast<float> (osc1Dest));
         set (*e, "osc2.on", 1.0f);
@@ -870,9 +833,9 @@ TEST (voice_classic_audio_source_mod_matrix_unclamped_prefader_and_audio_rate_fi
         return sbtest::render (*e, { sbtest::noteOn (0, 48) }, 24000, 256);
     };
     // osc_a modulates filter1.cutoff at audio rate even when osc1.level == 0 and osc1.destination == None (6) (prefader).
-    const auto base = renderWith (true, false, 0.0f, 6, "osc_a");
-    const auto fmMute = renderWith (true, true, 0.0f, 6, "osc_a");
-    const auto fmLoud = renderWith (true, true, 100.0f, 6, "osc_a");
+    const auto base = renderWith (false, 0.0f, 6, "osc_a");
+    const auto fmMute = renderWith (true, 0.0f, 6, "osc_a");
+    const auto fmLoud = renderWith (true, 100.0f, 6, "osc_a");
     auto diffRms = [] (const std::vector<float>& a, const std::vector<float>& b)
     {
         double s = 0.0;
@@ -885,11 +848,8 @@ TEST (voice_classic_audio_source_mod_matrix_unclamped_prefader_and_audio_rate_fi
     };
     CHECK (diffRms (fmMute.left, base.left) > 0.01);
     CHECK (diffRms (fmMute.left, fmLoud.left) < 1.0e-5);
-    // Negative bipolar audio-rate sidebands differ from clamped control-rate native transfer.
-    const auto fmNative = renderWith (false, true, 50.0f, 6, "osc_a");
-    CHECK (diffRms (fmMute.left, fmNative.left) > 0.01);
-    // Sub (osc_d) applies 2/3 classic source scaling in ModMatrix even with osc4 muted and unrouted.
-    CHECK (diffRms (renderWith (true, true, 0.0f, 6, "osc_d").left, base.left) > 0.005);
+    // Sub (osc_d) takes its 2/3 source scaling in ModMatrix even with osc4 muted and unrouted.
+    CHECK (diffRms (renderWith (true, 0.0f, 6, "osc_d").left, base.left) > 0.005);
 }
 
 TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
@@ -899,7 +859,7 @@ TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
         for (int s = 0; s < filters::extraModelStyleCount (m); ++s)
             if (filters::extraFilterTypeOf (m, s) == static_cast<int> (filters::FilterType::MGLow24))
                 mgModel = m, mgStyle = s;
-    auto measureRmsDb = [&] (float sourceDrive, int gainLaw, float varPct)
+    auto measureRmsDb = [&] (float varPct)
     {
         auto e = make();
         e->prepare (kSr, 256, qualityForTier (Tier::high));
@@ -912,32 +872,26 @@ TEST (voice_imported_mgl24_applies_cutoff_curve_and_var_resonance_gain)
         set (*e, "filter1.cutoff", 220.0f);
         set (*e, "filter1.resonance", 5.17f);
         set (*e, "filter1.var", varPct);
-        set (*e, "filter1.source_drive", sourceDrive);
-        set (*e, "filter1.source_gain_law", static_cast<float> (gainLaw));
         const auto out = sbtest::render (*e, { sbtest::noteOn (0, 36) }, 24000, 256);
         double s = 0.0;
         for (size_t i = 4800; i < 24000; ++i)
             s += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
         return 10.0 * std::log10 (s / 19200.0 + 1.0e-18);
     };
-    const int lawId = synth::classicFilterGainId ("MgL24");
-    const double dbV0 = measureRmsDb (0.0f, lawId, 0.0f);
-    const double dbV31 = measureRmsDb (0.0f, lawId, 30.77f);
-    const double dbV100 = measureRmsDb (0.0f, lawId, 100.0f);
+    const double dbV0 = measureRmsDb (0.0f);
+    const double dbV31 = measureRmsDb (30.77f);
+    const double dbV100 = measureRmsDb (100.0f);
     CHECK_NEAR (dbV31 - dbV0, 0.536, 0.08);
     CHECK_NEAR (dbV100 - dbV0, 1.633, 0.08);
-    // Native mode (source_drive = -1) remains unchanged regardless of var at low resonance.
-    CHECK_NEAR (measureRmsDb (-1.0f, 0, 100.0f) - measureRmsDb (-1.0f, 0, 0.0f), 0.0, 0.15);
 }
 
-// Imported (classic) noise generator: -6.44 dB level trim (measured noise_White c025..c075 +5.1..+6.7 dB without it, 0.0..+0.4 dB with it) and the 2-pole
-// Butterworth colour filter (low pass below the dial middle, high pass above), both reached only through noise.classic_playback.
-// The imported noise low pass has no gain hump when its corner nears Nyquist (dial 0.46 .. 0.5, where the source passes the noise unfiltered): the matched design alone rose up to 10 dB
+// The noise generator's 2-pole Butterworth colour filter (low pass below the dial middle, high pass above).
+// The noise low pass has no gain hump when its corner nears Nyquist (dial 0.46 .. 0.5, where the source passes the noise unfiltered): the matched design alone rose up to 10 dB
 TEST (voice_imported_noise_low_pass_near_nyquist_has_no_hump)
 {
     for (const float amount : { -0.02f, -0.04f, -0.06f, -0.1f })
     {
-        const synth::NoiseCoeffs lp = synth::computeNoiseCoeffs (0.0f, amount, kSr, true);
+        const synth::NoiseCoeffs lp = synth::computeNoiseCoeffs (0.0f, amount, kSr);
         for (const double hz : { 100.0, 1000.0, 5000.0, 10000.0, 16000.0 })
         {
             const double w = 2.0 * kTestPi * hz / kSr;
@@ -948,26 +902,8 @@ TEST (voice_imported_noise_low_pass_near_nyquist_has_no_hump)
     }
 }
 
-TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filter)
+TEST (voice_imported_noise_generator_has_butterworth_filters)
 {
-    auto rmsOf = [] (bool classic)
-    {
-        auto e = make();
-        sinePatch (*e);
-        set (*e, "osc1.on", 0);
-        set (*e, "noise.on", 1);
-        set (*e, "noise.type", 0);
-        set (*e, "noise.level", 100);
-        set (*e, "noise.classic_playback", classic ? 1.0f : 0.0f);
-        const auto out = run (*e, { sbtest::noteOn (0, 60) }, 0.5);
-        double acc = 0.0;
-        for (size_t i = 12000; i < 22000; ++i)
-            acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
-        return std::sqrt (acc / 10000.0);
-    };
-    CHECK_NEAR (20.0 * std::log10 (rmsOf (true) / rmsOf (false)), -6.44, 0.35);
-
-    // The classic biquads: low pass has unit gain at DC and -3.01 dB at its corner, the high pass unit gain at Nyquist and -3.01 dB at its corner.
     auto gainDb = [] (const synth::NoiseCoeffs& c, double hz)
     {
         const double w = 2.0 * kTestPi * hz / kSr;
@@ -975,27 +911,23 @@ TEST (voice_imported_noise_generator_has_the_measured_trim_and_butterworth_filte
         const std::complex<double> h = (double (c.b0) + double (c.b1) * z1 + double (c.b2) * z2) / (1.0 + double (c.a1) * z1 + double (c.a2) * z2);
         return 20.0 * std::log10 (std::abs (h));
     };
-    const synth::NoiseCoeffs lp = synth::computeNoiseCoeffs (0.0f, -0.5f, kSr, true);
-    const double lpCorner = 20.1 * std::exp2 (22.15 * 0.25);
-    CHECK_NEAR (gainDb (lp, 20.0), 0.0, 0.05);
-    CHECK_NEAR (gainDb (lp, lpCorner), -3.01, 0.4);
-    CHECK (gainDb (lp, 4.0 * lpCorner) < -20.0);
-    const synth::NoiseCoeffs hp = synth::computeNoiseCoeffs (0.0f, 0.5f, kSr, true);
-    const double hpCorner = 20.0 * std::exp2 (22.05 * 0.25);
-    CHECK_NEAR (gainDb (hp, 23900.0), 0.0, 0.1);
-    CHECK_NEAR (gainDb (hp, hpCorner), -3.01, 0.15);
-    CHECK (gainDb (hp, hpCorner * 0.25) < -20.0);
-    // The native path keeps the 1-pole coefficient and no biquad.
-    const synth::NoiseCoeffs nat = synth::computeNoiseCoeffs (0.0f, -0.5f, kSr, false);
-    CHECK_EQ (nat.b0, 1.0f);
-    CHECK_EQ (nat.a1, 0.0f);
+    // measured: 12 dB per octave from 20.09 * 2^(11.1 (1 + amount)) Hz (low pass) and 19.82 * 2^(11.114 amount) Hz (high pass), designed at twice the rate, down to the ends of the knob
+    for (const float amount : { -1.0f, -0.8f, -0.5f, -0.2f, 0.2f, 0.5f, 0.84f, 1.0f })
+    {
+        const synth::NoiseCoeffs c = synth::computeNoiseCoeffs (0.0f, amount, kSr);
+        const double corner = amount < 0.0f ? 20.09 * std::exp2 (11.1 * (1.0 + amount)) : 19.82 * std::exp2 (11.114 * amount);
+        for (const double hz : { 50.0, 1000.0, 8000.0, 20000.0 })
+        {
+            const double r = std::pow (std::tan (0.5 * kTestPi * hz / kSr) / std::tan (0.5 * kTestPi * std::min (corner / kSr, 0.9156)), 4.0);
+            CHECK_NEAR (gainDb (c, hz), 10.0 * std::log10 ((amount < 0.0f ? 1.0 : r) / (1.0 + r)), hz > 10000.0 ? 1.3 : 0.4);
+        }
+    }
 }
 
-// The imported noise generator plays one noise stream from the note start (without random phase): two notes that start together carry the same noise and add
-// coherently (ladder noise case, two simultaneous notes -2.8 dB without it, 0.0 dB with it), the native generator stays independent per voice.
+// The noise generator plays one noise stream from the note start (without random phase): two notes that start together carry the same noise and add coherently.
 TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_noise)
 {
-    auto rmsOf = [] (bool classic, int notes)
+    auto rmsOf = [] (int notes)
     {
         auto e = make();
         sinePatch (*e);
@@ -1004,7 +936,6 @@ TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_no
         set (*e, "noise.on", 1);
         set (*e, "noise.type", 0);
         set (*e, "noise.level", 50);
-        set (*e, "noise.classic_playback", classic ? 1.0f : 0.0f);
         std::vector<Event> ev;
         for (int i = 0; i < notes; ++i)
             ev.push_back (sbtest::noteOn (0, 60 + 4 * i));
@@ -1014,17 +945,14 @@ TEST (voice_imported_noise_generator_notes_that_start_together_carry_the_same_no
             acc += static_cast<double> (out.left[i]) * static_cast<double> (out.left[i]);
         return std::sqrt (acc / 14000.0);
     };
-    // The voice count gain applies to both; the coherent sum of the imported mode is 3 dB above the independent sum of the native generator.
-    const double gainClassic = 20.0 * std::log10 (rmsOf (true, 2) / rmsOf (true, 1));
-    const double gainNative = 20.0 * std::log10 (rmsOf (false, 2) / rmsOf (false, 1));
-    std::printf ("    two notes: imported %+.2f dB, native %+.2f dB\n", gainClassic, gainNative);
-    CHECK_NEAR (gainClassic - gainNative, 3.0, 0.6);
+    // the coherent sum of two voices is +6 dB (independent noise would give +3 dB)
+    CHECK_NEAR (20.0 * std::log10 (rmsOf (2) / rmsOf (1)), 6.02, 0.6);
 }
 
-// Imported Sub kSine (frame 0) has the reference polarity -sin: the first half cycle after the start is negative, the non-classic Sub starts positive.
+// The Sub sine (frame 0) has the polarity -sin: the first half cycle after the start is negative.
 TEST (voice_imported_sub_sine_starts_inverted)
 {
-    auto firstHalfSum = [] (bool classic)
+    auto firstHalfSum = []
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
@@ -1037,7 +965,6 @@ TEST (voice_imported_sub_sine_starts_inverted)
         set (*e, "osc4.frame", 0.0f);
         set (*e, "osc4.phase", 0.0f);
         set (*e, "osc4.level", 100.0f);
-        set (*e, "osc4.classic_sub", classic ? 1.0f : 0.0f);
         set (*e, "env1.attack", 1.0f);
         set (*e, "env1.sustain", 100.0f);
         // C2 (65.4 Hz): half a cycle is 367 samples
@@ -1047,11 +974,10 @@ TEST (voice_imported_sub_sine_starts_inverted)
             acc += static_cast<double> (out.left[i]);
         return acc;
     };
-    CHECK (firstHalfSum (false) > 0.5);
-    CHECK (firstHalfSum (true) < -0.5);
+    CHECK (firstHalfSum() < -0.5);
 }
 
-// The imported sub oscillator without key tracking plays one pitch at every key: the reference plays 523 Hz at the keys 36 .. 84 (the oscillator's note 60 and its octave);
+// The sub oscillator without key tracking plays one pitch at every key: the reference plays 523 Hz at the keys 36 .. 84 (the oscillator's note 60 and its octave);
 // with tracking it follows the key.
 TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
 {
@@ -1067,7 +993,6 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
         set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc4.frame", 0.0f);
         set (*e, "osc4.level", 100.0f);
-        set (*e, "osc4.classic_sub", 1.0f);
         set (*e, "osc4.pitch_track", track ? 1.0f : 0.0f);
         set (*e, "env1.attack", 1.0f);
         set (*e, "env1.sustain", 100.0f);
@@ -1083,11 +1008,10 @@ TEST (voice_imported_sub_without_pitch_tracking_plays_one_pitch)
     CHECK_NEAR (hz (84, true) / hz (36, true), 16.0, 0.4);
 }
 
-// An imported wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 plus its octave, pitch and coarse (8.18 Hz at octave 0 in the reference);
-// the native mode keeps the oscillator's own C3
+// A wavetable oscillator without pitch tracking and without a fixed note plays from MIDI note 0 plus its octave, pitch and coarse (8.18 Hz at octave 0 in the reference).
 TEST (voice_imported_wavetable_without_pitch_tracking_plays_from_note_zero)
 {
-    auto hz = [] (float law)
+    auto hz = []
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
@@ -1095,7 +1019,6 @@ TEST (voice_imported_wavetable_without_pitch_tracking_plays_from_note_zero)
         set (*e, "filter1.on", 0.0f);
         set (*e, "osc1.pitch_track", 0.0f);
         set (*e, "osc1.pitch_coarse", 48.0f);
-        set (*e, "osc1.unison.law", law);
         set (*e, "env1.attack", 1.0f);
         set (*e, "env1.sustain", 100.0f);
         const auto out = run (*e, { sbtest::noteOn (0, 40) }, 0.5);
@@ -1105,19 +1028,17 @@ TEST (voice_imported_wavetable_without_pitch_tracking_plays_from_note_zero)
             if ((out.left[i - 1] < 0.0f) != (out.left[i] < 0.0f)) ++crossings;
         return 0.5 * crossings * 48000.0 / static_cast<double> (b - a);
     };
-    CHECK_NEAR (hz (1.0f) / 130.81, 1.0, 0.05);   // note 48
-    CHECK (hz (0.0f) > 1000.0);                   // note 108 in the native mode
+    CHECK_NEAR (hz() / 130.81, 1.0, 0.05);        // note 48
 }
 
-// Imported mode, same-note limit off (Stack): the note off of the second note of one key ends both stacked voices, where the native id matching left the first one sounding
+// Stack: the note off of the second note of one key ends both stacked voices
 TEST (voice_imported_same_note_stack_note_off_releases_every_voice_of_the_key)
 {
-    auto tail = [] (bool classic)
+    auto tail = []
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
-        set (*e, "master.voice.same_note", 1.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
+        set (*e, "master.same_note", 1.0f);
         set (*e, "env1.attack", 20.0f);
         set (*e, "env1.sustain", 100.0f);
         set (*e, "env1.release", 50.0f);
@@ -1129,16 +1050,14 @@ TEST (voice_imported_same_note_stack_note_off_releases_every_voice_of_the_key)
             sq += static_cast<double> (out.left[static_cast<size_t> (i)]) * out.left[static_cast<size_t> (i)];
         return std::sqrt (sq / (0.2 * kSr));
     };
-    CHECK (tail (true) < 1.0e-4);
-    CHECK (tail (false) > 1.0e-3);
+    CHECK (tail() < 1.0e-4);
 }
 
-// The imported mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had: the reference level 10 ms into the second note's attack
-// (150 ms) equals the level the first note had decayed to, where the native mono restarts from zero. The attack starts at the held value, so the 20 ms after the second note on are
-// louder than a restart from zero.
+// The mono voice (polyphony 1, no legato) retaken by a new note attacks from the envelope value it had: the level of the second note's attack (150 ms) starts at the level
+// the first note had decayed to, not at zero.
 TEST (voice_imported_mono_retrigger_attacks_from_the_current_envelope_value)
 {
-    auto level = [] (bool classic)
+    auto levels = []
     {
         auto e = make();
         set (*e, "master.volume", 0.0f);
@@ -1152,25 +1071,22 @@ TEST (voice_imported_mono_retrigger_attacks_from_the_current_envelope_value)
         set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc4.frame", 0.0f);
         set (*e, "osc4.level", 100.0f);
-        set (*e, "osc4.classic_sub", 1.0f);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         set (*e, "env1.attack", 150.0f);
         set (*e, "env1.decay", 400.0f);
         set (*e, "env1.sustain", 30.0f);
         set (*e, "env1.release", 300.0f);
         const int second = static_cast<int> (0.6 * kSr);
         const auto out = run (*e, { sbtest::noteOn (0, 60), sbtest::noteOn (second, 64) }, 0.8);
-        double sq = 0.0;
-        for (int i = second; i < second + static_cast<int> (0.02 * kSr); ++i)
-            sq += static_cast<double> (out.left[static_cast<size_t> (i)]) * out.left[static_cast<size_t> (i)];
-        return std::sqrt (sq / (0.02 * kSr));
+        // the 20 ms before and after the second note on
+        const size_t n = static_cast<size_t> (0.02 * kSr), at = static_cast<size_t> (second);
+        return std::make_pair (oracle::rms (out.left, at - n, at), oracle::rms (out.left, at, at + n));
     };
-    const double carried = level (true), restarted = level (false);
-    CHECK (carried > 0.0);
-    CHECK (carried > 1.5 * restarted);
+    const auto [held, after] = levels();
+    CHECK (held > 0.0);
+    CHECK (after > 0.9 * held);
 }
 
-// The Coarse modulation of the imported sub oscillator spans 128 st at 100 % like the other oscillators: a unipolar source at full value at 10 % moves it 12.8 st
+// The Coarse modulation of the sub oscillator spans 128 st at 100 % like the other oscillators: a unipolar source at full value at 10 % moves it 12.8 st
 // (1.0608 octaves on the reference), a bipolar one half of that.
 TEST (voice_imported_sub_coarse_modulation_spans_128_semitones)
 {
@@ -1186,8 +1102,6 @@ TEST (voice_imported_sub_coarse_modulation_spans_128_semitones)
         set (*e, "osc4.wavetable", static_cast<float> (kWavetableSub));
         set (*e, "osc4.frame", 0.0f);
         set (*e, "osc4.level", 100.0f);
-        set (*e, "osc4.classic_sub", 1.0f);
-        set (*e, "matrix.classic_transfer", 1.0f);
         set (*e, "macro.1", 100.0f);
         set (*e, "mod01.source", srcChoice ("macro1"));
         set (*e, "mod01.destination", dstChoice ("osc4.pitch_coarse"));
@@ -1208,22 +1122,21 @@ TEST (voice_imported_sub_coarse_modulation_spans_128_semitones)
     CHECK_NEAR (std::log2 (hz (10.0, true) / plain), 0.5278, 0.05);
 }
 
-// The free-run LFO of a voice of the imported mode starts at the clock of the END of the block of its note on, whatever the frame of the note in the block: two notes of one block at different
-// frames see the same LFO phase at their first sample. The native mode keeps the clock of the note.
+// The free-run LFO of a voice starts at the clock of the END of the block of its note on, whatever the frame of the note in the block: two notes of one block at different
+// frames see the same LFO phase at their first sample.
 TEST (voice_imported_free_run_lfo_starts_at_the_clock_of_the_end_of_the_block)
 {
-    const auto notesAt = [] (bool classic, int frame)
+    const auto notesAt = [] (int frame)
     {
         auto e = lfoPan (0, 3.0f);
         set (*e, "lfo1.sync_type", 1);
         set (*e, "mod01.amount", 100);
-        set (*e, "matrix.classic_transfer", classic ? 1.0f : 0.0f);
         e->reset();
         (void) sbtest::render (*e, {}, 48000, 512); // both note offsets hear the settled master gain
         const auto r = sbtest::render (*e, { sbtest::noteOn (frame, 60) }, 512 + 4096, 512);
         return std::vector<float> (r.left.begin() + frame, r.left.begin() + frame + 2400);
     };
-    const auto a = notesAt (true, 64), b = notesAt (true, 256);
+    const auto a = notesAt (64), b = notesAt (256);
     double diff = 0.0, ref = 0.0;
     for (size_t i = 0; i < a.size(); ++i)
     {
@@ -1232,9 +1145,33 @@ TEST (voice_imported_free_run_lfo_starts_at_the_clock_of_the_end_of_the_block)
     }
     CHECK (ref > 0.01);
     CHECK (diff < 2e-2 * ref);
-    const auto c = notesAt (false, 64), d = notesAt (false, 256);
-    double other = 0.0;
-    for (size_t i = 0; i < c.size(); ++i)
-        other = std::max (other, static_cast<double> (std::fabs (c[i] - d[i])));
-    CHECK (other > 5e-2 * ref);
+}
+
+// The velocity curve is a table of whole velocities whose segments take round (length * 127) entries (m-1307): the same straight line gives other velocities when a point divides it.
+TEST (voice_imported_velocity_curve_is_a_table_of_whole_velocities)
+{
+    using namespace synthyboy::synth;
+    const auto read = [] (std::initializer_list<std::array<float, 2>> line, int velocity)
+    {
+        std::vector<ContentPoint> points;
+        for (const auto& at : line)
+        {
+            ContentPoint p;
+            p.x = at[0];
+            p.y = at[1];
+            points.push_back (p);
+        }
+        CompiledVelocityCurve curve;
+        compileVelocityCurve (points, curve);
+        return static_cast<int> (std::lround (classicVelocity (static_cast<float> (velocity) / 127.0f, &curve) * 127.0f));
+    };
+    const int played[] = { 1, 54, 64, 65, 90, 115, 127 };
+    const int none[] = { 1, 54, 64, 64, 89, 114, 127 }, start[] = { 1, 53, 63, 64, 89, 114, 127 }, end[] = { 1, 54, 64, 65, 90, 115, 127 };
+    for (int i = 0; i < 7; ++i)
+    {
+        CHECK (static_cast<int> (std::lround (classicVelocity (static_cast<float> (played[i]) / 127.0f, nullptr) * 127.0f)) == none[i]);
+        CHECK (read ({ { 0.0f, 0.0f }, { 1.0f, 1.0f } }, played[i]) == none[i]);
+        CHECK (read ({ { 0.0f, 0.0f }, { 0.1f, 0.1f }, { 1.0f, 1.0f } }, played[i]) == start[i]);
+        CHECK (read ({ { 0.0f, 0.0f }, { 0.9f, 0.9f }, { 1.0f, 1.0f } }, played[i]) == end[i]);
+    }
 }

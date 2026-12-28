@@ -1,5 +1,4 @@
-// SynthyBoy - benchmark helper: the heavy patch of the engine (only parameters that engine implements, see
-// core/engine/engine_support.cpp): 3 oscillators with unison and a morph and a warp, both filters, sub and noise, 3 envelopes' worth of
+// SynthyBoy - benchmark helper: the heavy patch of the engine: 3 oscillators with unison and a morph and a warp, both filters, sub and noise, 3 envelopes' worth of
 // modulation, several LFOs and mod-matrix routes, and the effects the engine runs at tier low (chorus, compressor, delay, distortion,
 // EQ, FX filter, phaser; reverb and flanger are masked by the tier and are switched on too, so higher tiers include them).
 // Copyright (C) 2026 Safian Szabolcs
@@ -10,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+#include "fx_slot.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/modulation.h"
 
@@ -19,14 +19,14 @@ namespace bench
 {
 inline void setParamByKey (IEngine& engine, const char* key, float value)
 {
+    if (setFx (engine, key, value))
+        return;
     const auto* info = findParamByKey (key);
     if (info == nullptr)
     {
         std::fprintf (stderr, "bench: unknown parameter %s\n", key);
         return;
     }
-    if (! engine.supportsParam (info->id))
-        std::fprintf (stderr, "bench: the engine does not implement %s\n", key);
     engine.setParam (info->id, value);
 }
 
@@ -37,7 +37,7 @@ inline void setModSlot (IEngine& engine, int index, const char* sourceKey, const
     for (size_t k = 0; k < modSourceCount(); ++k)
         if (std::strcmp (modSourceTable()[k].key, sourceKey) == 0)
             source = static_cast<float> (k + 1);
-    const auto* destination = findParamByKey (destinationKey);
+    const auto* destination = findParamByKey (fxSlotKey (destinationKey).c_str());
     engine.setParam (paramTable()[s.source].id, source);
     engine.setParam (paramTable()[s.destination].id, static_cast<float> (modDestinationChoiceOf (static_cast<size_t> (findParamIndex (destination->id)))));
     engine.setParam (paramTable()[s.amount].id, amountPercent);
@@ -64,6 +64,7 @@ inline void applyHeavyPatch (IEngine& engine)
     setParamByKey (engine, "osc2.warp.amount", 40.0f);
     setParamByKey (engine, "noise.on", 1.0f);
     setParamByKey (engine, "noise.level", 10.0f);
+    setParamByKey (engine, "filter1.on", 1.0f);
     setParamByKey (engine, "filter1.model", 2.0f);
     setParamByKey (engine, "filter1.cutoff", 3000.0f);
     setParamByKey (engine, "filter1.resonance", 40.0f);

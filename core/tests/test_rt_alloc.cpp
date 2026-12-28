@@ -24,7 +24,7 @@
 #include "synthyboy/content_store.h"
 #include "synthyboy/params.h"
 #include "synthyboy/quality.h"
-#include "synthyboy/tuning.h"
+#include "fx_slot.h"
 
 using namespace synthyboy;
 
@@ -184,24 +184,11 @@ TEST (process_does_not_allocate_while_patches_change)
 }
 
 // WP1 to WP3: the new events (sustain pedal, note expression, release velocity), the host transport, the content
-// (custom LFO shapes with point modulation, velocity / note curves, a user tuning), an MTS-ESP style tuning source and every new key at random
+// (custom LFO shapes with point modulation, velocity / note curves, a user tuning), and every new key at random
 // values (aux sources, LFO options, beat units, scale, MPE, oscillator mapping) must not allocate in process() either. setContent () itself runs
 // on the "message thread" (allocation allowed, not counted).
 namespace
 {
-struct MovingMaster final : tuning::ITuningSource
-{
-    mutable float cents = 0.0f;
-    bool isConnected() const noexcept override { return true; }
-    double frequencyForKey (int key) const noexcept override { return 440.0 * std::pow (2.0, (key - 69.0) / 12.0 + cents / 1200.0); }
-    bool query128Keys (std::array<double, tuning::kNumKeys>& out) const noexcept override
-    {
-        for (int k = 0; k < tuning::kNumKeys; ++k)
-            out[static_cast<size_t> (k)] = frequencyForKey (k);
-        return true;
-    }
-};
-
 StateContent makeContent (int variant)
 {
     StateContent content;
@@ -270,8 +257,6 @@ TEST (process_does_not_allocate_with_the_new_events_content_and_keys)
         auto engine = createEngine();
         engine->setParam (kParamMasterPolyphony, 32.0f);
         engine->prepare (48000.0, 128, qualityForTier (Tier::high));
-        MovingMaster master;
-        engine->setTuningSource (&master);
         MemoryContentStore store;
         store.add ("rt", "sample.wav", testWav (30000, false));
         store.add ("rt", "table.wav", testWav (2048 * 3, true));
@@ -303,7 +288,6 @@ TEST (process_does_not_allocate_with_the_new_events_content_and_keys)
                 engine->setParam (paramTable()[slot.auxSource].id, static_cast<float> (rng.u32() % (1 + modSourceCount())));
                 engine->setParam (paramTable()[slot.auxPower].id, -10.0f + 20.0f * static_cast<float> (rng.uniform()));
             }
-            master.cents = static_cast<float> (block % 200);
 
             int n = 0;
             if (block % 2 == 0)
@@ -343,7 +327,6 @@ TEST (process_does_not_allocate_with_the_new_events_content_and_keys)
         if (! CHECK_EQ (allocations, 0ul))
             std::printf ("    %s: %lu allocation(s) during process()\n", engineCase.name, allocations);
         CHECK (finite);
-        engine->setTuningSource (nullptr);
     }
 }
 
@@ -380,6 +363,8 @@ void drainFxWorkerQueue (int submitted)
 
 void setKeyValue (IEngine& engine, const char* key, float value)
 {
+    if (sbtest::setEffectKey (engine, key, value))
+        return;
     const ParamInfo* info = findParamByKey (key);
     CHECK (info != nullptr);
     if (info != nullptr)
@@ -443,9 +428,9 @@ TEST (convolve_retries_the_same_impulse_after_queue_refusal_and_reprepare)
 {
     auto convolve = synth::makeFxModule (12);
     convolve->prepare (48000.0);
-    std::vector<float> base (paramCount());
-    for (size_t i = 0; i < paramCount(); ++i)
-        base[i] = paramTable()[i].def;
+    std::vector<float> base (kFxInstanceParams);   // the plain values of one slot
+    for (int k = 0; k < fxTypeDescriptor (kFxTypeConvolve).count; ++k)
+        base[static_cast<size_t> (k)] = fxInstanceSource (kFxTypeConvolve, k)->def;
     base[static_cast<size_t> (synth::fxModuleKeyIndex ("convolve.ir"))] = 1.0f;
     base[static_cast<size_t> (synth::fxModuleKeyIndex ("convolve.mix"))] = 100.0f;
     base[static_cast<size_t> (synth::fxModuleKeyIndex ("convolve.size"))] = 50.0f;
@@ -455,14 +440,14 @@ TEST (convolve_retries_the_same_impulse_after_queue_refusal_and_reprepare)
     ir->data.assign (1024, 0.0f);
     ir->data[2 * 128] = ir->data[2 * 128 + 1] = 1.0f;
     synth::ContentSet content;
-    content.impulse = ir;
+    content.impulse[0] = ir;
     synth::FxFrame frame;
     frame.content = &content;
     frame.sampleRate = 48000.0;
     frame.realtime = true;
 
     const int jobs = fillFxWorkerQueue();
-    convolve->configure (frame, base.data(), nullptr);   // refused
+    convolve->configure (frame, base.data());   // refused
     drainFxWorkerQueue (jobs);
 
     frame.realtime = false;   // same request, with deterministic completion at the end of configure
@@ -470,7 +455,7 @@ TEST (convolve_retries_the_same_impulse_after_queue_refusal_and_reprepare)
     {
         if (pass == 1)
             convolve->prepare (48000.0);   // discard the previous build and request the same IR
-        convolve->configure (frame, base.data(), nullptr);
+        convolve->configure (frame, base.data());
         float delayedPeak = 0.0f;
         for (int block = 0; block < 64; ++block)
         {

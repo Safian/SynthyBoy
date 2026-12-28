@@ -4,7 +4,7 @@
 
 ![Numbered FX · Splitter L/M/H controls](images/fx-splitter.jpg)
 
-This preview shows the Split page of the three-band splitter. The Bypass page has the band bypass switches.
+Main rack with Distortion, Chorus and a selected Splitter L/M/H; at least one band holds an effect.
 
 ### 1. Effect power
 
@@ -50,50 +50,58 @@ Selects this effect and shows its settings.
 
 Opens the list of effects available for the current rack.
 
-### 12. Split
-
-Shows the crossover and level controls.
-
-### 13. Bypass
-
-Shows the bypass controls for the three bands.
-
-### 14. Effect rack
-
-Moves the splitter to another rack.
-
-### 15. Open Low band
-
-Opens the low band rack.
-
-### 16. Add to Low band
-
-Opens the low band rack. Tap + in that rack to choose an effect.
-
-### 17. Open Mid band
-
-Opens the mid band rack.
-
-### 18. Add to Mid band
-
-Opens the mid band rack. Tap + in that rack to choose an effect.
-
-### 19. Open High band
-
-Opens the high band rack.
-
-### 20. Add to High band
-
-Opens the high band rack. Tap + in that rack to choose an effect.
-
-### 21. Low split
+### 12. Low split
 
 Sets the crossover between the low and middle bands.
 
-### 22. High split
+### 13. High split
 
 Sets the crossover between the middle and high bands.
 
-### 23. Level
+### 14. Level
 
 Sets the splitter output gain.
+
+### 15. Effect rack
+
+Moves the splitter to another rack.
+
+### 16. Open Low band
+
+Opens the effect chain of the low band.
+
+### 17. Low bypass
+
+Skips the effects of the low band; the band still sounds.
+
+### 18. Effect in a band
+
+Opens the band with this effect selected. A grey name is an effect that is off.
+
+### 19. Add to Low band
+
+Opens the effect list and adds the chosen effect at the end of the low band.
+
+### 20. Open Mid band
+
+Opens the effect chain of the mid band.
+
+### 21. Mid bypass
+
+Skips the effects of the mid band; the band still sounds.
+
+### 22. Add to Mid band
+
+Opens the effect list and adds the chosen effect at the end of the mid band.
+
+### 23. Open High band
+
+Opens the effect chain of the high band.
+
+### 24. High bypass
+
+Skips the effects of the high band; the band still sounds.
+
+### 25. Add to High band
+
+Opens the effect list and adds the chosen effect at the end of the high band.

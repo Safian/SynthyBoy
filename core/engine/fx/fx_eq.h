@@ -1,4 +1,4 @@
-// SynthyBoy - engine: the equalizer with the two laws (modern wavetable synth: state variable shelves; classic wavetable synth: the RBJ cookbook). Original code.
+// SynthyBoy - engine: the equalizer, four bands of the RBJ cookbook as transposed direct form II sections whose state runs through every edit. Original code.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -19,101 +19,88 @@ class Equalizer
 public:
     /** mode: low 0 Shelf, 1 High pass; mid 0 Peak, 1 Notch; mid2 0 Off, 1 Peak, 2 Notch; high 0 Shelf, 1 Low pass. res is the knob 0 .. 1. */
     struct Band { int mode = 0; float hz = 1000.0f, gainDb = 0.0f, res = 0.3f; };
-    struct Params { Band low, mid, mid2, high; int law = 0; };
+    struct Params { Band low, mid, mid2, high; };
 
     void prepare (double sr) { sampleRate = sr; reset(); }
     void reset() noexcept
     {
-        for (auto& c : svf)
+        for (auto& c : state)
             for (auto& s : c)
-                s = Sv();
-        for (auto& c : bq)
-            for (auto& b : c)
-                b.reset();
+                s = State();
+        for (auto& j : jumped)
+            j = false;
         primed = false;
-        for (auto& k : svfKey)
-            k.valid = false; // the sections hold their defaults again
         for (auto& k : rbjKey)
             k.valid = false;
     }
     void set (const Params& np) noexcept
     {
         p = np;
-        if (p.law == 0)
-        {
-            designSvf (0, p.low.mode == 1 ? kHighpass : kLowShelf, p.low);
-            designSvf (1, p.mid.mode == 1 ? kNotch : kBell, p.mid);
-            designSvf (2, p.mid2.mode == 2 ? kNotch : kBell, p.mid2);
-            designSvf (3, p.high.mode == 1 ? kLowpass : kHighShelf, p.high);
-        }
-        else
+        for (int b = 0; b < 4; ++b)
+            for (int k = 0; k < 5 && ! jumped[b]; ++k) // a far jump that has not been played yet keeps its old section, also when the settings come twice
+                prevCo[b][k] = primed ? curCo[b][k] : 0.0;
+        const Voicing before[4] = { voicing[0], voicing[1], voicing[2], voicing[3] };
+        designRbj (0, p.low.mode == 1 ? Biquad::highpass : Biquad::lowShelf, p.low, p.low.mode == 0);
+        designRbj (1, p.mid.mode == 1 ? Biquad::notch : Biquad::peak, p.mid, false);
+        Band mid2 = p.mid2;
+        if (mid2.mode == 0)
+            mid2.gainDb = 0.0f; // switched off: a 0 dB peak, so that the poles stay and the tail of the band rings out instead of being cut
+        designRbj (2, mid2.mode == 2 ? Biquad::notch : Biquad::peak, mid2, false);
+        designRbj (3, p.high.mode == 1 ? Biquad::lowpass : Biquad::highShelf, p.high, p.high.mode == 0);
+        if (!primed)
         {
             for (int b = 0; b < 4; ++b)
                 for (int k = 0; k < 5; ++k)
-                    prevCo[b][k] = primed ? curCo[b][k] : 0.0f;
-            designRbj (0, p.low.mode == 1 ? Biquad::highpass : Biquad::lowShelf, p.low, p.low.mode == 0);
-            designRbj (1, p.mid.mode == 1 ? Biquad::notch : Biquad::peak, p.mid, false);
-            designRbj (2, p.mid2.mode == 2 ? Biquad::notch : Biquad::peak, p.mid2, false);
-            designRbj (3, p.high.mode == 1 ? Biquad::lowpass : Biquad::highShelf, p.high, p.high.mode == 0);
-            if (!primed)
-            {
-                for (int b = 0; b < 4; ++b)
-                    for (int k = 0; k < 5; ++k)
-                        prevCo[b][k] = curCo[b][k];
-                primed = true;
-            }
+                    prevCo[b][k] = curCo[b][k];
+            primed = true;
+            return;
         }
+        for (int b = 0; b < 4; ++b)
+            if (! before[b].sharesHistory (voicing[b]))
+            {
+                for (auto& c : state)
+                {
+                    if (! jumped[b])
+                    {
+                        c[b].old1 = c[b].z1;
+                        c[b].old2 = c[b].z2;
+                    }
+                    c[b].z1 = c[b].z2 = 0.0;
+                }
+                jumped[b] = true;
+            }
     }
-    /** t0 / period: the position of the call in the control period (the coefficients of the classic wavetable synth law are interpolated across it). */
+    /** t0 / period: the position of the call in the control period (the coefficients are interpolated across it: every blend of two stable sections is stable; a band that jumped far is crossfaded from the old section to a fresh one). */
     void process (float* l, float* r, int n, int t0, int period) noexcept
     {
         float* io[2] = { l, r };
-        const bool mid2On = p.mid2.mode != 0;
-        if (p.law == 0)
-        {
-            // Band-by-band with state & coefficients held in local registers (avoids aliasing reloads against io[c] and 8 FP divides/sample).
-            for (int b = 0; b < 4; ++b)
-            {
-                if (b == 2 && !mid2On)
-                    continue;
-                for (int c = 0; c < 2; ++c)
-                {
-                    Sv& s = svf[c][b];
-                    const float g = s.g, R = s.R, invDen = s.invDen, wl = s.wl, wb = s.wb, wh = s.wh;
-                    float ic1 = s.ic1, ic2 = s.ic2;
-                    float* const x = io[c];
-                    for (int i = 0; i < n; ++i)
-                    {
-                        const float u = x[i];
-                        const float v3 = u - ic2;
-                        const float v1 = (ic1 + g * v3) * invDen;
-                        const float v2 = ic2 + g * v1;
-                        ic1 = flushDenormal (2.0f * v1 - ic1);
-                        ic2 = flushDenormal (2.0f * v2 - ic2);
-                        const float hp = u - R * v1 - v2;
-                        x[i] = wh * hp + wb * v1 + wl * v2;
-                    }
-                    s.ic1 = ic1;
-                    s.ic2 = ic2;
-                }
-            }
-            return;
-        }
-        const float invP = 1.0f / static_cast<float> (std::max (period, 1));
+        const double invP = 1.0 / static_cast<double> (std::max (period, 1));
         // band after band, every band over the whole call (a band only needs the output of the band before it for the same sample, and the sections of both channels are independent: the
-        // same arithmetic as the sample by sample loop over the bands). A band whose coefficients stand still (the interpolation prev + (cur - prev) * t is exactly prev for the same
-        // finite values, a negative zero excepted) runs on the coefficients themselves.
+        // same arithmetic as the sample by sample loop over the bands). A band whose coefficients stand still runs on the coefficients themselves.
         for (int b = 0; b < 4; ++b)
         {
-            if (b == 2 && !mid2On)
+            if (idle (b))
                 continue;
-            if (steady (prevCo[b], curCo[b]))
+            if (jumped[b])
             {
-                const float co[] = { curCo[b][0], curCo[b][1], curCo[b][2], curCo[b][3], curCo[b][4] };
                 for (int c = 0; c < 2; ++c)
                 {
-                    Biquad& q = bq[c][b];
-                    float z1 = q.z1, z2 = q.z2;
+                    State& q = state[c][b];
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const double x = io[c][i], from = rbjSample (prevCo[b], x, q.old1, q.old2), to = rbjSample (curCo[b], x, q.z1, q.z2);
+                        io[c][i] = static_cast<float> (from + (to - from) * std::min (1.0, static_cast<double> (t0 + i + 1) * invP));
+                    }
+                }
+                continue;
+            }
+            if (steady (prevCo[b], curCo[b]))
+            {
+                const double co[] = { curCo[b][0], curCo[b][1], curCo[b][2], curCo[b][3], curCo[b][4] };
+                for (int c = 0; c < 2; ++c)
+                {
+                    State& q = state[c][b];
+                    double z1 = q.z1, z2 = q.z2;
                     float* const x = io[c];
                     for (int i = 0; i < n; ++i)
                         x[i] = rbjSample (co, x[i], z1, z2);
@@ -124,40 +111,54 @@ public:
             }
             for (int i = 0; i < n; ++i)
             {
-                const float t = static_cast<float> (t0 + i + 1) * invP;
-                float co[5];
+                const double t = static_cast<double> (t0 + i + 1) * invP;
+                double co[5];
                 for (int k = 0; k < 5; ++k)
                     co[k] = prevCo[b][k] + (curCo[b][k] - prevCo[b][k]) * t;
                 for (int c = 0; c < 2; ++c)
                 {
-                    Biquad& q = bq[c][b];
+                    State& q = state[c][b];
                     io[c][i] = rbjSample (co, io[c][i], q.z1, q.z2);
                 }
             }
         }
+        // a decaying tail ends here, long before it could reach the denormal range
+        for (auto& c : state)
+            for (auto& s : c)
+            {
+                if (std::fabs (s.z1) < 1.0e-30)
+                    s.z1 = 0.0;
+                if (std::fabs (s.z2) < 1.0e-30)
+                    s.z2 = 0.0;
+            }
         if (t0 + n >= period)
             for (int b = 0; b < 4; ++b)
+            {
+                jumped[b] = false;
                 for (int k = 0; k < 5; ++k)
                     prevCo[b][k] = curCo[b][k];
+            }
     }
 
 private:
-    // Keep cancellation near Nyquist in double precision until the two feedback
-    // terms are complete. State and output round once each, even without FMA.
-    static float rbjSample (const float* co, double x, float& z1, float& z2) noexcept
+    // Double precision for the design, the coefficients and the state: with float32 a peak at 20 Hz was up to 1.55 dB off its formula, and the rounding noise of the state was
+    // -84 dB of the signal in low bands.
+    struct State { double z1 = 0.0, z2 = 0.0, old1 = 0.0, old2 = 0.0; }; // old: the section before a far jump, while it fades out
+    /** What scales the state of a section: the kind of its poles and their frequency. Up to a third of an octave a kept state overshoots no more than a fresh section; from half an
+        octave it does (measured), up to tens of dB. A peak and a notch have the same poles. */
+    struct Voicing
+    {
+        int poles = 0;
+        double hz = 1000.0;
+        bool sharesHistory (const Voicing& o) const noexcept { return poles == o.poles && o.hz <= hz * 1.2599210498948732 && hz <= o.hz * 1.2599210498948732; }
+    };
+    static float rbjSample (const double* co, double x, double& z1, double& z2) noexcept
     {
         const double y = co[0] * x + z1;
-        z1 = flushDenormal (static_cast<float> (co[1] * x - co[3] * y + z2));
-        z2 = flushDenormal (static_cast<float> (co[2] * x - co[4] * y));
+        z1 = co[1] * x - co[3] * y + z2;
+        z2 = co[2] * x - co[4] * y;
         return static_cast<float> (y);
     }
-
-    enum Kind { kLowShelf, kHighShelf, kBell, kNotch, kHighpass, kLowpass };
-    /** One section of the Digital state variable filter, in its simple form (no limiter, no drive compensation), with the output weights. */
-    struct Sv
-    {
-        float g = 0.1f, R = 1.0f, invDen = 1.0f / (1.0f + 0.1f + 0.01f), wl = 1.0f, wb = 0.0f, wh = 0.0f, ic1 = 0.0f, ic2 = 0.0f;
-    };
     /** The inputs of a band design, compared by their bits: a design that was made for the same inputs is not made again (pow, tan, sin, cos, sqrt per band and control period). */
     struct DesignKey
     {
@@ -170,61 +171,26 @@ private:
         }
         void store (int k, const Band& b) noexcept { kind = k; hz = b.hz; gainDb = b.gainDb; res = b.res; valid = true; }
     };
-    /** True if the interpolation of a coefficient set between prev and cur is the identity: the bits are the same, finite, and not a negative zero (prev + (cur - prev) * t would give +0). */
-    static bool steady (const float* prev, const float* cur) noexcept
+    /** True if a coefficient set stands still (then it is used as it is, without the interpolation). */
+    static bool steady (const double* prev, const double* cur) noexcept
     {
         for (int k = 0; k < 5; ++k)
-        {
-            uint32_t a, b;
-            std::memcpy (&a, &prev[k], 4);
-            std::memcpy (&b, &cur[k], 4);
-            if (a != b || (a & 0x7f800000u) == 0x7f800000u || a == 0x80000000u)
+            if (! (prev[k] == cur[k]))
                 return false;
-        }
         return true;
     }
-    void designSvf (int band, Kind kind, const Band& b) noexcept
+    /** A band whose numerator is its denominator (0 dB, or switched off) and whose tail has left the section: the signal passes unchanged, also while such a band moves. */
+    bool idle (int b) const noexcept
     {
-        if (svfKey[band].same (kind, b))
-            return;
-        svfKey[band].store (kind, b);
-        const float r = clamp01 (b.res);
-        const float Q = 0.5f + 15.5f * r * r * r, R = 1.0f / Q;
-        float hz = std::max (b.hz, 1.0f);
-        float blend = 0.0f;
-        float wl = 1.0f, wb = 0.0f, wh = 0.0f;
-        switch (kind)
-        {
-            case kLowShelf: blend = -1.0f; break;
-            case kHighShelf: blend = 1.0f; break;
-            case kBell: blend = 0.0f; break;
-            case kNotch: wl = 1.0f; wb = 0.0f; wh = 1.0f; break;
-            case kHighpass: wl = 0.0f; wb = 0.0f; wh = 1.0f; break;
-            case kLowpass: wl = 1.0f; wb = 0.0f; wh = 0.0f; break;
-        }
-        if (kind == kLowShelf || kind == kHighShelf || kind == kBell)
-        {
-            const float clampedDb = std::clamp (b.gainDb, -24.0f, 24.0f);
-            const float A = clampedDb == 0.0f ? 1.0f : std::pow (10.0f, clampedDb * 0.05f);
-            const float sqA = clampedDb == 0.0f ? 1.0f : std::sqrt (A);
-            wl = lerp (A, 1.0f, std::clamp (blend + 1.0f, 0.0f, 1.0f));
-            wh = lerp (1.0f, A, std::clamp (blend, 0.0f, 1.0f));
-            wb = R * sqA * lerp (1.0f, sqA, 1.0f - blend * blend);
-            // (a corner shift of 3 b log2 A semitones is NOT applied: the measured vectors E3 and E4 match the response without it)
-        }
-        const float nyq = static_cast<float> (sampleRate);
-        const float g = std::tan (kPif * std::min (hz / nyq, 0.499f));
-        const float invDen = 1.0f / (1.0f + g * R + g * g);
-        for (int c = 0; c < 2; ++c)
-        {
-            Sv& s = svf[c][band];
-            s.g = g;
-            s.R = R;
-            s.invDen = invDen;
-            s.wl = wl;
-            s.wb = wb;
-            s.wh = wh;
-        }
+        if (jumped[b])
+            return false; // the old section still fades out
+        for (const double* co : { prevCo[b], curCo[b] })
+            if (! (co[0] == 1.0 && co[1] == co[3] && co[2] == co[4]))
+                return false;
+        for (const auto& c : state)
+            if (c[b].z1 != 0.0 || c[b].z2 != 0.0)
+                return false;
+        return true;
     }
     void designRbj (int band, Biquad::Type type, const Band& b, bool shelf) noexcept
     {
@@ -233,24 +199,42 @@ private:
         if (rbjKey[band].same (kindKey, b))
             return;
         rbjKey[band].store (kindKey, b);
-        const float r = clamp01 (b.res);
-        const float q = shelf ? 0.4f + 1.7417f * r * r * r : 0.1f + 18.9053f * r * r * r * r;
-        Biquad d;
-        const float hz = std::clamp (b.hz, 10.0f, static_cast<float> (sampleRate) * 0.499f);
-        d.design (type, hz, q, std::clamp (b.gainDb, -24.0f, 24.0f), sampleRate, 0.499f);
-        curCo[band][0] = d.b0;
-        curCo[band][1] = d.b1;
-        curCo[band][2] = d.b2;
-        curCo[band][3] = d.a1;
-        curCo[band][4] = d.a2;
+        const double r = clamp01 (b.res);
+        const double q = shelf ? 0.4 + 1.7417 * r * r * r : 0.1 + 18.9053 * r * r * r * r;
+        const double w0 = 2.0 * 3.14159265358979323846 * std::clamp (static_cast<double> (b.hz), 10.0, sampleRate * 0.499) / sampleRate;
+        voicing[band] = { type == Biquad::notch ? static_cast<int> (Biquad::peak) : static_cast<int> (type), std::max (static_cast<double> (b.hz), 10.0) };
+        const double cs = std::cos (w0), alpha = std::sin (w0) / (2.0 * q);
+        switch (type)
+        {
+            case Biquad::lowpass: store (band, (1 - cs) / 2, 1 - cs, (1 - cs) / 2, 1 + alpha, -2 * cs, 1 - alpha); return;
+            case Biquad::highpass: store (band, (1 + cs) / 2, -(1 + cs), (1 + cs) / 2, 1 + alpha, -2 * cs, 1 - alpha); return;
+            case Biquad::notch: store (band, 1, -2 * cs, 1, 1 + alpha, -2 * cs, 1 - alpha); return;
+            default: break;
+        }
+        const double A = std::pow (10.0, std::clamp (static_cast<double> (b.gainDb), -24.0, 24.0) / 40.0);
+        if (type == Biquad::peak)
+        {
+            store (band, 1 + alpha * A, -2 * cs, 1 - alpha * A, 1 + alpha / A, -2 * cs, 1 - alpha / A);
+            return;
+        }
+        const double s = type == Biquad::lowShelf ? 1.0 : -1.0; // the high shelf is the low shelf with the cosine turned over
+        const double sq = 2.0 * std::sqrt (A) * alpha;
+        store (band, A * ((A + 1) - s * (A - 1) * cs + sq), s * 2 * A * ((A - 1) - s * (A + 1) * cs), A * ((A + 1) - s * (A - 1) * cs - sq),
+               (A + 1) + s * (A - 1) * cs + sq, -s * 2 * ((A - 1) + s * (A + 1) * cs), (A + 1) + s * (A - 1) * cs - sq);
+    }
+    void store (int band, double b0, double b1, double b2, double a0, double a1, double a2) noexcept
+    {
+        const double co[5] = { b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0 };
+        std::copy (co, co + 5, curCo[band]);
     }
 
     Params p;
     double sampleRate = 48000.0;
-    Sv svf[2][4];
-    Biquad bq[2][4];
-    float prevCo[4][5] = {}, curCo[4][5] = {};
-    DesignKey svfKey[4], rbjKey[4];
+    State state[2][4];
+    double prevCo[4][5] = {}, curCo[4][5] = {};
+    DesignKey rbjKey[4];
+    Voicing voicing[4];
+    bool jumped[4] = {};
     bool primed = false;
 };
 } // namespace synth

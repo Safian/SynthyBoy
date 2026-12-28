@@ -33,9 +33,13 @@ inline std::vector<ModuleCase> moduleCases()
         ModuleCase c;
         c.group = "fx";
         c.name = d.name;
-        c.params.emplace_back (paramTable()[d.onIndex].key, 1.0f);
-        if (const ParamInfo* mix = findParamByKey ((std::string (d.prefix) + ".mix").c_str()))
-            c.params.emplace_back (mix->key, mix->min + 0.5f * (mix->max - mix->min));
+        c.params.emplace_back (std::string (d.prefix) + ".on", 1.0f);
+        const std::string mixKey = std::string (d.prefix) + ".mix";
+        if (const int number = synthyboy::fxSchemaNumber (t, mixKey.c_str()); number >= 0)
+        {
+            const ParamInfo* mix = synthyboy::fxInstanceSource (t, number);
+            c.params.emplace_back (mixKey, mix->min + 0.5f * (mix->max - mix->min));
+        }
         cases.push_back (std::move (c));
     }
 

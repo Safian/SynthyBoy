@@ -420,6 +420,8 @@ private:
 
     /** Uploads the vertices and executes the draws (draws_) in order: the clears, the clips, the glow layers, the polygons. The target of every draw is its own (the picture, a glow layer, a cached layer). */
     void runDraws (bool upload = true);
+    /** One transparent draw of every program into each target of a picture: the driver makes its shader variants and the textures now. */
+    void warmDraws();
 
     // ---------------------------------------------------------------------------------------------------------------------------------------------------------
     // one picture
@@ -476,6 +478,9 @@ private:
     void setStride (int s);
 
     void onHide();
+    /** The first picture of a page then finds its buffers, framebuffers and the driver's shader variants made. */
+    void onWarm (const Msg& m);
+    void onBlank();
 
     /** Reads every pending message. false: the helper should end (quit, closed socket). */
     bool drain();
@@ -550,6 +555,7 @@ private:
     bool clipOn_ = false;
     SceneData scene_ {};
     bool shown_ = false, dirty_ = false, planeOn_ = false;
+    bool warm_ = false;                          // the surface was made by onWarm and holds no picture yet
     int w_ = 0, h_ = 0, bw_ = 0, bh_ = 0, panelX_ = 0, panelY_ = 0, rot_ = 90, exitCode_ = 0;
     char viewName_[32] = {};
     const char* endReason_ = "loop ended";

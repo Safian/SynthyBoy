@@ -26,7 +26,9 @@ from components.native.selector.selector import (
     save_png_filter0,
 )
 from components.style import (
+    focus_ring_part,
     list_open_actions,
+    list_opener_button,
     argb as _argb,
     color as _color,
     host_font_height as _host_font_height,
@@ -118,19 +120,30 @@ def header_layout():
 def render_choice_dropdown_face():
     """Render the shaded dropdown face of a panel choice (the size of `header_layout`)."""
     w, h = header_layout()["choice_size"]
-    return render_dropdown_face(w, h, size="selector.dropdown.size.44")
+    return render_dropdown_face(w, h, size="selector.dropdown.size.40")
 
 
 def render_tail_choice_face():
     """Render the shaded dropdown face of the fourth panel choice (the size `header_layout` gives it)."""
     w, h = header_layout()["tail_size"]
-    return render_dropdown_face(w, h, size="selector.dropdown.size.44")
+    return render_dropdown_face(w, h, size="selector.dropdown.size.40")
 
 
 def render_rack_dropdown_face():
     """Render the shaded dropdown face (`fx_panel.rack_rect`) for the panel header rack switcher."""
     _, _, w, h = _size("fx_panel.rack_rect")
     return render_dropdown_face(w, h, size="selector.dropdown.size.40")
+
+
+def wide_choice_rect():
+    """The dropdown over the places of choices 1 and 2; the row of choice 2 starts at the place of choice 3."""
+    first, second = header_layout()["choices"][:2]
+    return first[:2] + (second[0] + second[2] - first[0], first[3])
+
+
+def wide_choice_image():
+    """The file name of the wide choice dropdown face: `fx_dropdown_<w>x<h>.png`."""
+    return "fx_dropdown_%dx%d.png" % wide_choice_rect()[2:]
 
 
 def choice_dropdown_image():
@@ -161,6 +174,7 @@ def emit_skin_assets(skins_dir):
         save_png_filter0(vertical_strip(on if index == page else off for page in tabs), out / subtab_image(index))
     save_png_filter0(render_choice_dropdown_face(), out / choice_dropdown_image())
     save_png_filter0(render_tail_choice_face(), out / tail_choice_image())
+    save_png_filter0(render_dropdown_face(*wide_choice_rect()[2:], size="selector.dropdown.size.40"), out / wide_choice_image())
     save_png_filter0(render_rack_dropdown_face(), out / rack_dropdown_image())
     save_png_filter0(render_cpu_pill(), out / cpu_pill_name())
     return {
@@ -168,6 +182,7 @@ def emit_skin_assets(skins_dir):
         **{f"subtab_{i + 1}": subtab_image(i) for i in tabs},
         "choice_dropdown": choice_dropdown_image(),
         "tail_choice_dropdown": tail_choice_image(),
+        "wide_choice_dropdown": wide_choice_image(),
         "rack_dropdown": rack_dropdown_image(),
     }
 
@@ -178,16 +193,11 @@ def _gated(component, gates):
 
 
 def _dropdown_cell(width, height, face, size_token):
-    """A shaded dropdown of the selector recipe (`selector.dropdown_definition`: face picture, value centred, ending `chevron_gap` before the chevron) with the
-    transparent `ListOpen` Button (id 1 of 2) over the box, opening the list panel."""
-    cell = dropdown_definition(width, height, actions=list_open_actions(button="ListOpen"), value_name="value", filename=face, size=size_token)
+    """A shaded dropdown of the selector recipe (`selector.dropdown_definition`: face picture, value centred, ending `chevron_gap` before the chevron) as a list cell."""
+    cell = dropdown_definition(width, height, actions=list_open_actions(), value_name="value", filename=face, size=size_token)
     face_part, value = cell["componentsData"]
     face_part["componentData"]["data"]["image"] = face
-    parts = [face_part, value]
-    list_open = _button("list open", (0, 0, width, height), TRANSPARENT_HIT, count=2)
-    list_open["componentData"]["data"]["handleName"] = "ListOpen"
-    parts.append(list_open)
-    cell["componentsData"] = parts
+    cell["componentsData"] = [focus_ring_part(), face_part, value, list_opener_button()]
     return cell
 
 
@@ -200,13 +210,24 @@ def build_rack_dropdown_definition():
 def build_choice_dropdown_definition():
     """`fxChoiceDropdown`: one choice of the panel header (the size of `header_layout`; the value is the effect's own choice)."""
     w, h = header_layout()["choice_size"]
-    return _dropdown_cell(w, h, choice_dropdown_image(), "selector.dropdown.size.44")
+    return _dropdown_cell(w, h, choice_dropdown_image(), "selector.dropdown.size.40")
+
+
+def build_wide_choice_dropdown_definition():
+    """`fxChoiceDropdownWide`: a first choice whose neighbour is a row of names (`wide_choice_rect`)."""
+    return _dropdown_cell(*wide_choice_rect()[2:], wide_choice_image(), "selector.dropdown.size.40")
+
+
+def build_choice_switch_definition():
+    """`fxChoiceSwitch`: a choice of the panel header that has two states: the shared text switch in the place of the dropdown; the text is the name of the choice."""
+    from components.native.active_text.active_text import named_active_text_cell_definition
+    return named_active_text_cell_definition(header_layout()["choice_size"])
 
 
 def build_tail_choice_dropdown_definition():
     """`fxChoiceDropdownTail`: the fourth choice of the panel header, right of the sub-tabs (the size `header_layout` gives it)."""
     w, h = header_layout()["tail_size"]
-    return _dropdown_cell(w, h, tail_choice_image(), "selector.dropdown.size.44")
+    return _dropdown_cell(w, h, tail_choice_image(), "selector.dropdown.size.40")
 
 
 def _header(field):
@@ -216,13 +237,20 @@ def _header(field):
 def build_effect_panel_definition():
     """`fxEffectPanel`: the shell of one effect's panel inside the FX editor. Flat keyline and ground, the cyan accent bar, the title (`Title`) and the notice
     (`Notice`, gated by `HasNotice`), up to three sub-tabs (face off / on, the label `Tab<i>Label`, a transparent Button writing `Page`; the tab `i` shows while the
-    effect has more than `i` tabs: `TabCount`), the RACK dropdown, the four choice dropdowns (each with its exact 0/1 `ChoiceGate`), the `fxPanelControls` slots and the
+    effect has more than `i` tabs: `TabCount`), the RACK dropdown, the four choices (`ChoiceGate`: `fxheader::ChoiceLook`, one instance per look and place), the `fxPanelControls` slots and the
     empty hint. Every handle is `fxheader::<Field>` of shell-mpc/native_ui_params.h on the native UI base (components/native/host_params/host_params.py); the gates need `HasSelection`."""
     fields = ["HasSelection", "Title", "Notice", "HasNotice", "TabCount", "Page", "Rack"] + [f"Tab{i}Label" for i in range(3)] + [f"Choice{i}" for i in range(4)] \
         + [f"ChoiceGate{i}" for i in range(4)]
     handle = host_params.parameters(*map(_header, fields))
     opener = host_params.list_open(*(_header(f"Choice{i}") for i in range(4)), _header("Rack"))
     h = {field: handle[_header(field)] for field in fields}
+    names = ("Dropdown", "Switch", "WideDropdown", "PlaceRow", "BandRow", "PeakRow", "PassRow")
+    looks = host_params.offsets("fxheader::kLastChoiceLook", *(f"fxheader::{name}" for name in names))
+
+    def look_gate(name, index):
+        """The gate of a look (`fxheader::ChoiceLook`) on choice `index`."""
+        return f"IndexedEnabling/{looks[f'fxheader::{name}']}/{looks['fxheader::kLastChoiceLook'] + 1}/{h[f'ChoiceGate{index}']}"
+
     selected = f"IndexedEnabling/1/2/{h['HasSelection']}"
 
     _, _, width, height = _size("fx_panel.rect")
@@ -261,9 +289,18 @@ def build_effect_panel_definition():
     parts.append(dropdown("Rack move", "fxPanelRackDropdown", _size("fx_panel.rack_rect"), h["Rack"], opener[_header("Rack")], selected))
     for index, rect in enumerate(layout["choices"]):
         parts.append(dropdown(f"Choice {index + 1}", "fxChoiceDropdownTail" if index == 3 else "fxChoiceDropdown", rect, h[f"Choice{index}"],
-                              opener[_header(f"Choice{index}")], f"IndexedEnabling/1/2/{h[f'ChoiceGate{index}']}"))
-    cpu_flag = host_params.parameters("kFxCpu + fxcpu::kDisplay")["kFxCpu + fxcpu::kDisplay"]   # shell-mpc/native_fx_cpu.h: exact 0/1, the effect of the panel is bypassed by the FX CPU budget
-    parts.append(_gated(_image_component("Cpu limit", cpu_pill_name(), _size("fx_panel.cpu_pill_rect")), (f"IndexedEnabling/1/2/{cpu_flag}",)))   # under the controls: no touch
+                              opener[_header(f"Choice{index}")], look_gate("Dropdown", index)))
+        if index < 3:
+            data = h[f"Choice{index}"]
+            parts.append(_entry(f"Choice {index + 1} switch", "fxChoiceSwitch", {"version": 1, "handleName": "Data"}, rect,
+                                remaps=(("Data", data), ("StateOff", f"IndexedEnabling/0/2/{data}"), ("StateOn", f"IndexedEnabling/1/2/{data}")),
+                                gates=(look_gate("Switch", index),)))
+    parts.append(dropdown("Choice 1 wide", "fxChoiceDropdownWide", wide_choice_rect(), h["Choice0"], opener[_header("Choice0")], look_gate("WideDropdown", 0)))
+    for index, place, look, kind in ((0, 0, "PeakRow", "fxPeakRow"), (1, 1, "BandRow", "fxBandRow"), (1, 2, "PlaceRow", "fxPlaceRow"), (1, 1, "PassRow", "fxPassRow")):
+        row = _size("button.skin_radio_rows")[kind]
+        x, y = layout["choices"][place][:2]
+        parts.append(_entry(f"Choice {index + 1} {look}", kind, {"version": 1, "handleName": "Data"}, (x, y, len(row["texts"]) * row["size"][0], row["size"][1]),
+                            remaps=(("Data", h[f"Choice{index}"]),), gates=(look_gate(look, index),)))
     controls = _entry("Controls", "fxPanelControls", {"version": 1, "handleName": "Data"}, (0, 0, width, height), focus="Children")
     controls["bounds"]["showWhenDataModelInvalid"] = "Show"
     parts.append(controls)
@@ -277,6 +314,23 @@ def build_effect_panel_definition():
             "ignoreMousePresses": True, "disableCoarseDataWheel": False, "componentsData": parts}
 
 
+def build_cpu_limit_definition():
+    """`fxCpuLimit`: the CPU LIMIT pill in the page header, shown while the FX CPU budget bypasses the effect of the panel (`kFxCpu + fxcpu::kDisplay`, shell-mpc/native_fx_cpu.h: exact 0/1). No touch."""
+    flag = host_params.parameters("kFxCpu + fxcpu::kDisplay")["kFxCpu + fxcpu::kDisplay"]
+    _, _, width, height = _size("fx_panel.cpu_pill_rect")
+    background = {"version": 1, "colour": _native_color("transparent"), "image": ""}
+    return {"version": 2, "actions": [], "backgroundData": {"version": 1, "focussed": dict(background), "unfocussed": dict(background)},
+            "ignoreMousePresses": True, "disableCoarseDataWheel": True,
+            "componentsData": [_gated(_image_component("Cpu limit", cpu_pill_name(), (0, 0, width, height)), (f"IndexedEnabling/1/2/{flag}",))]}
+
+
+def expected_cpu_limit(entry, index):
+    """What the FX editor surface places for the CPU LIMIT pill (`fx_panel.cpu_pill_rect`, tab coordinates: the free end of the page header)."""
+    part = _panel_child(entry["componentData"]["name"], "fxCpuLimit", _size("fx_panel.cpu_pill_rect"))
+    part["bounds"]["showWhenDataModelInvalid"] = "Show"
+    return part
+
+
 def expected_instance(entry, index):
     """What the FX editor surface places for the effect panel (`Effect panel`, `fx_panel.rect`, children focus); the generator's `--check` compares the hand-placed entry."""
     part = _entry(entry["componentData"]["name"], "fxEffectPanel", {"version": 1, "handleName": "Data"}, _size("fx_panel.rect"), focus="Children")
@@ -285,32 +339,12 @@ def expected_instance(entry, index):
 
 
 def build_skin_definitions(skins_dir):
-    """The definitions the skin carries for the FX effect panel (`fxEffectPanel`, `fxPanelRackDropdown`, `fxChoiceDropdown`); the pictures are written into `skins_dir`."""
+    """The definitions the skin carries for the FX effect panel (`fxEffectPanel`, `fxPanelRackDropdown`, `fxChoiceDropdown`, `fxChoiceSwitch`); the pictures are written into `skins_dir`."""
     emit_skin_assets(skins_dir)
     write_transparent_hit(skins_dir)
-    return {"fxEffectPanel": build_effect_panel_definition(), "fxPanelRackDropdown": build_rack_dropdown_definition(),
-            "fxChoiceDropdown": build_choice_dropdown_definition(), "fxChoiceDropdownTail": build_tail_choice_dropdown_definition()}
-
-
-def _draw_reverb_display_mock(w, h):
-    """Schematic dark inset window with decaying cyan bars for the catalogue preview only."""
-    img = Image.new("RGBA", (w, h))
-    pen = ImageDraw.Draw(img)
-    r = _size("radius.menu")
-    pen.rounded_rectangle((0, 0, w - 1, h - 1), radius=r, fill=_color("surface.control"), outline=_color("panel.border"))
-    bars = 26
-    pad_x, pad_y = 14, 18
-    step = (w - 2 * pad_x) / bars
-    bw = max(4, int(step * 0.58))
-    cyan = _rgb("accent.cyan")
-    for i in range(bars):
-        x = round(pad_x + i * step)
-        amp = (h - 2 * pad_y) * math.exp(-i * 0.12)
-        y0 = round(h - pad_y - amp)
-        y1 = h - pad_y
-        alpha = round(235 * math.exp(-i * 0.04))
-        pen.rectangle((x, y0, x + bw, y1), fill=cyan + (alpha,))
-    return img
+    return {"fxEffectPanel": build_effect_panel_definition(), "fxCpuLimit": build_cpu_limit_definition(), "fxPanelRackDropdown": build_rack_dropdown_definition(),
+            "fxChoiceDropdown": build_choice_dropdown_definition(), "fxChoiceSwitch": build_choice_switch_definition(), "fxChoiceDropdownTail": build_tail_choice_dropdown_definition(),
+            "fxChoiceDropdownWide": build_wide_choice_dropdown_definition()}
 
 
 def render_header_strip_preview():
@@ -339,18 +373,16 @@ def render_header_strip_preview():
     rx, ry, rw, rh = _size("fx_panel.rack_rect")
     canvas.alpha_composite(render_dropdown_variant(rw, rh, "MAIN"), (rx, ry))
     cx, cy, cw, ch = layout["choices"][0]
-    canvas.alpha_composite(render_dropdown_variant(cw, ch, "4 voices"), (cx, cy))
+    canvas.alpha_composite(render_dropdown_variant(cw, ch, "Plate"), (cx, cy))
     return canvas
 
 
 def render_reverb_panel_preview():
-    """Render the full 1264x452 panel preview: the header strip, the display window and one dial row."""
+    """Render the full 1264x452 panel preview: the header strip and one dial row (an effect without a graph)."""
     _, _, pw, ph = _size("fx_panel.rect")
     canvas = render_panel_preview((pw, ph), title=None).convert("RGBA")
     header = render_header_strip_preview()
     canvas.alpha_composite(header, (0, 0))
-    dx, dy, dw, dh = _size("fx_panel.display_rect")
-    canvas.alpha_composite(_draw_reverb_display_mock(dw, dh), (dx, dy))
     gx = _size("fx_dial_pill.grid_x")
     pitch = _size("fx_dial_pill.col_pitch")
     ry = _size("fx_dial_pill.row_ys")[0]

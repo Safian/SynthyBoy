@@ -3,6 +3,7 @@
 // admits the same instances, a stack within the budget (and every tier without a budget) sounds as it did before.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "../../bench/fx_slot.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -26,8 +27,9 @@ using namespace synthyboy;
 
 namespace
 {
-// The costs of one instance in hundredths of a percent of a 128 frame block, the Key 61 calibration (docs/dsp-knowledge/fx-budget.md; measurements m-005 compressor, m-006 chorus, m-007 phaser, m-040 EQ, m-041 FX filter, m-042 utility): written out here from the measured table, not read from the engine.
-constexpr int kChorus = 601, kPhaser = 428, kCompMultiLimit = 944, kFilterM13 = 650, kUtilityMonoBass = 150, kEqLaw0Mid2 = 298;
+// The costs of one instance in hundredths of a percent of a 128 frame block, the Key 61 calibration (docs/dsp-knowledge/fx-budget.md and compressor.md; measurements m-158 compressor (three
+// bands 4.2 %, limiter 3.72 %, one band 2.58 %), m-006 chorus, m-007 phaser, m-040 EQ (RBJ law), m-041 FX filter, m-042 utility): written out here from the measured table, not read from the engine.
+constexpr int kChorus = 601, kPhaser = 428, kCompBands = 420, kCompOneBand = 258, kCompLimit = 372, kFilterM13 = 650, kUtilityMonoBass = 150, kEqMid2 = 213;
 constexpr int kBudgetCenti = 3500; // 35 %: Quality of tier low
 
 enum Type { tChorus = 1, tCompressor, tDelay, tDistortion, tEq, tFxFilter, tFlanger, tPhaser, tReverb, tHyper, tUtility, tBode, tConvolve };
@@ -36,6 +38,8 @@ using Cfg = std::initializer_list<std::pair<const char*, float>>;
 
 void set (IEngine& e, const std::string& key, float v)
 {
+    if (bench::setFx (e, key.c_str(), v))
+        return;
     const ParamInfo* info = findParamByKey (key.c_str());
     CHECK (info != nullptr);
     if (info != nullptr)
@@ -54,18 +58,12 @@ void setSlot (IEngine& e, int s, int type, int order, Cfg cfg = {}, int rack = 0
     set (e, p + "order", static_cast<float> (order));
     float norm[kFxInstanceParams];
     fxInstanceDefaults (type, norm);
-    const FxTypeDescriptor& d = fxTypeDescriptor (type);
     for (const auto& kv : cfg)
     {
-        const int idx = synth::fxModuleKeyIndex (kv.first);
-        bool found = false;
-        for (int k = 0; k < d.count; ++k)
-            if (d.source[k] == idx)
-            {
-                norm[k] = fxInstanceNormalise (type, k, kv.second);
-                found = true;
-            }
-        CHECK (found);
+        const int number = fxSchemaNumber (type, kv.first);
+        CHECK (number >= 0);
+        if (number >= 0)
+            norm[number] = fxInstanceNormalise (type, number, kv.second);
     }
     for (int k = 0; k < kFxInstanceParams; ++k)
     {
@@ -155,69 +153,71 @@ TEST (fx_budget_16_chorus_admit_the_prefix_that_fits)
     CHECK_EQ (s.admittedCenti, 5 * kChorus);      // 6 x 6.01 = 36.06 > 35
     CHECK_EQ (s.requestedCenti, 16 * kChorus);
     CHECK_EQ (s.overSlots, 0xFFE0u);              // slots 5 .. 15
-    CHECK_EQ (s.overModules, 0u);
 }
 
-TEST (fx_budget_16_multiband_limit_compressors_admit_three)
+TEST (fx_budget_16_multiband_limit_compressors_admit_eight)
 {
     Stack st (lowQuality (35));
-    allOf (*st.e, tCompressor, { { "compressor.bands", 0.0f }, { "compressor.limit", 1.0f } });
+    allOf (*st.e, tCompressor, { { "compressor.multiband", 1.0f }, { "compressor.ratio", 64.0f } });
     chord (*st.e);
     run (*st.e, 50);
     const FxBudgetStatus s = statusOf (*st.e);
-    CHECK_EQ (s.admittedCenti, 3 * kCompMultiLimit);
-    CHECK_EQ (s.overSlots, 0xFFF8u);
+    CHECK_EQ (s.admittedCenti, 8 * kCompBands);  // 9 x 4.20 = 37.80 > 35
+    CHECK_EQ (s.overSlots, 0xFF00u);
 }
 
 TEST (fx_budget_mixed_stack_in_slot_order)
 {
     Stack st (lowQuality (35));
-    setSlot (*st.e, 0, tCompressor, 100, { { "compressor.bands", 0.0f }, { "compressor.limit", 1.0f } });
+    setSlot (*st.e, 0, tCompressor, 100, { { "compressor.multiband", 1.0f } });
     setSlot (*st.e, 1, tFxFilter, 110, { { "fxfilter.model", 13.0f } });
     setSlot (*st.e, 2, tChorus, 120);
     setSlot (*st.e, 3, tPhaser, 130);
     setSlot (*st.e, 4, tUtility, 140, { { "utility.mono_bass", 1.0f } });
-    setSlot (*st.e, 5, tEq, 150, { { "eq.law", 0.0f }, { "eq.mid2.mode", 1.0f } });
+    setSlot (*st.e, 5, tEq, 150, { { "eq.mid2.mode", 1.0f } });
     for (int s = 6; s < 16; ++s)
-        setSlot (*st.e, s, tCompressor, 100 + 10 * s, { { "compressor.bands", 0.0f }, { "compressor.limit", 1.0f } });
+        setSlot (*st.e, s, tCompressor, 100 + 10 * s, { { "compressor.multiband", 1.0f } });
     chord (*st.e);
     run (*st.e, 50);
     const FxBudgetStatus s = statusOf (*st.e);
-    const int first6 = kCompMultiLimit + kFilterM13 + kChorus + kPhaser + kUtilityMonoBass + kEqLaw0Mid2; // 3071, the next limiter (944) would make 4015
-    CHECK_EQ (s.admittedCenti, first6);
-    CHECK_EQ (s.overSlots, 0xFFC0u);
+    const int first6 = kCompBands + kFilterM13 + kChorus + kPhaser + kUtilityMonoBass + kEqMid2; // 2462: two more compressors fit (3302), a third (420) would make 3722
+    CHECK_EQ (s.admittedCenti, first6 + 2 * kCompBands);
+    CHECK_EQ (s.overSlots, 0xFF00u);
 }
 
 TEST (fx_budget_cheaper_config_of_the_same_type_costs_less)
 {
-    // a single band Compress compressor (2.55 %) against the multiband Limit one (9.44 %): 13 of the first fit, 3 of the second
+    // a one band compressor (2.58 %) against the three band one (4.20 %): 13 of the first fit, 8 of the second
     Stack st (lowQuality (35));
-    allOf (*st.e, tCompressor, { { "compressor.bands", 3.0f }, { "compressor.limit", 0.0f } });
+    allOf (*st.e, tCompressor, { { "compressor.multiband", 0.0f } });
     chord (*st.e);
     run (*st.e, 50);
     const FxBudgetStatus s = statusOf (*st.e);
-    CHECK_EQ (s.admittedCenti, 13 * 255);      // 13 x 2.55 = 33.15, a 14th makes 35.70
+    CHECK_EQ (s.admittedCenti, 13 * kCompOneBand); // 13 x 2.58 = 33.54, a 14th makes 36.12
     CHECK_EQ (s.overSlots, 0xE000u);
 }
 
-TEST (fx_budget_three_band_peak_leaves_room_for_the_last_eq)
+TEST (fx_budget_compressor_mode_decides_the_room_for_the_last_eq)
 {
     Stack st (qualityForTier (Tier::low));
     auto& e = *st.e;
     setSlot (e, 0, tUtility, 100);
     setSlot (e, 1, tReverb, 101);
-    setSlot (e, 2, tDistortion, 102, { { "distortion.type", 0 }, { "distortion.filter_order", 0 } });
+    setSlot (e, 2, tDistortion, 102, { { "distortion.type", 0 }, { "distortion.filter_order", 1 } });
     setSlot (e, 3, tDelay, 103, { { "delay.style", 1 }, { "delay.hq", 1 } });
-    setSlot (e, 5, tEq, 105, { { "eq.law", 1 } });
-    for (int bands : { 0, 1, 2, 0 })
+    setSlot (e, 5, tEq, 105);
+    // Utility 150 + Reverb 2000 + Distortion with the filter 339 + Delay hq 406 = 2895, the EQ 213: only the three band compressor pushes it out
+    struct Mode { float multiband, ratio; int cost; };
+    for (const Mode m : { Mode { 0, 4, kCompOneBand }, Mode { 0, 64, kCompLimit }, Mode { 1, 4, kCompBands }, Mode { 0, 4, kCompOneBand } })
     {
-        setSlot (e, 4, tCompressor, 104, { { "compressor.bands", static_cast<float> (bands) }, { "compressor.limit", 2 } });
+        setSlot (e, 4, tCompressor, 104, { { "compressor.multiband", m.multiband }, { "compressor.ratio", m.ratio } });
         run (e, 1);
         const auto status = statusOf (e);
+        const int requested = 2895 + m.cost + kEqMid2;
         CHECK_EQ (status.budgetCenti, 3500);
-        CHECK_EQ (status.requestedCenti, bands == 0 ? 3475 : 3604);
-        CHECK_EQ (status.admittedCenti, bands == 0 ? 3475 : 3391);
-        CHECK_EQ (status.overSlots, bands == 0 ? 0u : (1u << 5));
+        CHECK_EQ (status.requestedCenti, requested);
+        CHECK_EQ (status.admittedCenti, requested <= 3500 ? requested : requested - kEqMid2);
+        CHECK_EQ (status.overSlots, requested <= 3500 ? 0u : (1u << 5));
     }
 }
 
@@ -240,20 +240,6 @@ TEST (fx_budget_racks_come_in_the_order_main_bus1_bus2)
     chord (*st.e);
     run (*st.e, 50);
     CHECK_EQ (statusOf (*st.e).overSlots, 0xFFC1u);     // Main slots 1 .. 5 are admitted, Bus 1 (slot 0) comes after them
-}
-
-TEST (fx_budget_the_module_of_instance_0_takes_part)
-{
-    Stack st (lowQuality (35));
-    set (*st.e, "chorus.on", 1.0f);                      // at its place of fx.order, before the slots (their order is 1023)
-    for (int s = 0; s < 16; ++s)
-        setSlot (*st.e, s, tChorus, 1023);
-    chord (*st.e);
-    run (*st.e, 50);
-    const FxBudgetStatus s = statusOf (*st.e);
-    CHECK_EQ (s.overModules, 0u);
-    CHECK_EQ (s.overSlots, 0xFFF0u);                     // the module and slots 0 .. 3
-    CHECK_EQ (s.admittedCenti, 5 * kChorus);
 }
 
 TEST (fx_budget_off_or_off_instances_cost_nothing)
@@ -280,7 +266,6 @@ TEST (fx_budget_a_stack_within_the_budget_is_bit_identical_to_no_budget)
         run (*st.e, 100, pass == 0 ? &a : &b);
         const FxBudgetStatus s = statusOf (*st.e);
         CHECK_EQ (s.overSlots, 0u);
-        CHECK_EQ (s.overModules, 0u);
     }
     CHECK (!a.empty() && same (a, b));
 }
@@ -300,7 +285,6 @@ TEST (fx_budget_zero_admits_all_and_is_the_same_as_a_huge_budget)
         run (*st.e, 100, pass == 0 ? &a : &b);
         const FxBudgetStatus s = statusOf (*st.e);
         CHECK_EQ (s.overSlots, 0u);
-        CHECK_EQ (s.overModules, 0u);
         CHECK_EQ (s.admittedCenti, 16 * kChorus);
         CHECK_EQ (s.budgetCenti, pass == 0 ? 0 : 10000000);
     }
@@ -324,7 +308,7 @@ TEST (fx_budget_the_same_configuration_admits_the_same_instances_and_renders_the
         run (*st.e, 150, pass == 0 ? &a : &b);
         (pass == 0 ? sa : sb) = statusOf (*st.e);
     }
-    CHECK (sa.overSlots == sb.overSlots && sa.overModules == sb.overModules && sa.admittedCenti == sb.admittedCenti);
+    CHECK (sa.overSlots == sb.overSlots && sa.admittedCenti == sb.admittedCenti);
     CHECK (sa.overSlots != 0u);
     CHECK (!a.empty() && same (a, b));
 }
@@ -411,8 +395,7 @@ TEST (fx_budget_reverb_admitted_under_budget_and_exempt_only_when_forced)
         set (*st.e, "reverb.on", 1.0f);
         chord (*st.e);
         run (*st.e, 50);
-        const FxBudgetStatus s = statusOf (*st.e);
-        CHECK_EQ (s.overModules, 0u);
+        CHECK_EQ (statusOf (*st.e).overSlots, 0u);
     }
     // After 3 Choruses (18.03%) in Main, Reverb (20%) pushes the chain to 38.03% > 35% and is marked over budget.
     {
@@ -423,7 +406,7 @@ TEST (fx_budget_reverb_admitted_under_budget_and_exempt_only_when_forced)
         chord (*st.e);
         run (*st.e, 50);
         const FxBudgetStatus s = statusOf (*st.e);
-        CHECK ((s.overModules & kFxReverb) != 0u);
+        CHECK ((s.overSlots & (1u << (kFxTypeReverb - 1))) != 0u);
     }
     // With reverb.force_enable (FORCE ON), Reverb is exempt from the 35% budget.
     {
@@ -435,6 +418,6 @@ TEST (fx_budget_reverb_admitted_under_budget_and_exempt_only_when_forced)
         chord (*st.e);
         run (*st.e, 50);
         const FxBudgetStatus s = statusOf (*st.e);
-        CHECK ((s.overModules & kFxReverb) == 0u);
+        CHECK ((s.overSlots & (1u << (kFxTypeReverb - 1))) == 0u);
     }
 }

@@ -34,7 +34,7 @@ void testMixerStereoSignalAndReadonlyBridge()
         }
         set (*e, "filter1.on", 0); set (*e, "filter2.on", 0); // true bypass passes stereo filter inputs
         set (*e, "filter1.level", 0); set (*e, "filter2.level", 0);
-        set (*e, "main.fx_bypass", 1); set (*e, "bus1.fx_bypass", 1); set (*e, "bus2.fx_bypass", 1);
+        set (*e, "main.fx_bypass", 1);
         set (*e, "master.volume", -12); set (*e, "env1.attack", 1); set (*e, "env1.release", 5);
         e->prepare (48000.0, frames, synthyboy::qualityForTier (synthyboy::Tier::high));
         return e;
@@ -77,12 +77,13 @@ void testMixerStereoSignalAndReadonlyBridge()
     auto center = sound (*centered, true);
     check (center.stripPeakL[0] > .1f && std::fabs (center.stripPeakL[0] - center.stripPeakR[0]) < .0001f,
            "center source reports both real channels equally");
+    const float clipLevel = 100.0f * std::sqrt (0.1f);   // the level knob is squared: a source gain of 0.1
     auto quiet = make (-100.0f);
-    set (*quiet, "osc1.level", 10);
+    set (*quiet, "osc1.level", clipLevel);
     const auto low = sound (*quiet, true);
     check (low.stripClipL[0] == 0 && low.stripClipR[0] == 0, "quiet waveform does not light clip");
     auto hot = make (-100.0f);
-    set (*hot, "osc1.level", 10);
+    set (*hot, "osc1.level", clipLevel);
     set (*hot, "master.volume", -60);
     const auto clipped = sound (*hot, true, 24);
     check (clipped.stripClipL[0] == 1 && clipped.stripClipR[0] == 0,

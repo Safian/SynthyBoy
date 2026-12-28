@@ -1,22 +1,19 @@
-// SynthyBoy - core/filters-extra: two floats side by side (the left and the right filter of a voice), for the pair kernels of filter.cpp.
+// SynthyBoy - core/filters-extra: two floats side by side (the left and the right side of a filter).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Every operation is, in each lane, the single IEEE operation the scalar code of filter_dsp.h does: separate multiply and add (no fused form), a true division, and
-// minimum / maximum / sanitize / softClip written with the same comparisons as their scalar functions. So a kernel written with a lane type computes, per lane, the
-// samples of the scalar path to the last bit, as long as the scalar path is compiled without contraction of a * b + c (filter.cpp sees to that where the kernels are
-// used). ScalarLanes is the reference form (two floats, any platform); NeonLanes is the same on a 64 bit NEON register: 32 bit ARM has no vector division, so there
-// the two quotients are made one after the other (still the true division), AArch64 divides both at once.
+// ScalarLanes is the reference form (two floats, any platform); NeonLanes is the same on a 64 bit NEON register: 32 bit ARM has no vector division, so there the two quotients are made
+// one after the other, AArch64 divides both at once.
 #pragma once
 
 #include <cmath>
+#include <cstdint>
 #include <cstring>
-
-#include "filter_dsp.h"
 
 #if (((defined(__arm__) || (defined(__aarch64__) && defined(__linux__))) && defined(__ARM_NEON)) || defined(SYNTHYBOY_FILTER_TEST_NEON)) && !defined(SB_NO_NEON)
  #include <arm_neon.h>
  #include "../../engine/dsp/neon_cmp.h"
+ #include "../../engine/dsp/neon_mla.h"
  #define SYNTHYBOY_FILTER_NEON 1
 #else
  #define SYNTHYBOY_FILTER_NEON 0
@@ -24,6 +21,25 @@
 
 namespace synthyboy::filters
 {
+#ifndef M_PI
+constexpr float kPi = 3.14159265358979323846f;
+#else
+constexpr float kPi = static_cast<float> (M_PI);
+#endif
+
+/** 0 for a NaN, an infinity and a magnitude below 1e-18, else x. Written on the bit pattern: x is kept where its magnitude bits m satisfy
+    bits (1e-18) <= m < bits (infinity) (a NaN has m above the bits of infinity), one unsigned compare after a subtraction. The same result as the float tests
+    (isnan || isinf, then |x| < 1e-18) for every input, without the float compares, which 32 bit ARM makes through the VFP
+    flags (vcmp, vmrs) with a branch each. */
+inline float sanitize (float x) noexcept
+{
+    const float tinyF = 1e-18f;
+    uint32_t u, tiny;
+    std::memcpy (&u, &x, 4);
+    std::memcpy (&tiny, &tinyF, 4); // (folded to a constant by the compiler)
+    return ((u & 0x7fffffffu) - tiny < 0x7f800000u - tiny) ? x : 0.0f;
+}
+
 struct ScalarLanes
 {
     float v[2];
@@ -37,14 +53,17 @@ struct ScalarLanes
     friend ScalarLanes operator* (ScalarLanes a, ScalarLanes b) noexcept { return { { a.v[0] * b.v[0], a.v[1] * b.v[1] } }; }
     friend ScalarLanes operator/ (ScalarLanes a, ScalarLanes b) noexcept { return { { a.v[0] / b.v[0], a.v[1] / b.v[1] } }; }
 
-    /** sanitize () of filter_dsp.h per lane. */
+    /** sanitize () per lane. */
     static ScalarLanes sanitized (ScalarLanes a) noexcept { return { { sanitize (a.v[0]), sanitize (a.v[1]) } }; }
-    /** softClip () of filter_dsp.h per lane. */
-    static ScalarLanes softClipped (ScalarLanes a) noexcept { return { { softClip (a.v[0]), softClip (a.v[1]) } }; }
-    /** x >= c ? x - c : x per lane (the wrap of a phase; c > 0). */
-    static ScalarLanes wrapped (ScalarLanes a, float c) noexcept { return { { a.v[0] >= c ? a.v[0] - c : a.v[0], a.v[1] >= c ? a.v[1] - c : a.v[1] } }; }
-    /** The two lanes hold the same bits. */
-    bool lanesEqual() const noexcept { return std::memcmp (&v[0], &v[1], 4) == 0; }
+    /** The value limited to -1 .. 1 per lane. */
+    static ScalarLanes clampedOne (ScalarLanes a) noexcept { return { { a.v[0] < -1.0f ? -1.0f : (a.v[0] > 1.0f ? 1.0f : a.v[0]), a.v[1] < -1.0f ? -1.0f : (a.v[1] > 1.0f ? 1.0f : a.v[1]) } }; }
+    static ScalarLanes smaller (ScalarLanes a, ScalarLanes b) noexcept { return { { b.v[0] < a.v[0] ? b.v[0] : a.v[0], b.v[1] < a.v[1] ? b.v[1] : a.v[1] } }; }
+    /** (1 + x^4)^(-1/4) per lane. */
+    static ScalarLanes fourthRootPart (ScalarLanes x) noexcept
+    {
+        const ScalarLanes q = x * x, s = all (1.0f) + q * q;
+        return { { 1.0f / std::sqrt (std::sqrt (s.v[0])), 1.0f / std::sqrt (std::sqrt (s.v[1])) } };
+    }
 };
 
 #if SYNTHYBOY_FILTER_NEON
@@ -64,7 +83,19 @@ struct NeonLanes
 
     friend NeonLanes operator+ (NeonLanes a, NeonLanes b) noexcept { return { vadd_f32 (a.v, b.v) }; }
     friend NeonLanes operator- (NeonLanes a, NeonLanes b) noexcept { return { vsub_f32 (a.v, b.v) }; }
-    friend NeonLanes operator* (NeonLanes a, NeonLanes b) noexcept { return { vmul_f32 (a.v, b.v) }; }
+    /** A product that has not been made yet: in front of an add or a subtract it is part of that operation (dsp/neon_mla.h), anywhere else it is the multiply. */
+    struct Product
+    {
+        float32x2_t a, b;
+        operator NeonLanes() const noexcept { return { vmul_f32 (a, b) }; }
+    };
+    friend Product operator* (NeonLanes a, NeonLanes b) noexcept { return { a.v, b.v }; }
+    friend NeonLanes operator+ (NeonLanes a, Product p) noexcept { return { neon::madd (a.v, p.a, p.b) }; }
+    friend NeonLanes operator+ (Product p, NeonLanes a) noexcept { return { neon::madd (a.v, p.a, p.b) }; }
+    friend NeonLanes operator+ (Product p, Product q) noexcept { return { neon::madd (vmul_f32 (p.a, p.b), q.a, q.b) }; }
+    friend NeonLanes operator- (NeonLanes a, Product p) noexcept { return { neon::msub (a.v, p.a, p.b) }; }
+    friend NeonLanes operator- (Product p, NeonLanes a) noexcept { return { vsub_f32 (vmul_f32 (p.a, p.b), a.v) }; }
+    friend NeonLanes operator- (Product p, Product q) noexcept { return { neon::msub (vmul_f32 (p.a, p.b), q.a, q.b) }; }
     friend NeonLanes operator/ (NeonLanes a, NeonLanes b) noexcept
     {
  #if defined(__aarch64__)
@@ -89,26 +120,14 @@ struct NeonLanes
         const uint32x2_t keep = vclt_u32 (vsub_u32 (m, vdup_n_u32 (lo)), vdup_n_u32 (neoncmp::kInfBits - lo));
         return { vreinterpret_f32_u32 (vand_u32 (b, keep)) };
     }
-    /** softClip (): -1 at and below -3, 1 at and above 3, else x * (27 + x * x) / (27 + 9 * (x * x)), with the scalar function's order of operations. The two tests
-        are the integer forms of x >= 3 and x <= -3 (dsp/neon_cmp.h: the masks of the float compares for every x, a NaN false in both). */
-    static NeonLanes softClipped (NeonLanes a) noexcept
+    static NeonLanes smaller (NeonLanes a, NeonLanes b) noexcept { return { vmin_f32 (a.v, b.v) }; }
+    static NeonLanes clampedOne (NeonLanes a) noexcept { return { vmin_f32 (vmax_f32 (a.v, vdup_n_f32 (-1.0f)), vdup_n_f32 (1.0f)) }; }
+    /** (1 + x^4)^(-1/4) per lane, to 2e-4: s^(-1/4) = 1 / sqrt (s / sqrt s). */
+    static NeonLanes fourthRootPart (NeonLanes x) noexcept
     {
-        const float32x2_t x = a.v;
-        const float32x2_t x2 = vmul_f32 (x, x);
-        const NeonLanes num { vmul_f32 (x, vadd_f32 (vdup_n_f32 (27.0f), x2)) };
-        const NeonLanes den { vadd_f32 (vdup_n_f32 (27.0f), vmul_f32 (vdup_n_f32 (9.0f), x2)) };
-        float32x2_t r = (num / den).v;
-        r = vbsl_f32 (neoncmp::geConst (x, 3.0f), vdup_n_f32 (1.0f), r);
-        r = vbsl_f32 (neoncmp::leConst (x, -3.0f), vdup_n_f32 (-1.0f), r); // the scalar function tests this one first: it wins where both could hold (never)
-        return { r };
-    }
-    /** x >= c ? x - c : x per lane (c > 0 normal): the test is the integer form of x >= c (dsp/neon_cmp.h), the subtraction the scalar one. */
-    static NeonLanes wrapped (NeonLanes a, float c) noexcept { return { vbsl_f32 (neoncmp::geConst (a.v, c), vsub_f32 (a.v, vdup_n_f32 (c)), a.v) }; }
-    /** The two lanes hold the same bits. */
-    bool lanesEqual() const noexcept
-    {
-        const uint32x2_t b = vreinterpret_u32_f32 (v);
-        return vget_lane_u32 (b, 0) == vget_lane_u32 (b, 1);
+        auto inverseRoot = [] (float32x2_t s) noexcept { const float32x2_t e = vrsqrte_f32 (s); return vmul_f32 (e, vrsqrts_f32 (vmul_f32 (s, e), e)); };
+        const float32x2_t q = vmin_f32 (vmul_f32 (x.v, x.v), vdup_n_f32 (1e8f)), s = neon::madd (vdup_n_f32 (1.0f), q, q);
+        return { inverseRoot (vmul_f32 (s, inverseRoot (s))) };
     }
 };
 #endif

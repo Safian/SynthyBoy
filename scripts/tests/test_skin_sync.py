@@ -111,19 +111,19 @@ class TestSkinSync(unittest.TestCase):
 
     def test_changed_picture_fails(self):
         from PIL import Image
-        picture = self.skin / "band_lane_move.png"
+        picture = self.skin / "band_lane_tiles_9f.png"
         image = Image.open(picture).convert("RGBA")
         image.putpixel((0, 0), (1, 2, 3, 255))
         image.save(picture)
         result = run("--skin-dir", str(self.skin))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("band_lane_move.png", result.stdout)
+        self.assertIn("band_lane_tiles_9f.png", result.stdout)
 
     def test_changed_instance_fails(self):
         target = self.skin / "defs_fx.json"
         text = target.read_text(encoding="utf-8")
-        start = text.index('"name": "Band lane 2"')
-        at = text.index('"bounds": "', start) + len('"bounds": "')
+        start = text.index('"name": "Band lane 2 of 3"')
+        at = text.index("Parameter ", start) + len("Parameter ")   # a handle: the generator spreads the bounds over the page itself
         target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
         result = run("--skin-dir", str(self.skin))
         self.assertNotEqual(result.returncode, 0)
@@ -207,12 +207,12 @@ class TestSkinSync(unittest.TestCase):
     def test_level_definitions_are_generated(self):
         for name, key in (("defs_play.json", "playVerticalDial"), ("defs_play.json", "NativeActive playOscLevelDial"),
                           ("defs_play.json", "playSmoothReadout"), ("defs_osc.json", "NativeInactive oscNativeOutputDial_pan"),
-                          ("defs_voice.json", "voiceNativeStepLevel")):
+                          ("defs_voice.json", "voiceNativeDial")):
             self.assertIn(f'"key": "{key}"', (self.skin / name).read_text(encoding="utf-8"))
 
     def test_changed_level_definition_fails(self):
         for name, key in (("defs_play.json", "playVerticalDial"), ("defs_play.json", "playSmoothDial"),
-                          ("defs_osc.json", "oscNativeOutputDial_level"), ("defs_voice.json", "voiceNativeStepLevel")):
+                          ("defs_osc.json", "oscNativeOutputDial_level"), ("defs_voice.json", "voiceNativeDial")):
             skin = Path(self.tmp.name) / key.replace(" ", "_")
             shutil.copytree(self.skin, skin)
             target = skin / name
@@ -285,7 +285,7 @@ class TestSkinSync(unittest.TestCase):
 
     def test_tune_definitions_are_generated(self):
         text = (self.skin / "defs_osc.json").read_text(encoding="utf-8")
-        for key in ("oscNativeTune", "NativeInactive oscNativeTune", "NativeActive oscNativeTune", "oscNativeTuneField_138", "NativeInactive oscNativeTuneField_138"):
+        for key in ("oscNativeTune", "NativeInactive oscNativeTune", "NativeActive oscNativeTune", "oscNativeTuneField_144", "NativeInactive oscNativeTuneField_144"):
             self.assertIn(f'"key": "{key}"', text)
 
     def test_changed_tune_definition_and_pictures_fail(self):
@@ -297,7 +297,7 @@ class TestSkinSync(unittest.TestCase):
         result = run("--skin-dir", str(self.skin))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("generated", result.stdout)
-        for name in ("tune_track_on_132x56_disabled.png", "name_value_inline_138x40_disabled.png"):
+        for name in ("tune_track_on_96x56_disabled.png", "name_value_inline_144x40_divider54_disabled.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(REPO_ROOT / "skin", skin)
             image = Image.open(skin / name).convert("RGBA")
@@ -341,7 +341,7 @@ class TestSkinSync(unittest.TestCase):
             target.write_text(text[:at] + "9" + text[at:], encoding="utf-8")
             result = run("--skin-dir", str(skin))
             self.assertNotEqual(result.returncode, 0, name)
-            self.assertIn(name, result.stdout)
+            self.assertIn("defs_fx.json", result.stdout)   # both stand on the page the generator spreads the containers over
         for name in ("fx_tile_icons_34f.png", "fx_dropdown_104x40.png"):
             skin = Path(self.tmp.name) / name
             shutil.copytree(REPO_ROOT / "skin", skin)
@@ -359,26 +359,25 @@ class TestSkinSync(unittest.TestCase):
 ALLOWED_ROW_KEYS = {
     "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},   # button: "cell" (the hit button covers the cell) or "self" (no hit button)
     "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "route_x", "targets", "slots"},   # slots: which cell stands where, its handles and views
-    "selector.skin_detail_tiles": {"file", "menus", "kinds", "menu_face", "radios", "shared_menu_face", "shared_radio_caption"},
-    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through", "columns", "led_layout", "disabled_twin", "caption"},
+    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through", "columns", "led_layout", "disabled_twin", "caption", "tall"},
     "button.skin_label_cells": {"file", "variant"},
+    "button.skin_faces": {"text", "icon", "size", "height", "top", "align", "frames", "active", "disabled", "colour"},   # the state pictures of hand-placed buttons, one row per file
     "fader.skin_level_faders": {"file", "height", "inactive"},
     "selector.skin_number_menu_cells": {"file", "width", "height", "caption_text", "inactive", "popup"},
-    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption", "integer_list"},   # live_caption: the caption is a handle's value text
-    "mod_row.skin_cells": {"file", "kind", "width"},
+    "name_value.skin_number_cells": {"file", "variant", "width", "height", "y", "box_width", "box_height", "inactive", "live_caption", "signed"},   # live_caption: the caption is a handle's value text
+    "mod_row.skin_cells": {"file", "kind", "width", "off"},
     "name_value.skin_readout_lists": {"file", "height", "name", "rows", "inactive"},
     "panel.skin_block_cards": {"file", "size", "title", "framed", "ruled", "group"},
     "panel.skin_page_titles": {"file", "title"},
-    "active_text.skin_cells": {"file", "text", "size", "inactive"},
+    "active_text.skin_cells": {"file", "text", "size", "inactive", "inverted"},
     "level.skin_labelled_dials": {"file", "variant", "polarity", "knob", "name", "value", "width", "inactive", "number_menu", "nameless"},   # the three rects are the layout of the cell
-    "level.skin_card_dials": {"file", "polarity", "size"},
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
     "level.skin_pair_panels": {"file", "size", "cells", "untitled", "cell_width", "content_y", "handle", "title", "vertical", "title_rect", "title_font", "value_font", "value_gap", "name_font", "name_gap", "name_height", "title_width", "polarities"},
     "level.skin_osc_layers": {"file", "parameter", "rect", "noise_rect"},
     "level.skin_position_panels": {"file", "size", "polarity", "inset"},
-    "level.skin_stacked_dials": {"file", "width", "polarity", "alternate_caption"},
+    "level.skin_stacked_dials": {"file", "width", "polarity", "alternate_caption", "inactive"},
     "button.skin_action_cells": {"file", "variant", "text", "on_text", "size", "name", "handle", "focus", "show", "no_wheel", "button_id", "button_count",
-                                 "passive", "proportional", "inactive"},   # passive: an indicator
+                                 "passive", "proportional", "inactive", "icon", "header"},   # passive: an indicator
     "panel.skin_flat_shapes": {"file", "variant"},
     "panel.skin_picture_frames": {"file", "strip"},   # which mixer strip the frame belongs to
     "panel.skin_group_pages": {"file", "prefix", "gate", "gate_index", "caption_y", "rule_y", "groups"},   # gate_index: the value of the gate handle that shows the page, of how many (structure)

@@ -61,10 +61,10 @@ int main (int argc, char** argv)
     // ---- the single settings -----------------------------------------------------------------------------------------------------------------------
     {
         Profile p;
-        check (parseProfile ("low,unison=7,warp=4x", p) && p.unison == 7 && p.economy == (synthyboy::kEconomyAll & ~synthyboy::kEconomyWarp) && p.maxVoices == 8 && p.fxMask == low.fxMask,
-               "low,unison=7,warp=4x: seven unison voices and the 4x warps, everything else as low");
-        check (parseProfile (" low , morph = full , math=exact,control=full ", p) && p.economy == synthyboy::kEconomyWarp, "spaces are ignored; morph, math and control switch their group off");
-        check (parseProfile ("high,warp=2x,morph=half,math=fast,control=economy", p) && p.economy == synthyboy::kEconomyAll && p.maxVoices == 32, "the groups can be switched on over a higher base");
+        check (parseProfile ("low,unison=7,morph=full", p) && p.unison == 7 && p.economy == (synthyboy::kEconomyAll & ~synthyboy::kEconomyMorph) && p.maxVoices == 8 && p.fxMask == low.fxMask,
+               "low,unison=7,morph=full: seven unison voices and the full morph, everything else as low");
+        check (parseProfile (" low , morph = full , math=exact,control=full ", p) && p.economy == 0u, "spaces are ignored; morph, math and control switch their group off");
+        check (parseProfile ("high,morph=half,math=fast,control=economy", p) && p.economy == synthyboy::kEconomyAll && p.maxVoices == 32, "the groups can be switched on over a higher base");
         check (parseProfile ("low,voices=16,fx=all,samples=high", p) && p.maxVoices == 16 && p.fxMask == synthyboy::kFxAll && p.samples == 2, "voices, fx and samples");
         const synthyboy::Quality q = profileQuality (p);
         check (q.oversampling == 2 && q.interpolation == synthyboy::Interpolation::spectral && q.economy == static_cast<int> (synthyboy::kEconomyAll),
@@ -73,28 +73,12 @@ int main (int argc, char** argv)
         check (parseProfile ("low,voices=1,unison=16", p) && p.maxVoices == 1 && p.unison == 16, "the ends of the ranges");
 
         // every profile reads back from its description
-        for (const char* text : { "low", "medium", "high", "low,unison=7,warp=4x", "low,voices=16,fx=all,samples=high", "high,math=fast", "medium,control=economy,samples=low" })
+        for (const char* text : { "low", "medium", "high", "low,unison=7,morph=full", "low,voices=16,fx=all,samples=high", "high,math=fast", "low,grains=0", "medium,control=economy,samples=low" })
         {
             Profile a, b;
             check (parseProfile (text, a) && parseProfile (describeProfile (a), b) && a == b, std::string ("the description of '") + text + "' reads back to the same profile: " + describeProfile (a));
         }
-        check (describeProfile (profileLow()) == "low,voices=8,unison=3,warp=2x,morph=half,math=fast,control=economy,start=stagger,fx=low,samples=low", "the description of low names every setting");
-    }
-
-    // ---- the Spectral start cache: on at tier low only, bit-identical memo ---------------------------------------------------
-    {
-        Profile p;
-        check (parseProfile ("low", p), "start cache: 'low' parses");
-        check (synthyboy::spectralStartCacheOf (profileQuality (p)), "start cache: the low profile enables it");
-        check (synthyboy::spectralStartCacheOf (low), "start cache: tier low enables it");
-        check (parseProfile ("medium", p) && ! synthyboy::spectralStartCacheOf (profileQuality (p)), "start cache: the medium profile does not");
-        check (parseProfile ("high", p) && ! synthyboy::spectralStartCacheOf (profileQuality (p)), "start cache: the high profile does not");
-        check (! synthyboy::spectralStartCacheOf (medium) && ! synthyboy::spectralStartCacheOf (high), "start cache: tiers medium and high do not");
-        synthyboy::Quality offLow = low;
-        offLow.spectralStartCache = 0;
-        synthyboy::Quality onHigh = high;
-        onHigh.spectralStartCache = 1;
-        check (! synthyboy::spectralStartCacheOf (offLow) && synthyboy::spectralStartCacheOf (onHigh), "start cache: an explicit 0 / 1 overrides the tier (bench)");
+        check (describeProfile (profileLow()) == "low,voices=8,unison=3,morph=half,math=fast,control=economy,start=stagger,fx=low,samples=low,grains=256", "the description of low names every setting");
     }
 
     // ---- the Spectral start stagger --------------------------------------------------------------------------------------
@@ -129,7 +113,7 @@ int main (int argc, char** argv)
     {
         Profile p = profileHigh();
         std::string why;
-        for (const char* bad : { "", " ", "ultra", "low,", "low,unison", "low,unison=0", "low,unison=17", "low,voices=33", "low,voices=0", "low,voices=8x", "low,warp=8x", "low,morph=fast",
+        for (const char* bad : { "", " ", "ultra", "low,", "low,unison", "low,unison=0", "low,unison=17", "low,voices=33", "low,voices=0", "low,voices=8x", "low,warp=4x", "low,morph=fast",
                                  "low,math=on", "low,control=1", "low,fx=none", "low,samples=best", "low,tier=high", "unison=7", "low;unison=7", "low,unison=7777", "low,unison=-1" })
         {
             why.clear();
@@ -185,9 +169,22 @@ int main (int argc, char** argv)
                 restLow = restLow && profileFromTable (m, b64).profile == profileLow();
         check (restLow, "an unknown device and a device without a name run 'low', 32-bit or 64-bit");
         Profile k61 = profileLow();
-        k61.startBudgetUs = 900;
         check (profileFromTable ("Akai Professional MPC Key 61", false).profile == k61 && profileFromTable ("Akai Professional MPC Key 61", true).profile == k61,
-               "the Key 61 runs 'low' with the Spectral start budget 900 us (measured in the real host)");
+               "the Key 61 runs 'low'");
+    }
+
+    // ---- the tier word of the description --------------------------------------------------------------------------------------------------------------
+    {
+        Profile xl, back;
+        parseProfile ("high,voices=16,control=economy", xl);
+        check (describeProfile (xl).rfind ("high,", 0) == 0 && parseProfile (describeProfile (xl), back) && back == xl, "the XL is described from the base high and reads back: " + describeProfile (xl));
+        check (describeProfile (profileHigh()).rfind ("high,", 0) == 0 && describeProfile (profileMedium()).rfind ("medium,", 0) == 0 && describeProfile (profileLow()).rfind ("low,", 0) == 0,
+               "each base is described under its own name");
+        for (const char* text : { "low,samples=high", "medium,samples=low", "high,samples=medium,grains=777" })
+        {
+            Profile a, b;
+            check (parseProfile (text, a) && parseProfile (describeProfile (a), b) && a == b, std::string ("round trip of '") + text + "': " + describeProfile (a));
+        }
     }
 
     // ---- the overrides and their order ---------------------------------------------------------------------------------------------------------------
@@ -212,51 +209,20 @@ int main (int argc, char** argv)
         check (profileReport (profileFromTable ("", false), "", false).find ("\ndevice_model: (not readable)\n") != std::string::npos, "the report says when the device name is not readable");
     }
 
-    // ---- startbudget=<us>: the Spectral start budget, and the tier word of the description ----------------------------------------------------------------
-    {
-        Profile p, back;
-        std::string why;
-        check (profileLow().startBudgetUs == 0 && profileQuality (profileLow()).spectralStartBudgetUs == 0, "no startbudget: 0, the engine's default budget");
-        check (parseProfile ("low,startbudget=3000", p) && p.startBudgetUs == 3000 && profileQuality (p).spectralStartBudgetUs == 3000, "startbudget=3000 reaches Quality::spectralStartBudgetUs");
-        check (parseProfile ("high,voices=16,startbudget=100", p) && p.startBudgetUs == 100 && parseProfile ("medium,startbudget=10000", p) && p.startBudgetUs == 10000, "the ends of the range, 100 and 10000");
-        parseProfile ("low,startbudget=2500", p);
-        check (describeProfile (p).find (",startbudget=2500") != std::string::npos && parseProfile (describeProfile (p), back) && back == p && back.startBudgetUs == 2500,
-               "startbudget is described and reads back: " + describeProfile (p));
-        check (describeProfile (profileLow()).find ("startbudget") == std::string::npos, "the default budget is not described");
-        check (parseProfile ("low,startbudget=100,unison=7", p) && p != profileLow() && parseProfile ("low,unison=7", back) && p != back, "the budget takes part in the comparison");
-        for (const char* bad : { "low,startbudget=99", "low,startbudget=10001", "low,startbudget=0", "low,startbudget=", "low,startbudget=abc", "low,startbudget=-5", "low,startbudget=100000" })
-        {
-            Profile keep = profileLow();
-            check (! parseProfile (bad, keep, &why) && keep == profileLow() && ! why.empty(), std::string ("refused: ") + bad + ": " + why);
-        }
-        check (! parseProfile ("low,startbudget=50", p, &why) && why == "startbudget must be 100 to 10000 (microseconds), not '50'", "the reason of an out-of-range budget: " + why);
-
-        const Profile xl = profileFromTable ("Akai Professional MPC XL", true).profile;
-        check (describeProfile (xl).rfind ("high,", 0) == 0, "the XL (samples high) is described from the base high, not low: " + describeProfile (xl));
-        check (describeProfile (profileHigh()).rfind ("high,", 0) == 0 && describeProfile (profileMedium()).rfind ("medium,", 0) == 0 && describeProfile (profileLow()).rfind ("low,", 0) == 0,
-               "each base is described under its own name");
-        check (parseProfile (describeProfile (xl), back) && back == xl, "the XL's description reads back to the XL's profile");
-        for (const char* text : { "low,samples=high", "medium,samples=low", "high,samples=medium,startbudget=777", "high,math=fast,startbudget=9999" })
-        {
-            Profile a, b;
-            check (parseProfile (text, a) && parseProfile (describeProfile (a), b) && a == b, std::string ("round trip of '") + text + "': " + describeProfile (a));
-        }
-    }
-
     // ---- the choice of this process: the debug file, resolved once, written to the report ---------------------------------------------------------------
     {
         const std::string base = "/tmp/sb-device-profile-host-" + std::to_string (static_cast<long> (::getpid()));
         const std::string file = base + ".profile", reportPath = base + ".txt";
-        { std::ofstream (file) << "low,unison=7,warp=4x\nsecond line is ignored\n"; }
+        { std::ofstream (file) << "low,unison=7,morph=full\nsecond line is ignored\n"; }
         ::setenv ("SYNTHYBOY_MPC_PROFILE_FILE", file.c_str(), 1);
         ::setenv ("SYNTHYBOY_MPC_PROFILE_REPORT", reportPath.c_str(), 1);
         ::setenv ("SYNTHYBOY_MPC_PROFILE", "high", 1);
         const ProfileChoice& c = profileInForce();
-        check (c.source == "file " + file && c.profile.unison == 7 && (c.profile.economy & synthyboy::kEconomyWarp) == 0 && c.profile.maxVoices == 8,
+        check (c.source == "file " + file && c.profile.unison == 7 && (c.profile.economy & synthyboy::kEconomyMorph) == 0 && c.profile.maxVoices == 8,
                "the process takes the first line of the debug file before the environment variable: " + c.source);
         std::stringstream ss;
         ss << std::ifstream (reportPath).rdbuf();
-        check (ss.str().find ("profile: low,unison=7,warp=4x\n") == 0 && ss.str().find ("profile_settings: low,voices=8,unison=7,warp=4x,morph=half,math=fast,control=economy,start=stagger,fx=low,samples=low\n") != std::string::npos,
+        check (ss.str().find ("profile: low,unison=7,morph=full\n") == 0 && ss.str().find ("profile_settings: low,voices=8,unison=7,morph=full,math=fast,control=economy,start=stagger,fx=low,samples=low,grains=256\n") != std::string::npos,
                "the report file says what is in force: " + ss.str().substr (0, ss.str().find ('\n')));
         // fixed for the life of the process: a changed file and environment change nothing
         { std::ofstream (file) << "high\n"; }

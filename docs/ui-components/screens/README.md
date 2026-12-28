@@ -1,6 +1,6 @@
 # Screen components of the SynthyBoy skin
 
-One page per screen component. A screen component is what a tab (or a family of tabs) shows: it is built from the shared native components ([../README.md](../README.md)), defined once in `skin/defs_<family>.json` and instantiated by the tabs of `skin/TUI.json`. The 37 tabs are grouped by their shared controls and page owners below.
+One page per screen component. A screen component is what a tab (or a family of tabs) shows: it is built from the shared native components ([../README.md](../README.md)), defined once in `skin/defs_<family>.json` and instantiated by the tabs of `skin/TUI.json`. The 38 tabs are grouped by their shared controls and page owners below.
 
 The repeating screens are ONE component each. The tab holds an instance (`Screen`, `Screen Top`, ...) plus the per-tab items (the marker squares, the instance picture, the captions, the background sentinel). The plugin binds the shown oscillator, envelope or LFO to the screen by the view index of the tab (`page::Input::instance`, `shell-mpc/overlay/overlay_layout.json`), so the screen's Parameter handles are the same for every tab of the family. `scripts/validate_synthyboy_skin.py` (`SCREEN_FAMILIES`) checks that each tab of a family holds its screen instances in order.
 
@@ -8,19 +8,20 @@ All choice and content lists use the [shared list contract](../../../.agents/ski
 
 | Screen component | Tabs (view names) | Definitions file | Picture | Page logic (`shell-mpc/overlay/`) | Q groups (reading order) | Page |
 |---|---|---|---|---|---|---|
-| `oscScreen` + `oscScreenTop`, or `oscNoiseScreen` | Osc A, Osc B, Osc C, Osc D (`osca`, `oscb`, `oscc`, `oscd`), Noise (`oscnoise`) | `defs_osc.json` | `osc.jpg`, `noise.jpg` | `osc_ui.h`, `osc_model.h`, `osc_page.h`, `osc_spec_page.h` | Basic, then the blocks of the bottom band | [osc.md](osc.md) |
-| `envScreen` + `envScreenTop` | Env 1 .. Env 6 (`env1` .. `env6`) | `defs_env.json` | `env.jpg` | `env_ui.h` | ADSR, SHAPE, TIME | [env.md](env.md) |
+| `oscScreen` + `oscScreenTop`, or `oscNoiseScreen` | Osc A, Osc B, Osc C, Osc D (`osca`, `oscb`, `oscc`, `oscd`), Noise (`oscnoise`) | `defs_osc.json` | `osc.jpg`, `noise.jpg` | `osc_ui.h`, `osc_model.h`, `osc_page.h`, `osc_detail_pages.h` | Basic, then the blocks of the bottom band | [osc.md](osc.md) |
+| `envScreen` + `envScreenTop` | Env 1 .. Env 6 (`env1` .. `env6`) | `defs_env.json` | `env.jpg` | `env_ui.h` | ADSR, SHAPE, LEVEL, TIME | [env.md](env.md) |
 | `lfoScreen` with `lfoScreenTop*` for LFO or `rndNativeControls` for RND | LFO 1 .. LFO 10 (`lfo1` .. `lfo10`), RND 1 .. RND 4 (`rnd1` .. `rnd4`) | `defs_lfo.json` | `lfo.jpg`, `rnd.jpg` | `lfo_ui.h`, `lfo_layout.h` | RATE, TIMING, MOTION, KEY FOLLOW, SHAPE; RANDOM, TRIGGER | [lfo.md](lfo.md) |
-| `filterScreen` + `filterScreenTop` | Filter 1, Filter 2 (`filter1`, `filter2`) | `defs_filter.json` | `filter.jpg` | `filter_ui.h`, `filter_geometry.h` | MAIN, TRACK, OUT, FORMANT | [filter.md](filter.md) |
+| `filterScreen` | Filter 1, Filter 2 (`filter1`, `filter2`) | `defs_filter.json` | `filter.jpg` | `filter_ui.h`, `filter_geometry.h` | MAIN, SHAPE, TRACK, OUT; FORMANT | [filter.md](filter.md) |
 | Note and Velo curve screens (tab bodies) | Note, Velo (`filternote`, `filtervelo`) | `defs_filter.json`, `defs_mod.json` | `note.jpg`, `velo.jpg` | `filter_ui.h`, `scalar_curve_ui.h` | EDIT, LEGATO AND GRID | [filter.md](filter.md) |
 | Play (tab body) | Play (`play1`) | `defs_play.json` | `play.jpg` | `play_view.h`, `play_osc.h`, `play_env_lfo.h` | oscillator Basic, envelope ADSR, LFO RATE, a fourth group | [play.md](play.md) |
 | Macros (tab body) | Macros (`macros`) | `defs_macro.json` | `macros.jpg` | `macro_ui.h` | MACROS 1-4, 5-8, 9-12, 13-16 | [macros.md](macros.md) |
+| ARP / SEQ (tab body) | Arp (`arpseq`) | `defs_arp.json` | `arp.jpg`, `seq.jpg` | `arp_seq_ui.h` | TIME, then NOTES, STEP, FEEL or SETUP | [arp-seq.md](arp-seq.md) |
 | Mixer (tab body) | Mix (`mixer`) | `defs_mixer.json` | `mixer.jpg` | `mixer_ui.h` | the ten LEVEL faders, banks of four | [mixer.md](mixer.md) |
 | FX (tab body) | FX (`fx`) | `defs_fx.json` | `fx.jpg` | `fx_ui.h`, `fx_editor_model.h` | the rows of four values of the open effect | [fx.md](fx.md) |
 | Mod (tab body) | Mod (`mod`) | `defs_mod.json` | `mod.jpg` | `mod_ui.h`, `mod_model.h`, `mod_rows_page.h` | matrix groups, slot page, targets rows | [mod.md](mod.md) |
-| Master (tab body) | Master (`master`) | `defs_master.json` | `master.jpg` | `master_ui.h` | OUTPUT, PITCH, VOICES, GLIDE | [master.md](master.md) |
+| Master (tab body) | Master (`master`) | `defs_master.json` | `master.jpg` | `master_ui.h` | OUTPUT, PITCH, POLY, GLIDE | [master.md](master.md) |
 | Tuning (tab body) | Tuning (`tuning`) | `defs_tuning.json` | `tuning.jpg` | `master_ui.h` | SCALE, TUNING, MPE, MPE Y | [master.md](master.md) |
-| Voice (tab body) | Voice (`voice`) | `defs_voice.json` | `voice.jpg` | `voice_ui.h` | STEP, RANDOM, SCALING, TARGETS | [voice.md](voice.md) |
+| Voice (tab body) | Voice (`voice`) | `defs_voice.json` | `voice.jpg` | `voice_ui.h`, `voice_display.h` | STEP, RANDOM, SCALING, TARGETS | [voice.md](voice.md) |
 
 The tab names are the `tabName` values of `skin/TUI.json`; view IDs, `tabOriginY`, the marker squares and the region of every view are in `shell-mpc/overlay/overlay_layout.json`. Pictures are `docs/screens/<name>.jpg` (relative to this folder: `../../screens/<name>.jpg`). Definitions used by several families (the modulation editor, the targets title and keyline, the compact Play dial family, the picker list rows) are in `defs_common.json`.
 

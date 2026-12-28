@@ -25,12 +25,9 @@ enum FilterActionId
 constexpr int kFilterLastViewFrame = 4;
 constexpr int kFilterIndicators = 1;  // the dual-response toggle
 constexpr int kFilterIndicatorLastFrame = 3;
-constexpr int kFilterDualAvailableBit = 4;  // internal bit, published on a separate skin gate
+constexpr int kFilterDualAvailableBit = 4;  // an internal bit, published on a skin gate of its own (kFilterDualAvailable)
 constexpr int kFilterCurveFields = FilterLegato - FilterPoint;
-constexpr int kFilterCurvePointCount = 2 * kFilterCurveFields;
-constexpr int kFilterCurveXMin = kFilterCurvePointCount + 1;
-constexpr int kFilterCurveXMax = kFilterCurveXMin + 1;
-constexpr int kFilterCurveStateValues = kFilterCurveXMax + 1;
+constexpr int kFilterCurveStateValues = 2 * kFilterCurveFields;   // normalised, then plain
 constexpr const char* kFilterNames[FilterSlots] = {
     "Filter Power", "Filter Cutoff", "Filter Resonance", "Filter Drive", "Filter Mix",
     "Filter Keytrack", "Filter Env 1", "Filter Var", "Filter Comb Offset", "Filter Blend", "Filter Routing",

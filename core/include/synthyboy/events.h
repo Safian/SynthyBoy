@@ -50,5 +50,7 @@ struct TransportInfo
     double bpm = 120.0;          // beats per minute (> 0)
     double songPosBeats = 0.0;   // position of the start of the block in quarter notes
     bool playing = false;        // the transport is running (songPosBeats advances); false: LFOs in HOST mode run free
+    double loopStartBeats = 0.0; // the loop of the song: at loopEndBeats the position goes back to loopStartBeats
+    double loopEndBeats = 0.0;   // not above loopStartBeats: the host reports no loop
 };
 } // namespace synthyboy

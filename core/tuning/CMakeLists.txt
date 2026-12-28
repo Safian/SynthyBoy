@@ -1,4 +1,4 @@
-# SynthyBoy - core/tuning: microtonal tuning package (SCL, KBM, TUN, MTS-ESP seam).
+# SynthyBoy - core/tuning: microtonal tuning package (SCL, KBM, TUN).
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 

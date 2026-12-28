@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "synthyboy/env_display.h"
+#include "synthyboy/env_curve.h"
 
 #include <algorithm>
 #include <cmath>
@@ -49,7 +50,7 @@ bool EnvDisplay::compute (const ParamValues& v, const Request& r, Geometry& g, f
     }
     for (double& x : t)
         x = std::max (x, 0.0);
-    const double sustain = std::clamp (P (e.sustain) * 0.01, 0.0, 1.0);
+    const double sustainKnob = std::clamp (P (e.sustain) * 0.01, 0.0, 1.0), sustain = sustainKnob * sustainKnob; // the level it holds is the square of the knob
     const double timed = t[0] + t[1] + t[2] + t[3] + t[5];
     t[4] = std::max (kSustainMin, kSustainShare * timed);
     double total = timed + t[4];
@@ -69,7 +70,7 @@ bool EnvDisplay::compute (const ParamValues& v, const Request& r, Geometry& g, f
         g.end[i] = i == 5 ? 1.0 : x;
     }
     g.sustain = sustain;
-    const float aC = static_cast<float> (-P (e.attackCurve)), dC = static_cast<float> (P (e.decayCurve)), rC = static_cast<float> (P (e.releaseCurve));
+    const float aC = synth::envCurveOfKnob (static_cast<float> (P (e.attackCurve))), dC = synth::envCurveOfKnob (static_cast<float> (P (e.decayCurve))), rC = synth::envCurveOfKnob (static_cast<float> (P (e.releaseCurve)));
     for (int i = 0; i < n; ++i)
     {
         const double px = static_cast<double> (i) / static_cast<double> (n - 1);

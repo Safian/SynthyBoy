@@ -4,6 +4,7 @@
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import importlib.util
 import json
 import re
 import sys
@@ -31,7 +32,7 @@ from components.native.fader.fader import (
     thin_scale_labels,
     unity_normalized,
     SCALE_PERCENT,
-    SCALE_LINEAR_DB,
+    SCALE_LEVEL_DB,
     SCALE_SKEW_DB,
 )
 
@@ -63,19 +64,28 @@ class TestNativeMixerComponents(unittest.TestCase):
             for key in ("Solo Button", "Mute Button", "destination", "level", "Meter L", "Meter R",
                         "Clip L", "Clip R", "pan", "send1", "send2"):
                 gates = children[key]["bounds"].get("additionalInvalidatingHandles", [])
-                self.assertFalse(any(gate.startswith("IndexedEnabling/") for gate in gates), (label, key))
+                state = [gate for gate in gates if gate.startswith("IndexedEnabling/")]
+                if not state:
+                    continue
+                # a control without effect is dimmed in place (components/native/ignored): a twin takes its place, the two gates exclude each other
+                gate, = state
+                twin = children[key + " without effect"]
+                self.assertEqual(twin["bounds"]["bounds"], children[key]["bounds"]["bounds"], (label, key))
+                self.assertEqual(sorted([gate, *(g for g in twin["bounds"]["additionalInvalidatingHandles"] if g.startswith("IndexedEnabling/"))]),
+                                 [f"IndexedEnabling/{value}/2/{gate.split('/')[-1]}" for value in (0, 1)], (label, key))
             self.assertTrue(all(not key.endswith(" off") for key in children))
 
     def test_native_strip_geometry_matches_overlay(self):
         # The host skin is tab-relative; the overlay applies the tab origin.
         source = (ROOT / "shell-mpc/overlay/mixer_ui.h").read_text()
-        geometry = {name: int(value) for name, value in re.findall(r"(kStrip(?:X|Y|W|H|Pitch)) = (\d+)", source)}
+        geometry = {name: int(value) for name, value in re.findall(r"(kStrip(?:X|Y|W|H|Span)) = (\d+)", source)}
         self.assertEqual(len(geometry), 5)
         strips = [node for node in self._mixer_nodes()
                   if re.fullmatch(r"Mixer Native .+ Strip", node["componentData"]["name"])]
         self.assertEqual(len(strips), 10)
         for i, node in enumerate(strips):
-            expected = (geometry["kStripX"] + i * geometry["kStripPitch"], geometry["kStripY"],
+            last = len(strips) - 1   # the strips stand evenly: kStripSpan from the first to the last
+            expected = (geometry["kStripX"] + (i * geometry["kStripSpan"] + last // 2) // last, geometry["kStripY"],
                         geometry["kStripW"], geometry["kStripH"])
             self.assertEqual(tuple(map(int, node["bounds"]["bounds"].split())), expected)
 
@@ -103,7 +113,11 @@ class TestNativeMixerComponents(unittest.TestCase):
     def test_mixer_tab_is_generated_from_shared_components(self):
         from components.native.tabs.tabs import build_mixer_tab, MIXER_TABS
 
-        tui = json.loads((ROOT / "skin/TUI.json").read_text())
+        # the generator's tab is the committed one without the passes over the whole skin (focus stops, dimmed twins, Q-Link banks)
+        spec = importlib.util.spec_from_file_location("sync_skin", ROOT / "scripts/sync-skin-from-components.py")
+        sync = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sync)
+        tui = json.loads(sync.text_of(sync.load_skin(ROOT / "skin/TUI.json")))
         committed = next(tab for tab in tui["pageData"]["tabs"] if tab["tabName"] == "Mix")
         self.assertEqual(build_mixer_tab(MIXER_TABS[0]), committed)
 
@@ -143,13 +157,14 @@ class TestNativeMixerComponents(unittest.TestCase):
             self.assertEqual(nodes[base]["bounds"]["acceptsHWFocus"], "No")
             self.assertTrue(frame_defs[nodes[base]["componentData"]["type"]]["disableCoarseDataWheel"])
             ctl = " Master Mute" if i == 9 else " Mute"
-            self.assertEqual(remap(ctl + " Button")["Data"], native[f"kMixerControl + mixer::kMute + {i}"])
+            # an action button writes on the gesture (components/AGENTS.md: focus stops)
+            self.assertEqual(remap(ctl + " Button")["Data"], "FromGesture/" + native[f"kMixerControl + mixer::kMute + {i}"])
             self.assertEqual(remap(ctl + " Visual")["Data"], native[f"kMixerMuteVisual + {i}"])
             self.assertEqual(remap(" FX Enable Visual" if i == 9 else " Solo Visual")["Data"], native[f"kMixerSoloVisual + {i}"])
             if i < 9:
-                self.assertEqual(remap(" Solo Button")["Data"], native[f"kMixerControl + mixer::kSolo + {i}"])
+                self.assertEqual(remap(" Solo Button")["Data"], "FromGesture/" + native[f"kMixerControl + mixer::kSolo + {i}"])
             else:
-                self.assertEqual(remap(" FX Enable Button")["Data"], engine["main.fx_bypass"])
+                self.assertEqual(remap(" FX Enable Button")["Data"], "FromGesture/" + engine["main.fx_bypass"])
             for k, field in fields.items():
                 if i < 7 or (i < 9 and k == "destination"):
                     value = engine[prefix + "." + field]
@@ -181,13 +196,13 @@ class TestNativeMixerComponents(unittest.TestCase):
 
         # Unity references
         self.assertEqual(unity_normalized(SCALE_PERCENT), 1.0)
-        self.assertAlmostEqual(unity_normalized(SCALE_LINEAR_DB), 60.0 / 72.0, places=3)
+        self.assertAlmostEqual(unity_normalized(SCALE_LEVEL_DB), 0.5, places=3)
         self.assertAlmostEqual(unity_normalized(SCALE_SKEW_DB), 0.7885, places=2)
 
         # Formatting values
         self.assertEqual(format_fader_value(100.0, SCALE_PERCENT), "100.0%")
-        self.assertEqual(format_fader_value(0.0, SCALE_LINEAR_DB), "+0.0 dB")
-        self.assertEqual(format_fader_value(-60.0, SCALE_LINEAR_DB), "-60.0 dB")
+        self.assertEqual(format_fader_value(0.0, SCALE_LEVEL_DB), "+0.0 dB")
+        self.assertEqual(format_fader_value(-60.0, SCALE_LEVEL_DB), "-60.0 dB")
         self.assertEqual(format_fader_value(0.0, SCALE_SKEW_DB), "+0.0 dB")
 
     def test_mixer_graphic_geometry_and_passive_controls(self):

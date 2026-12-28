@@ -64,21 +64,21 @@ Sets the grain scan position.
 
 ### 15. Dens
 
-Sets the spawn rate in Free density mode. For BPM or Grains, open Grain.
+Sets the density in the unit of its mode: the spawn rate in Free, the division in BPM, the number of grains at the same time in Grains. Open Grain to change the mode.
 
 ### 16. Length
 
-Sets the Free length in milliseconds. In Grains + Percent mode this sets the spawn rate. Percent determines the sounding length.
+Sets the grain length in the unit of its mode: milliseconds in Free, a division in BPM, a share of the interval between grains in Percent. In Grains + Percent mode it stays in milliseconds and sets the spawn rate.
 
 ### 17. Offset
 
 Randomizes the position of individual grains.
 
-### 18. Dir
+### 18. Random Dir
 
 Sets the chance of reverse grains.
 
-### 19. Pitch
+### 19. Random Pitch
 
 Randomizes the pitch of individual grains.
 
@@ -86,11 +86,11 @@ Randomizes the pitch of individual grains.
 
 Randomizes grain duration.
 
-### 21. Pan Rand
+### 21. Random Pan
 
 Randomizes grain pan.
 
-### 22. Lvl Rand
+### 22. Random Level
 
 Randomizes grain level.
 
@@ -104,8 +104,8 @@ Opens the grain window shape controls.
 
 ### 25. Grain
 
-Opens grain timing, spawn, random warp and position controls.
+Opens grain timing, spawn and position controls, with the WINDOW and WARP tabs.
 
-### 26. Warp
+### 26. Warp 1
 
-Selects the grain warp type.
+Selects the type of the first grain warp. Its amount and the second warp are on the WARP tab of the GRAIN page.

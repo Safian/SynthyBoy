@@ -94,11 +94,14 @@ public:
         }
         osc_.syncNativeModulations (inst, stack, nativeui::targets::Osc);
         const OscMarks prevMarks = marks_;
-        marks_ = OscMarks::of (inst, sel_, osc_.topPage());
+        marks_ = osc_.topPage() == 0 ? OscMarks::of (inst, sel_) : OscMarks {};
         const bool displayChanged = display_.update (inst, sel_, in.targets, in.live, nowMs, counters_);
         osc_.setMultiFrame (display_.hasFrames());
+        osc_.setFilterFrames (display_.result().filterFrames);
+        osc_.setSliced (! display_.slices().empty());
         inst.setNativeText (nativeui::nativetext::OscMessage, display_.message());
         inst.setNativeOscWaveViewShown (hasWaveViewToggle());
+        osc_.updateDetailWindow (inst, display_);
 
         // Compute lightweight state fingerprint for everything OscPageUi::draw() reads.
         uint32_t sig = 2166136261u;
@@ -122,7 +125,7 @@ public:
         const int* qt = osc_.qTargets();
         for (int i = 0; i < 4; ++i)
             mix (qt[i]);
-        const bool marksChanged = std::memcmp (&prevMarks, &marks_, sizeof (OscMarks)) != 0;
+        const bool marksChanged = ! (prevMarks == marks_);
         const bool sigChanged = (sig != lastDrawSig_) || ! hasDrawSig_;
         lastDrawSig_ = sig;
         hasDrawSig_ = true;
@@ -132,9 +135,20 @@ public:
     /** The picture: the page, the oscillator's display in its rectangle (the data under the live read-outs), the popups over it. */
     void draw (gpu::SceneBuilder& sb) const
     {
-        if (hostBackground())
+        if (hostBackground() || osc_.topPage() != 0)
             drawHostCovers (sb);
         osc_.drawPage (sb);
+        if (osc_.detailPage() != OscUi::DetailPage::None)
+        {
+            const auto& windows = osc_.windows();
+            const bool picture = ! windows.picture().empty() && display_.hasPicture();
+            if (picture)
+                display_.drawData (sb, windows.picture(), windows.picture(), false);
+            windows.draw (sb);
+            if (picture)
+                display_.drawData (sb, windows.picture(), windows.picture(), true);
+            return;
+        }
         const ui::Rect r = osc_.displayRect();
         if (! r.empty() && display_.valid())
         {
@@ -151,11 +165,15 @@ public:
                 // The host frame surrounds the opaque plot canvas, even when standby hides the sentinel.
                 // Keep the same native control cutouts in the baked and GPU pictures.
                 const std::array<ui::Rect, 3> apertures { header[0], header[1], faces };
-                ui::drawNativeCanvas (sb, r, apertures);
+                // The corners of the canvas follow the arc of the host frame, which stands kFrameInset px outside.
+                ui::paintAroundNativeCells (sb, r, apertures, [&]
+                {
+                    ui::Pen (sb, true).rrect (r, ui::theme::L().rBlock - static_cast<float> (oscmodel::abcpage::kFrameInset), ui::theme::rgba (ui::theme::kNativeCanvas));
+                });
             }
             display_.draw (sb, r, false, plot, nativeRootPower ? &header : nullptr, faces, hostOwnsFrame);
             if (marks_.any())
-                marks_.draw (sb, r, osc_.mapCurveRect());
+                marks_.draw (sb, r, plot);
             display_.draw (sb, r, true, plot);
         }
     }
@@ -165,7 +183,7 @@ public:
         for (const auto& view : layout::kViews)
             if (view.kind == layout::kKindOscUi && view.index == tabSelection_)
             {
-                drawNativeMarkerCovers (sb, view.name);   // the markers and the sentinel (tab y 8)
+                drawNativeMarkerCovers (sb, view.name);   // the markers and the sentinel
                 return;
             }
     }
@@ -195,25 +213,11 @@ public:
             nativePointer_ = false;
             heldSetting_ = -1;
             nativePress_ = {-1, -1};
-            nativeMenu_ = -1;
         }
         if (ev.kind == TouchEvent::Down && inActiveAperture (ev.x, ev.y))
         {
-            if (osc_.topPage() == 0 && osc_.full().isNativeRouting (ev.x, ev.y))
+            if (osc_.topPage() == 0 && (osc_.full().isNativeRouting (ev.x, ev.y) || (isNativeTuneActive() && osc_.full().isNativeTune (ev.x, ev.y))))
             {
-                osc_.focusNativeMix (inst);
-                nativePress_ = osc_.nativeModTarget (ev.x, ev.y);
-                nativePointer_ = true;
-                pressX_ = ev.x;
-                pressY_ = ev.y;
-                pressAt_ = nowMs;
-                return false;
-            }
-            if (isNativeTuneActive() && tuneArea().contains (ev.x, ev.y))
-            {
-                const auto r = tuneArea();
-                if (! osc_.full().inactive())
-                    osc_.focusNativeTune (ev.y >= r.y + 98 && ev.x < r.x + 125, inst);   // TRACK (125 px) is the bottom row of the card; MORE is a cell of its own
                 nativePress_ = osc_.nativeModTarget (ev.x, ev.y);
                 nativePointer_ = true;
                 pressX_ = ev.x;
@@ -223,7 +227,6 @@ public:
             }
             if (inSettingAperture (ev.x, ev.y))
             {
-                osc_.focusNativeSetting (ev.x, ev.y, inst);
                 // A host drag can span a type change. Keep its original slot disarmed
                 // until release if it starts representing a different engine parameter.
                 namespace n = nativeui::osc;
@@ -242,7 +245,6 @@ public:
             }
             const int field = osc_.nativeDetailFieldAt (ev.x, ev.y);
             osc_.focusNativeDetail (field, inst);
-            nativeMenu_ = osc_.nativeDetailMenu (field);
             nativePress_ = osc_.nativeModTarget (ev.x, ev.y);
             nativePointer_ = heldSetting_ >= 0 || nativePress_.first >= 0;
             pressX_ = ev.x;
@@ -283,18 +285,11 @@ public:
         }
     }
     bool fingerDown() const noexcept { return osc_.fingerDown() || nativePress_.first >= 0; }
-    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; heldSetting_ = -1; nativeMenu_ = -1; }
-    void setNativeActionPopup (IInstanceView& inst, int action) noexcept
-    {
-        if (action == -1 || ! nativeModal_)
-            inst.setNativeOscDetailMenu (action == -1 ? -1 : nativeMenu_ >= 0 ? nativeMenu_ : -2);
-        nativeModal_ = action != -1;
-    }
+    void dropGesture() noexcept { osc_.dropGesture(); nativePress_ = {-1, -1}; nativePointer_ = false; heldSetting_ = -1; }
     void forgetQGroup() noexcept { osc_.forgetQGroup(); display_.onShown(); }
     void closeOwnedList (UiStack& stack, IInstanceView& inst) { osc_.closeOwnedList (stack, inst); }
     void leftTab (IInstanceView& inst)
     {
-        setNativeActionPopup (inst, -1);
         osc_.hideNativeModulations (inst);
         osc_.hideNativeNoteMask (inst);
         dropGesture();
@@ -424,7 +419,7 @@ public:
     {
         return nativeSettingsPublished_ && osc_.topPage() == 0 && osc_.full().hasNativeTune();
     }
-    static constexpr ui::Rect tuneArea() noexcept { return OscFullView::tuneAreaAt (0, page::kTabY); }
+    ui::Rect tuneArea() const noexcept { return osc_.full().tuneArea(); }
 
 private:
     nativeui::osc::ViewState nativeState (const IInstanceView& inst) const
@@ -592,7 +587,7 @@ private:
             return true;
         if (osc_.full().isNativeRouting (x, y))
             return true;
-        if (isNativeTuneActive() && tuneArea().contains (x, y))
+        if (isNativeTuneActive() && osc_.full().isNativeTune (x, y))
             return true;
         if (waveViewSlot().contains (x, y))
             return true;
@@ -610,10 +605,10 @@ private:
     int sel_ = 0, tabSelection_ = 0;
     uint64_t preset_ = 0;
     std::pair<int, int> nativePress_ {-1, -1};
-    bool nativePointer_ = false, nativeDetailPublished_ = false, nativeModal_ = false;
+    bool nativePointer_ = false, nativeDetailPublished_ = false;
     int heldSetting_ = -1, heldTarget_ = -1;
     uint64_t heldPreset_ = 0;
-    int pressX_ = 0, pressY_ = 0, nativeMenu_ = -1;
+    int pressX_ = 0, pressY_ = 0;
     double pressAt_ = 0.0;
     bool nativeSelector_ = false, nativeRouting_ = false, nativePublished_ = false, nativeGroundReady_ = false;
     bool standbyNativeBackground_ = false;

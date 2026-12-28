@@ -13,11 +13,14 @@ from the original Mod page:
 - Shared JSON compound row definition factory with independent handle bindings per row instance
 """
 
+import copy
 from pathlib import Path
 
 from components.style import (
     action_button_actions,
+    focus_ring_part,
     list_open_actions,
+    list_opener_button,
     toggle_actions,
     argb as _style_argb,
     native_color as _style_native_color,
@@ -35,7 +38,8 @@ except ImportError:
 IMG_DIR = Path(__file__).resolve().parent / "img"
 
 # Style semantic dimensions
-ROW_HEIGHT = _style_size("mod_row.height")
+ROW_HEIGHT = _style_size("mod_row.height")   # the touch cell of a row
+FACE_HEIGHT = _style_size("mod_row.face_height")   # the box drawn in it: the height of every dropdown
 ROW_FULLWIDTH = _style_size("mod_row.fullwidth")
 SOURCE_WIDTH = _style_size("mod_row.source_width")
 ARROW_WIDTH = _style_size("mod_row.arrow_width")
@@ -105,7 +109,7 @@ ACTION_EDIT_IMAGE = "mod_action_edit.png"
 
 def action_face(text, width, height=ROW_HEIGHT):
     """The picture of a row action button: `text` on the shared Button face, in the row's value colour."""
-    return in_slot(action_art(text=text, width=width, colour=_style_color("mod_row.text_value")), (width, height))
+    return in_slot(action_art(text=text, width=width, height=FACE_HEIGHT, colour=_style_color("mod_row.text_value")), (width, height))
 
 
 def write_action_face(directory, filename, width, height):
@@ -168,7 +172,7 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         toggle_img = image_name or f"mod_toggle_{width}x{height}.png"
         if skins_dir is not None:
             Path(skins_dir).mkdir(parents=True, exist_ok=True)
-            in_slot(action_art(text=" ", width=width), (width, height)).save(Path(skins_dir) / toggle_img)
+            in_slot(action_art(text=" ", width=width, height=FACE_HEIGHT), (width, height)).save(Path(skins_dir) / toggle_img)
         bg_unfocussed = {"version": 1, "colour": _style_native_color("transparent"), "image": toggle_img}
         bg_focussed = {"version": 1, "colour": _style_argb("mod_row.focus"), "image": toggle_img}
         if width > _style_size("mod_row.build_cell_definition.split_threshold"):
@@ -182,10 +186,8 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
         actions = toggle_actions(touch=True)
 
     elif kind in ("list", "group"):
-        # Toggle Switch on Data first, then Show Overlay: the toggle is what lets ModUi::openList fill the rows, without it the list opens empty
-        actions = list_open_actions(toggle=True)
-
-        definition = dropdown_definition(width, height, actions=actions, skins_dir=skins_dir)
+        definition = dropdown_definition(width, height, actions=list_open_actions(), skins_dir=skins_dir, face_height=FACE_HEIGHT)
+        definition["componentsData"] = [focus_ring_part(), *definition["componentsData"], list_opener_button()]
         definition["disableCoarseDataWheel"] = True
         return definition
 
@@ -205,6 +207,8 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
     else:
         children = [_label_entry("Value", (0, 0, width, height))]
 
+    if kind in ("toggle", "action"):
+        children = [focus_ring_part(), *children]
     return {
         "version": 2,
         "actions": actions,
@@ -232,7 +236,7 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
                 cell_def_name,
                 {"version": 1, "handleName": "Data"},
                 rect,
-                [("Data", caption), ("Caption", caption_alias(caption))],
+                [("Data", caption), ("Caption", caption_alias(caption)), *([("ListOpen", caption + "List")] if kind == "list" else [])],
                 focus="Yes",
             )
         )
@@ -259,13 +263,71 @@ def build_mod_row_definition(skins_dir=None, *, layout="normal", row_type=None):
     }
 
 
+ROW_SWITCH_WIDTH = 90   # the switches of a row of the targets page (`nativeModulationRoute`)
+
+
+def switched_off_bar(skins_dir, width, height):
+    """The depth bar of a route that is switched off: the bar cell with its pictures dimmed, no focus and an empty label over it that takes the touch."""
+    from components.style import dim_artwork
+    cell = build_cell_definition("bar", width, height, skins_dir=skins_dir)
+    cell["actions"] = []
+    cell["disableCoarseDataWheel"] = True
+
+    def dimmed(name):
+        twin = name.replace(".png", "_disabled.png")
+        if skins_dir is not None:
+            with Image.open(Path(skins_dir) / name) as source:
+                save_png_filter0(dim_artwork(source.convert("RGBA")), Path(skins_dir) / twin)
+        return twin
+
+    for state in ("focussed", "unfocussed"):
+        cell["backgroundData"][state]["image"] = dimmed(f"mod_amount_{width}x{height}.png")
+        cell["backgroundData"][state]["colour"] = _style_native_color("transparent")
+    for part in cell["componentsData"]:
+        part["bounds"]["acceptsHWFocus"] = "No"
+        data = part["componentData"]["data"]
+        if part["componentData"]["type"] == "Image":
+            data["image"] = dimmed(data["image"])
+        elif part["componentData"]["type"] == "Slider":
+            data["thumbImage"], data["revealedImage"] = dimmed(data["thumbImage"]), dimmed(data["revealedImage"])
+        else:
+            data["textStyle"]["colour"] = _style_argb("text.status.off")
+    cover = copy.deepcopy(cell["componentsData"][-1])
+    cover["componentData"]["name"] = "cover"
+    cover["componentData"]["data"].update(type="Text", text="")
+    cover["bounds"]["bounds"] = f"0 0 {width} {height}"
+    cell["componentsData"].append(cover)
+    return cell
+
+
+def write_row_switches(skins_dir):
+    """The pictures of the switches and of the dimmed cells of a row of the targets page: UNI / BI (the lit text is BI), ON (dim while the route is off) and the dimmed x."""
+    from components.native.active_text.active_text import render_active_text_art
+    from components.style import dim_artwork
+    skins_dir = Path(skins_dir)
+    art = lambda text, lit: render_active_text_art(text, lit, ROW_SWITCH_WIDTH, ROW_HEIGHT, font_size=_style_size("active_text.skin_cell_font"), anchor="mm", dot=False)
+    pictures = {"mod_targets_uni.png": art("UNI", False), "mod_targets_bi.png": art("BI", True),
+                "mod_targets_on.png": art("ON", True), "mod_targets_off.png": dim_artwork(art("ON", False))}
+    strip = Image.new("RGBA", (ROW_SWITCH_WIDTH, 2 * ROW_HEIGHT))
+    for frame, name in enumerate(("mod_targets_uni.png", "mod_targets_bi.png")):
+        strip.paste(dim_artwork(pictures[name]), (0, frame * ROW_HEIGHT))
+    pictures["mod_targets_polarity_disabled.png"] = strip
+    with Image.open(Path(__file__).resolve().parents[3] / "skin" / "mod_targets_remove_on.png") as remove:
+        pictures["mod_targets_remove_disabled.png"] = dim_artwork(remove.convert("RGBA"))
+    for name, picture in pictures.items():
+        save_png_filter0(picture, skins_dir / name)
+
+
 def skin_cells(skins_dir, file):
     """The further cells of `mod_row.skin_cells` (components/sizes.json) that live in skin/`file`: {definition key: definition}; one row = kind (bar / toggle / list) and width.
     """
     cells = {}
     for key, row in _style_size("mod_row.skin_cells").items():
-        if row["file"] == file:
-            cells[key] = build_cell_definition(row["kind"], row["width"], ROW_HEIGHT, skins_dir=skins_dir)
+        if row["file"] != file:
+            continue
+        cells[key] = build_cell_definition(row["kind"], row["width"], ROW_HEIGHT, skins_dir=skins_dir)
+        if row.get("off"):
+            cells[row["off"]] = switched_off_bar(skins_dir, row["width"], ROW_HEIGHT)
     return cells
 
 
@@ -275,6 +337,7 @@ def build_mod_row_definitions(skins_dir=None):
     if skins_dir is not None:
         _write_live_strip(Path(skins_dir))
         save_png_filter0(render_pager_strip(), Path(skins_dir) / PAGER_IMAGE)
+        write_row_switches(skins_dir)
     # 1. Base cell definitions
     for w in (AMOUNT_WIDTH_NORMAL, AMOUNT_WIDTH_SCROLL):
         defs[f"modNative_bar_{w}x56"] = build_cell_definition("bar", w, ROW_HEIGHT, skins_dir=skins_dir)
@@ -295,6 +358,12 @@ def build_mod_row_definitions(skins_dir=None):
     defs["modNativeRowNormal"] = row_normal
     defs["modNativeRowScroll"] = row_scroll
     return defs
+
+
+def _list_open(data):
+    """The `ListOpen` handle of the list cell bound to `data` (`Parameter N`)."""
+    from components.native.host_params import host_params
+    return host_params.list_open_of(data)
 
 
 def build_mod_row_instance(
@@ -336,11 +405,11 @@ def build_mod_row_instance(
         caps.append((caption_alias("ROUTE"), f"WithName[ROUTE]/{rt}"))
     if source_handle is not None:
         src = f"Parameter {source_handle}" if isinstance(source_handle, int) else source_handle
-        bindings.extend([("SOURCE", src), ("Source", src)])
+        bindings.extend([("SOURCE", src), ("Source", src), ("SOURCEList", _list_open(src))])
         caps.append((caption_alias("SOURCE"), f"WithName[SOURCE]/{src}"))
     if target_handle is not None:
         dst = f"Parameter {target_handle}" if isinstance(target_handle, int) else target_handle
-        bindings.extend([("TARGET", dst), ("Target", dst)])
+        bindings.extend([("TARGET", dst), ("Target", dst), ("TARGETList", _list_open(dst))])
         caps.append((caption_alias("TARGET"), f"WithName[TARGET]/{dst}"))
     action_h = edit_handle if edit_handle is not None else more_handle
     if action_h is not None:
@@ -436,7 +505,7 @@ def write_amount_assets(directory, width, height):
     directory.mkdir(parents=True, exist_ok=True)
     _, rail_width = amount_track_geometry(width)
     images = {
-        f"mod_amount_{width}x{height}.png": render_dropdown_face(width, height, chevron=False),
+        f"mod_amount_{width}x{height}.png": in_slot(render_dropdown_face(width, FACE_HEIGHT, chevron=False, inset=0), (width, height)),
         f"mod_slider_track_{rail_width}x{height}.png": _slider_art(rail_width, height),
         f"mod_slider_revealed_{rail_width}x{height}.png": _slider_art(rail_width, height, revealed=True),
         f"mod_slider_thumb_{height}.png": _slider_art(_style_size("mod_row.draw_slider_thumb.width"), height, thumb=True),
@@ -473,7 +542,7 @@ def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cu
         accent = ImageColor.getrgb(_style_color("theme.neon.flow.0"))
         marker = Image.new("RGBA", im.size)
         ImageDraw.Draw(marker).rounded_rectangle(
-            (theme["pad"], 0, origin - theme["pad"] - 1, height - 1),
+            (theme["pad"], (height - FACE_HEIGHT) // 2, origin - theme["pad"] - 1, (height + FACE_HEIGHT) // 2 - 1),
             radius=theme["rChip"], fill=accent + (38,), outline=accent + (220,), width=round(theme["frame"]))
         im.alpha_composite(marker)
     pen.text((slot_x, height // 2), slot_num,
@@ -488,7 +557,7 @@ def render_standalone_mod_row(slot_num="01", source="LFO 1", target="Filter 1 Cu
         for caption, kind, (offset, y, w, h) in ROW_FIELDS_NORMAL:
             x = origin + offset
             if kind == "action":
-                im.alpha_composite(in_slot(action_art(text="EDIT", width=w), (w, h)), (x, y))
+                im.alpha_composite(action_face("EDIT", w, h), (x, y))
                 continue
             cell = definitions[f"modNative_{kind}_{w}x{h}"]
             background = cell["backgroundData"]["unfocussed"]
@@ -604,7 +673,7 @@ def write_assets(dest_dir=IMG_DIR):
         ("+ ADD", "mod_row.text_value", "mod_action_add.png"),
     ):
         w = MORE_WIDTH if txt in ("EDIT", "MORE") else (120 if txt == "+ ADD" else POLARITY_WIDTH)
-        art = in_slot(action_art(text=txt, width=w, colour=_style_color(col_key)), (w, ROW_HEIGHT))
+        art = in_slot(action_art(text=txt, width=w, height=FACE_HEIGHT, colour=_style_color(col_key)), (w, ROW_HEIGHT))
         art.save(dest_dir / filename)
 
 

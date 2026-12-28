@@ -4,7 +4,7 @@
 
 ![Numbered Macro Targets controls](images/macro-targets.jpg)
 
-Tap the target-count button beneath a macro on the [Macros page](macros.md). The title identifies the macro by name and the count includes bypassed routes. An empty list has no Q-Link targets. The controls are shared with [Modulation Targets](mod-targets.md). Select a row to focus its depth, polarity and on/off Q-Link group; Q-Link 4 in that group is unused. On XL, subsequent visible rows occupy subsequent four-link groups, up to 16 Q-Links. Use touch to reach any row. Reference state: a named macro with seven distinct destinations so the page selector is visible.
+Tap the target-count button beneath a macro on the [Macros page](macros.md). The title identifies the macro by name and the count includes bypassed routes. An empty list has no Q-Link targets. The controls are shared with [Modulation Targets](mod-targets.md). Select a row to focus its depth, polarity and on/off Q-Link group; Q-Link 4 in that group is unused. On XL, subsequent visible rows occupy subsequent four-link groups, up to 16 Q-Links. Use touch to reach any row. The photo shows three routes.
 
 ### 1. Back
 
@@ -16,7 +16,7 @@ Opens [target group selection](macro-target-groups.md).
 
 ### 3. Page selector
 
-Moves between pages of six assigned routes. Appears when there are more than six targets.
+Moves between pages of six assigned routes. Appears when there are more than six targets. *(Not shown.)*
 
 ### 4. Depth
 

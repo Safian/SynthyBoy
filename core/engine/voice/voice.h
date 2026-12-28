@@ -49,20 +49,18 @@ struct TickGlobals
     bool playing = false;
     float macro[kNumMacros] = {};                  // 0 .. 1
     const float* channelBendSemis = nullptr; // [16] the effective bend of the channel in semitones (MPE: manager + member channel)
-    const float* tunedNotes = nullptr;    // [128] the tuned note (fractional MIDI note, A4 = 69) of every key now (scale, tuning, A4, MTS-ESP)
+    const float* channelWheel = nullptr;     // [16] the pitch wheel of the channel -1 .. 1: the bend over the range that made it
+    const float* tunedNotes = nullptr;    // [128] the tuned note (fractional MIDI note, A4 = 69) of every key now (scale, tuning, A4)
     const float* channelModWheel = nullptr;  // [16] 0 .. 1
     const float* channelAftertouch = nullptr; // [16] 0 .. 1
     const float* lfoPhase = nullptr;      // [10] free running phases in cycles (global instance)
     float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice of the imported mode, the free LFOs of that voice then run this far ahead of the global clock
-    int forcedStartDraw = -1;             // measurement only (SynthEngine::setForcedStartDrawsForTest): set while the note on of a forced serial starts its voice, the rank 0 start draw of every oscillator in Q0.16 turns
-    int startHeldKeys = -1;           // polyphonic key gates just before a fresh imported note
-    int startLfos = -1;                   // set while a note on starts a voice: the number of routed LFOs of the matrix (the context of the start draw rows, classicwt::voiceDraw)
     const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
     const float* rlfoValueY = nullptr;    // [4] the Y outputs of the global random LFOs -1 .. 1
+    const double* rlfoCycles = nullptr;   // [4] the cycles the clocks of the random LFOs have run
     const float* rlfoUnits = nullptr;     // [4] the system units the global imported attractor clocks have run (a note starts a free attractor LFO that far into the run, at most the measured cap)
     int activeVoices = 0;
     bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
-    bool tuningNoteOnOnly = false;        // master.tuning.mts_note_on_only with an MTS-ESP master connected: a sounding note keeps the tuning it started with
     float lowestNote = 1000.0f;           // oscN.lowest_only: the lowest tuned key note of the sounding voices (SynthEngine::updateLowestNote)
     float concertA = 440.0f;
     const VoiceContent* lfoContent = nullptr;  // custom LFO shapes, modulation curves
@@ -71,6 +69,7 @@ struct TickGlobals
     int maxUnison = kMaxUnisonVoices;
     const ContentSet* content = nullptr;     // decoded content of the state (user tables, samples, instruments, curves); never null once the engine runs
     int quality = 2;                         // 0 low, 1 medium, 2 high: the interpolation tier of the sample types
+    int grainsPerCloud = granular::kMaxGrains;   // the share of one cloud in the grains of the whole instance (Quality::maxGrains)
     bool scalarWarp = false;                 // measurements (kSavingVectorWarp): no four lane form of the oversampled oscillator samples
     bool scalarContent = false;              // measurements (kSavingContentKernels): the library oscillators run their reference code, not the block kernels
     bool scalarFilters = false;              // measurements (setSavingsOff, kSavingVectorFilters): no pair kernels in the voice filters
@@ -90,7 +89,7 @@ struct TickGlobals
     void invalidateAllControls() noexcept;
     uint32_t baseEpoch = 0;                  // changes whenever `base` was rebuilt from the parameters (a voice may keep what it derived from them while it is the same)
     SourceMask usedSources = ~SourceMask{};    // bit k: some modulation slot (or custom shape point) reads source id k; the economy mode of tier low updates the LFOs nothing reads less often
-    bool oversample = false;                 // ultra render / quality.oversample_4x: every wavetable oscillator runs 4x oversampled
+    bool oversample = false;                 // ultra render / quality.oversample: every wavetable oscillator runs 2x oversampled
     spectral::Scratch* spectralScratch = nullptr;
     uint32_t* chokeLatest = nullptr;         // [4][256] choke groups of the multisample oscillators (engine wide per slot)
     uint32_t* chokeCounter = nullptr;        // [4]
@@ -116,11 +115,9 @@ struct NoteStart
     int playedKey = -1;          // the key as the player pressed it (key is the one after the scale conforming)
     uint32_t sequence = 1;       // the note counter of the voice control (starts at 1, restarts at all sounds off)
     bool glide = false;
+    bool keepVelocity = false;     // legatoTo: the voice keeps the velocity it has
     bool retrigger = true;
     bool envFromCurrent = false;   // the imported mono voice retaken by a new note: every envelope attacks from the value it had instead of from zero
-    classicwt::Opening classicOpening = classicwt::Opening::unknown;
-    classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
-    uint32_t classicHistory = 0;     // the kinds of all starts so far, this one last (classicwt::historyAppend); 0 = not tracked
     uint32_t serial = 0;         // note counter (random seeds, alternation)
 };
 
@@ -155,6 +152,8 @@ public:
     /** Legato: a new key on a sounding voice (no envelope retrigger): glide from the old pitch. */
     void legatoTo (const NoteStart& n) noexcept;
     void release (float velocity) noexcept;
+    /** The same key plays again: the note is let go and its release cut to a few milliseconds (Envelope::cutRelease). */
+    void cutShort() noexcept;
     void kill() noexcept;
     int multisampleZone (int osc) const noexcept { return lib[osc] ? lib[osc]->lastZone() : -1; }
     int multisampleKey (int osc) const noexcept { return lib[osc] ? lib[osc]->lastKey() : -1; }
@@ -172,12 +171,12 @@ public:
     void ensureOscMorphBuf (int oscIdx) { osc[oscIdx].ensureMorphBuf(); }
     void adoptOscMorphBuf (int oscIdx, std::vector<float>&& buf) noexcept { osc[oscIdx].adoptMorphBuf (std::move (buf)); }
     bool hasFilterClassicComb (int f) const noexcept { return filt[f].hasClassicComb(); }
-    bool hasFilterExtra (int f) const noexcept { return filt[f].hasExtra(); }
-    bool hasFilterExtraDelays (int f) const noexcept { return filt[f].hasExtraDelays(); }
-    void ensureFilterResources (int f, bool needComb, bool needExtra, bool needExtraDelays);
+    bool hasFilterDelays (int f) const noexcept { return filt[f].hasDelays(); }
+    bool hasFilterModels (int f) const noexcept { return filt[f].hasModels(); }
+    void ensureFilterResources (int f, bool needComb, bool needDelays, bool needModels);
+    void adoptFilterModels (int f, std::unique_ptr<FilterUnit::Models>&& m) noexcept { filt[f].adoptModels (std::move (m)); }
     void adoptFilterClassicComb (int f, std::vector<float>&& leftComb, std::vector<float>&& rightComb) noexcept { filt[f].adoptClassicComb (0, std::move (leftComb)); filt[f].adoptClassicComb (1, std::move (rightComb)); }
-    void adoptFilterExtraFilters (int f, std::unique_ptr<filters::Filter>&& l, std::unique_ptr<filters::Filter>&& r) noexcept { filt[f].adoptExtraFilters (std::move (l), std::move (r)); }
-    void adoptFilterExtraDelays (int f, filters::DelayArenaData&& l, filters::DelayArenaData&& r) noexcept { filt[f].adoptExtraDelays (0, std::move (l)); filt[f].adoptExtraDelays (1, std::move (r)); }
+    void adoptFilterDelays (int f, std::vector<float>&& d) noexcept { filt[f].adoptDelays (std::move (d)); }
     /** The phases of the unison voices of wavetable oscillator o (phase memory, phase legato: SynthEngine::startNote). */
     static constexpr int kPhaseCount = WtOsc::kMaxVoices;
     void oscPhases (int o, uint32_t* out) const noexcept { osc[o].getPhases (out); }
@@ -189,7 +188,6 @@ public:
     struct NoisePlayback
     {
         sampleosc::SampleVoice::LoopPlayback loop;
-        float history[2][classicwt::kPlainHistory] = {};
     };
     void captureNoisePlayback (NoisePlayback& playback) const noexcept;
     void continueNoisePlayback (const NoisePlayback& playback) noexcept;
@@ -213,7 +211,17 @@ public:
     /** Kill mode: the envelopes fade to zero linearly in 50 ms, then the voice ends. */
     void startKill() noexcept { if (active && !killFading) { killFading = true; killElapsed = 0.0f; } }
     /** Poly legato: the envelopes continue at the stage, position and value of the held voice's envelopes. */
-    void inheritEnvelopes (const Voice& from) noexcept { for (int i = 0; i < 6; ++i) env[i] = from.env[i]; }
+    /** Legato with more than one voice: the envelopes, the velocity, the random numbers and the alternation of the voice of a held key (before the first tick of the note). */
+    void inheritNote (const Voice& from) noexcept
+    {
+        for (int i = 0; i < 6; ++i)
+            env[i] = from.env[i];
+        vel = from.vel;
+        randomPerNote = from.randomPerNote;
+        rand2 = from.rand2;
+        randDiscrete = from.randDiscrete;
+        altParity = from.altParity;
+    }
     bool envelopeHeld() const noexcept { return active && !released && !env[0].finished(); }
     /** True while the amplitude envelope has not run out (a held key or a release that has not reached its time): the voice a source start still counts as sounding. */
     bool ampEnvelopeSounding() const noexcept { return active && !env[0].finished(); }
@@ -287,10 +295,13 @@ private:
     const float* lfoLevelTargets (int oscIndex, int pos, int n, float* targets) const noexcept;
     void planLfoSpan (const TickGlobals& g, int periodPos) noexcept;
     void renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcept;
+    void orderSources() noexcept;
     void setAmpRampEnd (float stageLength) noexcept;
     /** `advanceOnly`: the clock, the age and the display position of the LFO move as usual, the shape and the smoothing are not evaluated (the output is not made: lfoSkipped remembers it, and the
         next evaluation starts the smoothing at the value instead of at the stale state). */
     float lfoValue (int l, const TickGlobals& g, float& valueRight, int steps = 1, bool advanceOnly = false) noexcept;
+    template <class ShapeAt>
+    void traceLfoJump (int l, const TickGlobals& g, float pos, float step, int frames, float value, bool wrap, bool plain, const ShapeAt& shapeAt) noexcept;
     float lfoValueReference (int l, const TickGlobals& g, float& valueRight, int steps = 1) noexcept;   // as before the settings cache (TickGlobals::referenceControl)
     /** What an LFO derives from its keys, the tempo, the voice control and the sample rate: kept per voice and LFO while those are the same and no slot touched a
         key of the LFO (the key follow rate, sync 4, reads the pitch of the voice and is computed every time from the kept keys). */
@@ -317,9 +328,10 @@ private:
         uint32_t epoch = 0, factorBits = 0, concertABits = 0;
         // Bounded parameter choices, as in LfoSettings.
         int16_t syncType = 0, sync = 0, division = 0, style = 0;
-        bool stereo = false, ok = false;
+        bool stereo = false, mono = false, ok = false;
     };
     RlfoSettings rlfoSet[4];
+    void startRandomLfo (int r, int style, int syncType, const TickGlobals& g) noexcept;
     uint32_t lastTouchedGroups = 0;   // touchedGroups () of the last period, as the envelopes and LFOs read it (before this period's matrix)
     /** What an oscillator that is on derives from its keys alone: kept while the snapshot epoch is the one it was built with and no slot touched a key of the
         oscillator then or in this period. Everything that reads the note, the voice control, the content, the tables, the tempo or the state is computed every period from these. */
@@ -328,8 +340,8 @@ private:
         int dest = 0, wtChoice = 0, pmode = 0, ratioSrc = -1, transposeSnap = 0, voicesRaw = 1, stack = 0, stackRepeat = 0, mode = 0, law = 0, morphType = 0, remapSlot = 0;
         int warp[2] = {};
         float blend = 0, send[2] = {}, fixedNote = 0, coarseSemis = 0, rawCoarseSemis = 0, transpose = 0, tune001 = 0, frame = 0, frameSpread = 0, level = 0, pan = 0, panRight = 0, detuneSemis = 0, curve = 0,
-              blendCos = 1.0f, blendSin = 0.0f,
-              blendShape = 0, spread = 0, uniBlend = 0, morphAmount = 0, morphSpread = 0, remapRise = 0, remapFall = 0;
+              
+              spread = 0, uniBlend = 0, morphAmount = 0, morphSpread = 0, remapRise = 0, remapFall = 0;
         float warpAmount[2] = {}, warpPhase[2] = {}, warpSpread[2] = {};
         float libV[kLibKeyCount] = {};   // the keys of the library oscillators, filled when a library type first needs them (libValid)
         uint32_t epoch = 0;
@@ -366,20 +378,18 @@ private:
     float tunedKey = 60.0f, tuneTrack = 60.0f;
     float killElapsed = 0.0f;
     bool active = false, released = false, killFading = false;
-    bool legatoInv[6] = {};
+    bool envRetrig[6] = {};
     bool fresh = true;
+    bool keepFilters = false; // the note took over the sounding voice of a mono patch: its filters go on
     bool voiceZeroOutput = false;
     bool curveFresh = true;                       // the next tick starts the curved sources at their targets (a new note)
-    float vcRand[4] = {};  // the draws of the voice control: pan, cutoff, env, detune (-1 .. 1), fixed per note
+    struct { float pan[5] = {}, detune[5] = {}, env[6] = {}, cutoff[2] = {}; } vcRand;  // the draws of the voice control, fixed per note: -1 .. 1, the cutoff -1 .. 0
     // the values of the voice control for this note (evaluated in every tick: edits reach sounding notes)
-    struct VoiceCtl { float pan = 0, detuneSemis = 0, cutoffSemis = 0, envFactor = 1, lfoFactor = 1, mod1 = 0, mod2 = 0, index = 0; bool mask[5] = { true, true, true, true, true }; } vc;
+    struct VoiceCtl { float pan[5] = {}, detuneSemis[5] = {}, cutoffSemis[2] = {}, envFactor[6] = { 1, 1, 1, 1, 1, 1 }, envStep[6] = { 1, 1, 1, 1, 1, 1 }, lfoFactor = 1, mod1 = 0, mod2 = 0, index = 0; bool mask[5] = { true, true, true, true, true }; } vc;
     void evaluateVoiceControl (const TickGlobals& g) noexcept;
     int32_t id = -1;
     uint32_t noteSerial = 0;
-    classicwt::Opening classicOpening = classicwt::Opening::unknown;
-    classicwt::PrngProfile classicPrngProfile = classicwt::PrngProfile::standard;
     uint16_t lfoSkipped = 0;   // bit l: the output and the smoothing of LFO l were not evaluated in a period since they were last (lfoDisplaySkip)
-    uint32_t classicHistory = 0;
     float velCurved = 0.0f, noteCurved = 0.0f;   // the velocity and note sources after their curves (content.curves), gliding on a legato transition when curve.*.legato is On
     float curvedSource (float x, const CompiledModCurve* curve, float& state, bool glide, float dt, float portSeconds) noexcept;
     float curveCoefDt = 0.0f, curveCoefPort = 0.0f, curveCoef = 1.0f;
@@ -394,7 +404,7 @@ private:
     int index = 0;
 
     Envelope env[6];
-    float envOut[6] = {};
+    float envOut[6] = {};                 // the envelope values as the matrix reads them (the amplitude squares them)
     LfoCore lfoCore[10];
     float envLen[6][6] = {};              // attack + delay, hold, decay, release (envReadout), then attack and delay alone (envReadoutFine)
     // what the voice derived from the parameters alone (no modulation touched): valid while the snapshot epoch, the note sequence and the tempo are the same
@@ -422,6 +432,8 @@ private:
     float voiceAge = 0.0f;
     uint32_t tickCount = 0;   // control periods of this note so far (the phase of the decimation of unused LFOs)
     RandomLfo rlfo[4], rlfoR[4];
+    double rlfoSeen[4] = {};         // the shared clock (cycles) at the last advance of each random LFO
+    bool rlfoStarted[4] = {};        // the random LFO has run since the reset of the voice: a Free-run one goes on
     float rlfoOut[4] = {}, rlfoOutR[4] = {};
     float rlfoOutY[4] = {-1.0f, -1.0f, -1.0f, -1.0f}, rlfoOutYR[4] = {-1.0f, -1.0f, -1.0f, -1.0f}; // the Y outputs of the random LFOs
     float lfoOut[10] = {};
@@ -441,6 +453,8 @@ private:
     std::unique_ptr<MorphScratch> voiceMorphScratch; // fallback when prepared standalone without an engine-shared MorphScratch
     WtOsc osc[4];
     std::unique_ptr<LibOsc> lib[4];                  // allocated lazily when an oscillator uses Sample/Granular/Spectral/Multisample
+    float levelUnit[4] = {};                 // the gain of an oscillator at LEVEL 100 %: its table, the shape of the sub, the unison cap
+    float warpCur[4][2] = {}, warpCoefDt = 0.0f, warpCoef = 0.0f;   // the warp amounts behind their one pole smoothing (kWarpSmoothSeconds)
     float remapCur[4] = {};
     float remapCoefMs[4] = {}, remapCoefDt[4] = {}, remapCoef[4] = {};
     bool remapInit[4] = {};
@@ -449,6 +463,12 @@ private:
     OscTick oscTick[4];
     float oscOutScale[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, oscOutScalePrev[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     float oscMono[4][kControlPeriod] = {};
+    float oscMod[4][2 * kControlPeriod + 1] = {}; // the oscillators as warp modulators at twice the rate (WtOsc::render)
+    float extMod[3][2 * kControlPeriod + 1] = {}; // Noise, Filter 1 and Filter 2 the same way
+    static constexpr float kNoiseGeneratorGain = 0.47643f * 1.057f;   // -5.96 dB: the measured level of the noise generators against a noise sample at the same knob
+    static constexpr float kNoiseSampleReadGain = kNoiseModulatorGain * 0.70710678f, kNoiseReadGain = kNoiseSampleReadGain * kNoiseGeneratorGain;   // the noise as the warps read it
+    float ringNoiseAmount[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+    bool noiseRead = false;                  // a warp or the modulation matrix reads Noise: it runs at level 0 too, and extMono[0] holds it in front of its level and pan
     float extMono[3][kControlPeriod] = {};   // Noise, Filter 1, Filter 2 of the last chunk: the modulators of the warps from those sources
     float noiseState[2][kNoiseStateSize] = {}; // left and right generator
     NoiseColour noiseColourK;   // the constants of the noise colours at the prepared sample rate (makeNoiseColour)
@@ -456,47 +476,57 @@ private:
     sampleosc::SampleVoice noiseSv;   // noise.type = Sample: the content sample of the noise source
     const ContentSet* noiseBound = nullptr;
     bool noiseUseSample = false;
-    bool classicNoisePlayback = false;
-    bool classicNoiseGenerator = false;
-    float noiseOutputHistory[2][classicwt::kPlainHistory] = {};
     float noiseFilt[2][2] = {}, noiseLp[2][4] = {}; // noise.filter poles, generator pitch low pass
     float noiseFilterAmount = 0.0f, noisePitchSemis = 0.0f;
     NoiseCoeffCache noiseCoeffs;   // pitch gain, pitch low pass and filter pole of the noise (they change with their parameters only)
     float noiseGain = 0.0f, noiseGainPrev = 0.0f, noisePan = 0.0f, noiseStereo = 0.0f;
     uint32_t noisePanKey = 0xFFFFFFFFu;
-    float noisePanL = 0.70710678f, noisePanR = 0.70710678f;
+    float noisePanL = 1.0f, noisePanR = 1.0f;
     int16_t noiseColour = 0;
-    struct Chan { float level = 0, levelPrev = 0, gl = 0, gr = 0, glPrev = 0, grPrev = 0; int dest = 3; bool env1 = true, on = false; };
+    struct Chan { int dest = 3; bool on = false; };
     Chan noiseCh;
     int noiseEnvSel = 1;                  // the amplitude envelope of the Noise: 0 none, 1 .. 4 = Env 1 .. 4 (the end of the voice waits for it)
     int gateEnvMask = 0;                  // bit k: a powered source is gated by Env k (2 .. 4); the voice ends when those envelopes are done
     float envGatePrev[5] = {}, envGateCur[5] = {};   // the value of Env 2 .. Env 4 as a gate (previous and current period, with the kill fade)
-    float oscBlend[4] = {}, oscBlendCos[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, oscBlendSin[4] = {}, oscSend[4][2] = {};
-    float noiseBlend = 0.0f, noiseBlendCos = 1.0f, noiseBlendSin = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
-    uint32_t noiseBlendKey = 0u;
+    float oscBlend[4] = {}, oscSend[4][2] = {};
+    float noiseBlend = 0.0f, noiseSend[2] = {}, filtSend[2][2] = {};
     int8_t oscDest[4] = { 0, 0, 0, 0 };
     int8_t filtDest[2] = { 0, 0 };
     int8_t routing = 0;
-    bool linearFilterBlend = false;
     int8_t oscEnvSel[4] = { 1, 1, 1, 1 };   // the amplitude envelope of each oscillator: 0 none, 1 .. 4 = Env 1 .. 4
     bool oscOn[4] = { true, false, false, false };
     bool oscCrossPreFader[4] = {};
+    // the LFOs on a filter cutoff that jump in this period (lfoValue ()): their values at its start and after every sample
+    static constexpr int kLfoTraces = 4;
+    float lfoTrace[kLfoTraces][kControlPeriod + 1] = {}, lfoTracePos[10] = {};
+    int8_t lfoTraceOf[10] = {};
+    int lfoTraces = 0;
+    uint32_t lfoJumps = 0;
+    float cutDelta[2][2] = {}, cutDeltaPrev[2][2] = {};   // the modulation of the cutoff knob of each filter, left and right, of this period and the one before
+    uint8_t sourceOrder[4] = { 0, 1, 2, 3 }, sourceReads[4] = {}, sourceExtReads = 0; // orderSources: the oscillators each oscillator reads as a warp modulator; Noise, Filter 1 and Filter 2 if one is read
+    bool sourceCycle = false;           // oscillators read each other in a circle: the voice renders sample by sample
+    float warpAmountWas[4][2] = {};
     bool oscWarpOnly[4] = {};   // out of its key range with Key Warp on: the oscillator runs (its signal warps the others) but is not heard
     bool filtOn[2] = { true, false };
     bool filtStale[2] = { false, false };
     bool filtEnv1[2] = { true, true };
-    bool classicSubPulseCross = false;
     uint32_t missingBits = 0;   // bits 0..2 = osc 1..3 missing sample/inst, bit 8 = osc 4 missing sample/inst
     FilterUnit filt[2];
     FilterSettings filtSet[2];
     float filtLevel[2] = { 1.0f, 1.0f }, filtLevelPrev[2] = { 1.0f, 1.0f };
-    struct FilterDryMix { float amount = 0.0f, scale = 0.0f, knee = 0.0f; };
-    FilterDryMix filtDry[2], filtDryPrev[2];
     AudioCutoffState* audioCutState() const noexcept { return gl != nullptr && gl->voiceAudioCut != nullptr ? &gl->voiceAudioCut[index] : nullptr; }   // the audio-rate filter cutoff routes of this control period: engine-owned, one entry per voice pool slot (the audio thread never allocates it, the Voice stays small)
     FilterSetupMemo filtMemo[2];        // the exp2 results of fillFilterSettings () of each filter (the reference calls them every period)
     uint32_t lvlKey[2] = { 0, 0 };      // the bit pattern of filterN.level (dB) that lvlGain belongs to: dbToGain (+0) = 1
     float lvlGain[2] = { 1.0f, 1.0f };
     float envStart = 0.0f;
+    // the start of a note: the values its sources have in front of it, and what is left of the glide from them (rest: gain / target - 1)
+    static constexpr int kStartDelay = 3;   // samples the output filters of the oscillators hold back
+    float envFirst[6] = {}, startLevel[5] = {}, startPan[5] = {}, startFrame[4] = {}, startAmp = 1.0f, startRest[5][2] = {};
+    int startAge = 0;
+    bool startGlide = false, startsCold = true;
+    bool lfoFirstPoint (int l, const TickGlobals& g, float& value) const noexcept;
+    void setStartGlide (int o, float level, float pan, float panRight, float amp, float shift) noexcept;
+    void glideFromStart (int o, float* l, float* r, int n) noexcept;
     float ampPrev = 0.0f, ampCur = 0.0f, velGain = 1.0f, velGainPrev = 1.0f;
     float srcLevel[7] = {};
     float outL = 0.0f, outR = 0.0f, lastLevel = 0.0f;

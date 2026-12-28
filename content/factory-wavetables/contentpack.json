@@ -7,7 +7,7 @@
   "attribution": "Safian Szabolcs",
   "kind": "wavetables",
   "requires_plugin": ">=0.1.0",
-  "description": "86 wavetables in 6 categories (Analog, Digital, Spectral, Vocal, Metallic, Noise) under CC0-1.0; 2048 samples per frame, up to 256 frames.",
+  "description": "88 wavetables in 6 categories (Analog, Digital, Spectral, Vocal, Metallic, Noise) under CC0-1.0; 2048 samples per frame, up to 256 frames.",
   "files": [
     {
       "path": "Analog/octave_saw_stack.flac",
@@ -113,6 +113,13 @@
       "title": "Saw To Square",
       "sha256": "7bb3363db35b22d98e48da2ed44ee10e7c8b9fd00b39ebd4794e77a6286b5dca",
       "size": 149578
+    },
+    {
+      "path": "Analog/shark_fin.flac",
+      "category": "Analog",
+      "title": "Shark Fin",
+      "sha256": "1f758d52c4dca3faa13ad24f9658ca297b37b7476e241ddf65aede4372090918",
+      "size": 167714
     },
     {
       "path": "Analog/sine_hard_sync.flac",
@@ -239,6 +246,13 @@
       "title": "Gauss Formant Sweep",
       "sha256": "28457c54423665e74c6ed8c64b43af62a4163fcf20d66236a7743ec71eabfc47",
       "size": 194012
+    },
+    {
+      "path": "Digital/kick_chirp.flac",
+      "category": "Digital",
+      "title": "Kick Chirp",
+      "sha256": "44cb7046d9d29e0ef99823c72eb7ca9bbd20d390f98985f7b256ba004076c8b8",
+      "size": 187272
     },
     {
       "path": "Digital/pd_knee.flac",

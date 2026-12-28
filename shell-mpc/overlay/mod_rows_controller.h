@@ -218,8 +218,9 @@ public:
         }
         else
         {
-            for (int c : d.choices[static_cast<size_t> (group)])
-                names_.push_back (info (synthyboy::modDestinationParamIndex (static_cast<size_t> (c))).name);
+            targets_ = shownTargets (static_cast<size_t> (group));
+            for (int c : targets_)
+                names_.push_back (shownName (synthyboy::modDestinationParamIndex (static_cast<size_t> (c))));
             header = d.groups[static_cast<size_t> (group)].c_str();
             headerBack = true;
         }
@@ -281,10 +282,9 @@ public:
             fillTargets (cells);
             return;
         }
-        const std::vector<int>& ch = DestIndex::get().choices[static_cast<size_t> (group)];
-        if (index >= 0 && index < static_cast<int> (ch.size()))
+        if (index >= 0 && index < static_cast<int> (targets_.size()))
         {
-            onTarget (ch[static_cast<size_t> (index)]);
+            onTarget (targets_[static_cast<size_t> (index)]);
             current = index;
             inst.requestScreenListClose();
         }
@@ -306,6 +306,7 @@ public:
 private:
     static constexpr int kOffered = 8;
     std::vector<const char*> names_;
+    std::vector<int> targets_;   // the targets of the rows shown
     std::vector<std::string> sourceText_;
     int sourceIds_[kOffered] = {}, sourceCount_ = 0;
 };

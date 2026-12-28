@@ -16,7 +16,7 @@ Use [project policy](../AGENTS.md#build-and-check) for build and deployment requ
 - `--open "Osc A" --photo /tmp/osc-a` opens the test project and captures host and composite frames after installation. See [screen navigation](../.agents/skills/mpc-open-screen/SKILL.md).
 - For both architectures use the [release candidate workflow](RELEASE.md#packaging-with-package-mpc-releasepy).
 
-**Missing graphs after reload.** Run `bash scripts/k61-install.sh --cache-status` or `bash scripts/xl-install.sh --cache-status` before opening the project and after each reload, outside timing measurements. This read-only command reports the shared cache size in KiB, filesystem capacity, system memory, host RSS, module file RSS where available and the last developer overlay status. Check the status timestamp against the current session. File RSS excludes heap allocations. Compare an empty project, a SynthyBoy track alone and the same track with EQ before any [installer cleanup](dsp-knowledge/mpc-display.md#native-page-latency). A full filesystem and missing graphs together do not establish which process filled the cache or why the view disappeared.
+**Missing graphs after reload.** If the Play or Osc page shows `NO GRAPHICS:`, the text after it is the reason, and the plugin tries again by itself. Otherwise run `bash scripts/k61-install.sh --cache-status` or `bash scripts/xl-install.sh --cache-status` before opening the project and after each reload, outside timing measurements. This read-only command reports the shared cache size in KiB, filesystem capacity, system memory, host RSS, module file RSS where available and the last developer overlay status. Check the status timestamp against the current session. File RSS excludes heap allocations. Compare an empty project, a SynthyBoy track alone and the same track with EQ before any [installer cleanup](dsp-knowledge/mpc-display.md#native-page-latency). A full filesystem and missing graphs together do not establish which process filled the cache or why the view disappeared.
 
 Before each explicit or repeated restart, `scripts/inpage-open-timing.py` calls the same installer with `--check-restart`. The [installer](../scripts/install-mpc-package.sh) checks the available bytes and free inodes against its reserve for one restart and project load. Unknown capacity stops the run. Both diagnostic options leave the cache untouched. Installation keeps its separate recovery path.
 
@@ -24,22 +24,13 @@ Before each explicit or repeated restart, `scripts/inpage-open-timing.py` calls 
 
 See `scripts/build-mpc.sh --help` for output, job, build tree, CMake, preset and validation options. `--skin-only` skips Docker and cross-compilation, retaining skin staging, manifest generation and validation. ARM builds always include the overlay and GPU helper.
 
-1. For each architecture it runs a `docker run` container (running `scripts/mpc-container-build.sh`) mounting the source tree read-only, the build tree of that architecture (`<build-dir>/arm32`, `<build-dir>/arm64`), the output directory, and the SDK.
-2. Inside the container it installs missing packages (the cross compiler, the matching `binutils`, `cmake`, `file`, `git`, `ninja` or `make`).
-3. It runs `cmake` with the toolchain file `cmake/toolchains/armv7-linux-gnueabihf.cmake` (`-march=armv7-a -mfpu=neon -mfloat-abi=hard`) or `cmake/toolchains/aarch64-linux-gnu.cmake` (`-march=armv8-a`), with `-DSYNTHYBOY_BUILD_TESTS=OFF`, `-DSYNTHYBOY_BUILD_MPC_SHELL=ON`.
-4. It builds the `synthyboy_mpc` target.
-5. It checks, with the same checks for both architectures, that the `.so` is an ELF file of the right class and machine (`file`; for arm32 also `readelf -A`: hard-float), that it needs only `libc`, `libm`, `libdl`, `libpthread`, and the dynamic loader (`ld-linux-armhf` / `ld-linux-aarch64`), that it references no GLIBC symbol version above 2.39 (the glibc of the MPC OS 3 firmware; Debian 12 has 2.36) and no dynamic `libstdc++`, and that `VSTPluginMain` is the only exported symbol (using `nm -D`).
-6. It produces a stripped copy (`synthyboy_mpc.stripped.so`) for the package, checks it again (same checks, and the exports after strip); the unstripped module stays in the build tree for profiling.
-7. Assemble the [package](#package-layout) using only this run’s binaries. Empty `VST/` first.
-8. Stage the archive selected by `mpc-package/skins/active-skin.txt`, or choose one override. `--skin-archive FILE` supplies the skin and palette. `--skins DIR` uses loose files.
-9. Generate `plugin.json` from the package template and [product version](RELEASE.md#product-versioning). Copy `version.xml` unchanged.
-10. It runs the SDK validator on the finished folder. The build accepts the tab-limit finding only if it matches the packaged skin's tab count and stays within the device-proven limit. A single-architecture build also accepts the finding about the missing binary key for the other architecture. A skin-only build accepts missing binary keys or files. Other errors and incomplete validator reports fail the build.
+[build-mpc.sh](../scripts/build-mpc.sh) builds each architecture in Docker with [mpc-container-build.sh](../scripts/mpc-container-build.sh). It checks the ELF class and machine, the allowed libraries, the GLIBC symbol ceiling (2.39) with no dynamic `libstdc++`, and that `VSTPluginMain` is the only export. It then assembles the [package](#package-layout) and runs the SDK validator on it. The skin archive is the one `mpc-package/skins/active-skin.txt` names; `--skin-archive FILE` or `--skins DIR` overrides it.
 
 ### MPC XL (64-bit, AArch64)
 
 The MPC XL has four Cortex-A55 and four Cortex-A76 cores and runs only the 64-bit loader (`/lib/ld-linux-aarch64.so.1`, libstdc++ 6.0.32). The arm64 module is built with the Debian 12 `g++-aarch64-linux-gnu` (glibc 2.36, below the 2.39 limit of the SDK validator), `-march=armv8-a` (no newer architecture level, no `-mcpu=native`, so it runs on the A55 and the A76 cores), `-static-libstdc++ -static-libgcc` and hidden visibility, the same link options as the arm32 module. `scripts/build-mpc.sh --arch arm64` builds only this one (the folder then has `file64` only).
 
-Linux ARM builds use the NEON paths in `core/engine/dsp/simd.h` (`SB_NEON`). Apple ARM uses scalar code. With `fp-contract=off`, low-tier AArch64 NEON and `SB_NO_NEON` renders matched bit-for-bit across the 112 presets compared. Fused multiply-add can change the last bits. This comparison covers those builds and presets only.
+Linux ARM builds use the NEON paths in `core/engine/dsp/simd.h` (`SB_NEON`). Apple ARM uses scalar code. Fused multiply-add can change the last bits, so the build disables floating-point contraction. See [vector paths](dsp-knowledge/vector-paths.md).
 
 `--bench` also builds `synthyboy_bench` and `synthyboy_noteon_bench` with the same toolchain (a separate CMake tree `<build-dir>/<arch>-bench` with `-DSYNTHYBOY_BUILD_TESTS=ON`, libstdc++ linked statically) and puts them into `<out>/bench-arm32/` and `<out>/bench-arm64/`, outside the plugin folder; see Benchmark switches for what they do on the device.
 
@@ -73,7 +64,7 @@ show
 quit
 ```
 
-`device xl` selects the wide Q-Link layout. `device key61` selects the banked layout, with `group 5` for Scale, `6` for Tuning, `7` for MPE and `8` for the lower MPE row. `q <slot> <value>` sends a normalised host proxy write. `set` is a direct parameter write in plain units. Native skin rendering, touch and Scale Input's host note capture take place outside this simulator.
+`device xl` selects the wide Q-Link layout. `device key61` selects the four-knob layout, with `group 5` for Scale, `6` for Tuning, `7` for MPE and `8` for the lower MPE row. `q <slot> <value>` sends a normalised host proxy write. `set` is a direct parameter write in plain units. Native skin rendering, touch and Scale Input's host note capture take place outside this simulator.
 
 ## Package layout
 
@@ -97,7 +88,7 @@ Skin install checks (`scripts/validate_synthyboy_skin.py`, run by `scripts/insta
 
 Skin format schema (`schemas/skin-tui.schema.json`, `schemas/skin-qlinks.schema.json`, JSON Schema draft-07, checked first by the same script with `jsonschema`; a missing `jsonschema` fails the run):
 - Every `importFiles` entry must name a regular file directly in the skin directory. The validator rejects path separators, drive prefixes and symbolic links before loading definitions.
-- The host drops the WHOLE `TUI.json` (blank page) for a malformed shape and says nothing, so every shape is checked, not only the ones that once failed. The schema follows the shapes of the skin that runs on both devices (git `1fd0d592:skin/TUI.json`) and the SDK UI reference documentation; `additionalProperties` is false for every object whose field set the working skin proves.
+- The host drops the WHOLE `TUI.json` (blank page) for a malformed shape and says nothing, so every shape is checked. The schema follows the shapes of the skin that runs on both devices and the SDK UI reference documentation; `additionalProperties` is false for every object whose field set the working skin proves.
 - Every finding prints with its JSON path (`ERROR $.pageData.tabs[0]...`); errors exit non-zero. Duplicate keys are errors, except the proven duplicate `version` key in the data of an overlay widget (`MenuOverlay`, `NumericOverlay`; the first one wins when validating). Never rewrite skin JSON with a plain JSON load/dump (which drops the duplicate `version` key); run `python3 scripts/skin-format.py` and verify it prints `rewritten`.
 - Rules found so far: `additionalInvalidatingHandles` is a flat array of strings (a nested list blanks the Key 61); an `Image` is `version 2` with `imageType`, `colour`, `image` (`version 1` has only `colour` and `image`; `version 1` with `imageType` and no `colour` is rejected); handles follow the grammar in the schema (a `/`-prefix that is not a known modifier fails); `Button` is `version 2` with all keys; `bounds` is four numbers; colours are `AARRGGBB` or `0`. See the [measured remapping, gating and touch rules](../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#skin-rules-measured-on-the-device).
 - Semantic checks in code (`tui_semantics`): every definition and every `skin/*.png` is reachable (ERROR otherwise, `find_unreachable`: a string equal to a definition key in a tab or in a reached definition, as `type` or `additionalData`, reaches it; no exemption; a picture is reached when a reached definition or a tab names it); a component `type` is a built-in or a local definition key; definition keys are unique and do not shadow built-ins; image files exist; `Show Overlay` names a local definition; every list uses the shared `nativeListOverlay` host popup (`check_list_popup`); `IndexedEnabling/i/n` has `i < n`, `RangedEnabling/a/b/n` has `a <= b < n`, and `n` equals the range of a `Local/n/...` base; function key plus sub-tab positions are unique.
@@ -140,26 +131,20 @@ The [tested devices](usermanual/INSTALL.md#supported-hardware) run the plugin at
 
 On Key 61 the data wheel does not reach list rows in panel or popup mode ([m-167](measurements/README.md#m-167) for the panel).
 
-### Per the SDK documentation / not yet verified on the device
-
-- Multi-track CPU load during playback with 2 to 4 simultaneous SynthyBoy tracks on the Key 61 (especially Spectral start spikes and 4th-track RAM).
-- Full hardware listening audition of all remaining factory presets on the Key 61.
-
 ## Sound differences at tier low
 
 `Tier::low` (`core/include/synthyboy/quality.h`, profile `low`) keeps saved parameter values and chunks bit-identical to `high`, while reducing CPU cost on Gen 1 hardware:
 
 - **Unison cap**: at most 3 unison voices per oscillator on the Key 61 (`setLowTierUnisonCap`).
-- **Warps**: warped wavetable oscillators run 2x oversampled with a 32-tap Kaiser decimator instead of 4x with a two-stage decimator (`warp=2x`).
 - **Unison decimation**: the unison voices of a warped oscillator share their decimator like at the other tiers; the output differs from per-voice decimators by rounding only ([m-109](measurements/README.md#m-109)).
-- **Spectral morph**: morph cycles rebuild at half rate (`morph=half`, every 512 samples) from a half-size transform, reading one cycle in the second half of the period.
+- **Spectral morph**: morph cycles rebuild at half rate (`morph=half`, every 512 samples) from a half-size transform; the cross-fade to the new cycle fills the whole period.
 - **tanh**: fast approximation (`core/engine/dsp/fastmath.h`, `math=fast`).
 - **sin and cos**: fast table/polynomial approximations (`core/engine/dsp/fastmath.h`, `math=fast`).
 - **Moving filters**, **wavetable-synth filters**, and **Economy modulators**: control-rate decimation (`control=economy`) and faster filter paths (`core/engine/voice/filter_unit.h`).
-- **Chorus and phaser**: reduced per-sample LFO refresh rate (`fast` mode in `core/engine/fx/fx_effects.h`).
+- **Granular**: at most 256 grains over all notes (`Quality::maxGrains`); past that the grains of a cloud start further apart.
 - **Noise**: cheaper noise/band interpolation at `low`.
 - **Stolen voices** and **Events**: stolen voices fade smoothly; control events quantize to the decimated grid (`core/engine/voice/voice.cpp`).
-- **Bypassed effects**: all 16 effects are enabled under the chain-order FX CPU budget documented in `docs/QUALITY.md` (`reverb.force_enable` exempts Reverb), with loudness makeup applied whenever an effect is bypassed by `fxMask` or the budget (`core/engine/fx/fx_budget.cpp`).
+- **Effects**: the [FX CPU budget](QUALITY.md) admits effects in chain order.
 
 At every tier a rack whose input falls to silence and whose tail has faded below the silence threshold goes to sleep after the tail hold and is not processed until sound reaches it again (`core/engine/fx/fx_chain.cpp`, `docs/dsp-knowledge/measurement.md`); the engine reports the sleeping racks to the display (`LiveValues::fxAsleep`).
 
@@ -170,7 +155,7 @@ The [device profile table](../shell-mpc/device_profile.h) uses the kernel model 
 | Device name | Profile |
 | :--- | :--- |
 | `Akai Professional MPC XL` | `high,voices=16,control=economy` |
-| `Akai Professional MPC Key 61` | `low,startbudget=900` |
+| `Akai Professional MPC Key 61` | `low` |
 | Unknown / unreadable name | `low` |
 
 See [quality and devices](usermanual/quality-and-devices.md) for playback implications.

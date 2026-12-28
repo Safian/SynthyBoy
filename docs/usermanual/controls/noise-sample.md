@@ -4,7 +4,7 @@
 
 ![Numbered Noise sample controls](images/noise-sample.jpg)
 
-Noise is on, the Sample radio button is selected and a sample from the plugin content is loaded. A sample has no Filter and Stereo; it adds Start and the playback buttons.
+Noise is on, the Sample radio button is selected and a sample from the plugin content is loaded. A sample has no Stereo; it adds Start and the playback buttons.
 
 ### 1. Power
 
@@ -50,18 +50,18 @@ Shows the Noise stereo position. Adjust it in the Mixer.
 
 Sets the balance between Filter 1 and Filter 2 for the Filter blend route.
 
-### 12. Start
+### 12. Color
+
+Sets the playback speed of the sample: slower and deeper to the left, faster and higher to the right.
+
+### 13. Start
 
 Sets where in the sample each note starts.
 
-### 13. Random
+### 14. Random
 
 Starts every note at a random position of the sample.
 
-### 14. Loop
+### 15. Loop
 
-Plays the sample in a forward loop.
-
-### 15. Bounce
-
-Plays the sample back and forth. It takes over from Loop.
+Selects no loop, a forward loop or a ping-pong loop.

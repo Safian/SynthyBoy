@@ -74,9 +74,9 @@ Chooses the first warp algorithm. None bypasses this stage.
 
 Sets the base strength of the first warp. This control is dimmed when the algorithm is None.
 
-### 18. Warp 1 phase
+### 18. Warp 1 VAR
 
-Sets the second value of the first warp as a phase from 0° to 360° (180° by default). What it changes depends on the algorithm; Sync Var, for example, shifts the start phase of the synced cycle. This control is dimmed when the algorithm is None.
+Sets the second value of the first warp from 0 to 100%. What it changes depends on the algorithm; with Sync Var, for example, it moves the start of the synced cycle. This control is dimmed when the algorithm is None.
 
 ### 19. Warp 2 type
 
@@ -86,9 +86,9 @@ Chooses the second warp algorithm. None bypasses this stage.
 
 Sets the base strength of the second warp. This control is dimmed when the algorithm is None.
 
-### 21. Warp 2 phase
+### 21. Warp 2 VAR
 
-Sets the second value of the second warp as a phase from 0° to 360° (180° by default). What it changes depends on the algorithm; Sync Var, for example, shifts the start phase of the synced cycle. This control is dimmed when the algorithm is None.
+Sets the second value of the second warp from 0 to 100%. What it changes depends on the algorithm; with Sync Var, for example, it moves the start of the synced cycle. This control is dimmed when the algorithm is None.
 
 ### 22. Load Instrument
 
@@ -102,10 +102,10 @@ Adjusts the instrument timbre.
 
 Opens the instrument envelope controls.
 
-### 25. Override
+### 25. Vel Ovr
 
-Allows the SynthyBoy velocity response to override the instrument response.
+Replaces the velocity response of the instrument with Vel Track.
 
 ### 26. Vel Track
 
-Sets how strongly input velocity affects the instrument.
+Sets how strongly velocity affects the level. It is dimmed and has no effect while Vel Ovr is off.

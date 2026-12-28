@@ -144,6 +144,7 @@ def focus_ring_data():
 LIST_POPUP = "nativeListOverlay"         # the one host popup (`MenuOverlay`) of every list
 NUMBER_POPUP = "fx editor number menu"   # the number menu of every number cell
 NUMBER_POPUP_BIPOLAR = "fx editor number menu bipolar"   # the same for a signed value: the KnobOverlay draws its arc from the centre
+NUMBER_POPUPS = {"UniPolar": NUMBER_POPUP, "BiPolar": NUMBER_POPUP_BIPOLAR}   # by the polarity of the dial
 CELL_TRIGGERS = ("Mouse Down", "Enter Pressed")   # a tap and the hardware Enter key
 
 
@@ -156,11 +157,28 @@ def toggle_actions(*, touch=False, handle="Data"):
     return _actions("Toggle Switch", CELL_TRIGGERS if touch else CELL_TRIGGERS[1:], handle)
 
 
-def list_open_actions(*, handle="Data", toggle=False, button=None):
-    """A list opener (the cell's actions): a tap or Enter Pressed shows the host popup `nativeListOverlay` on `handle`.
-    `toggle`: the cell has no `ListOpen` Button, so a tap or Enter Pressed also toggles `handle` (the plugin fills the rows on that write)."""
-    del button
-    return (toggle_actions(touch=True, handle=handle) if toggle else []) + _actions("Show Overlay", CELL_TRIGGERS, handle, LIST_POPUP)
+def list_open_actions(*, handle="Data"):
+    """A list cell: the data wheel steps `handle` (the shown value) while the cell has the focus; a tap or Enter Pressed opens the list. The plugin fills the rows on a write of the
+    `ListOpen` handle (the cell's `list_opener_button` on a tap, the toggle here on Enter Pressed), then the host popup `nativeListOverlay` shows on `handle`.
+    A cell that only opens a list (a menu without a value) binds `Data` as `FromGesture/Parameter N`: the wheel does nothing there."""
+    return _actions("Toggle Switch", CELL_TRIGGERS[1:], "ListOpen") + _actions("Show Overlay", CELL_TRIGGERS, handle, LIST_POPUP)
+
+
+def _cell_part(name, kind, data, rect, show, when_visible):
+    return {"version": 2, "componentData": {"version": 1, "name": name, "type": kind, "data": data}, "handle remapping": {"version": 1, "map": []},
+            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": show, "whenVisible": when_visible, "boundsType": "Proportional", "bounds": rect}}
+
+
+def list_opener_button(*, name="list open", on="native_button_hit.png", off=None):
+    """The part of a list cell that takes the tap: a Button over the whole cell (transparent, or the face pictures `on` / `off`) that writes `ListOpen`. It has no hardware focus of its own:
+    the cell is one focus stop, and the wheel stays on the cell's `Data`."""
+    return _cell_part(name, "Button", {"version": 2, "onImage": on, "offImage": off or on, "buttonId": 1, "numButtonsInGroup": 2, "handleName": "ListOpen", "gestureBehaviour": "Instant"},
+                      "0 0 1 1", "Hide", "Always")
+
+
+def focus_ring_part():
+    """The focus ring over a whole cell."""
+    return _cell_part("focus", "Focus", focus_ring_data(), "0 0 1 1", "Show", "WhenFocussed")
 
 
 def number_actions(*, handle="Data", popup=NUMBER_POPUP, double_tap=False):
@@ -189,6 +207,14 @@ def _dim_artwork(image):
 def dim_artwork(image):
     """The disabled look of a rendered control face."""
     return _dim_artwork(image)
+
+
+def veil_rgba(ground, alpha):
+    """The colour of a veil picture that leaves its own ground unchanged: the host drops the fraction of both parts of the blend (colour * alpha / 255 and ground * (256 - alpha) / 256),
+    so a veil of the ground colour itself darkens the ground by one step and shows as a patch. `ground`: a colour token, `alpha` 0 .. 255."""
+    def raised(value):
+        return next(v for v in range(value, 256) if v * alpha // 255 + (value * (256 - alpha) >> 8) >= value)
+    return tuple(raised(value) for value in rgb(ground)) + (alpha,)
 
 
 def veil_artwork(image):

@@ -218,7 +218,7 @@ int main (int argc, char** argv)
         return 2;
     }
     if (configs.empty())
-        configs = { "low,unison=4", "low,unison=7", "low,unison=16", "low,warp=4x", "low,morph=full", "low,math=exact", "low,control=full", "low,fx=all", "high,voices=8" };
+        configs = { "low,unison=4", "low,unison=7", "low,unison=16", "low,morph=full", "low,math=exact", "low,control=full", "low,fx=all", "high,voices=8" };
     synthyboy_mpc::Profile ref;
     std::string why;
     if (! synthyboy_mpc::parseProfile (reference, ref, &why))

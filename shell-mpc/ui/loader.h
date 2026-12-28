@@ -18,12 +18,13 @@ class OverlayLoader
 public:
     static constexpr double kShowDelayMs = 120.0;      // never flashes on quick <120 ms loads
     static constexpr double kCycleMs = 900.0;          // smooth sweep cycle
+    static constexpr double kMinVisibleMs = 0.5 * kCycleMs;   // once shown it stays for half a sweep: a load that ends right after the delay does not flash it
     static constexpr int kAnimSteps = 12;              // quantized steps to avoid excess GPU submits
 
     /** Update loading state at timestamp `nowMs`. Returns true if visual output changed. */
     bool update (bool loading, double nowMs) noexcept
     {
-        if (! loading)
+        if (! loading && ! (visible_ && nowMs >= startedMs_ && nowMs - startedMs_ < kShowDelayMs + kMinVisibleMs))
         {
             const bool wasVisible = visible_;
             loading_ = false;
@@ -57,7 +58,8 @@ public:
     int animStep() const noexcept { return step_; }
 
     /** Draw a compact, theme-compliant loading pill centred at the top of the tab strip.
-        Draws nothing when hidden or within the debounce window. */
+        Draws nothing when hidden or within the debounce window. Not a cached cell: it is the last thing of a picture, and a cell behind the live ops of a page
+        would make a layer more than the helper caches (gpu/cell_plan.h), so the whole picture would be drawn again for every step. */
     void draw (gpu::SceneBuilder& sb, int canvasW, int tabY) const
     {
         if (! visible_)
@@ -69,8 +71,8 @@ public:
         const int y = tabY + 6;
         const Rect r { x, y, w, h };
 
-        Cell cell (sb, r, 0x4c4f4144u ^ static_cast<uint32_t> (step_)); // "LOAD"
         Pen pen (sb, true);
+        pen.plain();
         const float radius = static_cast<float> (h) * 0.5f;
         pen.rrect (r, radius, pen.c (T.panel0, 235));
         pen.rrect (r, radius, pen.c (T.flow[0], 220), T.frame);

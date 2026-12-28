@@ -43,25 +43,28 @@ class ComponentIsolationTest(unittest.TestCase):
             with self.subTest(component=folder.name), tempfile.TemporaryDirectory() as tmp:
                 component = copy_native_family(folder, Path(tmp), symlinks=True)
                 source = component / (folder.name + ".py")
-                self.assertEqual(list(component.rglob("*.py")), [source])
+                modules = sorted(component.glob("*.py"))   # `<name>.py` and the helper modules of the component
+                self.assertIn(source, modules)
+                self.assertEqual(sorted(component.rglob("*.py")), modules)
                 self.assertEqual((component / "img").is_dir(), (folder / "img").is_dir())
                 for link in component.rglob("*"):
                     if link.is_symlink():
                         self.assertTrue(link.resolve(strict=True).is_relative_to(component))
-                for node in ast.walk(ast.parse(source.read_text())):
-                    if isinstance(node, ast.ImportFrom):
-                        self.assertFalse(node.level, "Use absolute native-family imports")
-                        names = [node.module or ""]
-                    elif isinstance(node, ast.Import):
-                        names = [alias.name for alias in node.names]
-                    else:
-                        continue
-                    for name in names:
-                        self.assertFalse((name.split(".")[0] in {"scripts", "components"} and not (name == "components.style" or name.startswith("components.native."))) or
-                                         name.startswith(("native_", "render_")), name)
-                subprocess.run([sys.executable, "-E", "-c",
-                                "import runpy, sys; runpy.run_path(sys.argv[1])", str(source)],
-                               cwd=tmp, check=True)
+                for module in modules:
+                    for node in ast.walk(ast.parse(module.read_text())):
+                        if isinstance(node, ast.ImportFrom):
+                            self.assertFalse(node.level, "Use absolute native-family imports")
+                            names = [node.module or ""]
+                        elif isinstance(node, ast.Import):
+                            names = [alias.name for alias in node.names]
+                        else:
+                            continue
+                        for name in names:
+                            self.assertFalse((name.split(".")[0] in {"scripts", "components"} and not (name == "components.style" or name.startswith("components.native."))) or
+                                             name.startswith(("native_", "render_")), name)
+                    subprocess.run([sys.executable, "-E", "-c",
+                                    "import runpy, sys; runpy.run_path(sys.argv[1])", str(module)],
+                                   cwd=tmp, check=True)
 
     def test_dial_and_macro_can_each_supply_the_complete_level_control(self):
         names = ("level", "macro_card")

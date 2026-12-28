@@ -10,9 +10,9 @@ Add a fixed frequency offset for slow beating or metallic echoes.
 
 ## How it works
 
-- **RANGE** sets the span of **SHIFT**. Every partial moves by the same number of hertz, so larger offsets change harmonic relationships. **DIRECTION** and **BALANCE** control the shifted branches.
-- **FEEDBACK** sends the shifted result around again. Choose free **DELAY** or a synced **DIVISION**. **BLUR** softens the effect.
-- **MONO IN** combines the channels before processing. **WIDTH** controls stereo spread. **RETRIG** restarts the shifting oscillator. Use **MIX** and **LEVEL** to balance the result.
+- **SHIFT** moves the sound up or down by a share of **RANGE** (0.1 to 5000 Hz). Every partial moves by the same number of hertz, so larger offsets change harmonic relationships. One band moves up and one down: **BANDS** balances them at the output and **BALANCE** in the feedback.
+- **FEEDBACK** sends the shifted result around again. **DELAY** is free, or a note value with **SYNC**. **BLUR** smears the repeats.
+- **MONO IN** combines the channels before processing. **WIDTH** spreads the two bands to the sides and **SWAP** exchanges the sides. **RETRIG** restarts the shifting oscillator. Use **MIX** and **LEVEL** to balance the result.
 
 ## Try it · Turn a bell into a moving texture
 

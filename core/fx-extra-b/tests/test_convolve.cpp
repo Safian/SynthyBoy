@@ -33,8 +33,8 @@ TEST (convolve_unit_impulse_equals_identity)
     Convolve convolve;
     convolve.prepare (sr, 512);
 
-    const float unitIr[1] = { 1.0f };
-    CHECK (convolve.loadIr (unitIr, 1, 1, sr));
+    const float unitIr[4] = { 1.0f };
+    CHECK (convolve.loadIr (unitIr, 4, 1, sr));
 
     convolve.params.mix = 1.0f;
     convolve.params.level = 0.0f;
@@ -49,10 +49,10 @@ TEST (convolve_unit_impulse_equals_identity)
     for (int start = 0; start < totalFrames; start += 64)
         convolve.process (testL.data() + start, testR.data() + start, 64);
 
-    for (int i = 0; i < totalFrames; ++i)
+    for (int i = 1; i < totalFrames; ++i)   // the impulse starts one sample late, as measured
     {
-        CHECK_NEAR (testL[static_cast<size_t> (i)], origL[static_cast<size_t> (i)], 1e-6);
-        CHECK_NEAR (testR[static_cast<size_t> (i)], origR[static_cast<size_t> (i)], 1e-6);
+        CHECK_NEAR (testL[static_cast<size_t> (i)], origL[static_cast<size_t> (i - 1)], 1e-6);
+        CHECK_NEAR (testR[static_cast<size_t> (i)], origR[static_cast<size_t> (i - 1)], 1e-6);
     }
 }
 
@@ -82,10 +82,10 @@ TEST (convolve_delayed_impulse_equals_delay)
     for (int start = 0; start < totalFrames; start += 64)
         convolve.process (inL.data() + start, inR.data() + start, 64);
 
-    // Output should be zero everywhere except sample 250 which is 1.0
+    // Output should be zero everywhere except sample 251 (250 and the late start) which is 1.0
     for (int i = 0; i < totalFrames; ++i)
     {
-        const float expected = (i == delaySamples) ? 1.0f : 0.0f;
+        const float expected = (i == delaySamples + 1) ? 1.0f : 0.0f;
         CHECK_NEAR (inL[static_cast<size_t> (i)], expected, 1e-6);
         CHECK_NEAR (inR[static_cast<size_t> (i)], expected, 1e-6);
     }
@@ -120,7 +120,7 @@ TEST (convolve_ir_rate_conversion)
     for (int start = 0; start < totalFrames; start += 64)
         convolve.process (inL.data() + start, inR.data() + start, 64);
 
-    // Peak at 48 kHz should be at sample 480 (10.0 ms * 48000 = 480 samples)
+    // Peak at 48 kHz should be at sample 481 (10.0 ms * 48000 = 480 samples and the late start)
     int peakIndexL = -1;
     float peakValL = 0.0f;
     for (int i = 0; i < totalFrames; ++i)
@@ -131,7 +131,7 @@ TEST (convolve_ir_rate_conversion)
             peakIndexL = i;
         }
     }
-    CHECK_EQ (peakIndexL, 480);
+    CHECK_EQ (peakIndexL, 481);
     CHECK (peakValL > 0.8f);
 }
 
@@ -226,11 +226,11 @@ TEST (convolve_minimum_phase)
 TEST (convolve_predelay)
 {
     const double sr = 48000.0;
-    const float unitIr[1] = { 1.0f };
+    const float unitIr[4] = { 1.0f };
 
     Convolve c;
     c.prepare (sr, 512);
-    c.loadIr (unitIr, 1, 1, sr);
+    c.loadIr (unitIr, 4, 1, sr);
     c.params.preDelay = 0.01f; // 10 ms = 480 samples at 48 kHz
     c.params.mix = 1.0f;
 
@@ -252,7 +252,7 @@ TEST (convolve_predelay)
             peakIdx = i;
         }
     }
-    CHECK_EQ (peakIdx, 480);
+    CHECK_EQ (peakIdx, 481);
     CHECK_NEAR (peakVal, 1.0f, 1e-5);
 }
 
@@ -278,20 +278,20 @@ TEST (convolve_nan_inf_safety)
 TEST (convolve_ir_switch_crossfade_is_click_free)
 {
     const double sr = 48000.0;
-    const float irPlus[1] = { 1.0f };
-    const float irMinus[1] = { -1.0f };
+    const float irPlus[4] = { 1.0f };
+    const float irMinus[4] = { -1.0f };
 
     Convolve c;
     c.prepare (sr, 128);
     c.params.mix = 1.0f;
-    c.loadIr (irPlus, 1, 1, sr);
+    c.loadIr (irPlus, 4, 1, sr);
 
     std::vector<float> l1 (256, 1.0f), r1 (256, 1.0f);
     c.process (l1.data(), r1.data(), 256);
     CHECK_NEAR (l1.back(), 1.0f, 1.0e-5f);
 
     // Switching IR mid-stream must crossfade smoothly over 64 samples without a full-scale step click
-    c.loadIr (irMinus, 1, 1, sr);
+    c.loadIr (irMinus, 4, 1, sr);
     std::vector<float> l2 (128, 1.0f), r2 (128, 1.0f);
     c.process (l2.data(), r2.data(), 128);
     const float firstStep = std::fabs (l2[0] - l1.back());
@@ -303,27 +303,24 @@ TEST (convolve_ir_switch_crossfade_is_click_free)
 
 // The impulse is resampled to the rate the effect runs at, so its time scale is the same at every rate (the reference instrument does the same: its runner loads
 // the state before it prepares the plug-in, and only when the rate is not known at that moment the impulse is played frame for frame, which is not what a host gives).
-// A 44.1 kHz file with a click 10 ms in puts the first echo at 10 ms for 44.1, 48, 88.2 and 96 kHz, with and without the classic law.
+// A 44.1 kHz file with a click 10 ms in puts the first echo at 10 ms for 44.1, 48, 88.2 and 96 kHz.
 TEST (convolve_impulse_time_scale_follows_the_rate_the_effect_runs_at)
 {
     const double irSr = 44100.0;
     std::vector<float> ir (500, 0.0f);
     ir[441] = 1.0f;
 
-    for (const bool classic : { false, true })
-        for (const double sr : { 44100.0, 48000.0, 88200.0, 96000.0 })
-        {
-            Convolve convolve;
-            convolve.prepare (sr, 512);
-            convolve.params.classicLaw = classic;
-            convolve.params.hostRate = classic ? sr : 0.0;
-            std::vector<float> irL, irR;
-            const int frames = convolve.shapedIr (ir.data(), static_cast<int> (ir.size()), 1, irSr, irL, irR);
-            CHECK (frames > 0);
-            int peak = 0;
-            for (int i = 0; i < frames; ++i)
-                if (std::fabs (irL[static_cast<size_t> (i)]) > std::fabs (irL[static_cast<size_t> (peak)]))
-                    peak = i;
-            CHECK (std::abs (peak - static_cast<int> (std::lround (0.010 * sr)) - (classic ? 1 : 0)) <= 1);   // the classic law starts the impulse one sample (of the host) later
-        }
+    for (const double sr : { 44100.0, 48000.0, 88200.0, 96000.0 })
+    {
+        Convolve convolve;
+        convolve.prepare (sr, 512);
+        std::vector<float> irL, irR;
+        const int frames = convolve.shapedIr (ir.data(), static_cast<int> (ir.size()), 1, irSr, irL, irR);
+        CHECK (frames > 0);
+        int peak = 0;
+        for (int i = 0; i < frames; ++i)
+            if (std::fabs (irL[static_cast<size_t> (i)]) > std::fabs (irL[static_cast<size_t> (peak)]))
+                peak = i;
+        CHECK (std::abs (peak - static_cast<int> (std::lround (0.010 * sr)) - 1) <= 1);
+    }
 }

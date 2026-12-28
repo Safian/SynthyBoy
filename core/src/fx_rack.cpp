@@ -6,6 +6,7 @@
 #include "synthyboy/modulation.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -15,24 +16,22 @@ namespace synthyboy
 {
 namespace
 {
-constexpr const char* kModulePrefix[kNumFxSlots] = { "chorus", "compressor", "delay", "distortion", "eq", "fxfilter", "flanger", "phaser", "reverb",
-                                                      "hyperdim", "utility", "bode", "convolve", "splitter_lh", "splitter_lmh", "splitter_ms" };
-constexpr const char* kModuleName[kNumFxSlots] = { "Chorus", "Compressor", "Delay", "Distortion", "EQ", "FX Filter", "Flanger", "Phaser", "Reverb",
-                                                    "Hyper/Dimension", "Utility", "Bode", "Convolve", "Splitter L/H", "Splitter L/M/H", "Splitter M/S" };
+constexpr const char* kSplitterPrefix[kNumFxSplitters] = { "splitter_lh", "splitter_lmh", "splitter_ms" };
+constexpr const char* kSplitterName[kNumFxSplitters] = { "Splitter L/H", "Splitter L/M/H", "Splitter M/S" };
 
 struct Tables
 {
-    int on[kNumFxSlots];
-    int rack[kNumFxSlots];
-    int order[kNumFxSlots];   // fx.order.1 .. 16
+    int on[kNumFxSplitters];
+    int rack[kNumFxSplitters];
+    int order[kNumFxSplitters];
     Tables()
     {
         const auto find = [] (const std::string& key) { const ParamInfo* info = findParamByKey (key.c_str()); return info != nullptr ? findParamIndex (info->id) : -1; };
-        for (int m = 0; m < kNumFxSlots; ++m)
+        for (int s = 0; s < kNumFxSplitters; ++s)
         {
-            on[m] = find (std::string (kModulePrefix[m]) + ".on");
-            rack[m] = find (std::string (kModulePrefix[m]) + ".rack");
-            order[m] = find ("fx.order." + std::to_string (m + 1));
+            on[s] = find (std::string (kSplitterPrefix[s]) + ".on");
+            rack[s] = find (std::string (kSplitterPrefix[s]) + ".rack");
+            order[s] = find (std::string (kSplitterPrefix[s]) + ".order");
         }
     }
 };
@@ -50,38 +49,18 @@ inline int safeRound (float v) noexcept
 
 inline bool validItem (FxRackItem item) noexcept
 {
-    return item.pool ? (item.index >= 0 && item.index < kNumFxInstances) : (item.index >= 0 && item.index < kNumFxSlots);
+    return item.index >= 0 && item.index < (item.pool ? kNumFxInstances : kNumFxSplitters);
 }
 
-int moduleRack (const float* plain, int module) noexcept
+int splitterRack (const float* plain, int splitter) noexcept
 {
-    if (plain == nullptr || module < 0 || module >= kNumFxSlots)
-        return 0;
-    const int idx = tables().rack[module];
-    int rack = idx >= 0 ? safeRound (plain[idx]) : 0;
-    rack = std::clamp (rack, 0, kNumFxRacks - 1);
-    if (module >= 13 && rack >= 3)
-        rack = 0; // a splitter cannot sit in the band of another splitter (the engine does the same)
-    return rack;
+    const int rack = safeRound (plain[tables().rack[splitter]]);
+    return rack >= 0 && rack < kNumBusRacks ? rack : 0; // a splitter cannot sit in the band of another splitter (the engine does the same)
 }
 
-/** fx.order repaired to a permutation as the engine does it (resolveFxOrder): a position whose module is already placed takes the lowest free one. */
-void repairedOrder (const float* plain, int (&at)[kNumFxSlots]) noexcept
+int orderIndex (FxRackItem item) noexcept
 {
-    bool used[kNumFxSlots] = {};
-    for (int position = 0; position < kNumFxSlots; ++position)
-    {
-        const float f = plain[tables().order[position]];
-        int module = f >= 0.0f && f < static_cast<float> (kNumFxSlots) ? static_cast<int> (f + 0.5f) : -1;
-        if (module < 0 || module >= kNumFxSlots || used[module])
-        {
-            module = 0;
-            while (used[module])
-                ++module;
-        }
-        used[module] = true;
-        at[position] = module;
-    }
+    return item.pool ? fxInstanceKeys (item.index).order : tables().order[item.index];
 }
 
 struct Entry
@@ -92,7 +71,7 @@ struct Entry
         if (key != o.key)
             return key < o.key;
         if (kind != o.kind)
-            return kind < o.kind; // a module of instance 0 before a slot on a tie
+            return kind < o.kind; // a splitter before a slot on a tie
         return index < o.index;
     }
 };
@@ -122,55 +101,14 @@ void clearSlotModulations (const float* plain, const FxInstanceKeys& keys, std::
     }
 }
 
-/** Writes the final order of one rack list: the positions of the modules of instance 0 in it (a permutation of the positions they already hold) and the
-    orders of the slots between them. */
+/** Writes the orders of one rack list, in steps of kFxOrderStep. */
 void placeList (const float* plain, const std::vector<FxRackItem>& list, std::vector<FxWrite>& writes)
 {
-    int at[kNumFxSlots];
-    repairedOrder (plain, at);
-    int position[kNumFxSlots];
-    for (int q = 0; q < kNumFxSlots; ++q)
-        position[at[q]] = q;
-
-    std::vector<int> modules, held;
+    int key = 0;
     for (const FxRackItem& item : list)
-        if (! item.pool)
-        {
-            modules.push_back (item.index);
-            held.push_back (position[item.index]);
-        }
-    std::sort (held.begin(), held.end());
-    int newAt[kNumFxSlots];
-    std::copy (at, at + kNumFxSlots, newAt);
-    int newPosition[kNumFxSlots];
-    std::copy (position, position + kNumFxSlots, newPosition);
-    for (size_t i = 0; i < modules.size(); ++i)
     {
-        newAt[held[i]] = modules[i];
-        newPosition[modules[i]] = held[i];
-    }
-    for (int q = 0; q < kNumFxSlots; ++q)
-        push (writes, plain, tables().order[q], static_cast<float> (newAt[q]));
-
-    // the slots: a run of slots between two modules of instance 0 takes the keys right behind the first one
-    size_t i = 0;
-    int previousKey = -1;
-    while (i < list.size())
-    {
-        if (! list[i].pool)
-        {
-            previousKey = fxModuleSortKey (newPosition[list[i].index]);
-            ++i;
-            continue;
-        }
-        int key = previousKey;
-        while (i < list.size() && list[i].pool)
-        {
-            key = std::min (kFxOrderMax, key + 1);
-            push (writes, plain, fxInstanceKeys (list[i].index).order, static_cast<float> (key));
-            ++i;
-        }
-        previousKey = key;
+        key = std::min (kFxOrderMax, key + kFxOrderStep);
+        push (writes, plain, orderIndex (item), static_cast<float> (key));
     }
 }
 } // namespace
@@ -188,15 +126,15 @@ bool FxRacks::find (FxRackItem item, int& rackOut, int& indexOut) const noexcept
     return false;
 }
 
-const std::array<int, 3 * kNumFxSlots + 4 * kNumFxInstances>& fxRackStructureIndices() noexcept
+const std::array<int, 3 * kNumFxSplitters + 4 * kNumFxInstances>& fxRackStructureIndices() noexcept
 {
     static const auto indices = []
     {
-        std::array<int, 3 * kNumFxSlots + 4 * kNumFxInstances> result;
+        std::array<int, 3 * kNumFxSplitters + 4 * kNumFxInstances> result;
         auto next = result.begin();
-        const auto& fixed = tables();
-        for (int module = 0; module < kNumFxSlots; ++module)
-            for (int index : { fixed.on[module], fixed.rack[module], fixed.order[module] })
+        const auto& splitters = tables();
+        for (int s = 0; s < kNumFxSplitters; ++s)
+            for (int index : { splitters.on[s], splitters.rack[s], splitters.order[s] })
                 *next++ = index;
         for (int slot = 0; slot < kNumFxInstances; ++slot)
         {
@@ -214,20 +152,16 @@ FxRacks fxRacks (const float* plain) noexcept
     FxRacks out;
     if (plain == nullptr)
         return out;
-    int at[kNumFxSlots];
-    repairedOrder (plain, at);
-    for (int q = 0; q < kNumFxSlots; ++q)
-        out.position[static_cast<size_t> (at[q])] = q;
-
     std::array<std::vector<Entry>, kNumFxRacks> entries;
-    for (int m = 0; m < kNumFxSlots; ++m)
-        entries[static_cast<size_t> (moduleRack (plain, m))].push_back ({ fxModuleSortKey (out.position[static_cast<size_t> (m)]), 0, m });
+    for (int s = 0; s < kNumFxSplitters; ++s)
+        if (plain[tables().on[s]] > 0.5f)
+            entries[static_cast<size_t> (splitterRack (plain, s))].push_back ({ safeRound (plain[tables().order[s]]), 0, s });
     for (int s = 0; s < kNumFxInstances; ++s)
     {
         const FxInstanceKeys& k = fxInstanceKeys (s);
         if (k.type < 0 || safeRound (plain[k.type]) == kFxTypeNone)
             continue;
-        const int rack = std::clamp (safeRound (plain[k.rack]), 0, kNumPoolRacks - 1);
+        const int rack = std::clamp (safeRound (plain[k.rack]), 0, kNumFxRacks - 1);
         entries[static_cast<size_t> (rack)].push_back ({ safeRound (plain[k.order]), 1, s });
     }
     for (int r = 0; r < kNumFxRacks; ++r)
@@ -245,8 +179,8 @@ int fxItemRack (const float* plain, FxRackItem item) noexcept
     if (plain == nullptr || ! validItem (item))
         return 0;
     if (item.pool)
-        return std::clamp (safeRound (plain[fxInstanceKeys (item.index).rack]), 0, kNumPoolRacks - 1);
-    return moduleRack (plain, item.index);
+        return std::clamp (safeRound (plain[fxInstanceKeys (item.index).rack]), 0, kNumFxRacks - 1);
+    return splitterRack (plain, item.index);
 }
 
 bool fxItemOn (const float* plain, FxRackItem item) noexcept
@@ -261,16 +195,16 @@ int fxItemType (const float* plain, FxRackItem item) noexcept
 {
     if (plain == nullptr || ! validItem (item))
         return kFxTypeNone;
-    if (item.pool)
-        return std::clamp (safeRound (plain[fxInstanceKeys (item.index).type]), 0, kNumFxInstanceTypes - 1);
-    return item.index < 13 ? item.index + 1 : kFxTypeNone; // the splitters have no type of the pool
+    if (! item.pool)
+        return kFxTypeNone;
+    return std::clamp (safeRound (plain[fxInstanceKeys (item.index).type]), 0, kNumFxInstanceTypes - 1);
 }
 
 const char* fxItemName (const float* plain, FxRackItem item) noexcept
 {
     if (! validItem (item))
         return "None";
-    return item.pool ? fxTypeName (fxItemType (plain, item)) : kModuleName[item.index];
+    return item.pool ? fxTypeName (fxItemType (plain, item)) : kSplitterName[item.index];
 }
 
 int fxFirstFreeSlot (const float* plain) noexcept
@@ -293,7 +227,7 @@ int fxAddModule (const float* plain, int type, int rack, std::vector<FxWrite>& w
     const int slot = fxFirstFreeSlot (plain);
     if (slot < 0)
         return -1;
-    rack = std::clamp (rack, 0, kNumPoolRacks - 1);
+    rack = std::clamp (rack, 0, kNumFxRacks - 1);
     const FxInstanceKeys& k = fxInstanceKeys (slot);
     clearSlotModulations (plain, k, writes);
     push (writes, plain, k.type, static_cast<float> (type));
@@ -334,20 +268,12 @@ int fxDuplicate (const float* plain, FxRackItem item, std::vector<FxWrite>& writ
         return -1;
     const FxInstanceKeys& k = fxInstanceKeys (slot);
     clearSlotModulations (plain, k, writes);
-    const int itemRack = fxItemRack (plain, item);
-    const int rack = itemRack < kNumPoolRacks ? itemRack : 0; // the band of a splitter has no pool slot: the copy goes to Main
+    const int rack = fxItemRack (plain, item);
     push (writes, plain, k.type, static_cast<float> (type));
     push (writes, plain, k.on, fxItemOn (plain, item) ? 1.0f : 0.0f);
     push (writes, plain, k.rack, static_cast<float> (rack));
     for (int p = 0; p < kFxInstanceParams; ++p)
-    {
-        float value = 0.0f;
-        if (item.pool)
-            value = plain[fxInstanceKeys (item.index).p[p]];
-        else if (const ParamInfo* src = fxInstanceSource (type, p))
-            value = toNormalised (*src, plain[fxTypeDescriptor (type).source[p]]);
-        push (writes, plain, k.p[p], value);
-    }
+        push (writes, plain, k.p[p], plain[fxInstanceKeys (item.index).p[p]]);
     // right behind the original when it is in the same rack, else at the end of the rack
     auto list = fxRacks (plain).rack[static_cast<size_t> (rack)];
     const auto at = std::find (list.begin(), list.end(), item);
@@ -358,12 +284,14 @@ int fxDuplicate (const float* plain, FxRackItem item, std::vector<FxWrite>& writ
 
 bool fxMove (const float* plain, FxRackItem item, int rack, int index, std::vector<FxWrite>& writes)
 {
-    // a module of instance 0 that is no splitter can sit in a band rack (3 .. 9) too; a slot of the pool and a splitter only in a bus (0 .. 2)
-    rack = std::clamp (rack, 0, ! item.pool && item.index < 13 ? kNumFxRacks - 1 : kNumPoolRacks - 1);
-    const FxRacks racks = fxRacks (plain);
-    int fromRack = 0, fromIndex = 0;
-    if (! racks.find (item, fromRack, fromIndex))
+    if (plain == nullptr || ! validItem (item))
         return false;
+    // a splitter can only sit in a bus (0 .. 2), a slot in a band rack (3 .. 9) too
+    rack = std::clamp (rack, 0, item.pool ? kNumFxRacks - 1 : kNumBusRacks - 1);
+    const FxRacks racks = fxRacks (plain);
+    int fromRack = -1, fromIndex = -1;
+    if (! racks.find (item, fromRack, fromIndex) && item.pool)
+        return false; // a slot without a type
     auto list = racks.rack[static_cast<size_t> (rack)];
     if (fromRack == rack)
         list.erase (list.begin() + fromIndex);
@@ -402,33 +330,26 @@ bool fxInitSlot (const float* plain, int slot, std::vector<FxWrite>& writes)
 void fxNormalise (const float* plain, std::vector<FxWrite>& writes)
 {
     const FxRacks racks = fxRacks (plain);
-    for (int r = 0; r < kNumPoolRacks; ++r)
+    for (int r = 0; r < kNumFxRacks; ++r)
         placeList (plain, racks.rack[static_cast<size_t> (r)], writes);
 }
 
 FxRackClip fxCopyRack (const float* plain, int rack)
 {
     FxRackClip clip;
-    if (rack < 0 || rack >= kNumPoolRacks)
+    if (rack < 0 || rack >= kNumFxRacks)
         return clip;
     const FxRacks racks = fxRacks (plain);
     for (const FxRackItem& item : racks.rack[static_cast<size_t> (rack)])
     {
         const int type = fxItemType (plain, item);
         if (type <= kFxTypeNone || type >= kNumFxInstanceTypes)
-            continue; // an empty slot, or a splitter
-        if (! item.pool && ! fxItemOn (plain, item))
-            continue; // a bypassed module of instance 0 is not in the rack
+            continue; // a splitter
         FxRackClip::Entry e;
         e.type = type;
         e.on = fxItemOn (plain, item);
         for (int p = 0; p < kFxInstanceParams; ++p)
-        {
-            if (item.pool)
-                e.p[p] = plain[fxInstanceKeys (item.index).p[p]];
-            else if (const ParamInfo* src = fxInstanceSource (type, p))
-                e.p[p] = toNormalised (*src, plain[fxTypeDescriptor (type).source[p]]);
-        }
+            e.p[p] = plain[fxInstanceKeys (item.index).p[p]];
         clip.entries.push_back (e);
     }
     return clip;
@@ -436,7 +357,7 @@ FxRackClip fxCopyRack (const float* plain, int rack)
 
 int fxClearRack (const float* plain, int rack, std::vector<FxWrite>& writes)
 {
-    if (rack < 0 || rack >= kNumPoolRacks)
+    if (rack < 0 || rack >= kNumFxRacks)
         return 0;
     int removed = 0;
     const FxRacks racks = fxRacks (plain);
@@ -444,18 +365,13 @@ int fxClearRack (const float* plain, int rack, std::vector<FxWrite>& writes)
     {
         if (item.pool)
             removed += fxRemoveSlot (plain, item.index, writes) ? 1 : 0;
-        else if (fxItemType (plain, item) != kFxTypeNone && fxItemOn (plain, item)) // (a splitter stays)
-        {
-            fxSetOn (plain, item, false, writes);
-            ++removed;
-        }
     }
     return removed;
 }
 
 int fxPasteRack (const float* plain, const FxRackClip& clip, int rack, std::vector<FxWrite>& writes)
 {
-    if (rack < 0 || rack >= kNumPoolRacks)
+    if (rack < 0 || rack >= kNumFxRacks)
         return 0;
     // every module is added to the state the earlier ones left: the next free slot, the end of the rack
     std::vector<float> state (plain, plain + paramCount());

@@ -5,10 +5,10 @@
 // A profile is the engine's quality spelled out setting by setting: the polyphony cap, the unison cap, the interpolation of the sample oscillators, the effects that may run
 // and the four economy groups of the engine (core/include/synthyboy/quality.h, EconomyFlags). It is written as a text, a base and changes to it:
 //
-//     low | medium | high [, voices=1..32] [, unison=1..16] [, warp=2x|4x] [, morph=half|full] [, math=fast|exact] [, control=economy|full] [, start=stagger|off] [, fx=low|all] [, samples=low|medium|high] [, startbudget=100..10000]
+//     low | medium | high [, voices=1..32] [, unison=1..16] [, morph=half|full] [, math=fast|exact] [, control=economy|full] [, start=stagger|off] [, fx=low|all] [, samples=low|medium|high] [, grains=0..9999] [, startbudget=100..10000]
 //
 // "low" is what the MPC build has always run (8 voices, 3 unison voices per oscillator, every economy group, the heavy effects bypassed); "medium" and "high" are the tiers of
-// quality.h. Example: "low,unison=7,warp=4x" keeps the cheap approximations and gives seven unison voices and the 4x warps.
+// quality.h. Example: "low,unison=7,morph=full" keeps the cheap approximations and gives seven unison voices and the full spectral morph.
 //
 // Which profile a device gets is the table kDeviceProfiles below, keyed by the name the kernel gives the device (/proc/device-tree/model). A name that is not in the table gets
 // kProfileUnknownDevice; when the name cannot be read at all the architecture of the build decides (the rows arm64 / arm32). A row is raised only after the device was measured
@@ -43,27 +43,31 @@ struct Profile
     uint32_t fxMask = synthyboy::qualityForTier (synthyboy::Tier::low).fxMask;
     uint32_t economy = synthyboy::kEconomyAll;
     bool stagger = true;     // the note start of the Spectral oscillator is spread over the blocks (Quality::spectralStart; it needs the control economy)
-    int startBudgetUs = 0;   // Quality::spectralStartBudgetUs: the Spectral start budget of a block in microseconds, 0 = the engine's default (spectral::kStartBudgetUs)
     int fxBudgetPct = synthyboy::kFxBudgetLowPct;   // the FX cost budget (Quality::fxBudgetPct, percent of a block; 0 = unlimited): the one of tier low with the low effect mask, none with "fx=all"
+
+    int grains = synthyboy::kMaxGrainsLow;           // the grains of all notes together (Quality::maxGrains; 0 = no limit)
 
     bool operator== (const Profile& o) const noexcept
     {
-        return maxVoices == o.maxVoices && unison == o.unison && samples == o.samples && fxMask == o.fxMask && economy == o.economy && stagger == o.stagger && startBudgetUs == o.startBudgetUs && fxBudgetPct == o.fxBudgetPct;
+        return maxVoices == o.maxVoices && unison == o.unison && samples == o.samples && fxMask == o.fxMask && economy == o.economy && stagger == o.stagger && fxBudgetPct == o.fxBudgetPct && grains == o.grains;
     }
     bool operator!= (const Profile& o) const noexcept { return ! (*this == o); }
 };
+
+/** The grain limit of the bases medium and high. HYPOTHESIS: four times the one of low for the cores of the XL; not measured. */
+constexpr int kGrainsHigh = 1024;
 
 /** The three bases. "low" is the MPC build's quality since the first package: tier low with the engine's unison cap of 3. */
 inline Profile profileLow() noexcept { return Profile {}; }
 inline Profile profileMedium() noexcept
 {
     const synthyboy::Quality q = synthyboy::qualityForTier (synthyboy::Tier::medium);
-    return Profile { q.maxVoices, q.maxUnison, 1, q.fxMask, 0u, false, 0, q.fxBudgetPct };
+    return Profile { q.maxVoices, q.maxUnison, 1, q.fxMask, 0u, false, q.fxBudgetPct, kGrainsHigh };
 }
 inline Profile profileHigh() noexcept
 {
     const synthyboy::Quality q = synthyboy::qualityForTier (synthyboy::Tier::high);
-    return Profile { q.maxVoices, q.maxUnison, 2, q.fxMask, 0u, false, 0, q.fxBudgetPct };
+    return Profile { q.maxVoices, q.maxUnison, 2, q.fxMask, 0u, false, q.fxBudgetPct, kGrainsHigh };
 }
 
 /** Reads a profile text (the grammar at the top; spaces around the parts are ignored). False with a reason in `error` when it does not parse; `out` is then untouched. */
@@ -118,7 +122,6 @@ inline bool parseProfile (const std::string& text, Profile& out, std::string* er
         const std::string key = trim (part.substr (0, eq)), value = trim (part.substr (eq + 1));
         if (key == "voices")       { if (! number (value, 1, synthyboy::kMaxVoices, p.maxVoices)) return fail ("voices must be 1 to 32, not '" + value + "'"); }
         else if (key == "unison")  { if (! number (value, 1, synthyboy::kMaxUnisonVoices, p.unison)) return fail ("unison must be 1 to 16, not '" + value + "'"); }
-        else if (key == "warp")    { if (value != "2x" && value != "4x") return fail ("warp must be 2x or 4x, not '" + value + "'"); flag (p.economy, synthyboy::kEconomyWarp, value == "2x"); }
         else if (key == "morph")   { if (value != "half" && value != "full") return fail ("morph must be half or full, not '" + value + "'"); flag (p.economy, synthyboy::kEconomyMorph, value == "half"); }
         else if (key == "math")    { if (value != "fast" && value != "exact") return fail ("math must be fast or exact, not '" + value + "'"); flag (p.economy, synthyboy::kEconomyMath, value == "fast"); }
         else if (key == "control") { if (value != "economy" && value != "full") return fail ("control must be economy or full, not '" + value + "'"); flag (p.economy, synthyboy::kEconomyControl, value == "economy"); }
@@ -127,7 +130,6 @@ inline bool parseProfile (const std::string& text, Profile& out, std::string* er
             if (value != "stagger" && value != "off") return fail ("start must be stagger or off, not '" + value + "'");
             p.stagger = value == "stagger";
         }
-        else if (key == "startbudget") { if (! number (value, 100, 10000, p.startBudgetUs)) return fail ("startbudget must be 100 to 10000 (microseconds), not '" + value + "'"); }
         else if (key == "fx")
         {
             // the budget goes with the mask: "all" asks for every effect (a measurement or a user's choice), so it lifts the budget as well
@@ -135,6 +137,7 @@ inline bool parseProfile (const std::string& text, Profile& out, std::string* er
             else if (value == "all") { p.fxMask = synthyboy::kFxAll; p.fxBudgetPct = 0; }
             else return fail ("fx must be low or all, not '" + value + "'");
         }
+        else if (key == "grains")  { if (! number (value, 0, 9999, p.grains)) return fail ("grains must be 0 to 9999, not '" + value + "'"); }
         else if (key == "samples")
         {
             if (value == "low") p.samples = 0;
@@ -156,15 +159,13 @@ inline std::string describeProfile (const Profile& p)
 {
     // the base word is the tier whose sample interpolation the profile has; every setting follows, so the text reads back to the same profile whatever the word is
     std::string t = std::string (p.samples == 0 ? "low" : (p.samples == 1 ? "medium" : "high")) + ",voices=" + std::to_string (p.maxVoices) + ",unison=" + std::to_string (p.unison);
-    t += (p.economy & synthyboy::kEconomyWarp) != 0 ? ",warp=2x" : ",warp=4x";
     t += (p.economy & synthyboy::kEconomyMorph) != 0 ? ",morph=half" : ",morph=full";
     t += (p.economy & synthyboy::kEconomyMath) != 0 ? ",math=fast" : ",math=exact";
     t += (p.economy & synthyboy::kEconomyControl) != 0 ? ",control=economy" : ",control=full";
     t += p.stagger ? ",start=stagger" : ",start=off";
     t += (p.fxMask == synthyboy::kFxAll && p.fxBudgetPct == 0) ? ",fx=all" : ",fx=low";
     t += p.samples == 0 ? ",samples=low" : (p.samples == 1 ? ",samples=medium" : ",samples=high");
-    if (p.startBudgetUs != 0)
-        t += ",startbudget=" + std::to_string (p.startBudgetUs);
+    t += ",grains=" + std::to_string (p.grains);
     return t;
 }
 
@@ -179,8 +180,8 @@ inline synthyboy::Quality profileQuality (const Profile& p) noexcept
     q.fxMask = p.fxMask;
     q.economy = static_cast<int> (p.economy & synthyboy::kEconomyAll);
     q.spectralStart = p.stagger ? 1 : 0;
-    q.spectralStartBudgetUs = p.startBudgetUs;
     q.fxBudgetPct = p.fxBudgetPct;
+    q.maxGrains = p.grains;
     return q;
 }
 
@@ -209,7 +210,7 @@ struct DeviceProfileRow
     with the application running): no room for a step up until the engine is cheaper. */
 constexpr DeviceProfileRow kDeviceProfiles[] = {
     { "Akai Professional MPC XL", "high,voices=16,control=economy" },
-    { "Akai Professional MPC Key 61", "low,startbudget=900" },   // startbudget 900: the only value with max callback < 1 block and no gap >= 2x on 16-note Spectral strikes in the real host (Key 61, 3 interleaved rounds 1700/1200/900)
+    { "Akai Professional MPC Key 61", "low" },
 };
 /** A device whose name was read and is not in the table. */
 constexpr const char* kProfileUnknownDevice = "low";

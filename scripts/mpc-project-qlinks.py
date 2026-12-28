@@ -10,10 +10,13 @@
 #
 # Usage: mpc-project-qlinks.py PROJECT.xpj Q-Links.json [--json]     exit 0: every track with a map agrees with the skin; 1: at least one differs; 2: usage / unreadable
 # Usage: mpc-project-qlinks.py PROJECT.xpj --clear OUT.xpj [--program NAME] [--force]    exit 0: done; 2: usage / unreadable / same file / output exists
+# Usage: mpc-project-qlinks.py PROJECT.xpj --load PRESET.xpl OUT.xpj     exit 0: done; 2: unreadable or no track with the preset's plugin
 # The --clear mode writes a copy of the project in which stored Q-Link maps are emptied so the host takes the skin's Q-Links.json again for those tracks.
+# The --load mode writes a copy in which every instance of the preset's plugin holds the state of the preset: a test project keeps the state of the build it was saved with.
 import gzip
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -67,7 +70,54 @@ def compare(track, skin):
     return {k: (track.get(k), skin.get(k)) for k in set(track) | set(skin) if track.get(k) != skin.get(k)}
 
 
+def load_preset(project_path, preset_path, out_path):
+    with open(preset_path, encoding="utf-8") as f:
+        preset = f.read()
+    plugin = re.search(r'<PLUGIN name="([^"]+)"', preset)[1]
+    state = re.search(r"<state>(.*?)</state>", preset, re.S)[1].strip()
+    name = re.search(r"<preset>(.*?)</preset>", preset, re.S)[1]
+    with open(project_path, "rb") as f:
+        raw = f.read()
+    packed = raw[:2] == b"\x1f\x8b"
+    if packed:
+        raw = gzip.decompress(raw)
+    start = raw.index(b"\n{") + 1
+    document = json.loads(raw[start:].decode("utf-8"))
+    count = 0
+
+    def walk(o):
+        nonlocal count
+        if isinstance(o, dict):
+            if isinstance(o.get("description"), dict) and o["description"].get("name") == plugin and "state" in o:
+                o["state"] = state
+                if "presetName" in o:
+                    o["presetName"] = name
+                count += 1
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(document)
+    if not count:
+        print("no track with %s" % plugin, file=sys.stderr)
+        return 2
+    out = raw[:start] + json.dumps(document, indent=0, ensure_ascii=False).encode("utf-8")
+    with open(out_path, "wb") as f:
+        f.write(gzip.compress(out) if packed else out)
+    print("%s loaded into %d instance(s) of %s" % (name, count, plugin))
+    return 0
+
+
 def main(argv):
+    if len(argv) == 5 and argv[2] == "--load":
+        try:
+            return load_preset(argv[1], argv[3], argv[4])
+        except (OSError, ValueError, TypeError) as e:
+            print("cannot read: %s" % e, file=sys.stderr)
+            return 2
+
     # Parse --clear mode arguments
     clear_out = None
     program_filter = None

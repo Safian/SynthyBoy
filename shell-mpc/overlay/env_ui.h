@@ -26,9 +26,11 @@
 #include "../q_router.h"
 #include "../ui/binding.h"
 #include "../ui/env_graph.h"
+#include "synthyboy/env_curve.h"
 #include "../ui/native_apertures.h"
 #include "../ui/play_rows.h"
 #include "instance_view.h"
+#include "master_rules.h"
 #include "mod_rows_controller.h"
 #include "mod_rows_loader.h"
 #include "mod_rows_page.h"
@@ -65,29 +67,30 @@ public:
         kModsBack = 600, kModsRow = 610, kModsAddStep = 660, kModsAdd, kModsPage,
         kList = 700, kListBackdrop, kListHeader
     };
-    enum DialId : int { kAttack = 0, kDecay, kSustain, kRelease, kACurve, kDCurve, kRCurve, kDelay, kHold, kNumDials };
+    enum DialId : int { kAttack = 0, kDecay, kSustain, kRelease, kACurve, kDCurve, kRCurve, kDelay, kHold, kStart, kEnd, kNumDials };
 
     // ---- the parameter rows: sixteen per envelope (row index = kRowsPerEnv * (envelope - 1) + slot)
-    /** The slots of an envelope's rows: the nine dials (DialId), the units switch (BEATS), the retrigger switch (the engine's `legato_inverted`), then the beats versions of the five time dials. */
+    /** The slots of an envelope's rows: the dials (DialId), the units switch (BEATS), the retrigger switch (`retrig`), then the beats versions of the five time dials. */
     enum Slot : int { kSlotUnits = kNumDials, kSlotLegato, kSlotAttackBeats, kSlotDecayBeats, kSlotReleaseBeats, kSlotDelayBeats, kSlotHoldBeats, kRowsPerEnv };
     static constexpr int kEnvs = 6;
-    /** Q-Link: three groups, ADSR [attack, decay, sustain, release], SHAPE [A curve, D curve, R curve], TIME [delay, hold, BEATS, RETRIG]; the beats rows share the slot of their dial (the engine parameter in force is chosen by the units). */
+    /** Q-Link: four groups, ADSR [attack, decay, sustain, release], SHAPE [A curve, D curve, R curve], LEVEL [start, end], TIME [delay, hold, BEATS, RETRIG]; the beats rows share the slot of their dial (the engine parameter in force is chosen by the units). */
 #define SB_ENV_C(ID, N, KEY, QG, QS) binding::Row { ID, "env" #N "." KEY, binding::Kind::Continuous, 0, 0, 0, 0, binding::Format::Engine, nullptr, 0, QG, QS, false }
 #define SB_ENV_T(ID, N, KEY, QG, QS) binding::Row { ID, "env" #N "." KEY, binding::Kind::Toggle, 0, 0, 0, 0, binding::Format::Engine, nullptr, 0, QG, QS, false }
 #define SB_ENV(N) \
     SB_ENV_C (100, N, "attack", 0, 0), SB_ENV_C (101, N, "decay", 0, 1), SB_ENV_C (102, N, "sustain", 0, 2), SB_ENV_C (103, N, "release", 0, 3), \
     SB_ENV_C (104, N, "attack_curve", 1, 0), SB_ENV_C (105, N, "decay_curve", 1, 1), SB_ENV_C (106, N, "release_curve", 1, 2), \
-    SB_ENV_C (107, N, "delay", 2, 0), SB_ENV_C (108, N, "hold", 2, 1), SB_ENV_T (130, N, "units", 2, 2), SB_ENV_T (131, N, "legato_inverted", 2, 3), \
+    SB_ENV_C (107, N, "delay", 3, 0), SB_ENV_C (108, N, "hold", 3, 1), SB_ENV_C (109, N, "start", 2, 0), SB_ENV_C (110, N, "end", 2, 1), \
+    SB_ENV_T (130, N, "units", 3, 2), SB_ENV_T (131, N, "retrig", 3, 3), \
     SB_ENV_C (140, N, "attack_beats", 0, 0), SB_ENV_C (141, N, "decay_beats", 0, 1), SB_ENV_C (143, N, "release_beats", 0, 3), \
-    SB_ENV_C (147, N, "delay_beats", 2, 0), SB_ENV_C (148, N, "hold_beats", 2, 1)
+    SB_ENV_C (147, N, "delay_beats", 3, 0), SB_ENV_C (148, N, "hold_beats", 3, 1)
     static constexpr binding::Row kRows[kEnvs * kRowsPerEnv] = { SB_ENV (1), SB_ENV (2), SB_ENV (3), SB_ENV (4), SB_ENV (5), SB_ENV (6) };
 #undef SB_ENV
 #undef SB_ENV_T
 #undef SB_ENV_C
-    static constexpr int kGroups = 3;
+    static constexpr int kGroups = 4;
     /** The Q banks as slot numbers of one envelope (add kRowsPerEnv * (envelope - 1) for the row index). */
-    static constexpr binding::QTable<kGroups> kQ { { { kAttack, kDecay, kSustain, kRelease }, { kACurve, kDCurve, kRCurve, -1 }, { kDelay, kHold, kSlotUnits, kSlotLegato } } };
-    static const char* groupName (int g) noexcept { static const char* const n[kGroups] = { "ADSR", "SHAPE", "TIME" }; return g >= 0 && g < kGroups ? n[g] : ""; }
+    static constexpr binding::QTable<kGroups> kQ { { { kAttack, kDecay, kSustain, kRelease }, { kACurve, kDCurve, kRCurve, -1 }, { kStart, kEnd, -1, -1 }, { kDelay, kHold, kSlotUnits, kSlotLegato } } };
+    static const char* groupName (int g) noexcept { static const char* const n[kGroups] = { "ADSR", "SHAPE", "LEVEL", "TIME" }; return g >= 0 && g < kGroups ? n[g] : ""; }
     /** The row slot of the beats version of a time dial (-1: the dial has none). */
     static constexpr int beatsSlotOf (int slot) noexcept
     {
@@ -96,11 +99,11 @@ public:
     static constexpr const binding::Row& rowOf (int env, int slot) noexcept { return kRows[(env - 1) * kRowsPerEnv + slot]; }
 
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
-    static constexpr int kCompactX = 440, kCompactW = 400;       // the middle third of the Play page
 
     // ---- the geometry of the native cells
-    static constexpr int kTopH = 64, kBottomH = 212, kBlockGap = 32, kBlockTitleH = 38, kBlockPad = 6;
-    /** The cells of the page of an Env tab: the nine dials, BEATS, RETRIG, the graph, the blocks. */
+    static constexpr int kFirstX = 8, kCellW = 98, kCurveW = 106, kCellH = 168, kCellY = 443, kBlockGap = 24, kSwitchGap = 6, kBlockY = 408, kBlockH = 212;
+    static constexpr int kGraphY = 60, kGraphH = 338, kSwitchW = 84, kSwitchH = 56;
+    /** The cells of the page of an Env tab: the dials, BEATS, RETRIG, the graph, the blocks. */
     struct FullGeometry
     {
         ui::Rect knob[kNumDials], beats, legato, graph, block[kGroups];
@@ -261,25 +264,19 @@ public:
     const char* qGroupName() const noexcept { return qName_; }
 
     // ---- the drawing (a picture is one scene of cached cells, then the live parts, then the popups)
-    /** The compact view (main state): the graph and the Q focus of the bank (the host draws everything else of the Play page). */
+    /** The compact view (main state): the graph (the host draws everything else of the Play page). */
     void drawCompact (gpu::SceneBuilder& sb) const
     {
-        const ui::Rect atk = compactView_.knob[0];
-        const ui::Rect dec = compactView_.knob[1];
-        const ui::Rect sus = compactView_.knob[2];
-        const ui::Rect rel = compactView_.knob[3];
         compactGraph_.draw (sb);
-        if (highlight_ == 2 && ! ui::QGroup::wideDevice())
-            drawBank (sb, ui::Rect::unite (ui::Rect::unite (atk, dec), ui::Rect::unite (sus, rel)));
     }
     /** The graph of the full screen, and the page of the stack above it (the targets, the modulations of a control; the cells of both and the lists are native). */
     void drawPage (gpu::SceneBuilder& sb) const
     {
+        char name[8];
+        std::snprintf (name, sizeof name, "env%d", std::clamp (pageEnv_, 1, kEnvs));
+        drawNativeMarkerCovers (sb, name);   // the shown tab's own covers, on every page of the stack
         if (hostBackground())
         {
-            char name[8];
-            std::snprintf (name, sizeof name, "env%d", std::clamp (pageEnv_, 1, kEnvs));
-            drawNativeMarkerCovers (sb, name);   // the shown tab's own covers
             fullGraph_.draw (sb);
             return;
         }
@@ -328,7 +325,7 @@ public:
                 return false;
             return ui::Rect { 0, kTabY, w_, kTabH }.contains (x, y);
         }
-        if (! ui::Rect { kCompactX, kTabY + 4, kCompactW, kTabH - 8 }.contains (x, y))
+        if (! ui::playrows::third (1, kTabY).contains (x, y))
             return false;
         for (const ui::Rect& k : compactView_.knob)
             if (k.contains (x, y))
@@ -359,7 +356,7 @@ public:
                 nativeGestureField_ = nativeFieldAt (x, y);
                 nativeGestureTarget_ = nativeGestureField_ >= 0 ? nativeCells_[nativeGestureField_].target : -1;
                 nativeGestureBlocked_ = false;
-                nativeHold_ = nativeGestureField_ >= 0 && nativeGestureField_ < kNumDials;
+                nativeHold_ = nativeGestureField_ >= 0 && slotOfField (nativeGestureField_) < kNumDials;
                 nativeDownX_ = x;
                 nativeDownY_ = y;
                 nativeDownMs_ = nowMs;
@@ -512,6 +509,27 @@ public:
     }
     /** The number of the targets of the shown envelope. */
     int numTargets() const noexcept { return numTargets_; }
+    /** Cold pre-population (page-load pattern rule 7): the cells, the tags and the gate of the tab of envelope `env` are published through `inst` BEFORE a tab is shown, then the bank is suspended (display values
+        readable, no write armed). No gesture, no Q group, no full-open claim. Meant for a private EnvUi. */
+    void prepareSnapshot (IInstanceView& inst, int env)
+    {
+        page_ = true;
+        pageEnv_ = std::clamp (env, 1, kEnvs);
+        configure (pageEnv_);
+        selectedSource_ = uibind::envSource (pageEnv_);
+        stackDepth_ = 1;
+        refreshMods (inst);
+        publishNativeEditor (inst);
+        inst.suspendNativeEnvEditor();
+    }
+    /** The envelope whose sustain level is the engine parameter `param` (1: none is). */
+    static int envOfSustain (int param) noexcept
+    {
+        for (int env = 1; env <= kEnvs; ++env)
+            if (param >= 0 && uibind::indexOfKey (rowOf (env, kSustain).key) == param)
+                return env;
+        return 1;
+    }
     /** The Env tab was left (page_view_base.h): a selected envelope that is neither used nor edited (a `+` pick the user did not touch) falls back to the last used one (uibind::fallbackSelection). */
     void leftTab (IInstanceView& v)
     {
@@ -541,11 +559,14 @@ private:
     static constexpr int kNativeScalarIds[] {
         kDial + kAttack, kDial + kDecay, kDial + kSustain, kDial + kRelease,
         kDial + kACurve, kDial + kDCurve, kDial + kRCurve, kDial + kDelay, kDial + kHold, kBeats, kLegato,
+        -1, -1, -1, kDial + kStart, kDial + kEnd,
     };
-    static_assert (std::size (kNativeScalarIds) == nativeui::env::TagCount);
+    static_assert (std::size (kNativeScalarIds) == nativeui::env::kFields);
+    /** The slot of a native field (-1: it stands for no parameter). */
+    static constexpr int slotOfField (int field) noexcept { return nativeui::env::isValue (field) ? slotOfId (kNativeScalarIds[field]) : -1; }
 
     bool native() const noexcept { return page_; }
-    /** The slot of a control id (-1: none): the dials 100 .. 108, BEATS 130, RETRIG 131. */
+    /** The slot of a control id (-1: none): the dials 100 .. 110, BEATS 130, RETRIG 131. */
     static constexpr int slotOfId (int id) noexcept
     {
         return id >= kDial && id < kDial + kNumDials ? id - kDial : id == kBeats ? kSlotUnits : id == kLegato ? kSlotLegato : -1;
@@ -553,7 +574,7 @@ private:
     int paramOfId (int id) const noexcept { return paramOfSlot (slotOfId (id)); }
     static const char* labelOfSlot (int slot) noexcept
     {
-        static const char* const n[kNumDials] = { "ATTACK", "DECAY", "SUSTAIN", "RELEASE", "A CURVE", "D CURVE", "R CURVE", "DELAY", "HOLD" };
+        static const char* const n[kNumDials] = { "ATTACK", "DECAY", "SUSTAIN", "RELEASE", "A CURVE", "D CURVE", "R CURVE", "DELAY", "HOLD", "START", "END" };
         return slot >= 0 && slot < kNumDials ? n[slot] : "MODULATIONS";
     }
     /** The colour of envelope n (0 .. 5): the orange to red of the look, a step further along it for every envelope. */
@@ -566,7 +587,7 @@ private:
     // ---- the geometry
     void layoutCompact()
     {
-        const ui::Rect third { kCompactX, kTabY + 4, kCompactW, kTabH - 8 };
+        const ui::Rect third = ui::playrows::third (1, kTabY);
         const int m = 6, W = third.w - 2 * m;
         const ui::Rect gr = ui::playrows::displayRect (third);
         compactGraph_.place (gr);
@@ -575,43 +596,36 @@ private:
         compactView_.graph = gr;
         compactView_.plot = compactGraph_.plotArea;
         namespace pr = ui::playrows;
-        const int y = pr::controlsLine (third) + (pr::kControlsH - pr::kDialH) / 2;
+        const int y = pr::controlsLine (third) + pr::kControlsH - pr::kDialH;   // the dials of the three thirds stand on one line
         for (int i = 0; i < 4; ++i)
             compactView_.knob[i] = { third.x + m + (i * (W - pr::kDialW) + 1) / 3, y, pr::kDialW, pr::kDialH };
     }
     void layoutFull()
     {
         const ui::Rect tab { 0, kTabY, w_, kTabH };
-        const int m = 8, W = tab.w - 2 * m;
         FullGeometry g;
-        // ---- the top bar (the TARGETS button is in the skin's Env header): only the upper bound of the graph
-        const ui::Rect top { tab.x + m, tab.y + m, W, kTopH - m };
-        // ---- the bottom band: three blocks (a Q group each), in proportion to their cells, with a wide gap between the groups
-        const int bandY = tab.bottom() - m - kBottomH;
-        const int unit = (W - 2 * kBlockGap) / 10;   // ADSR four cells, SHAPE three, TIME three (BEATS over RETRIG in its last cell)
-        const int bw[3] = { 4 * unit, 3 * unit, W - 2 * kBlockGap - 7 * unit };
-        int bx = tab.x + m;
-        for (int i = 0; i < 3; ++i)
-        {
-            g.block[i] = { bx, bandY, bw[i], kBottomH };
-            bx += bw[i] + kBlockGap;
-        }
-        ui::Rect c[4];
-        pagegeo::blockCells (g.block[0], kBlockTitleH, kBlockPad, 4, pagegeo::kGap, c);
+        // The page grid (components/AGENTS.md): the graph over the whole width, below it the groups ADSR (four cells), SHAPE (three), LEVEL (two) and TIME (two cells, then BEATS over RETRIG).
+        // The bounds of the native cells: `envNativeFullFields` of components/sizes.json.
+        int x = tab.x + kFirstX;
+        const auto cell = [&tab, &x] (int w) { const ui::Rect r { x, tab.y + kCellY, w, kCellH }; x += w; return r; };
         for (int i = 0; i < 4; ++i)
-            g.knob[kAttack + i] = c[i];
-        pagegeo::blockCells (g.block[1], kBlockTitleH, kBlockPad, 3, pagegeo::kGap, c);
+            g.knob[kAttack + i] = cell (kCellW);
+        x += kBlockGap;
         for (int i = 0; i < 3; ++i)
-            g.knob[kACurve + i] = c[i];
-        pagegeo::blockCells (g.block[2], kBlockTitleH, kBlockPad, 3, pagegeo::kGap, c);
-        g.knob[kDelay] = c[0];
-        g.knob[kHold] = c[1];
-        const int half = (c[2].h - pagegeo::kGap) / 2;
-        g.beats = { c[2].x, c[2].y, c[2].w, half };
-        g.legato = { c[2].x, c[2].bottom() - half, c[2].w, half };
-        // ---- the middle: the graph (the whole width)
-        const int midY = top.bottom() + 4, midH = bandY - m - midY;
-        g.graph = { tab.x + m, midY, W, std::max (0, midH) };
+            g.knob[kACurve + i] = cell (kCurveW);
+        x += kBlockGap;
+        g.knob[kStart] = cell (kCellW);
+        g.knob[kEnd] = cell (kCellW);
+        x += kBlockGap;
+        g.knob[kDelay] = cell (kCellW);
+        g.knob[kHold] = cell (kCellW);
+        const int switches = g.knob[kHold].right() + kSwitchGap;
+        g.beats = { switches, tab.y + kCellY + 28, kSwitchW, kSwitchH };
+        g.legato = { switches, g.beats.bottom(), kSwitchW, kSwitchH };
+        const int right = switches + kSwitchW, left[kGroups + 1] { tab.x + kFirstX, g.knob[kACurve].x, g.knob[kStart].x, g.knob[kDelay].x, right + kBlockGap };
+        for (int i = 0; i < kGroups; ++i)
+            g.block[i] = { left[i], tab.y + kBlockY, left[i + 1] - kBlockGap - left[i], kBlockH };
+        g.graph = { tab.x + kFirstX, tab.y + kGraphY, right - tab.x - kFirstX, kGraphH };
         geo_ = g;
         fullGraph_.place (g.graph);
         fullGraph_.setId (kGraph);
@@ -619,15 +633,7 @@ private:
     /** The rectangle of native field `field` (nativeui::env::Field): a dial, BEATS, RETRIG (TARGETS is the header button, no cell here). */
     ui::Rect cellOf (int field) const noexcept
     {
-        namespace n = nativeui::env;
-        if (field >= 0 && field < kNumDials)
-            return geo_.knob[field];
-        switch (field)
-        {
-            case n::Beats: return geo_.beats;
-            case n::Retrig: return geo_.legato;
-            default: return {};
-        }
+        return slotCell (slotOfField (field));
     }
     bool nativeCellAt (int x, int y) const noexcept
     {
@@ -638,7 +644,7 @@ private:
                 return true;
         return false;
     }
-    /** The group whose native cells hold (x, y): ADSR 0, SHAPE 1, TIME 2 (-1: none). */
+    /** The group whose native cells hold (x, y): ADSR 0, SHAPE 1, LEVEL 2, TIME 3 (-1: none). */
     int groupAt (int x, int y) const noexcept
     {
         for (int g = 0; g < kGroups; ++g)
@@ -660,19 +666,10 @@ private:
             areas[f] = cellOf (f);
         return areas;
     }
-    static void drawBank (gpu::SceneBuilder& sb, const ui::Rect& frame)
-    {
-        if (frame.empty())
-            return;
-        ui::Pen pen (sb, true, false);
-        ui::Cell cell (sb, ui::Rect::unite (frame, ui::Pen::qMarkerRect (frame)));
-        pen.qFocus (frame);
-    }
-
     // ---- the native bridge
     int nativeFieldAt (int x, int y) const noexcept
     {
-        for (int field = 0; field < nativeui::env::TagCount; ++field)
+        for (int field = 0; field < nativeui::env::kFields; ++field)
             if (cellOf (field).contains (x, y))
                 return field;
         return -1;
@@ -687,9 +684,11 @@ private:
         nativeCells_.fill ({});
         if (visible)
         {
-            for (int field = 0; field < n::TagCount; ++field)
+            for (int field = 0; field < n::kFields; ++field)
             {
-                const int slot = slotOfId (kNativeScalarIds[field]);
+                const int slot = slotOfField (field);
+                if (slot < 0)
+                    continue;
                 const int target = paramOfSlot (slot);
                 const int kind = rowOf (sel_, slot).kind == binding::Kind::Toggle ? nativeui::kFxToggle : nativeui::kFxDial;
                 nativeCells_[field] = { target, target, kind };
@@ -752,8 +751,8 @@ private:
             uibind::writeNorm (inst, nativeCells_[n::Beats].target, value);
             return true;
         }
-        for (int field = 0; field < n::TagCount; ++field)
-            if (field != n::Beats && take (field, value))
+        for (int field = 0; field < n::kFields; ++field)
+            if (n::isValue (field) && field != n::Beats && take (field, value))
                 uibind::writeNorm (inst, nativeCells_[field].target, value);
         return false;
     }
@@ -779,6 +778,16 @@ private:
 
     // ======================================================================================================================================================================
     // reading
+    /** The bend of the graph for a curve parameter (0 .. 100) of an envelope, curve 0 attack, 1 decay, 2 release, and back: the engine's law (env_curve.h); the graph takes the attack with the other sign. */
+    static double bendOfKnob (int curve, float knob) noexcept
+    {
+        const double bend = static_cast<double> (synthyboy::synth::envCurveOfKnob (knob));
+        return curve == 0 ? -bend : bend;
+    }
+    static float knobOfBend (int curve, double bend) noexcept
+    {
+        return synthyboy::synth::envKnobOfCurve (static_cast<float> (curve == 0 ? -bend : bend));
+    }
     /** The shape of envelope `n` (1 .. 6) from the parameters: normalised times, the sustain level, the curves; false when the table has none of it. */
     bool shapeOf (const IInstanceView& v, int n, bool beats, ui::envgraph::Shape& s, ui::envgraph::Shape* def) const
     {
@@ -791,10 +800,15 @@ private:
             const int p = uibind::indexOfKey (pre + kTime[i] + (b ? "_beats" : ""));
             if (p < 0)
                 return false;
+            s.skew[i] = static_cast<double> (uibind::info (p).skew);
+            if (! b)
+                s.maxMs[i] = static_cast<double> (uibind::info (p).max);
             s.t[i] = uibind::normOf (p, v.param (p));
             s.timeMs[i] = static_cast<double> (v.param (p));
             if (def != nullptr)
             {
+                def->skew[i] = s.skew[i];
+                def->maxMs[i] = s.maxMs[i];
                 def->t[i] = uibind::normOf (p, uibind::info (p).def);
                 def->timeMs[i] = static_cast<double> (uibind::info (p).def);
             }
@@ -802,18 +816,25 @@ private:
         const int sp = uibind::indexOfKey (pre + "sustain");
         if (sp < 0)
             return false;
-        s.sustain = std::clamp (static_cast<double> (v.param (sp)) / 100.0, 0.0, 1.0);
+        const auto heldLevel = [] (float percent) { const double k = std::clamp (static_cast<double> (percent) / 100.0, 0.0, 1.0); return k * k; };   // the engine holds the square of the knob
+        s.sustain = heldLevel (v.param (sp));
         if (def != nullptr)
-            def->sustain = static_cast<double> (uibind::info (sp).def) / 100.0;
+            def->sustain = heldLevel (uibind::info (sp).def);
+        const int from = uibind::indexOfKey (pre + "start"), to = uibind::indexOfKey (pre + "end");
+        if (from >= 0 && to >= 0)   // plain levels, not squared
+        {
+            s.start = std::clamp (static_cast<double> (v.param (from)) * 0.01, 0.0, 1.0);
+            s.end = std::clamp (static_cast<double> (v.param (to)) * 0.01, 0.0, 1.0);
+        }
         static const char* const kCurve[3] = { "attack_curve", "decay_curve", "release_curve" };
         for (int i = 0; i < 3; ++i)
         {
             const int p = uibind::indexOfKey (pre + kCurve[i]);
             if (p < 0)
                 return false;
-            s.curve[i] = static_cast<double> (v.param (p));
+            s.curve[i] = bendOfKnob (i, v.param (p));
             if (def != nullptr)
-                def->curve[i] = static_cast<double> (uibind::info (p).def);
+                def->curve[i] = bendOfKnob (i, uibind::info (p).def);
         }
         return true;
     }
@@ -852,7 +873,7 @@ private:
                 char t[16];
                 uibind::formatValue (uibind::info (timeParam (3, beats_)), v.param (timeParam (3, beats_)), t, sizeof t);
                 std::snprintf (st.decayTime, sizeof st.decayTime, "%.15s", t);   // under the axis: the time under DECAY, the level under SUSTAIN
-                std::snprintf (st.sustainText, sizeof st.sustainText, "%.0f%%", static_cast<double> (v.param (param_[kSustain])));
+                uibind::formatValue (uibind::info (param_[kSustain]), v.param (param_[kSustain]), st.sustainText, sizeof st.sustainText);   // the text of the SUSTAIN dial
             }
             // the dots: one per sounding voice (newest first); an engine without them gives the one the fine read-out has
             st.numDots = 0;
@@ -1094,13 +1115,13 @@ private:
             if (p >= 0)
                 uibind::writeNorm (v, p, e.t);
             if (e.handle == Decay && param_[kSustain] >= 0)
-                uibind::writeNorm (v, param_[kSustain], e.level);
+                uibind::writeNorm (v, param_[kSustain], std::sqrt (std::clamp (e.level, 0.0, 1.0)));
         }
         else if (e.handle >= CurveA && e.handle <= CurveR)
         {
             const int p = param_[kACurve + (e.handle - CurveA)];
             if (p >= 0)
-                uibind::writePlain (v, p, e.curve);
+                uibind::writePlain (v, p, knobOfBend (e.handle - CurveA, e.curve));
         }
     }
     void addTarget (IInstanceView& v, int destChoice)
@@ -1145,7 +1166,7 @@ private:
 
     // ======================================================================================================================================================================
     // the Q group: the four targets the hardware knobs are mapped to
-    /** The groups of the page in reading order, published to the sixteen Q slots (q_publish.h): the compact view has ADSR; the full screen ADSR, SHAPE, TIME (the active one on Q 1 .. 4, the next on 5 .. 16); the
+    /** The groups of the page in reading order, published to the sixteen Q slots (q_publish.h): the compact view has ADSR; the full screen ADSR, SHAPE, TIME, one bank each; the
         targets and modulation pages one group per row. */
     void publishQGroup (IInstanceView& v)
     {
@@ -1164,17 +1185,22 @@ private:
             const ModRow* rows = tg ? targetRows_ : modRows_;
             ModRowsPage& page = tg ? targets_ : mods_;
             const int n = page.numRows(), act = page.activeRow();
-            qSlots_.publish (v, n, act, [&] (int row, int* t) { modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, t); });
+            qSlots_.publishTouched (v, n, act, [&] (int row, int* t)
+            {
+                modRowTargets (row >= 0 && row < ModRowsPage::kPerPage ? rows[row].slot : -1, page.isOn (row), t);
+            });
         }
         else if (pageTop_ == kPageList)
         {
             name = "List";
-            qSlots_.publish (v, 0, 0, [] (int, int*) {});
+            qSlots_.publishNone (v);
         }
         else
         {
             name = groupName (activeGroup_);
-            qSlots_.publish (v, kGroups, activeGroup_, [&] (int g, int* t)
+            qSlots_.beginIgnored();
+            qSlots_.ignore (v, nativeui::ignored::EnvRetrig, ! masterrules::monoLegato ([&v] (int p) { return v.param (p); }), paramOfSlot (kSlotLegato));
+            qSlots_.publish (v, kGroups, [&] (int g, int* t)
             {
                 for (int k = 0; k < 4; ++k)
                     t[k] = kQ.row (g, k) >= 0 ? paramOfSlot (kQ.row (g, k)) : -1;

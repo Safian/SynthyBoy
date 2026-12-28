@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 
+#include "../engine/voice/filter_span.h"
 #include "../engine/voice/voice_content.h"
 #include "synthyboy/engine.h"
 #include "test_engines.h"
@@ -240,8 +241,8 @@ TEST (content_hub_independent_audio_instances_follow_live_content)
         auto matches = [&] (float value)
         {
             LiveValues out;
-            // The constant slot curve applies 25% of the cutoff's 128-semitone modulation range.
-            const float expectedCutoff = 1000.0f * std::exp2 (value * 32.0f / 12.0f);
+            // The constant slot curve applies 25% of the cutoff's modulation range.
+            const float expectedCutoff = 1000.0f * std::exp2 (value * 0.25f * synth::kClassicFilterCutoffSpan / 12.0f);
             return engine.copyReadout (out) && out.activeVoices > 0 && out.numTargets == 1
                 && std::fabs (out.source[source] - (2.0f * value - 1.0f)) < 1.0e-5f
                 && std::fabs (out.target[0] - expectedCutoff) < 0.5f;

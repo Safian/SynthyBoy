@@ -117,6 +117,12 @@ def write_solo_mute_assets(directory: Path) -> None:
     write_transparent_hit(directory)
 
 
+def build_skin_pictures(skins_dir) -> dict:
+    """The sheets of the skin; no definition of its own."""
+    write_solo_mute_assets(Path(skins_dir))
+    return {}
+
+
 def render_catalog(output_dir: Optional[Path] = None) -> Tuple[Path, ...]:
     """The component's own img/ folder: the three FilmStrip sheets, the touch hitbox and the catalogue hero (the three
     sheets side by side). Every stale PNG of the folder is deleted first."""

@@ -106,7 +106,7 @@ class TestSkinLabelOverlap(unittest.TestCase):
             "RepeatedCell": catches_touch([button], repeats=2),
             "EmptyPanel": catches_touch([image]),
             "oscHeaderAbc": catches_touch([button]),
-            "voiceStepButtons": catches_touch([button, button]),
+            "playSmoothDial": catches_touch([button, button]),
         })
         findings = validator.Findings()
         validator.check_touch_containers(page["componentDefinitions"]["localComponentDefinitions"], findings, ["defs"])
@@ -262,37 +262,21 @@ class TestSkinLabelOverlap(unittest.TestCase):
                         self.assertEqual(instance["boundsType"], "Absolute")
                         self.assertEqual(instance["bounds"].split()[2:], [width, height])
 
-    def test_validator_requires_a_grain_length_division_opener(self):
-        opener = host_params.list_open("oscDetailMenuOffset (1)")["oscDetailMenuOffset (1)"]
-
-        def remove_opener(pd):
-            definitions = pd["componentDefinitions"]["localComponentDefinitions"]
-            tile = next(d["value"] for d in definitions if d["key"] == "oscDetailTile_r1_c5")
-            tile["componentsData"] = [
-                part for part in tile["componentsData"]
-                if {"key": "ListOpen", "value": opener} not in part["handle remapping"]["map"]
-            ]
-
-        self.assertIn("has no opener in the skin", "\n".join(self._popup_findings(remove_opener)))
-
     def test_validator_rejects_an_opener_bound_to_a_reserved_slot(self):
         params, handles = validator.choice_list_table()
-        self.assertEqual(params[121], -1)
-        self.assertEqual(handles[121], -1)
+        slot = params.index(-1)
+        self.assertEqual(handles[slot], -1)
         # Model a reserved opener that was mistakenly exported on the host list.
-        reserved = params[121] = max(params) + 1
-        old = host_params.list_open("kOscDetail + 22")["kOscDetail + 22"]
+        reserved = params[slot] = max(params) + 1
 
         def reuse_slot(pd):
             definitions = pd["componentDefinitions"]["localComponentDefinitions"]
-            setup = next(d["value"] for d in definitions if d["key"] == "oscNativeSetup")
-            stack = next(part for part in setup["componentsData"] if part["componentData"]["name"] == "Stack intervals")
-            entry = next(m for m in stack["handle remapping"]["map"] if m["key"] == "ListOpen")
-            self.assertEqual(entry["value"], old)
+            page = next(d["value"] for d in definitions if d["key"] == "oscDetailPageSetupUnison")
+            entry = next(m for part in page["componentsData"] for m in part["handle remapping"]["map"] if m["key"] == "ListOpen")
             entry["value"] = f"ResetOnGestureEnd/Parameter {reserved}"
 
         with patch.object(validator, "choice_list_table", return_value=(params, handles)):
-            self.assertIn("opens reserved choice list slot 121", "\n".join(self._popup_findings(reuse_slot)))
+            self.assertIn(f"opens reserved choice list slot {slot}", "\n".join(self._popup_findings(reuse_slot)))
 
     def test_osc_header_has_no_browse_cell(self):
         findings = validator.Findings()

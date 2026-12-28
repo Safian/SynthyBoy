@@ -2,7 +2,7 @@
 # Acceptance for shell-mpc (native build + SDK host simulator). Needs MPC_SDK.
 # Copyright (C) 2026 Safian Szabolcs
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Usage: shell-mpc/accept.py [--list]
+"""Usage: shell-mpc/accept.py [--list | --keep-going]
 
 Runs the jobs of the table below side by side and stops at the first failure. What a job does is its shell function in shell-mpc/accept-groups.sh.
   - pool heavy: a build tree (the main tree and the five that depend only on the sources), at most 2 at once, each build through a heavy slot of the
@@ -12,7 +12,8 @@ Runs the jobs of the table below side by side and stops at the first failure. Wh
   - the first failing job stops the others and its whole log is shown (the line `ACCEPT FAIL: <what>` names the check); all logs are kept in
     <temporary directory>/synthyboy-<uid>/<checkout>/accept/logs/.
   - two runs in one checkout never write the same trees: the run holds a lock on them (exit 75 when another run holds it).
---list prints the jobs and what each waits for, without building anything. Exit 0 when every job passed (last line `ACCEPT OK`), 1 on a failure.
+--list prints the jobs and what each waits for, without building anything.
+--keep-going runs every job that can still run after a failure and prints the last lines of each failed one. Exit 0 when every job passed (last line `ACCEPT OK`), 1 on a failure.
 """
 import fcntl
 import os
@@ -83,7 +84,8 @@ def main() -> int:
         for name, pool, needs, function in JOBS:
             print(f"{name:<18} {pool:<6} waits for: {' '.join(needs) or '-':<10} {function}")
         return 0
-    if arguments:
+    keep_going = arguments == ["--keep-going"]
+    if arguments and not keep_going:
         print(f"accept.py: unknown argument {arguments[0]} (see --help)", file=sys.stderr)
         return 2
     if not os.environ.get("MPC_SDK"):
@@ -107,6 +109,7 @@ def main() -> int:
     table = {name: (pool, needs) for name, pool, needs, _ in JOBS}
     running: dict = {}
     finished: set = set()
+    failed: list = []
 
     def interrupted(*_):
         stop(running)
@@ -122,6 +125,11 @@ def main() -> int:
                 continue
             del running[name]
             (logs / f"{name}.rc").write_text(f"{code}\n")   # what wait_tree of accept-groups.sh reads
+            if code != 0 and keep_going:
+                failed.append(name)
+                print(f"==================== ACCEPT: job '{name}' failed (exit {code}); its last lines; the logs of all jobs: {logs} ====================")
+                print("\n".join((logs / f"{name}.log").read_text(errors="replace").splitlines()[-40:]), flush=True)
+                continue
             if code != 0:
                 stop(running)
                 print(f"==================== ACCEPT: job '{name}' failed (exit {code}); its output follows; the logs of all jobs: {logs} ====================", flush=True)
@@ -130,6 +138,10 @@ def main() -> int:
             finished.add(name)
         for name in list(pending):
             pool, needs = table[name]
+            if set(needs) & set(failed):
+                print(f"ACCEPT: job '{name}' did not run, it waits for a failed one")
+                pending.remove(name)
+                continue
             if not set(needs) <= finished or sum(1 for other in running if table[other][0] == pool) >= POOL_MAX[pool]:
                 continue
             environment = dict(os.environ, SB_ACCEPT_ROOT=str(root), SB_TREE_LOCKED="1",
@@ -140,6 +152,9 @@ def main() -> int:
             pending.remove(name)
         time.sleep(1)
 
+    if failed:
+        print(f"ACCEPT FAIL: {' '.join(failed)}")
+        return 1
     # every job passed: what they printed (the informational lines of the checks), in the order of the table
     for name, _, _, _ in JOBS:
         text = (logs / f"{name}.log").read_text(errors="replace")

@@ -199,9 +199,9 @@ double rms (const Audio& a, size_t from, size_t to)
 
 TEST (preset_sounds_the_same_fresh_after_one_note_and_after_fifty_notes_and_another_preset)
 {
-    // the presets of the level outliers of the device sweep and one of every category
+    // eight sounds of different kinds and one of every category
     std::vector<const Preset*> chosen;
-    for (const char* n : { "dyno_electric_piano", "lo_fi_rhodes", "utility_width_keys", "vintage_electric_tine", "vocaloid_lead", "lorenz_garden", "spectral_vowel_freeze", "pitch_drop_808" })
+    for (const char* n : { "sunday_slippers", "rubber_hammer", "haunted_carousel", "pinball_rain", "lonely_lighthouse", "blanket_fort", "glass_monastery", "night_bus" })
     {
         const Preset* p = byName (n);
         CHECK (p != nullptr);
@@ -213,8 +213,8 @@ TEST (preset_sounds_the_same_fresh_after_one_note_and_after_fifty_notes_and_anot
         if (seen.insert (p.category).second)
             chosen.push_back (&p);
     CHECK (presets().size() >= 8);
-    const Preset& other = *byName ("vintage_electric_tine");
-    const Preset& third = *byName ("lorenz_garden");
+    const Preset& other = *byName ("pinball_rain");
+    const Preset& third = *byName ("blanket_fort");
     int differing = 0;
     for (const Preset* p : chosen)
     {
@@ -253,7 +253,7 @@ TEST (preset_sounds_the_same_fresh_after_one_note_and_after_fifty_notes_and_anot
 
 TEST (first_note_after_a_load_has_the_level_of_the_same_note_after_silence)
 {
-    const Preset* p = byName ("pitch_drop_808");
+    const Preset* p = byName ("rubber_hammer");
     CHECK (p != nullptr);
     if (p == nullptr)
         return;
@@ -269,7 +269,7 @@ TEST (first_note_after_a_load_has_the_level_of_the_same_note_after_silence)
     const double first = rms (a, static_cast<size_t> (blockEnd), static_cast<size_t> (blockEnd) + 19200);
     const double later = rms (b, 0, 19200);
     const double diffDb = 20.0 * std::log10 (std::max (first, 1.0e-12) / std::max (later, 1.0e-12));
-    std::printf ("    Pitch Drop 808, v64, first 400 ms: first note %.3f dB, later note %.3f dB, difference %.4f dB\n", 20.0 * std::log10 (first), 20.0 * std::log10 (later), diffDb);
+    std::printf ("    Rubber Hammer, v64, first 400 ms: first note %.3f dB, later note %.3f dB, difference %.4f dB\n", 20.0 * std::log10 (first), 20.0 * std::log10 (later), diffDb);
     CHECK_MSG (first > 1.0e-4 && std::fabs (diffDb) < 0.1, "the first note after a load is as loud as the same note played later (0.1 dB)");
 }
 
@@ -300,10 +300,12 @@ const std::vector<Event>& heldChord()
 }
 } // namespace
 
+constexpr double kRampTolerance = 3.0e-5;   // -90 dB under the peak of the sound: the rounding of the ramp, at any preset level
+
 TEST (preset_change_while_a_chord_is_held_has_no_jump_and_the_old_preset_sounds_until_the_swap)
 {
     const int fade = static_cast<int> (std::lround (kSr * synth::kPresetFadeSeconds));
-    const std::pair<const char*, const char*> pairs[] = { { "dyno_electric_piano", "pitch_drop_808" }, { "spectral_vowel_freeze", "lorenz_garden" }, { "vocaloid_lead", "utility_width_keys" } };
+    const std::pair<const char*, const char*> pairs[] = { { "sunday_slippers", "rubber_hammer" }, { "glass_monastery", "blanket_fort" }, { "lonely_lighthouse", "haunted_carousel" } };
     for (const auto& pr : pairs)
     {
         const Preset* a = byName (pr.first);
@@ -343,12 +345,15 @@ TEST (preset_change_while_a_chord_is_held_has_no_jump_and_the_old_preset_sounds_
         // (3) the old preset sounds until the swap block: the samples before it equal the reference up to the fade, which scales them
         const size_t fadeEnd = start + static_cast<size_t> (fade);
         bool oldUntilFade = true;
+        double rampError = 0.0;   // the largest distance from the ideal ramp, against the peak of the old sound (the ramp is a running float sum)
+        const double level = std::max (peakOf (ref.l, start, fadeEnd), peakOf (ref.r, start, fadeEnd));
         for (size_t i = start; i < fadeEnd; ++i)
         {
             const double g = static_cast<double> (fadeEnd - i) / fade;   // the ramp: gain at sample i
-            if (std::fabs (out.l[i] - g * ref.l[i]) > 1.0e-5 + 1.0e-5 * std::fabs (ref.l[i]) || std::fabs (out.r[i] - g * ref.r[i]) > 1.0e-5 + 1.0e-5 * std::fabs (ref.r[i]))
-                oldUntilFade = false;
+            rampError = std::max ({ rampError, std::fabs (out.l[i] - g * ref.l[i]) / level, std::fabs (out.r[i] - g * ref.r[i]) / level });
         }
+        std::printf ("    %s: distance from the ramp %.2e of the peak %.3f\n", pr.first, rampError, level);
+        oldUntilFade = rampError <= kRampTolerance;
         for (size_t i = 0; i < start; ++i)
             oldUntilFade = oldUntilFade && out.l[i] == ref.l[i] && out.r[i] == ref.r[i];
         CHECK_MSG (oldUntilFade, "the old preset sounds unchanged until the fade, which only scales it");
@@ -413,8 +418,8 @@ TEST (preset_fade_fences_deferred_notes_after_a_restart_or_lost_release)
 
 TEST (first_note_after_a_switch_is_bit_identical_to_the_preset_loaded_fresh)
 {
-    const Preset* a = byName ("dyno_electric_piano");
-    const Preset* b = byName ("spectral_vowel_freeze");
+    const Preset* a = byName ("sunday_slippers");
+    const Preset* b = byName ("glass_monastery");
     CHECK (a != nullptr && b != nullptr);
     if (a == nullptr || b == nullptr)
         return;
@@ -448,7 +453,7 @@ TEST (first_note_after_a_switch_is_bit_identical_to_the_preset_loaded_fresh)
 TEST (preset_change_with_nothing_sounding_swaps_at_the_next_block)
 {
     auto e = makeEngine();
-    const Preset& p = *byName ("dyno_electric_piano");
+    const Preset& p = *byName ("sunday_slippers");
     applyPreset (*e, p);
     std::vector<float> l (kBlock), r (kBlock);
     e->process (nullptr, 0, l.data(), r.data(), kBlock);
@@ -505,7 +510,7 @@ double probeLevelAt (IEngine& e, float db)
 {
     e.setParam (kParamMasterVolume, db);
     std::vector<float> l (kBlock), r (kBlock);
-    for (int s = 0; s < 8; ++s)
+    for (int s = 0; s < 200; ++s)   // 0.5 s: the volume follows its parameter with a time constant of 5000 samples
         e.process (nullptr, 0, l.data(), r.data(), kBlock);
     const Audio a = probeNote (e);
     return rms (a, 4800, 43200);
@@ -524,7 +529,7 @@ bool parametersReachTheAudio (IEngine& e)
 // requested (it failed between the two calls), must not leave the audio thread holding the old parameter snapshot for good.
 TEST (a_stage_without_its_own_request_does_not_freeze_the_parameters)
 {
-    const Preset& p = *byName ("dyno_electric_piano");
+    const Preset& p = *byName ("sunday_slippers");
     std::vector<float> l (kBlock), r (kBlock);
 
     // two stages, one request

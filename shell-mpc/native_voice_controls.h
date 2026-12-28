@@ -14,7 +14,7 @@ namespace synthyboy_mpc::nativeui::voice
 enum Field { kRow, kStep, kValue, kCount };
 static_assert (kCount == kVoiceSequenceCount);
 constexpr int kRows = 6, kSteps = 8;
-static_assert (kRows == kVoiceShownRows && kSteps == kVoiceShownSteps);
+static_assert (kRows == kVoiceShownRows);
 constexpr const char* kNames[kCount] { "Voice Row List", "Voice Step Select", "Voice Step Value" };
 constexpr const char* kRowNames[kRows] { "PAN", "DETUNE", "CUTOFF", "ENV", "MOD 1", "MOD 2" };
 
@@ -25,8 +25,8 @@ constexpr const char* kStepKeys[kSteps][kRows] {
     SB_VOICE_STEP_KEYS (5), SB_VOICE_STEP_KEYS (6), SB_VOICE_STEP_KEYS (7), SB_VOICE_STEP_KEYS (8)
 };
 #undef SB_VOICE_STEP_KEYS
-constexpr int kBindings = kCount + kSteps + kRows;
-constexpr int shownSlot (int offset) noexcept { return isVoiceShownOffset (offset) ? kCount + offset - kVoiceShownStep : -1; }
+constexpr int kBindings = kCount + kRows;
+constexpr int shownSlot (int offset) noexcept { return isVoiceShownOffset (offset) ? kCount + offset - kVoiceShownRow : -1; }
 
 struct ViewState
 {
@@ -80,11 +80,9 @@ public:
         const int row = selected.source / kSteps, step = selected.source % kSteps;
         if (targets_[step][row] != selected.target)
             return {};
-        const bool horizontal = offset < kVoiceShownRow;
-        const int r = horizontal ? row : offset - kVoiceShownRow;
+        const int r = offset - kVoiceShownRow;
         if (shownRow) *shownRow = r;
-        const int s = horizontal ? offset - kVoiceShownStep : step;
-        return { targets_[s][r], selected.source, kFxBipolar };
+        return { targets_[step][r], selected.source, kFxBipolar };
     }
 
     FxCell displayShown (int offset, int* row = nullptr) const noexcept
@@ -92,11 +90,7 @@ public:
         return shown (offset, displayCell (kValue), row);
     }
 
-    void cancelEdits() noexcept
-    {
-        suspend();
-        for (auto& choice : listChoice_) choice.store (0, std::memory_order_release);
-    }
+    void cancelEdits() noexcept { suspend(); }
 
     void publish (const ViewState& next) noexcept
     {
@@ -106,10 +100,8 @@ public:
         FxCell cells[kBindings] { next.cell (kRow), next.cell (kStep), next.cell (kValue) };
         if (next.active)
             for (int field = kCount; field < kBindings; ++field)
-                cells[field] = shown (kVoiceShownStep + field - kCount, cells[kValue]);
-        if (publishPreset (next.preset, next.active ? 1 : 0, cells))
-            for (auto& choice : listChoice_)
-                choice.store (0, std::memory_order_release);
+                cells[field] = shown (kVoiceShownRow + field - kCount, cells[kValue]);
+        publishPreset (next.preset, next.active ? 1 : 0, cells);
     }
 
     // Consume on the overlay after selection changes have been published. A delayed
@@ -121,38 +113,15 @@ public:
         for (int field = kCount; field < kBindings; ++field)
         {
             if (! hasPending (field)) continue;
-            const auto cell = shown (kVoiceShownStep + field - kCount, state.cell (kValue));
+            const auto cell = shown (kVoiceShownRow + field - kCount, state.cell (kValue));
             float value;
             if (takeForPreset (field, cell, value, state.preset))
                 write (cell.target, value);
         }
     }
 
-    /** A row of the list popup (`nativeListOverlay`) chose the value of `field`. The list hides the page, so the tab is left and its links are zero while the row is tapped: the choice is kept
-        here until the page takes it on its next update (`take`), whatever the link. */
-    void postListChoice (int field, float value, uint64_t preset) noexcept
-    {
-        if ((field != kStep && field != kRow) || ! std::isfinite (value) || ! matches (preset))
-            return;
-        // Low nibble is a one-based selector. Tag the choice even if a preset is
-        // published between this thread's generation check and the store.
-        const int last = field == kStep ? kSteps - 1 : kRows - 1;
-        const auto choice = static_cast<uint64_t> (std::lround (std::clamp (value, 0.0f, 1.0f) * last)) + 1;
-        listChoice_[field].store ((preset << 4) | choice, std::memory_order_release);
-    }
-
     bool take (const ViewState& expected, int field, float& value) noexcept
     {
-        if ((field == kStep || field == kRow) && expected.active && matches (expected.preset))
-        {
-            const uint64_t choice = listChoice_[field].exchange (0, std::memory_order_acq_rel);
-            if (choice && (choice & ~uint64_t { 15 }) == (expected.preset << 4))
-            {
-                const int last = field == kStep ? kSteps - 1 : kRows - 1;
-                value = static_cast<float> ((choice & 15) - 1) / last;
-                return true;
-            }
-        }
         return takeForPreset (field, expected.cell (field), value, expected.preset);
     }
 
@@ -160,8 +129,6 @@ private:
     struct Selection { int16_t target; uint8_t row, step; };
     static_assert (synthyboy::kMaxParams <= INT16_MAX);
     std::atomic<Selection> display_ {};
-    static_assert (kRows <= 15 && kSteps <= 15);
-    std::atomic<uint64_t> listChoice_[kValue] {};   // row and step selectors
     int16_t targets_[kSteps][kRows] {};   // immutable after construction
 };
 }

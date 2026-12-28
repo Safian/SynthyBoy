@@ -2,7 +2,7 @@
 
 On Play, edit one oscillator or [Noise](../controls/play-noise.md), one envelope and one LFO together. See [Controls](controls.md) for gestures and Q-Links.
 
-Open the **Play** tab. Tap again to switch between Play and Macros. Select a source at the top of each Play panel. The project remembers these selections, and changes apply directly to the selected modules.
+Open the **Play** tab. Tap again to step through Play, Macros and the [arpeggiator and step sequencer](arp-seq.md). Select a source at the top of each Play panel. The project remembers these selections, and changes apply directly to the selected modules.
 
 ![Play with the oscillator, envelope and LFO panels](../../screens/play.jpg)
 
@@ -14,7 +14,7 @@ Open the **Play** tab. Tap again to switch between Play and Macros. Select a sou
 
 [Noise panel controls](../controls/play-noise.md)
 
-Tap the oscillator selector and choose **Noise**. Tap the full-width **SOUND** field to choose a noise source. The **FILTER** dial takes the place of **PAN** and shapes generated noise. With a sample loaded and Sample selected, SOUND and FILTER are inactive. With no file loaded, Sample falls back to generated noise and both controls remain available. Record the dial as **Noise Filter**. Playback keeps controlling Noise even if Play shows an oscillator. Adjust Noise pan in the [Mixer](mixer.md).
+Tap the oscillator selector and choose **Noise**. Tap the full-width **SOUND** field to choose a noise source. The **COLOR** dial takes the place of **PAN** and shapes generated noise. With a sample loaded and Sample selected, COLOR sets the playback speed and SOUND is inactive. With no file loaded, Sample falls back to generated noise and SOUND remains available. Record the dial as **Noise Color**. Playback keeps controlling Noise even if Play shows an oscillator. Adjust Noise pan in the [Mixer](mixer.md).
 
 ## Macros
 
@@ -44,8 +44,8 @@ Start with a bass that passes through **Filter 1** and **Distortion**. Set Osc A
 | --- | --- | --- |
 | Filter 1 Cutoff | +50% | A low-pass filter opens, letting more upper harmonics through. |
 | Distortion Drive | +30% | The tone grows rougher. |
-| Osc 1 Unison Detune | +20% | The pitches drift further apart and beat faster. |
-| Osc 1 Unison Stereo Spread | −40% | The detuned voices draw closer to the centre. |
+| Osc A Unison Detune | +20% | The pitches drift further apart and beat faster. |
+| Osc A Unison Stereo Spread | −40% | The detuned voices draw closer to the centre. |
 
 **What you should hear** — At 0% the bass keeps its original tone. Turn the macro towards 100% to brighten and roughen the bass while narrowing it. Watch the output level as drive increases.
 

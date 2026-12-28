@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fx_makeup.h"
+#include "convolve.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <vector>
@@ -58,16 +60,10 @@ float equalPowerMix (float mix, float wetPower) noexcept
     return c * c + s * s * wetPower;
 }
 
-float linearMix (float mix, float wetPower, float cross) noexcept
-{
-    const float m = clamp01 (mix);
-    return (1.0f - m) * (1.0f - m) + m * m * wetPower + 2.0f * m * (1.0f - m) * cross;
-}
-
 namespace
 {
 constexpr float kMeterCornerHz[4] = { 120.0f, 480.0f, 1900.0f, 7600.0f };
-constexpr float kMeterKWeight[kMeterBands] = { 1.0f, 1.0f, 1.0f, 1.35f, 2.1f }; // the shelf of the K weighting above 1.7 kHz, as a gain of the energy of a band (scripts/tier-makeup-regress.py)
+constexpr float kMeterKWeight[kMeterBands] = { 1.0f, 1.0f, 1.0f, 1.35f, 2.1f }; // the shelf of the K weighting above 1.7 kHz, as a gain of the energy of a band
 
 int meterBandOf (float hz) noexcept
 {
@@ -243,45 +239,37 @@ float fromDb (float db) noexcept { return std::pow (10.0f, db * 0.1f); }
 
 float reverbWetDb (const ReverbIn& in) noexcept
 {
-    using namespace tables;
-    const int type = std::clamp (in.type, 0, 5);
-    const int idx = type == 4 ? 5 + std::clamp (in.room, 0, 4) : (type == 5 ? 4 : type);
-    float decay = std::clamp (in.decayMs, 100.0f, 100000.0f);
-    if (type == 4 || type == 5)
-        decay = std::clamp (decay * std::exp2 ((std::clamp (in.feedbackPct, 0.0f, 100.0f) * 0.01f - 0.5f) * 4.0f), 50.0f, 120000.0f);
-    // the decay grid is a doubling from 100 ms: the position is log2 (decay / 100)
-    float lt = std::log2 (std::max (decay, 100.0f) / 100.0f);
-    lt = std::min (lt, static_cast<float> (kReverbT - 1));
-    const int i = std::min (static_cast<int> (lt), kReverbT - 2);
-    const float ft = lt - static_cast<float> (i);
-    int j;
-    float fs;
-    locate (kReverbSizePct, kReverbSize, std::clamp (in.size, 0.0f, 100.0f), j, fs);
-    const auto at = [&] (int a, int b) { return kReverbDb[idx][a][b]; };
-    float db = (1.0f - ft) * ((1.0f - fs) * at (i, j) + fs * at (i, j + 1)) + ft * ((1.0f - fs) * at (i + 1, j) + fs * at (i + 1, j + 1));
-    // the pre filters (measured on types 0, 2 and 4: the same within 1.5 dB at the corners, averaged), relative to the neutral reverb (low cut 20 Hz, high cut 8 kHz)
-    static const float kLcHz[] = { 20.0f, 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 12000.0f };
-    static const float kLcDb[] = { 0.0f, -1.3f, -3.0f, -5.1f, -8.3f, -11.4f, -15.6f, -23.1f, -35.0f };
-    static const float kHcHz[] = { 20.0f, 100.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 12000.0f };
-    static const float kHcDb[] = { -12.0f, -6.0f, -2.6f, -1.2f, -0.6f, -0.3f, -0.1f, 0.0f, 0.03f };
-    db += interp (kLcHz, kLcDb, 9, std::clamp (in.lowCutHz, 20.0f, 12000.0f));
-    db += interp (kHcHz, kHcDb, 9, std::clamp (in.highCutHz, 20.0f, 12000.0f));
-    // the shelves: the high shelf (default -1 dB at 1.4 kHz) moves the power by 0.05 dB per dB, 0.2 dB per dB when it sits at 300 Hz; the low shelf by -0.48 dB per dB
-    static const float kInvLogHsSpan = 1.0f / std::log (1400.0f / 300.0f);
-    const float hsCoef = 0.05f + 0.15f * std::clamp (std::log (1400.0f / std::max (in.highShelfHz, 20.0f)) * kInvLogHsSpan, 0.0f, 1.0f);
-    db += hsCoef * (std::clamp (in.highShelfDb, -6.0f, 0.0f) + 1.0f);
-    db += 0.48f * std::clamp (in.lowShelfDb, -6.0f, 0.0f);
-    // the width scales the side of the wet signal: mid and side carry equal power, so the power is (1 + w^2) / 2 (measured: 2.1 dB at 150 %, 4.0 dB at 200 %)
-    const float w = std::clamp (in.widthPct, 0.0f, 200.0f) * 0.01f;
-    if (w != 1.0f)
-        db += 10.0f * std::log10 ((1.0f + w * w) * 0.5f);
-    return db;
+    // what the two cuts take from the calibration program (dB): the first order cuts of the Plate, the shelves of the others (measured with bench/fx_makeup_calibrate)
+    static constexpr float kPos[8] = { 0.0f, 0.1f, 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 1.0f };
+    static constexpr float kPlateLow[8] = { 0.0f, -3.43f, -5.84f, -8.75f, -11.95f, -16.3f, -24.98f, -81.0f }, kPlateHigh[8] = { 0.0f, 0.0f, -0.01f, -0.07f, -0.19f, -0.45f, -1.09f, -90.0f };
+    static constexpr float kShelfLow[8] = { 0.0f, -0.09f, -0.39f, -1.28f, -2.68f, -4.46f, -6.42f, -8.97f }, kShelfHigh[8] = { 0.0f, -0.02f, -0.09f, -0.27f, -0.52f, -0.82f, -1.18f, -1.78f };
+    const bool plate = in.type == 0;
+    const float cut = fromDb (interp (kPos, plate ? kPlateLow : kShelfLow, 8, in.lowCut) + interp (kPos, plate ? kPlateHigh : kShelfHigh, 8, in.highCut));
+    const float mono = 0.85f;   // the mean of two channels that share 70 % of their power
+    const auto loop = [cut] (float g) { return cut / std::max (1.0f - g * g * cut, 0.02f); };   // the cuts are inside the loop
+    float power = 1.0f;
+    switch (in.type)
+    {
+        case 0:
+        {
+            const float r = 1.0f - in.size;
+            const float g = 0.97f * (1.0f - r * r * r * r * r * r);
+            power = mono * 5.0f * 1.029f * 0.3523f * 0.3523f * cut / (1.0f - g * g) * 0.5f * (1.0f + in.width * in.width);
+            break;
+        }
+        case 1: power = loop (std::exp (-1.7266f * std::exp2 (5.0f * in.size - 10.0f * in.decay))); break;
+        case 2: power = mono * loop (std::pow (std::max (in.size, 0.0f), 0.8f)); break;
+        case 3: power = mono * loop (in.decay); break;
+        default: power = 0.78f * mono * cut / std::max (1.0f - in.decay * in.decay, 0.02f); break;
+    }
+    return 10.0f * std::log10 (std::max (power, 1.0e-9f));
 }
 
 float reverbPower (float mixPct, float wetDb, const ProgramDesc& d) noexcept
 {
     const float kappa = kReverbLoudnessPluck + (kReverbLoudnessHeld - kReverbLoudnessPluck) * std::pow (clamp01 (d.steady), kReverbSteadyPower);
-    return equalPowerMix (mixPct * 0.01f, kappa * fromDb (wetDb));
+    const float s = std::sin (clamp01 (mixPct * 0.01f) * (kPif * 0.5f)), wet = s * s, dry = 1.0f - wet * wet;   // MixGains of fx_reverb.h
+    return dry * dry + wet * wet * kappa * fromDb (wetDb);
 }
 
 namespace
@@ -332,48 +320,52 @@ float flangerPower (float mixPct, const BandGains& wet, const ProgramDesc& d) no
 
 BandGains hyperBandGains (int unison, float hyperMixPct, float dimMixPct) noexcept
 {
-    using namespace tables;
-    const int u = std::clamp (unison, 0, kHyperUnison - 1);
-    int i, j;
-    float fi, fj;
-    locate (kHyperMixPct, kHyperMix, std::clamp (hyperMixPct, 0.0f, 100.0f), i, fi);
-    locate (kHyperDimPct, kHyperDim, std::clamp (dimMixPct, 0.0f, 100.0f), j, fj);
-    return mixGains (mixGains (fromCell (kHyperBands[u][i][j]), fromCell (kHyperBands[u][i][j + 1]), fj),
-                     mixGains (fromCell (kHyperBands[u][i + 1][j]), fromCell (kHyperBands[u][i + 1][j + 1]), fj), fi);
-}
-
-float hyperPower (const BandGains& whole, const ProgramDesc& d) noexcept
-{
-    return std::max (applyBands (d, whole), 1.0e-4f) * kHyperLoudness;
-}
-
-BandGains bodeBandGains (float mixPct, float feedPct, float shiftHz) noexcept
-{
-    using namespace tables;
-    const float m = clamp01 (mixPct * 0.01f);
-    int i;
-    float f;
-    locate (kBodeFeedPct, kBodeFeed, std::clamp (feedPct, 0.0f, 100.0f), i, f);
-    const BandGains ws = mixGains (fromCell (kBodeBands[0][i]), fromCell (kBodeBands[0][i + 1]), f);
-    const BandGains wp = mixGains (fromCell (kBodeBands[1][i]), fromCell (kBodeBands[1][i + 1]), f);
-    // a shift under a few Hz leaves the wet path coherent with the dry one (the wet path is a comb of the program, power gain W: amplitude sqrt (W) in phase), over 20 Hz the two are unrelated
-    const float t = clamp01 ((shiftHz - 2.0f) / 18.0f);
+    // ClassicHyper (fx_hyper.h): dry (1 - w) + 0.45 w, `unison` delayed voices through a second order high pass at 240 Hz, unrelated to the dry signal and to each other
+    // (w = sin^2 of the Mix knob; 1.5: between noise, 1.2, and held chords, 1.9, whose loudest 100 ms ride on the beating of the voices); the Dimension adds two unrelated taps of the mid to each side, their squared gains sum to 0.4765^2
+    static const std::array<float, kMeterBands> voicePower = [] {
+        std::array<float, kMeterBands> p {};
+        std::array<float, kMeterBands> sum {};
+        for (int b = 0; b < kBands; ++b)
+        {
+            const float x = bandFreq (b) / 240.0f, x4 = x * x * x * x;
+            const size_t m = static_cast<size_t> (meterBandOf (bandFreq (b)));
+            p[m] += bandWeight (b) * x4 / (1.0f + x4);
+            sum[m] += bandWeight (b);
+        }
+        for (size_t m = 0; m < p.size(); ++m)
+            p[m] = sum[m] > 0.0f ? p[m] / sum[m] : 1.0f;
+        return p;
+    }();
+    const float u = static_cast<float> (std::clamp (unison, 0, 7));
+    const float s = u > 0.0f ? std::sin (0.5f * kPif * clamp01 (hyperMixPct * 0.01f)) : 0.0f, w = s * s, dry = 1.0f - 0.55f * w;
+    const float dim = 0.4765f * clamp01 (dimMixPct * 0.01f), side = 2.0f * dim * dim;
     BandGains g;
     for (int k = 0; k < kMeterBands; ++k)
     {
-        const float cm = (1.0f - m) + m * std::sqrt (wp.mono[k]), cw = (1.0f - m) + m * std::sqrt (wp.wide[k]);
-        g.mono[k] = (1.0f - t) * cm * cm + t * ((1.0f - m) * (1.0f - m) + m * m * ws.mono[k]);
-        g.wide[k] = (1.0f - t) * cw * cw + t * ((1.0f - m) * (1.0f - m) + m * m * ws.wide[k]);
+        const float voices = 1.5f * w * w * u * voicePower[static_cast<size_t> (k)];
+        g.mono[k] = dry * dry + voices + side * (dry * dry + 0.5f * voices);   // the voices of the two sides are unrelated: the mid holds half of their power
+        g.wide[k] = (dry * dry + voices) * (1.0f + 0.5f * side);
     }
     return g;
 }
 
-float bodePower (const BandGains& whole, bool monoInput, const ProgramDesc& d) noexcept
+float hyperPower (const BandGains& whole, const ProgramDesc& d) noexcept
 {
-    float p = applyBands (d, whole) * kBodeLoudness;
-    if (monoInput)
-        p *= 1.0f - 0.5f * (d.valid ? d.wide : standardProgram().wide); // the mono sum (L + R) / 2 keeps the mid and drops the side, dry and wet alike
-    return p;
+    return std::max (applyBands (d, whole), 1.0e-4f);
+}
+
+float bodeGain (float mixPct, float feedPct, float shiftHz) noexcept
+{
+    // the wet path is unrelated to the dry one (its delay); the feedback loop (0.96 of the knob) adds the power of its passes, less of it once each pass is shifted
+    const float m = clamp01 (mixPct * 0.01f), feed = clamp01 (feedPct * 0.01f), loop = 0.96f * feed;
+    const float t = clamp01 (shiftHz * 0.2f);
+    const float wet = std::pow (1.0f - loop * loop, -(1.0f - t * (0.2f + 0.41f * feed)));
+    return (1.0f - m) * (1.0f - m) + m * m * wet;
+}
+
+float bodePower (float gain, bool monoInput, const ProgramDesc& d) noexcept
+{
+    return monoInput ? gain * (1.0f - 0.5f * (d.valid ? d.wide : standardProgram().wide)) : gain;   // the mono sum (L + R) / 2 keeps the mid and drops the side, dry and wet alike
 }
 
 bool irBandSpectrum (const float* irL, const float* irR, int frames, double sampleRate, BandSpectrum& out)
@@ -437,24 +429,9 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
         return;
     }
     const float a = clamp01 (mix) * (kPif * 0.5f);
-    float c = std::cos (a), s = std::sin (a);
-    if (sh.classicMix)
-    {
-        s *= s;
-        c = 1.0f - s * s;
-    }
+    const float s = std::sin (a) * std::sin (a), c = 1.0f - s * s;
     const bool tone = sh.tone != 0.0f;
-    float lowGain = 1.0f, highGain = 1.0f;
-    double alpha = 0.0;
-    if (tone)
-    {
-        if (!sh.classicLaw)
-        {
-            lowGain = std::pow (10.0f, -sh.tone * 0.3f);
-            highGain = 1.0f / lowGain;
-        }
-        alpha = 1.0 - std::exp (-kTwoPi * (sh.classicLaw ? std::max (sh.makeupCornerHz, 1.0f) : 1000.0f) / sampleRate);
-    }
+    const fx::Convolve::ToneFilter filter = tone ? fx::Convolve::toneFilter (static_cast<double> (sh.tone), sampleRate) : fx::Convolve::ToneFilter {};
     static const double kBandWidthFrac = std::exp2 (1.0 / kBandsPerOctave) - 1.0;
     const double delaySamples = static_cast<double> (sh.delaySeconds) * sampleRate;
     const double invSr = 1.0 / sampleRate;
@@ -465,23 +442,10 @@ void convolveBandPowers (const BandSpectrum& spec, const WetShaping& sh, float m
         double hr = spec.re[b], hi = spec.im[b], pw = spec.power[b];
         if (tone)
         {
-            // the one pole low pass L(z) = alpha / (1 - (1 - alpha) z^-1) at the band centre
-            const double zr = std::cos (w), zi = -std::sin (w); // z^-1
-            const double omAlpha = 1.0 - alpha;
-            const double dr = 1.0 - omAlpha * zr, di = -omAlpha * zi;
-            const double dd = dr * dr + di * di;
-            const double lr = alpha * dr / dd, li = -alpha * di / dd;
-            double tr, ti;
-            if (sh.classicLaw)
-            {
-                tr = sh.tone < 0.0f ? lr : 1.0 - lr;
-                ti = sh.tone < 0.0f ? li : -li;
-            }
-            else
-            {
-                tr = lowGain * lr + highGain * (1.0 - lr);
-                ti = (lowGain - highGain) * li;
-            }
+            // the band pass of the tone at the band centre
+            const double c1 = std::cos (w), s1 = -std::sin (w), c2 = std::cos (2.0 * w), s2 = -std::sin (2.0 * w); // z^-1, z^-2
+            const double ur = filter.b * (1.0 - c2), ui = -filter.b * s2, dr = 1.0 + filter.a1 * c1 + filter.a2 * c2, di = filter.a1 * s1 + filter.a2 * s2, dd = dr * dr + di * di;
+            const double tr = (ur * dr + ui * di) / dd, ti = (ui * dr - ur * di) / dd;
             const double nr = hr * tr - hi * ti, ni = hr * ti + hi * tr;
             hr = nr;
             hi = ni;

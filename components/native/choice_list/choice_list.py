@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """CHOICE LIST: the ONE native list component of the plugin.
 
-Generates the base list definitions (`nativeListTrigger`, `nativeListRow_426x62`, `nativeListPager_prev_213x62`, `nativeListPager_next_213x62`, `nativeListOverlay`) and their
+Generates the base list definitions (`nativeListRow_426x62`, `nativeListPager_prev_213x62`, `nativeListPager_next_213x62`, `nativeListOverlay`) and their
 arrow artwork from shared style tokens (`components/colors.json`, `components/sizes.json`) and header-derived parameter indices (`components.native.host_params.host_params`).
 Every list opens in the host `MenuOverlay` popup (`nativeListOverlay`), opened by `Show Overlay` on `Mouse Down` and `Enter Pressed` with plugin-driven rows.
 """
@@ -19,7 +19,9 @@ from components.style import (
     argb as _argb,
     focus_lost_actions,
     focus_ring_data,
+    focus_ring_part,
     list_open_actions,
+    list_opener_button,
     toggle_actions,
     native_color as _native_color,
     rgb as _rgb,
@@ -35,7 +37,6 @@ except ImportError:
 COMPONENT_DIR = Path(__file__).resolve().parent
 IMG_DIR = COMPONENT_DIR / "img"
 
-TRIGGER_KEY = "nativeListTrigger"
 POPUP_KEYS = {"row": "nativeListRow_426x62", "prev": "nativeListPager_prev_213x62", "next": "nativeListPager_next_213x62", "list": "nativeListOverlay"}
 BASE_POPUP = POPUP_KEYS["list"]
 
@@ -223,21 +224,6 @@ def render_catalog(output_dir=IMG_DIR):
     preview = out / "choice-list-preview.png"
     render_sample().save(preview)
     return preview
-
-
-def build_trigger_definition():
-    actions = list_open_actions()
-    return {
-        "version": 2,
-        "actions": actions,
-        "backgroundData": _empty_background(),
-        "ignoreMousePresses": False,
-        "disableCoarseDataWheel": True,
-        "componentsData": [
-            _component("Focus", "Focus", focus_ring_data(), "0 0 1 1", when="WhenFocussed", bounds_type="Proportional"),
-            _component("list open", "Button", _tap_button_data(handle="ListOpen", count=2), "0 0 1 1", show="Hide", bounds_type="Proportional"),
-        ],
-    }
 
 
 def build_row_definition():
@@ -460,10 +446,13 @@ def gate_strings():
     return ["-", "List", "-"]
 
 
-def opener_actions(definition):
-    """The `actions` of a hand-kept opener definition (plain JSON): Show Overlay on Data."""
-    del definition
-    return list_open_actions()
+def opener_definition(definition):
+    """A hand-kept opener definition (plain JSON) as a list cell (`style.list_open_actions`): its pictures, with the ring, the actions and the opener Button of every list cell."""
+    parts = [part for part in definition["componentsData"] if part["componentData"]["type"] not in ("Focus", "Button")]
+    face = next((part["componentData"] for part in definition["componentsData"] if part["componentData"]["type"] == "Button"), None)
+    pictured = face and face["data"]["onImage"] != TRANSPARENT_HIT
+    opener = list_opener_button(name=face["name"], on=face["data"]["onImage"], off=face["data"]["offImage"]) if pictured else list_opener_button()
+    return {**definition, "actions": list_open_actions(), "componentsData": [focus_ring_part(), *parts, opener]}
 
 
 def build_skin_definitions(skins_dir=None):
@@ -473,7 +462,6 @@ def build_skin_definitions(skins_dir=None):
         write_transparent_hit(skins_dir)
     k = keys()
     return {
-        TRIGGER_KEY: build_trigger_definition(),
         k["row"]: build_row_definition(),
         k["prev"]: build_pager_definition(prev=True),
         k["next"]: build_pager_definition(prev=False),

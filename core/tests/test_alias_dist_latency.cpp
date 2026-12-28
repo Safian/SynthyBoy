@@ -1,11 +1,10 @@
-// SynthyBoy - engine tests: Distortion 2x oversampling latency reporting and kEconomyWarp profile switch.
+// SynthyBoy - engine tests: the latency of the distortion, the Bode shifter and the limiter: what is reported and where the signal starts.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "../../bench/fx_slot.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <memory>
 #include <string>
 #include <utility>
@@ -27,6 +26,8 @@ using KV = std::vector<std::pair<std::string, float>>;
 
 void setParam (IEngine& e, const char* key, float v)
 {
+    if (bench::setFx (e, key, v))
+        return;
     const ParamInfo* p = findParamByKey (key);
     CHECK (p != nullptr);
     if (p != nullptr)
@@ -56,9 +57,7 @@ void setSlot (IEngine& e, int slot, int type, int rack = 0, int order = 1023, bo
     setParam (e, poolKey (slot, "on").c_str(), on ? 1.0f : 0.0f);
 }
 
-// The first sample above this level is the onset. The half-band FIR of the 2x distortion (and the Hilbert FIR of Bode) is linear phase: it rings before its centre (measured with the saw
-// patch: 1e-5 from 8 samples early, 1.1e-4 from 5 samples early, 2e-3 one sample early, the real onset 0.04 at +15), so a level of 1e-4 reported the onset 10 samples after the dry path
-// instead of 15; the first real sample is 0.04 or more, the ringing below 3e-3.
+// The first sample above this level is the onset: the linear phase filters (distortion, Bode) ring below it before their centre.
 constexpr float kOnsetLevel = 1.0e-2f;
 
 struct LatencyResult { int reported; double onset; };
@@ -89,153 +88,62 @@ LatencyResult measureLatency (const Quality& q, const KV& cfg, const std::vector
     return { e->latencySamples(), onset };
 }
 
-std::vector<float> renderDistPatch (const Quality& q, int distType, float mixPercent, bool distOn = true)
-{
-    auto e = createEngine();
-    e->setParam (kParamMasterPolyphony, 8.0f);
-    e->prepare (44100.0, 256, q);
-    setParam (*e, "filter1.on", 0.0f);
-    setParam (*e, "master.volume", 0.0f);
-    setParam (*e, "env1.attack", 0.0f);
-    setParam (*e, "osc1.random_phase", 0.0f);
-    setParam (*e, "osc1.level", 100.0f);
-    setParam (*e, "osc1.wavetable", 1.0f);
-    setParam (*e, "distortion.on", distOn ? 1.0f : 0.0f);
-    setParam (*e, "distortion.type", static_cast<float> (distType));
-    setParam (*e, "distortion.drive", 12.0f);
-    setParam (*e, "distortion.mix", mixPercent);
-    const auto r = sbtest::render (*e, { sbtest::noteOn (0, 60) }, 2048, 256);
-    return r.left;
-}
 } // namespace
 
-TEST (alias_dist_latency_reported_when_os2_and_module_on)
+// The distortion has 7 samples of delay at every tier (docs/dsp-knowledge/distortion.md).
+TEST (alias_dist_latency_reported_when_the_module_is_on)
 {
-    const Quality high = qualityForTier (Tier::high);
-    const auto plainHigh = measureLatency (high, {});
-    CHECK_EQ (plainHigh.reported, 0);
-
-    // Distortion on at tier high: reported latency is 15 samples and onset shifts by 15 samples
-    const auto distHigh = measureLatency (high, { { "distortion.on", 1.0f } });
-    CHECK_EQ (distHigh.reported, 15);
-    CHECK (std::fabs ((distHigh.onset - plainHigh.onset) - 15.0) <= 1.5);
-
-    // Mix 0 still reports 15 samples and delays the dry path (module with latency is never muted)
-    const auto mixZeroHigh = measureLatency (high, { { "distortion.on", 1.0f }, { "distortion.mix", 0.0f } });
-    CHECK_EQ (mixZeroHigh.reported, 15);
-    CHECK (std::fabs ((mixZeroHigh.onset - plainHigh.onset) - 15.0) <= 1.5);
-
-    // Main FX bypass clears the reported latency and delay
-    const auto bypassedHigh = measureLatency (high, { { "distortion.on", 1.0f }, { "main.fx_bypass", 1.0f } });
-    CHECK_EQ (bypassedHigh.reported, 0);
-    CHECK (std::fabs ((bypassedHigh.onset - plainHigh.onset) - 0.0) <= 1.5);
-
-    // Direct destination compensates to match Main's 15-sample latency
-    const auto directHigh = measureLatency (high, { { "distortion.on", 1.0f }, { "osc1.destination", 4.0f } });
-    CHECK_EQ (directHigh.reported, 15);
-    CHECK (std::fabs ((directHigh.onset - plainHigh.onset) - 15.0) <= 1.5);
-
-    // Distortion in Bode + Main adds 15 to Bode's 64
-    const auto bodeDistHigh = measureLatency (high, { { "distortion.on", 1.0f }, { "bode.on", 1.0f }, { "bode.mix", 100.0f } });
-    CHECK_EQ (bodeDistHigh.reported, 64 + 15);
-    CHECK (std::fabs ((bodeDistHigh.onset - plainHigh.onset) - 79.0) <= 1.5);
-
-    // Pool slot kFxTypeDistortion reports 15 when on, 0 when off
-    const auto slotOn = measureLatency (high, {}, { { kFxTypeDistortion, 0 } }, true);
-    const auto slotOff = measureLatency (high, {}, { { kFxTypeDistortion, 0 } }, false);
-    CHECK_EQ (slotOn.reported, 15);
-    CHECK_EQ (slotOff.reported, 0);
-
-    // Tier medium also runs os2
-    const auto distMed = measureLatency (qualityForTier (Tier::medium), { { "distortion.on", 1.0f } });
-    CHECK_EQ (distMed.reported, 15);
-
-    // Tier low keeps os2 off: reported latency is 0 and onset is unchanged
-    const Quality low = qualityForTier (Tier::low);
-    const auto plainLow = measureLatency (low, {});
-    const auto distLow = measureLatency (low, { { "distortion.on", 1.0f } });
-    const auto mixZeroLow = measureLatency (low, { { "distortion.on", 1.0f }, { "distortion.mix", 0.0f } });
-    CHECK_EQ (plainLow.reported, 0);
-    CHECK_EQ (distLow.reported, 0);
-    CHECK_EQ (mixZeroLow.reported, 0);
-    CHECK (std::fabs ((distLow.onset - plainLow.onset) - 0.0) <= 1.5);
+    for (const Tier tier : { Tier::low, Tier::medium, Tier::high })
+    {
+        const Quality q = qualityForTier (tier);
+        const auto plain = measureLatency (q, {});
+        CHECK_EQ (plain.reported, 0);
+        auto check = [&] (const LatencyResult& r, int samples)
+        {
+            CHECK_EQ (r.reported, samples);
+            CHECK (std::fabs ((r.onset - plain.onset) - samples) <= 1.5);
+        };
+        check (measureLatency (q, { { "distortion.on", 1.0f } }), 7);
+        // the dry path is delayed too
+        check (measureLatency (q, { { "distortion.on", 1.0f }, { "distortion.mix", 0.0f } }), 7);
+        check (measureLatency (q, { { "distortion.on", 1.0f }, { "main.fx_bypass", 1.0f } }), 0);
+        // the Direct destination is delayed to match Main
+        check (measureLatency (q, { { "distortion.on", 1.0f }, { "osc1.destination", 4.0f } }), 7);
+        // added to the 11 samples of Bode
+        check (measureLatency (q, { { "distortion.on", 1.0f }, { "bode.on", 1.0f }, { "bode.mix", 100.0f } }), 11 + 7);
+        CHECK_EQ (measureLatency (q, {}, { { kFxTypeDistortion, 0 } }, true).reported, 7);
+        // a bypassed slot keeps the delay
+        CHECK_EQ (measureLatency (q, {}, { { kFxTypeDistortion, 0 } }, false).reported, 7);
+    }
 }
 
-TEST (alias_dist_latency_follows_kEconomyWarp_profile_switch)
-{
-    // Tier low with kEconomyWarp cleared (warp=4x profile on Key 61/XL): os2 is ON -> 15 samples
-    Quality lowWarp4x = qualityForTier (Tier::low);
-    lowWarp4x.economy = static_cast<int> (kEconomyAll & ~kEconomyWarp);
-    CHECK_EQ (measureLatency (lowWarp4x, { { "distortion.on", 1.0f } }).reported, 15);
-    CHECK_EQ (measureLatency (lowWarp4x, { { "distortion.on", 0.0f } }).reported, 0);
-
-    // Tier high with kEconomyWarp set (warp=2x): os2 is OFF -> 0 samples
-    Quality highWarp2x = qualityForTier (Tier::high);
-    highWarp2x.economy = static_cast<int> (kEconomyWarp);
-    CHECK_EQ (measureLatency (highWarp2x, { { "distortion.on", 1.0f } }).reported, 0);
-
-    // Tier low with explicit kEconomyAll: os2 is OFF -> 0 samples
-    Quality lowAll = qualityForTier (Tier::low);
-    lowAll.economy = static_cast<int> (kEconomyAll);
-    CHECK_EQ (measureLatency (lowAll, { { "distortion.on", 1.0f } }).reported, 0);
-}
-
-TEST (alias_dist_latency_section_11_vectors_unchanged_with_distortion_off)
+TEST (alias_dist_latency_of_bode_and_the_limiter)
 {
     const Quality high = qualityForTier (Tier::high);
     const auto plain = measureLatency (high, {});
     CHECK_EQ (plain.reported, 0);
 
-    const int L = 64;
-    const int Lim = static_cast<int> (std::lround (0.0015 * kSr));
-    struct Case { const char* name; KV cfg; std::vector<std::pair<int, int>> slots; int reported; int shift; };
+    const int L = 11; // the latency of the Bode shifter
+    // the look-ahead of the limiter (Ratio at its top, one band): 0.99 ms + 0.005 x Attack (90.1 ms), docs/dsp-knowledge/compressor.md
+    const int Lim = static_cast<int> (kSr * (0.00099 + 0.000005 * 90.1));
+    // The shifted signal of Bode passes an all-pass pair, not a delay: its first samples (under -60 dB) come up to 2 samples before the dry path, which is delayed by L exactly.
+    constexpr double kOnsetSlack = 2.0;
+    struct Case { const char* name; KV cfg; std::vector<std::pair<int, int>> slots; int reported; };
     const std::vector<Case> cases = {
-        { "bode in main", { { "bode.on", 1 }, { "bode.mix", 100 } }, {}, L, L },
-        { "bode in bus 1, dest main", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.rack", 1 } }, {}, L, L },
-        { "bode in bus 1, dest direct", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.rack", 1 }, { "bus1.destination", 1 } }, {}, L, L },
-        { "limiter", { { "compressor.on", 1 }, { "compressor.limit", 1 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", 12 } }, {}, Lim, Lim },
-        { "limiter, latency comp off", { { "compressor.on", 1 }, { "compressor.limit", 1 }, { "compressor.limit_latency_comp", 0 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", 12 } }, {}, 0, Lim },
-        { "bode + limiter in main", { { "bode.on", 1 }, { "bode.mix", 100 }, { "compressor.on", 1 }, { "compressor.limit", 1 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", 12 } }, {}, L + Lim, L + Lim },
-        { "bode in bus 1 + limiter in main", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.rack", 1 }, { "compressor.on", 1 }, { "compressor.limit", 1 }, { "compressor.bands", 3 }, { "compressor.mid.upper_threshold", 12 } }, {}, L + Lim, L + Lim },
-        { "bode slot in main", {}, { { kFxTypeBode, 0 } }, L, L },
-        { "compressor slot, defaults", {}, { { kFxTypeCompressor, 0 } }, 0, 0 },
+        { "bode in main", { { "bode.on", 1 }, { "bode.mix", 100 } }, {}, L },
+        { "bode in main, dry", { { "bode.on", 1 }, { "bode.mix", 0 } }, {}, L },
+        { "bode in bus 1, dest main", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.rack", 1 } }, {}, L },
+        { "bode in bus 1, dest direct", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.rack", 1 }, { "bus1.destination", 1 } }, {}, L },
+        { "limiter", { { "compressor.on", 1 }, { "compressor.ratio", 64 } }, {}, Lim },
+        { "bode + limiter in main", { { "bode.on", 1 }, { "bode.mix", 100 }, { "compressor.on", 1 }, { "compressor.ratio", 64 } }, {}, L + Lim },
+        { "bode in bus 1 + limiter in main", { { "bode.on", 1 }, { "bode.mix", 100 }, { "bode.rack", 1 }, { "compressor.on", 1 }, { "compressor.ratio", 64 } }, {}, L + Lim },
+        { "bode slot in main", {}, { { kFxTypeBode, 0 } }, L },
+        { "compressor slot, defaults", {}, { { kFxTypeCompressor, 0 } }, 0 },
     };
     for (const Case& c : cases)
     {
         const auto r = measureLatency (high, c.cfg, c.slots);
         CHECK_EQ (r.reported, c.reported);
-        CHECK (std::fabs ((r.onset - plain.onset) - c.shift) <= 1.5);
+        CHECK (std::fabs ((r.onset - plain.onset) - c.reported) <= kOnsetSlack);
     }
-}
-
-TEST (alias_dist_latency_tier_low_checksums_with_distortion_on)
-{
-    const Quality low = qualityForTier (Tier::low);
-    Quality lowSpelled = low;
-    lowSpelled.economy = static_cast<int> (kEconomyAll);
-
-    for (const int type : { 0, 1, 4, 6 })
-    {
-        const std::vector<float> a = renderDistPatch (low, type, 100.0f, true);
-        const std::vector<float> b = renderDistPatch (lowSpelled, type, 100.0f, true);
-        CHECK_EQ (a.size(), b.size());
-        CHECK_EQ (std::memcmp (a.data(), b.data(), a.size() * sizeof (float)), 0);
-
-        double sumAbs = 0.0;
-        for (float v : a)
-            sumAbs += static_cast<double> (std::fabs (v));
-        const size_t n = a.size();
-        std::printf ("DIST-LOW-CHECKSUM type=%d sum=%.9g last8=%.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g\n",
-                     type, sumAbs,
-                     static_cast<double> (a[n - 8]), static_cast<double> (a[n - 7]),
-                     static_cast<double> (a[n - 6]), static_cast<double> (a[n - 5]),
-                     static_cast<double> (a[n - 4]), static_cast<double> (a[n - 3]),
-                     static_cast<double> (a[n - 2]), static_cast<double> (a[n - 1]));
-    }
-
-    // At tier low, distortion with mix 0 is bit-identical to distortion off (os2 is off, latency is 0, muted)
-    const std::vector<float> mix0 = renderDistPatch (low, 1, 0.0f, true);
-    const std::vector<float> off = renderDistPatch (low, 1, 100.0f, false);
-    CHECK_EQ (mix0.size(), off.size());
-    CHECK_EQ (std::memcmp (mix0.data(), off.data(), mix0.size() * sizeof (float)), 0);
 }

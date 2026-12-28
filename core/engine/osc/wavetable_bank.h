@@ -183,7 +183,7 @@ public:
     /** Builds the per-key spectrum on demand from the stored level-0 cycles (allocates, FFTs: NOT for the audio thread). Idempotent and thread-safe. */
     void buildSpectrum() const;
 
-    /** Cosine coefficients (index h) of stored key `key`; the sine coefficients follow at + kHarmonics. In a source spectrum the unused sine[0] holds the real Nyquist coefficient (DFT bin N/2 divided by N). Returns nullptr until published. */
+    /** Cosine coefficients (index h) of stored key `key`; the sine coefficients follow at + kHarmonics. The unused sine[0] holds the real Nyquist coefficient (DFT bin N/2 divided by N). Returns nullptr until published. */
     const float* spectrum (int key) const noexcept
     {
         if (! spectrumReady() || key < 0 || key >= keys)
@@ -208,7 +208,7 @@ public:
     }
 
     /** Builds a table from per frame harmonic spectra: sine[h] and cosine[h] coefficients (h = 1 .. 1024) of  sum a_h cos (h t) + b_h sin (h t),
-        every frame normalised to a peak of 1 when `normalizePeak` (the built-in tables; user tables keep their level: the bake of Render OSC Warp relies on it). */
+        every frame normalised to a peak of 1 when `normalizePeak` (the built-in tables but the plain cycles; user tables keep their level: the bake of Render OSC Warp relies on it). */
     void build (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak = true);
     /** The same, checking `cancel` between frames: false (and the table unusable: the caller drops it) when it became true. */
     bool buildCancellable (const std::vector<std::vector<float>>& cosCoeff, const std::vector<std::vector<float>>& sinCoeff, bool normalizePeak, const std::atomic<bool>* cancel, bool sourceNyquist = false);

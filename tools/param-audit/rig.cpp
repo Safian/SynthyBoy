@@ -124,6 +124,18 @@ Fixtures::Fixtures()
         sf.points = { ContentPoint (0.0f, 0.5f), ContentPoint (0.4f, 1.0f), ContentPoint (0.7f, 0.1f), ContentPoint (1.0f, 0.5f) };
         content.spectralFilters.push_back (sf);
     }
+    // the patterns of the arpeggiator (keys counted through the chord, one past its top) and of the step sequencer (semitones), every step at a velocity of its own
+    for (int step = 0; step < 8; ++step)
+    {
+        static const int chordKeys[8] = { 0, 1, 5, 2, 9, 0, 14, 3 }, semitones[8] = { 0, 3, 7, 12, -5, 10, 5, 0 };
+        ContentStepNote n;
+        n.step = step;
+        n.velocity = 0.3f + 0.04f * static_cast<float> (step);
+        n.note = chordKeys[step];
+        content.arpSteps.push_back (n);
+        n.note = semitones[step];
+        content.seqSteps.push_back (n);
+    }
     // the noise source: a short burst of noise
     {
         Lcg rng;
@@ -164,10 +176,12 @@ Fixtures::Fixtures()
     }
     for (const char* f : { "filter1", "filter2", "fxfilter" })
     {
-        ContentFilterCurve c;
+        ContentFilterDrawing c;
         c.filter = f;
-        c.points = { { 0.0f, 0.0f }, { 0.3f, 12.0f }, { 0.6f, -12.0f }, { 1.0f, 0.0f } };
-        content.filterCurves.push_back (c);
+        c.graphs[0].sections[0].kind = 1;   // four different corners: a low pass, a high pass, a notch, nothing
+        c.graphs[1].sections[0].kind = 0;
+        c.graphs[2].sections[0].kind = 5;
+        content.filterDrawings.push_back (c);
     }
     for (int slot = 61; slot <= 63; ++slot) // the curves sit on slots 61 .. 63 only: a curve on a slot bends its source (G2), the other slots stay linear
     {
@@ -289,18 +303,6 @@ Script scriptByName (const std::string& name)
         s.steadyTo = sec (0.6);
         return s;
     }
-    if (name == "offgrid")
-    {
-        // one key struck at 0.05 s, away from a launch grid: a clip launch quantise moves the start of the sound, so the window that opens right after the strike sees the move
-        Script s;
-        s.name = "offgrid";
-        s.events = { noteEv (sec (0.05), Event::NoteOn, 48, kVel), noteEv (sec (0.9), Event::NoteOff, 48, 0.0f) };
-        s.frames = sec (1.0);
-        s.offFrame = sec (0.9);
-        s.steadyFrom = sec (0.15);
-        s.steadyTo = sec (0.4);
-        return s;
-    }
     if (name == "fast")
     {
         Script s;
@@ -368,12 +370,19 @@ float faultFor (const std::string& key, float value)
         return std::min (20000.0f, value * 1.5f);                 // cutoff scaled wrong (a 7 semitone error)
     if (fault == "pan_swapped" && key == "osc1.pan")
         return -value;                                            // left and right swapped
-    if (fault == "delay_time_2x" && (key == "delay.time" || key == "delay.time2"))
-        return std::min (4000.0f, value * 2.0f);                  // the delay line is twice as long as displayed
+    // the effect faults act on pool slot 1, where the delay and chorus checks put their effect; a slot holds normalised values
+    const int delay = static_cast<int> (kFxTypeDelay), chorus = static_cast<int> (kFxTypeChorus);
+    for (const char* time : { "delay.time", "delay.time2" })
+        if (fault == "delay_time_2x" && key == fxKey (1, delay, time))    // the delay line is twice as long as displayed
+            return fxInstanceNormalise (delay, fxSchemaNumber (delay, time), fxInstancePlain (delay, fxSchemaNumber (delay, time), value) * 2.0f);
     if (fault == "tune_cents" && key == "osc1.tune")
         return value + 2.0f;                                      // two cents off
-    if (fault == "chorus_unwired" && key.rfind ("chorus.", 0) == 0 && key != "chorus.on")
-        return findParamByKey (key.c_str()) != nullptr ? findParamByKey (key.c_str())->def : value; // the chorus controls do not reach the engine
+    if (fault == "chorus_unwired" && key.rfind ("fxi01.p", 0) == 0)
+    {
+        float defaults[kFxInstanceParams];
+        fxInstanceDefaults (chorus, defaults);
+        return defaults[std::atoi (key.c_str() + 7) - 1];         // the chorus controls do not reach the engine
+    }
     if (fault == "volume_db_as_linear" && key == "master.volume")
         return value * 0.5f;                                      // master volume in half the dB
     if (fault == "env_attack_half" && key == "env1.attack")
@@ -427,20 +436,14 @@ float Rig::get (const std::string& key) const
     return info != nullptr ? engine_->getParam (info->id) : 0.0f;
 }
 
-bool Rig::supports (const std::string& key) const
-{
-    const auto* info = findParamByKey (key.c_str());
-    return info != nullptr && engine_->supportsParam (info->id);
-}
-
 void Rig::begin (const Ovs& ov)
 {
     const auto* table = paramTable();
     for (size_t i = 0; i < paramCount(); ++i)
         engine_->setParam (table[i].id, table[i].def);
     // quality.no_smoothing: the audit measures the settled sound of a value, so the parameter smoothing is off unless the key itself is swept. (A render that follows
-    // another value of a key can still differ from the same render of a fresh engine by up to about -70 dB re peak for 40 ms, a leftover of the voice that is reused:
-    // PARAM-AUDIT-REPORT.md 4. That residual is the noise floor of the audit: a change below kNoiseFloorDb is no change.)
+    // another value of a key can still differ from the same render of a fresh engine by up to about -70 dB re peak for 40 ms, a leftover of the voice that is reused.
+    // That residual is the noise floor of the audit: a change below kNoiseFloorDb is no change.)
     set ("quality.no_smoothing", 1.0f);
     for (const auto& o : ov)
         set (o.key, o.value);

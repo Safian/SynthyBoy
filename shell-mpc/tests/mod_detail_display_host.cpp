@@ -102,7 +102,7 @@ int main()
     check (plugin->nativeUiValue (clipOffset) == 0.0f && ! plugin->overlayView.takeNativeMasterClipClear(),
            "a dark clip indicator stays dark");
     check (plugin->nativeMasterClearAck.exchange (false), "a dark tap reasserts the actual readout");
-    plugin->nativeMasterValues[master::Clip].store (1.0f);
+    plugin->nativeMasterClip.store (true);
     tapClip (1.0f);
     check (! plugin->nativeMasterClearAck.load() && ! plugin->overlayView.takeNativeMasterClipClear(),
            "a host echo cannot clear a peak or trigger another report");
@@ -116,16 +116,15 @@ int main()
     constexpr int delay = m::kDetail + m::Delay;
     const int delayHost = synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + nu::kModFields + delay);
     std::array<nu::FxCell, m::kFields> cells {};
-    for (int mode : {m::DetailDelay, m::DetailBeats})
     {
-        const int target = mode == m::DetailDelay ? slot.delay : slot.delayBeats;
+        const int target = slot.delay;
         cells[delay] = { target, target, nu::kFxDial };
-        plugin->nativeMod.publish (mode, cells.data());
+        plugin->nativeMod.publish (m::Detail, cells.data());
         const auto snapshot = plugin->nativeMod.at (delay);
         check (plugin->nativeMod.needsReport (snapshot), "a zero-valued delay change requires a new report");
         char caption[128] {};
         pluginDispatcher (&effect, effGetParamName, delayHost, 0, caption, 0.0f);
-        check (std::strcmp (caption, mode == m::DetailDelay ? "DELAY" : "BEATS") == 0, "sync selects the dial caption");
+        check (std::strcmp (caption, "DELAY") == 0, "the dial caption");
         VstParameterProperties actual {}, expected {};
         fillParameterProperties (synthyboy::paramTable()[target], &expected);
         check (pluginDispatcher (&effect, effGetParameterProperties, delayHost, 0, &actual, 0.0f) == 1
@@ -134,7 +133,7 @@ int main()
                "the delay dial takes the step of its bound parameter");
         plugin->nativeMod.report (snapshot);
         float value = 0;
-        check (! plugin->nativeMod.take (delay, cells[delay], value), "sync discards a pending edit of the other delay");
+        check (! plugin->nativeMod.take (delay, cells[delay], value), "a report alone queues no edit");
         plugin->nativeMod.post (snapshot, 0.5f);
     }
 

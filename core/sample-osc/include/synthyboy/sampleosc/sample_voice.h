@@ -74,12 +74,6 @@ public:
     /** Unison start phase offset [0.0, 1.0]. */
     void setUnisonStartOffset (float normalizedOffset) noexcept;
 
-    /** Unison stereo pan offset added to params.pan [-1.0, +1.0]. */
-    void setUnisonPan (float pan) noexcept;
-
-    /** Unison level scaling multiplier. */
-    void setUnisonLevel (float level) noexcept;
-
     // --- SynthyBoy extensions ---
     /** Continuous pitch relative to the root key in semitones (bend, transposition, tune, unison detune of the host oscillator). Once
         set it replaces the pitch derived from the played key and params.tune; NaN returns to the key based pitch. Real-time safe. */
@@ -92,15 +86,17 @@ public:
     /** Ends the loop: the voice plays on to the end of its region (one-shot behaviour), used for "exit loop on release" and Tailed. */
     void releaseLoop() noexcept;
 
-    /** Renders numFrames with a per-frame rate multiplier (frequency modulation) and optional external readhead displacement (frames); both may be null. */
+    /** Renders numFrames with file frames that a frequency modulation adds to the step of each output frame, and an optional external readhead displacement (frames); both may be null. */
     // classicGain2x, when supplied, has two zone-envelope amplitudes per output frame.
-    void processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
+    void processModulated (float* outLeft, float* outRight, int numFrames, const float* stepMod, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
 
     /** Sets the read head to a fraction (0..1) of the playback region right now (uni start / start phase of the host oscillator). */
     void seekFraction (double fraction) noexcept;
 
     /** Self phase-distortion feedback displacement in sample buffer frames (classic kSelfPD warp). */
     void setSelfPdFrames (double frames) noexcept { selfPdFrames_ = frames; }
+    /** A frequency modulation stops the read head instead of running it backwards. */
+    void setModulationStops (bool stops) noexcept { modulationStops_ = stops; }
 
     struct LoopPlayback
     {
@@ -143,15 +139,15 @@ private:
     void loopBounds (double numFrames, double boundLo, double boundHi, double& start, double& end) const noexcept;
     void updatePitchRatio() noexcept;
     void renderFrame (float& outL, float& outR) noexcept;
-    void renderFrame (float& outL, float& outR, double rateMult, double extPd = 0.0, const float* classicGain2x = nullptr) noexcept;
-    void readFrame (float& outL, float& outR, double rateMult, double extPd) noexcept;
-    void renderClassicBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept;
+    void renderFrame (float& outL, float& outR, double stepAdd, double extPd = 0.0, const float* classicGain2x = nullptr) noexcept;
+    void readFrame (float& outL, float& outR, double stepAdd, double extPd) noexcept;
+    void renderClassicBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept;
     void decimateClassic (float& outL, float& outR, float l0, float r0, float l1, float r1, const float* gains) noexcept;
     float classicHistory_[2][12] {};
     /** The block kernel: `numFrames` samples written (add == false; outRight may be null) or added to the buffers (add == true), the same bits as numFrames calls of renderFrame. */
-    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
+    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
     template <QualityTier Tier, bool Add>
-    void renderBlockT (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames) noexcept;
+    void renderBlockT (float* outLeft, float* outRight, int numFrames, const float* stepMod, const double* extPdFrames) noexcept;
 
     double hostSampleRate_ = 44100.0;
     const SampleView* sample_ = nullptr;
@@ -172,8 +168,6 @@ private:
     // Unison per-voice modifiers
     float unisonPitchRatio_ = 1.0f;
     float unisonStartOffset_ = 0.0f;
-    float unisonPan_ = 0.0f;
-    float unisonLevel_ = 1.0f;
 
     /** The block kernel counts frames with 32 bit integers (a 64 bit conversion of a double is a library call on 32 bit ARM): a sample of more than 2^30 frames plays through the reference. */
     bool useKernel() const noexcept { return ! reference_ && (sample_ == nullptr || sample_->numFrames <= (int64_t { 1 } << 30)); }
@@ -181,7 +175,6 @@ private:
     bool vectors_ = true;
     // the block kernel's per call libm results and what they were made for (a NaN key never matches)
     double cachedLogKey_ = std::numeric_limits<double>::quiet_NaN(), cachedLog_ = 0.0;
-    float cachedPanKey_ = std::numeric_limits<float>::quiet_NaN(), cachedGainL_ = 1.0f, cachedGainR_ = 0.0f;
     // the pitch ratio of the last updatePitchRatio (2^(semitones / 12) is the dear part, and the semitones rarely change from one control period to the next)
     double cachedSemitones_ = std::numeric_limits<float>::quiet_NaN();
     double cachedSpeedFromPitch_ = 1.0;
@@ -189,11 +182,18 @@ private:
     // Anti-click envelope
     float antiClickGain_ = 0.0f;
     float antiClickStep_ = 0.0f;
+    bool modulationStops_ = false;
+    double modulationOffset_ = 0.0;   // where a frequency modulation has moved the head of a voice without a loop: only the unmodulated head ends the voice
+    double modulatedStep (double added) const noexcept
+    {
+        const double step = pitchRatio_ * speed_ + (params_.classicRead ? 0.5 * added : added);   // the classic read makes two steps per output frame
+        return modulationStops_ && step < 0.0 ? 0.0 : step;
+    }
     double selfPdReadHead (double boundLo, double boundHi, double extPd = 0.0) const noexcept
     {
-        if (selfPdFrames_ == 0.0 && extPd == 0.0)
+        if (selfPdFrames_ == 0.0 && extPd == 0.0 && modulationOffset_ == 0.0)
             return playhead_;
-        return std::clamp (playhead_ + selfPdFrames_ * static_cast<double> (selfPdHp_) + extPd, boundLo, boundHi);
+        return std::clamp (playhead_ + modulationOffset_ + selfPdFrames_ * static_cast<double> (selfPdHp_) + extPd, boundLo, boundHi);
     }
 
     void recordSelfPd (float sL, float sR, float alpha) noexcept

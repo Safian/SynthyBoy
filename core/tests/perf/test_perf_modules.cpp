@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "fx_slot.h"
 #include "perf/perf_modules.h"
 #include "synthyboy/fx_types.h"
 #include "synthyboy/params.h"
@@ -34,7 +35,7 @@ TEST (perf_modules)
     int unresolved = 0;
     for (const ModuleCase& c : cases)
         for (const auto& p : c.params)
-            if (findParamByKey (p.first.c_str()) == nullptr)
+            if (findParamByKey (sbtest::poolKey (p.first.c_str()).c_str()) == nullptr)
                 ++unresolved;
     CHECK_EQ (unresolved, 0);
 
@@ -63,7 +64,7 @@ TEST (perf_modules)
             const synthyboy::FxTypeDescriptor& d = synthyboy::fxTypeDescriptor (t);
             if (c.name != d.name)
                 continue;
-            const ParamInfo* mix = findParamByKey ((std::string (d.prefix) + ".mix").c_str());
+            const ParamInfo* mix = synthyboy::fxInstanceSource (t, synthyboy::fxSchemaNumber (t, (std::string (d.prefix) + ".mix").c_str()));
             if (mix == nullptr)
                 continue;
             int found = 0;

@@ -13,7 +13,7 @@ namespace synthyboy
 {
 /** Version of the host chunk and the nested state in .sbpreset. Only this version is read (an older document is `invalid`; a newer one
     is applied as far as it is known). */
-constexpr int kStateVersion = 6;
+constexpr int kStateVersion = 1;
 
 /** Largest accepted state document. */
 constexpr size_t kMaxStateBytes = 2u << 20;
@@ -61,13 +61,13 @@ struct LoadResult
     ContentStatus content = ContentStatus::absent;
 };
 
-/** Deterministic text: {"format":"synthyboy-state","version":6,"params":{"master.volume":-12,...}}, only the parameters that differ from
+/** Deterministic text: {"format":"synthyboy-state","version":1,"params":{"master.volume":-12,...}}, only the parameters that differ from
     their table default (the defaults are frozen at the release; a parameter at its default has no key), in table order,
     floats as "%.9g" (locale independent), no white space. Allocates: not for the audio thread. */
 std::string saveState (const ParamValues& values);
 
 /** The same, followed by the `content` section ("content":{"wavetables":[..],"samples":[..],"lfo_shapes":[..],"curves":{..},
-    "tuning":{..},"impulses":[..],"filter_curves":[..],..., "mod_curves":[..],"macro_names":[16 strings], only the non-empty parts, in this order) unless content is empty or fails
+    "tuning":{..},"impulses":[..],"filter_drawings":[..],..., "mod_curves":[..],"macro_names":[16 strings], only the non-empty parts, in this order) unless content is empty or fails
     validateContent (). Host state and .sbpreset use this one writer. */
 std::string saveState (const ParamValues& values, const StateContent& content);
 

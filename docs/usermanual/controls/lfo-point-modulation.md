@@ -4,7 +4,7 @@
 
 ![Numbered LFO Point Modulation controls](images/lfo-point-modulation.jpg)
 
-Select a point to show MODULATION to the right of the curve. Here Env 1 modulates the level of point 2. Choose NONE or tap Remove to clear the assignment.
+Select a point to show MODULATION to the right of the curve. Here Env 1 modulates the level of point 2. Choose NONE or tap the trash to clear the assignment.
 
 ### 1. Modulate
 
@@ -21,3 +21,7 @@ Drag the fader to set the depth from −100% to +100%. Close the fader to apply 
 ### 4. Remove
 
 Removes the selected point modulation.
+
+### 5. Offset
+
+Adds a fixed value to the modulation, from −150% to +150%. For a source that should move the point to both sides, set Offset to minus half of Amount.

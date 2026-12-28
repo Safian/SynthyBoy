@@ -48,6 +48,9 @@ public:
     /** Clears all sample buffers and mipmaps. */
     void clear() noexcept;
 
+    /** Keeps the sample from its second mip level on: half the rate and half the memory. The loop points of the file are halved with it. Nothing changes for a file of one level. */
+    void halveRate();
+
     /** Produces a non-owning real-time view of this sample and its mip levels. */
     SampleView view() const noexcept;
 

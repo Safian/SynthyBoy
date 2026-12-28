@@ -4,8 +4,8 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// States: "disabled: <reason>" (an ioctl failed, the descriptor was not found: for the life of the process), "hidden: <reason>" (kill switch, no instance, no view of the skin is on
-// screen, the instance of the page on screen cannot be told / has no slot / is gone, no data yet), "visible" (the status file names the view and the instance slot: `view: lfo2`,
+// States: "disabled: <reason>" (an ioctl failed, the descriptor was not found: tried again after a pause that grows, retryLayer), "hidden: <reason>" (kill switch, no instance, no view of the
+// skin is on screen, the instance of the page on screen cannot be told / has no slot / is gone, no data yet, a state is loading), "visible" (the status file names the view and the instance slot: `view: lfo2`,
 // `instance_slot: 1`). With several instances the page on screen belongs to one of them: the skin shows its slot as a colour (instance_slots.h) and that instance's data is drawn. The files (all in /tmp by default, see Paths):
 //   synthyboy-overlay-off      exists -> hidden (checked once a second; removing the file brings the overlay back)
 //   synthyboy-overlay-rot      "0", "90", "180" or "270": overrides the rotation the overlay finds itself (from its own markers, page_detector.h); read once a second
@@ -38,6 +38,7 @@
 #include "../kit/instance.h"
 #include "../kit/page_set.h"
 #include "host_background.h"
+#include "page_arrival.h"
 #include "page_detector.h"
 #include "panel_key.h"
 #include "mouse_router.h"
@@ -45,6 +46,7 @@
 #include "qlink_setting.h"
 #include "presenter.h"
 #include "standby.h"
+#include "../ui/loader.h"
 #include "../ui/theme.h"
 #include "renderer.h"
 #include "touch_input.h"
@@ -312,6 +314,7 @@ public:
     {
         if (gpu_)
             gpu_->shutdown();
+        prewarmTried_ = false;   // the next instance pre-warms the helper again
         presenter_.hide();
         frames_.release();   // the cached mappings / dma-buf descriptors of the host's framebuffers: not kept while no instance lives
         if (! disabled())
@@ -357,6 +360,8 @@ public:
                 wait = guardRetry_.limit (wait, guardWatch_, guardWatchEpoch_);   // woken on the vblank timer ONLY while a guard is pending (counted); at rest the wait is the step's own
             if ((touchIn_ != nullptr || mouse_) && current_ >= 0 && isUiPage (current_) && activeSlot_ >= 0)
                 wait = std::min (wait, kTouchPollMs);   // the overlay pages are on screen: look at the touch screen often
+            if (nowMs < footerWatchUntilMs_)
+                wait = std::min (wait, kTouchPollMs);
             wait = surface_.limitWait (wait);
             tickMaxMs_ = std::max (tickMaxMs_, std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - tickStartedAt_).count());
             return wait;
@@ -378,6 +383,9 @@ private:
         lastFrameMs_ = -1000.0;
         secondStartMs_ = 0.0;
         lastKickMs_ = 0.0;
+        footerWatchUntilMs_ = 0.0;
+        lastWarmUpdateMs_ = -1000.0;
+        retryAtMs_ = retriedAtMs_ = 0.0;
         keyCand_->drop();
     }
 
@@ -387,8 +395,15 @@ private:
         {
             if (state_.compare (0, 8, "disabled") != 0)
                 disable (presenter_.reason());
-            return 1000.0;
+            if (nowMs < retryAtMs_)
+            {
+                tellLayerOff();   // an instance attached meanwhile hears it as well
+                return std::min (1000.0, retryAtMs_ - nowMs);
+            }
+            retryLayer (nowMs);
         }
+        else if (retryGapMs_ > 0.0 && nowMs - retriedAtMs_ >= kRetryMaxMs)
+            retryGapMs_ = 0.0;   // it held for as long as the longest pause: the next failure starts with the first pause again
         if (gpu_)
         {
             gpu_->poll (nowMs);
@@ -411,6 +426,12 @@ private:
                 nextDetectMs_ = nowMs;
             }
         }
+        if (gpu_ && arrivals_.awaited() != 0 && gpu_->scenePresented (arrivals_.awaited()))
+        {
+            const gpu::GpuStatus g = gpu_->status();
+            arrivals_.shown (g.helperRenderMs, g.helperSetPlaneMs, nowMs);
+            statusDue_ = true;
+        }
         readTouch (nowMs);   // read now, delivered after the page check below (a touch is judged by the check of its own step)
         surface_.service (*this, nowMs);
         // a GPU picture is on the plane: the next scene goes FIRST, before any call that can wait for the display's locks (the page detection below reads the CRTC, which waits while the helper's
@@ -418,8 +439,8 @@ private:
         double early = 0.0;
         bool kickedEarly = false;
         int earlyView = -1, earlySlot = -1;
-        const bool checkNativeFirst = timing_.nativeTabTouch && hostBgCapable_ && nowMs >= nextDetectMs_;
-        if (nativeTabSource_ < 0 && ! nativeParameterModal_ && ! checkNativeFirst && current_ >= 0 && gpu_ && usingGpu_ && gpuShown_ && ! noGpu_ && ! killed_)
+        const bool checkNativeFirst = ((timing_.nativeTabTouch && hostBgCapable_) || nowMs < footerWatchUntilMs_) && nowMs >= nextDetectMs_;
+        if (nativeTabSource_ < 0 && ! nativeParameterModal_ && ! checkNativeFirst && ! pageLeaving_ && current_ >= 0 && gpu_ && usingGpu_ && gpuShown_ && ! noGpu_ && ! killed_)
         {
             earlyView = current_;
             earlySlot = activeSlot_;
@@ -477,10 +498,25 @@ private:
                 gpu_->request (nowMs);
             }
         }
+        if (gpu_ && ! noGpu_ && current_ < 0 && presenter_.opened() && numViews_ > 0)
+        {
+            // the markers of the first page tell the rotation: until then the shape of the panel, which decides the shape of the buffers
+            const int rotation = rotationKnown() ? rotation_ : (presenter_.panelHeight() > presenter_.panelWidth() ? 90 : 0);
+            gpu_->warm (regions_[0], uiRectToPanel (rotation, regions_[0], presenter_.panelWidth(), presenter_.panelHeight()), rotation, nowMs);
+        }
         const bool pageChecked = nowMs >= nextDetectMs_;
+        bool pictureOffDue = false;   // sent when this step has read the host's framebuffer for the last time: a read waits for the display's locks while the helper takes the plane off
         if (pageChecked)
         {
             nextDetectMs_ = nowMs + (standby_.busy() ? std::min (timing_.detectEveryMs, kStandbyBusyMs) : timing_.detectEveryMs);
+            if (nowMs < footerWatchUntilMs_)
+                nextDetectMs_ = std::min (nextDetectMs_, nowMs + kTouchPollMs);
+            else
+            {
+                if (pageLeaving_)
+                    rememberBuffers();   // the page that was painted did not come: the picture goes on again
+                arrivals_.pressExpired();
+            }
             Detection d;
             const char* nativeEditor = nativeEditorStatus();
             if (rotationKnown())
@@ -538,7 +574,7 @@ private:
             const bool possibleOpener = nativeEditor != nullptr && d.readable && d.view < 0 && d.partialView < 0 && d.rightView < 0
                 && pages_.page (current_).kind == layout::kKindLfoUi;
             if (nativeEditor != nullptr && (d.nativeModal || possibleOpener) && (d.view < 0 || d.view == current_)
-                && (d.slot == kSlotUnknown || d.slot == activeSlot_) && holdNativeParameterModal (d, nowMs))
+                && (d.slot == kSlotUnknown || d.slot == activeSlot_) && holdNativeParameterModal (d))
             {
                 if (! nativeParameterModal_)
                 {
@@ -557,7 +593,6 @@ private:
             if (nativeParameterModal_)
             {
                 nativeParameterModal_ = false;
-                editorOpenerUntilMs_ = 0.0;
                 closeNativeActionPopup();
                 if (current_ >= 0)
                     keys_[static_cast<size_t> (current_)].forget();
@@ -643,18 +678,28 @@ private:
         {
             if (current_ >= 0 && view < 0)
                 ++viewHides_;
+            if (view >= 0)
+            {
+                arrivals_.found (current_, view, nowMs);
+                pictureOffDue = true;   // the picture of the page before does not stand on this one while its own is made
+            }
             if (! surface_.keepsView (*this, view, holdStack))
                 hideCurrentView();   // the view that was on screen is not any more: its pop-up lists close, its gesture ends (the host popup over a view keeps it)
             if (view >= 0)
                 keys_[view].forget();   // the same tab on another instance also needs a fresh reference
             keyCand_->drop();   // another view: the strip under us is another one
             if (view >= 0)
+            {
                 tellScreenShown (view, slot);
+                footerWatchUntilMs_ = 0.0;   // the page the key asked for is here
+            }
             current_ = view;
             activeSlot_ = slot;
+            rememberBuffers();
             needFrame_ = true;
             statusDue_ = true;   // the status file names the view: right away, not at the next second
         }
+
         {
                 // A view with a background in the host's skin stays OPAQUE (it draws everything, ground included) until the sentinel of that background is read on the host's framebuffer; a page change,
                 // a hidden page or a sentinel that is gone puts it back (host_background.h). The view takes the flag at its next update (updateView).
@@ -690,14 +735,20 @@ private:
                 hideGpu (nowMs);
                 setState ("hidden: " + why);
             }
-            else if (gpu_ && usingGpu_ && gpuShown_)
+            else if (gpu_ && usingGpu_ && gpuShown_ && ! pageLeaving_)
                 gpu_->confirmPage (current_, nowMs);   // a page of ours is on the current host framebuffer: a helper held back by the page guard may draw again (gpu/guard_state.h)
         }
         deliverTouch (nowMs);
         if (nativeParameterModal_)
             return kTouchPollMs;
-        updateKey (pageChecked);
+        pictureOffDue = lookAtBuffers (nowMs) || pictureOffDue;
+        if (! pageLeaving_)
+            updateKey (pageChecked);
+        if (pictureOffDue)
+            takePictureOff (nowMs);
         if (nativeTabSource_ >= 0)
+            return kTouchPollMs;
+        if (pageLeaving_ && current_ >= 0)
             return kTouchPollMs;
         if (current_ >= 0)
         {
@@ -900,6 +951,19 @@ private:
             applyPace();
             startupTimes().markUiStep (StartupTimes::kUiHelperAsked);
             gpu_->request (nowMs);
+            if (gpu_->starting() && gpuSkipView_ != current_ && ! presenter_.planeOn())
+            {
+                // The first picture is the helper's: a CPU picture before it would be another one (reduced detail). The view computes its data meanwhile. The helper's start timeout ends the wait.
+                if (nowMs - lastWarmUpdateMs_ >= timing_.frameEveryMs)
+                {
+                    lastWarmUpdateMs_ = nowMs;
+                    bool changed = false;
+                    updateView (nowMs, changed);
+                }
+                needFrame_ = true;
+                setState ("hidden: the graphics helper starts");
+                return kMinFrameGapMs;
+            }
         }
         const bool wantGpu = gpu_ && gpu_->active() && gpuSkipView_ != current_;
         if (wantGpu)
@@ -1087,31 +1151,21 @@ private:
             case layout::kKindVoice: return "hidden: native Voice editor";
             case layout::kKindMod: return "hidden: native Mod filter";
             case layout::kKindMacros: return "hidden: native Macros editor";
+            case layout::kKindArpSeq: return "hidden: native ARP / SEQ editor";
             case layout::kKindMixer: return hostBgOn_ || nativeParameterModal_ ? "hidden: native Mixer editor" : nullptr;
             case layout::kKindFx: return hostBgOn_ || nativeParameterModal_ ? "hidden: native FX editor" : nullptr;
             default: return nullptr;
         }
     }
 
-    bool holdNativeParameterModal (const Detection& d, double nowMs)
+    bool holdNativeParameterModal (const Detection& d)
     {
         std::lock_guard guard (mu_);
         auto* inst = slots_.at (activeSlot_);
         if (inst == nullptr || viewSlot_[current_] != activeSlot_ || viewGeneration_[current_] != slots_.generation (activeSlot_))
             return false;
         if (! d.nativeModal)
-        {
-            // The host can hide the page before posting MODULATE. Leaving the tab
-            // now would unbind its target and the display thread would find no rows.
-            // Keep the plane and input suspended for at most one detection period.
-            if (inst != screenInstanceLocked() || ! inst->editorPopupBound() || inst->nativeListInputBlocked())
-                return false;
-            if (! nativeParameterModal_)
-                editorOpenerUntilMs_ = nowMs + timing_.detectEveryMs;
-            if (nowMs >= editorOpenerUntilMs_)
-                return false;
-            nextDetectMs_ = std::min (editorOpenerUntilMs_, nowMs + kTouchPollMs);
-        }
+            return false;
         views_[static_cast<size_t> (current_)]->setNativeActionPopup (d.nativeActionPopup >= 0 ? d.nativeActionPopup : IView::kOtherActionPopup);
         if (! nativeParameterModal_)
         {
@@ -1186,6 +1240,67 @@ private:
         return true;
     }
 
+    /** A press or a release on the host's function key bar can bring another page: the page is checked at the touch poll rate until it is there, so the picture of the old page does not stand on the new one
+        until the next regular check. */
+    void watchFooter (const TouchEvent& ev, double nowMs) noexcept
+    {
+        if (current_ < 0 || ev.kind == TouchEvent::Move || ev.y < mpckit::kTabOriginY + mpckit::kTabH)
+            return;
+        footerWatchUntilMs_ = nowMs + kFooterWatchMs;
+        nextDetectMs_ = nowMs;
+        if (ev.kind == TouchEvent::Down)
+            arrivals_.press (nowMs);
+    }
+
+    /** What the host's framebuffers hold now is where lookAtBuffers () starts from. */
+    void rememberBuffers()
+    {
+        for (int i = 0; i < IFrameSource::kBuffers; ++i)
+        {
+            bufferPage_[i] = current_ >= 0 && rotationKnown() ? detector_->viewInBuffer (i, rotation_) : PageDetector::kNoBuffer;
+            bufferPainted_[i] = false;
+        }
+        pageLeaving_ = false;
+    }
+
+    /** Every step of a page: the host paints the next page into a framebuffer that is not on screen and shows that one afterwards. A buffer that was painted since the page was found and holds another page of
+        ours says the page on screen is about to leave (pageLeaving_), whatever asked for it (the touch screen or a hardware button). A buffer without a marker may be half painted and says nothing; nor does one
+        that already held the new page from an earlier visit: the page is then found on screen. true: the page began to leave in this step. */
+    bool lookAtBuffers (double nowMs)
+    {
+        if (! rotationKnown() || current_ < 0)
+            return false;
+        const bool wasLeaving = pageLeaving_;
+        pageLeaving_ = false;
+        for (int i = 0; i < IFrameSource::kBuffers; ++i)
+        {
+            const int page = detector_->viewInBuffer (i, rotation_);
+            if (page != bufferPage_[i])
+                bufferPainted_[i] = bufferPage_[i] != PageDetector::kNoBuffer && page != PageDetector::kNoBuffer;
+            bufferPage_[i] = page;
+            if (! bufferPainted_[i] || page < 0 || page == current_)
+                continue;
+            pageLeaving_ = true;
+            arrivals_.hiddenChanged (page, nowMs);
+        }
+        if (! pageLeaving_ || wasLeaving)
+            return false;
+        footerWatchUntilMs_ = nowMs + kFooterWatchMs;   // the page is looked for at the touch poll rate until it is on screen
+        nextDetectMs_ = std::min (nextDetectMs_, nowMs + kTouchPollMs);
+        return true;
+    }
+
+    /** The plane goes off and the renderer stays as it is: the next scene is presented at once. */
+    void takePictureOff (double nowMs)
+    {
+        if (gpu_ && gpuShown_)
+            gpu_->blank (nowMs);
+        else if (presenter_.planeOn())
+            presenter_.hide();
+        pictureView_ = -1;
+        needFrame_ = true;
+    }
+
     void awaitNativeTab (double nowMs, double waitMs)
     {
         nativeTabSource_ = current_;
@@ -1224,6 +1339,7 @@ private:
         bool keep = eligible;
         touchIn_->poll ([&] (const TouchEvent& ev)
         {
+            watchFooter (ev, nowMs);
             if (nativeTabTouch (ev, nowMs))
                 return;
             if (! eligible && ev.kind == TouchEvent::Down)
@@ -1313,7 +1429,7 @@ private:
         if (! pendingTouch_.empty())
             mouse_->pointerEvent (nowMs, timing_.frameEveryMs);
         mouse_->configure (presenter_.panelWidth(), presenter_.panelHeight(), rotation_);
-        mouse_->poll (nowMs, timing_.frameEveryMs, [this, nowMs] (const TouchEvent& ev) { touchEvent (ev, nowMs); },
+        mouse_->poll (nowMs, timing_.frameEveryMs, [this, nowMs] (const TouchEvent& ev) { watchFooter (ev, nowMs); touchEvent (ev, nowMs); },
                       [this, nowMs] (int x, int y, int notches) { wheelEvent (x, y, notches, nowMs); });
         if (mouse_->takePointerChange())
             needFrame_ = true;
@@ -1326,7 +1442,8 @@ private:
         }
     }
 
-    /** The part of a picture every renderer shares: the view reads its data from the instance of the slot on screen. false: that instance is gone. */
+    /** The part of a picture every renderer shares: the view reads its data from the instance of the slot on screen. false: that instance is gone. `stateHeld_` says afterwards whether the view read a state
+        that is being replaced (IInstance::stateTransition): such an update is not drawn. */
     bool updateView (double nowMs, bool& changed)
     {
         changed = false;
@@ -1374,7 +1491,14 @@ private:
         in.io = v;
         in.ui = &ui_[activeSlot_];   // under mu_ (held here): the view reads it during update ()
         in.standbyNativeBackground = standbyNativeBackground_ && dimFactor_.load() < kNoDarkening;
+        if (layerOffTold_)
+            tellLayerOffLocked ("");
+        const uint64_t transition = v->stateTransition();
+        in.freshState = (transition & 1u) == 0 && transition != completeTransition_;
         changed = view.update (in);
+        stateHeld_ = (transition & 1u) != 0 || v->stateTransition() != transition;
+        if (! stateHeld_)
+            completeTransition_ = transition;
         if (refreshQ)
             v->finishQBindingUpdate (qRevision);
         ++updatesThisSecond_;
@@ -1386,6 +1510,37 @@ private:
         fullThisSecond_ = view.counters().recomputes;
         return true;
     }
+
+    /** The picture on the plane is one of the view and the instance on screen now. */
+    bool pictureIsCurrent() const noexcept { return pictureView_ == current_ && pictureSlot_ == activeSlot_ && pictureGeneration_ == viewGeneration_[current_]; }
+    void notePicture() noexcept
+    {
+        pictureView_ = current_;
+        pictureSlot_ = activeSlot_;
+        pictureGeneration_ = viewGeneration_[current_];
+    }
+
+    /** What the controller draws over the picture of the view, from the end of that picture on: the loading pill while a state is replaced, the mouse pointer. */
+    void drawOver (const Rect& ui)
+    {
+        gpu::SceneBuilder sb (gpuScene_, baseOps_, baseText_);
+        if (stateLoader_.visible() && ! dimmed_.load())
+            stateLoader_.draw (sb, ui.w, mpckit::kTabOriginY - ui.y);
+        if (mouse_ && mouse_->pointerRunCount() > 0 && gpuScene_.numOps + 1 + mouse_->pointerRunCount() <= gpu::kMaxOps)
+        {
+            sb.clipOff();
+            mouse_->pointerRuns (ui, [&] (int l, int t, int r, int b, uint32_t rgba) {
+                if (auto* op = sb.add (gpu::kOpCursor, rgba))
+                {
+                    op->f[0] = l; op->f[1] = t;
+                    op->f[2] = r; op->f[3] = b;
+                }
+            });
+        }
+    }
+
+    /** The time of a submit: a slow preset or scene build precedes it and consumes none of the helper acknowledgement timeout. */
+    double submitTime (double nowMs) const { return nowMs + std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - tickStartedAt_).count(); }
 
     /** The GPU path of a tick: update, describe, hand the scene over. The helper draws and presents; this thread never waits for the vblank. */
     void drawGpu (double nowMs)
@@ -1404,9 +1559,35 @@ private:
             }
         }
         bool changed = false;
+        const double updateAtMs = submitTime (nowMs);
         if (! updateView (nowMs, changed))
             return;
+        arrivals_.updated (submitTime (nowMs) - updateAtMs);
         IView& view = *views_[static_cast<size_t> (current_)];
+        const bool loaderChanged = stateLoader_.update (stateHeld_, nowMs);
+        if (stateHeld_)
+        {
+            // The helper keeps its last picture until the new state is complete: every graph of the page then changes in one picture. A page without a picture of its own waits with the plane off.
+            heldPicture_ = true;
+            if (! gpuShown_ || ! pictureIsCurrent())
+            {
+                hideGpu (nowMs);
+                setState ("hidden: a state is loading");
+            }
+            else if ((loaderChanged || needFrame_) && nowMs - lastFrameMs_ >= kMinFrameGapMs)
+            {
+                drawOver (regions_[current_]);   // the pill and the pointer still move
+                if (gpu_->submit (gpuScene_, submitTime (nowMs)))
+                {
+                    lastFrameMs_ = nowMs;
+                    needFrame_ = false;
+                }
+            }
+            return;
+        }
+        if (loaderChanged || heldPicture_)
+            needFrame_ = true;
+        heldPicture_ = false;
         if (! view.valid())
         {
             setState ("hidden: no data yet");
@@ -1433,6 +1614,7 @@ private:
             return;
         }
         gpu::SceneBuilder sb (gpuScene_);
+        const double describeAtMs = submitTime (nowMs);
         if (! view.describe (sb, current_, ui.w, ui.h))
         {
             gpuSkipView_ = current_;     // this view cannot be described: the CPU draws it
@@ -1441,27 +1623,20 @@ private:
         }
         if (dimmed_.load() && dimFactor_.load() < kNoDarkening)
             standby::dimScene (gpuScene_, dimFactor_.load());   // the host's picture is darkened (Key 61: half): so is ours; a host that only blurs (the XL) leaves ours sharp and bright
+        baseOps_ = gpuScene_.numOps;
+        baseText_ = gpuScene_.numText;
         const auto t0 = std::chrono::steady_clock::now();
-        if (mouse_ && mouse_->pointerRunCount() > 0 && gpuScene_.numOps + 1 + mouse_->pointerRunCount() <= gpu::kMaxOps)
-        {
-            sb.clipOff();
-            mouse_->pointerRuns (ui, [&] (int l, int t, int r, int b, uint32_t rgba) {
-                if (auto* op = sb.add (gpu::kOpCursor, rgba))
-                {
-                    op->f[0] = l; op->f[1] = t;
-                    op->f[2] = r; op->f[3] = b;
-                }
-            });
-        }
-        // A slow preset or scene build precedes the send and consumes none of the helper acknowledgement timeout.
-        const double submittedAtMs = nowMs + std::chrono::duration<double, std::milli> (t0 - tickStartedAt_).count();
+        const double submittedAtMs = submitTime (nowMs);
+        drawOver (ui);
         if (! gpu_->show (ui, panel, rotation_, current_, views_[static_cast<size_t> (current_)]->name(), submittedAtMs) || ! gpu_->submit (gpuScene_, submittedAtMs))
             return;     // the helper failed: the next tick draws with the CPU
+        arrivals_.scene (gpu_->submittedSeq(), submittedAtMs - describeAtMs, submittedAtMs);
         if (! gpuShown_)
             gpuFramesAtShow_ = gpu_->status().frames;
         gpuShown_ = true;
         gpuView_ = current_;
         gpuRotation_ = rotation_;
+        notePicture();
         renderMs_ = 0.8 * renderMs_ + 0.2 * std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
         if (lastKickMs_ > 0.0 && nowMs - lastKickMs_ < 1000.0)
             kickGapMaxMs_ = std::max (kickGapMaxMs_, nowMs - lastKickMs_);
@@ -1515,6 +1690,18 @@ private:
         if (! updateView (nowMs, changed))
             return;
         IView& view = *views_[static_cast<size_t> (current_)];   // after updateView: it replaces the object when another instance's page came on screen
+        if (stateHeld_)   // as in drawGpu; without the pill, which would need the whole picture again
+        {
+            heldPicture_ = true;
+            if (presenter_.planeOn() && ! pictureIsCurrent())
+                presenter_.hide();
+            if (! presenter_.planeOn())
+                setState ("hidden: a state is loading");
+            return;
+        }
+        if (heldPicture_)
+            needFrame_ = true;
+        heldPicture_ = false;
         if (! view.valid())
         {
             setState ("hidden: no data yet");
@@ -1562,6 +1749,7 @@ private:
             setPlaneMs_ = 0.8 * setPlaneMs_ + 0.2 * ms (t2, t3);
             lastFrameMs_ = nowMs;
             needFrame_ = false;
+            notePicture();
             ++framesThisSecond_;
             ++viewFrames_[static_cast<size_t> (current_)].frames;
             setState ("visible");
@@ -1573,14 +1761,57 @@ private:
             nextWaitMs_ = std::max (nextWaitMs_, 250.0);   // the screen sleeps: look again in a quarter of a second, the picture stays wanted (needFrame_)
     }
 
+    /** The layer cannot draw: the plane is off, the host's widgets come back, the native pages say why, and it is tried again after a pause that doubles with every failure. */
     void disable (const std::string& why)
     {
         disabledHere_ = true;
+        retryGapMs_ = retryGapMs_ > 0.0 ? std::min (2.0 * retryGapMs_, kRetryMaxMs) : 2.0 * timing_.unreadableLimit * timing_.detectEveryMs;   // the first pause: twice as long as an attempt needs to fail again
+        retryAtMs_ = lastNowMs_ + retryGapMs_;
+        disabledWhy_ = why;
         if (gpu_)
             gpu_->shutdown();
         presenter_.hide();
+        gpuShown_ = false;
+        gpuView_ = -1;
+        closeUiExcept (-1);
+        tellLayerOff();
         setState ("disabled: " + why);
         writeStatus (true);
+    }
+
+    /** A new attempt after disable (): everything starts as at the first page, on whatever display and plane there is now. */
+    void retryLayer (double nowMs)
+    {
+        presenter_.retry();
+        frames_.retry();
+        disabledHere_ = false;
+        retriedAtMs_ = nowMs;
+        unreadable_ = 0;
+        hideCurrentView();
+        current_ = shownView_ = -1;
+        activeSlot_ = -1;
+        nativeTabSource_ = -1;
+        nativeTabFinger_ = false;
+        nativeParameterModal_ = false;
+        guardWatch_ = false;
+        gpuSkipView_ = -1;
+        footerWatchUntilMs_ = 0.0;
+        nextDetectMs_ = 0.0;
+        needFrame_ = true;
+        setState ("hidden: trying again");
+    }
+
+    void tellLayerOff()
+    {
+        std::lock_guard g (mu_);
+        tellLayerOffLocked (disabledWhy_.c_str());
+    }
+    void tellLayerOffLocked (const char* why) noexcept
+    {
+        layerOffTold_ = why[0] != '\0';
+        for (int s = 0; s < mpckit::kMaxInstances; ++s)
+            if (mpckit::IInstance* v = slots_.at (s))
+                v->displayLayerOff (why);
     }
 
     void setState (const std::string& s)
@@ -1653,7 +1884,8 @@ private:
         }
         detailSource_ = want != 0 ? "file" : "auto";
         // A native tab handoff withdraws scanout while the selected GPU renderer remains ready.
-        const bool gpuOn = gpu_ != nullptr && usingGpu_ && gpu_->active() && ! noGpu_;
+        // A helper that starts counts as well: the first page is computed at the level it is shown at.
+        const bool gpuOn = gpu_ != nullptr && ! noGpu_ && (gpu_->starting() || (gpu_->active() && gpuSkipView_ != current_));
         if (want == 0)
         {
             if (gpuOn && renderN_ >= kDetailMinFrames)   // only seconds with a moving picture count: a page at rest draws a few pictures at the idle clock of the GPU, which says nothing
@@ -1792,7 +2024,7 @@ private:
     }
 
     /** Once a second while a picture is on the plane: the plane still reports our state. If another program took it, everything of ours is dropped without touching it and the next free
-        plane the discovery found is used (the picture comes back there); with none left the module disables itself. */
+        plane the discovery found is used (the picture comes back there); with none left the layer is disabled and tried again later. */
     void verifyPlane (double nowMs)
     {
         // the CPU path only: the helper checks its own plane (a GETPLANE from this thread would wait for the lock that the helper's update holds while it waits for the vblank, and delay a scene)
@@ -1957,6 +2189,7 @@ private:
                            pages_.page (i).markers[0].rgb, pages_.page (i).markers[1].rgb);
             o << buf;
         }
+        arrivals_.write (o, [this] (int view) { return view >= 0 ? pages_.page (view).name : "none"; });
         o << "panel: " << presenter_.panelWidth() << "x" << presenter_.panelHeight() << "\n";
         if (presenter_.planeOn())
             o << "plane_rect: " << presenter_.panelRect().w << "x" << presenter_.panelRect().h << "+" << presenter_.panelRect().x << "+" << presenter_.panelRect().y << "\n";
@@ -2037,6 +2270,8 @@ private:
     static constexpr double kStandbyBusyMs = 34.0;   // a dim or a wake is under way (the picture and the backlight do not change together): look at the screen every other vblank
     static constexpr double kTouchPollMs = 12.0;     // the touch screen is read this often while the Play page is on screen
     static constexpr double kMinFrameGapMs = 5.0;    // never faster than this (a present waits for the vblank, 16.7 ms, anyway)
+    static constexpr double kFooterWatchMs = 990.0;  // the slowest tab switch of the host, 90th percentile (m-164, Key 61)
+    static constexpr double kRetryMaxMs = 300000.0;  // the longest pause between two attempts (as GpuConfig::healthyResetMs)
     static constexpr double kSlackMs = 3.0;
     const mpckit::IPageSet& pages_;   // the tabs the plugin draws (kit/page_set.h; SynthyBoy's: the adapter over overlay_layout.h, a test gives its own table)
     mpckit::IPageFactory& factory_;   // makes the views of the pages, knows the live block (the plugin's)
@@ -2051,6 +2286,21 @@ private:
     gpu::SceneData gpuScene_ {};
     bool noGpu_ = false, gpuShown_ = false, usingGpu_ = false, statusDue_ = false;
     int gpuView_ = -1, gpuRotation_ = 0, gpuSkipView_ = -1;
+    uint32_t baseOps_ = 0, baseText_ = 0;   // the view's own part of gpuScene_ (drawOver adds behind it)
+    bool stateHeld_ = false;                // the last update read a state that is being replaced
+    bool heldPicture_ = false;              // an update was not drawn: the first complete one is drawn whether it changed anything or not
+    uint64_t completeTransition_ = 0;       // IInstance::stateTransition of the last update that read a complete state
+    ui::OverlayLoader stateLoader_;
+    int pictureView_ = -1, pictureSlot_ = -1;   // whose picture was handed over last
+    unsigned long pictureGeneration_ = 0;
+    double lastWarmUpdateMs_ = -1000.0, footerWatchUntilMs_ = 0.0;
+    PageArrivals arrivals_;
+    int bufferPage_[IFrameSource::kBuffers] = { PageDetector::kNoBuffer, PageDetector::kNoBuffer, PageDetector::kNoBuffer, PageDetector::kNoBuffer };   // lookAtBuffers (): the page last seen in each of the host's framebuffers
+    bool bufferPainted_[IFrameSource::kBuffers] = {};   // its page changed since the page on screen was found
+    bool pageLeaving_ = false;              // the host has painted another page and not shown it yet: our plane is off
+    double retryGapMs_ = 0.0, retryAtMs_ = 0.0, retriedAtMs_ = 0.0;   // disable () / retryLayer ()
+    std::string disabledWhy_;
+    bool layerOffTold_ = false;             // under mu_: the instances show the reason
     unsigned long gpuFramesAtSecond_ = 0, gpuFramesAtShow_ = 0;
     std::function<std::string()> extraStatus_;
     std::vector<std::max_align_t> liveBuf_;                // the plugin's live block of this picture (IInstance::readLive), the size the factory says
@@ -2118,7 +2368,7 @@ private:
     bool nativeTabFinger_ = false, nativeTabPlaneHidden_ = false;
     double nativeTabUntilMs_ = 0.0;
     unsigned long nativeTabHandoffs_ = 0;
-    bool prewarmTried_ = false;   // the pre-warm of the helper was tried once (Timing::prewarmGpu)
+    bool prewarmTried_ = false;   // the pre-warm of the helper was tried since the last shutdown () (Timing::prewarmGpu)
     [[maybe_unused]] bool statusRequested_ = false;   // SYNTHYBOY_MPC_WRITE_FILES 0 only: the request file existed at the last look
     bool viewsBuilt_ = false;   // buildViews () has run (the overlay thread's first tick when the constructor was told to defer)
     std::vector<uint32_t> canvas_;
@@ -2153,7 +2403,6 @@ private:
     int current_ = -1, shownView_ = -1;   // shownView_: the view whose update () ran last (onShown () when it changes)
     uint64_t shownQRevision_ = 0;
     bool nativeParameterModal_ = false;
-    double editorOpenerUntilMs_ = 0.0;
     int rotation_ = 90, unreadable_ = 0;
     uint32_t seen_[Detection::kMaxViews][2] = {};
     double nextSwitchesMs_ = 0.0, nextDetectMs_ = 0.0, lastFrameMs_ = -1000.0, secondStartMs_ = 0.0, cpuAtSecond_ = 0.0, cpuPercent_ = 0.0;

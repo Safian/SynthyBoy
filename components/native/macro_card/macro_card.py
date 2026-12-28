@@ -100,7 +100,7 @@ def build_macro_card_definition(skins_dir, *, level_type="macroSubLevel"):
         "version": 2,
         "actions": [],
         "backgroundData": {"version": 1, "focussed": background.copy(), "unfocussed": background},
-        "ignoreMousePresses": False,
+        "ignoreMousePresses": True,
         "disableCoarseDataWheel": False,
         "componentsData": [level, face, label, target],
     }

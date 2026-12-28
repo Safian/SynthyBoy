@@ -9,8 +9,7 @@ Source of the host facts below: the strings of the XL host executable (MPC OS 3.
 - The host embeds a **sol2 Lua scripting API** (Lua 5.4: search path `/usr/local/share/lua/5.4/?.lua`, sol2 type-name strings, `ScriptRunner::Impl::RunScriptNow(juce::File)` and `DriveAdded` run on a `ThreadPool`).
 - **API surface for Q-Links:** `mpc.controlSurface.qlinks`, described by the host's own doc strings as "16 Q-Link knobs, with Touch and Twist functionality"; members `GetNumQLinks`, `Touch` ("a single, instantaneous, on/off touch of the knob"), `Rotate` (rotate position by a delta -127..127, optional fine adjust), `SetPosition` (0-127), `GetPosition`, `SetValue` / `GetValue`, target name, `ValueString`. The stock script reads `mpc.controlSurface.qlinks[i]` and `.GetNumQLinks()` and registers CC mappings through `AddInfiniteCCToQLink`, `RemoveInfiniteCCToQLink` and `SetQLinkFineAdjust`.
 - **No route from a VST2 plugin to the host's Lua state**: the SDK host contract names none, so the Q-Link members above are reachable only from a device script.
-- **No path for a plugin to change the host tab or page**: the SDK names none. Skin action strings present in the host: `SubTab/`, `CurrentSubTab`, `PageIndex/Set/`, `PageIndex `. HYPOTHESIS: `SubTab/<n>` is reached only by a host touch; `PageIndex/Set/1,N` is the Q-Link bank selector (it matches the skin generator's use).
-- The installed XL script path is confirmed by [device inspection](#live-factory-pad-perform-dependencies-read-only-device-inspection). The XL control surface may use ALSA rawmidi `hw:0,0,1`. The host links `snd_rawmidi_*`, but no log identifies the node.
+- **No path for a plugin to change the host tab or page**: the SDK names none. Skin action strings present in the host: `SubTab/`, `CurrentSubTab`, `PageIndex/Set/`, `PageIndex `.
 
 ## Pad Perform data on MPC OS 3.10.1.12
 
@@ -25,7 +24,7 @@ Opened sources: the XL and Key 61 project originals; the XL manual.
 - Both the Key 61 and XL installed `/usr/bin/MPC` contain the same constructor signature for `TouchPadPerformComponent`. It takes references to `PadPerformConnector`, `PadPerformMode`, `PadPerformSettings`, `BanksAsync`, `Pads` and `CurrentThings`, among others. The signature identifies live dependencies. It does not identify a callable per-pad label getter.
 - The XL executable contains listener types for changes to the active program, Pad Perform type, scale, base note, chord type and bank behaviour. It also contains `PadPerform.BaseNote`, `PadPerform.ScaleType` and related strings. No binding from a plugin skin to these string keys was established.
 - The XL scripting registrar describes `CurrentBank` as the selected MPC pad bank. The adjacent documented pad operations include visible/pressed state, velocity and light colour. The installed `/usr/share/Akai/SME0/Devices/Akai/mpkMiniMkIV.lua` reads `mpc.controlSurface.pads[index].Colour.value` (line 921). Its `AddNoteToMpcPad` (line 959) assigns an external controller message to a physical pad. Neither operation reads the mapped musical notes.
-- XL dynamic-symbol inspection of the installed executable (`llvm-objdump -T`) found no exported name containing `PadPerform`, `BanksAsync`, `GetNoteForPad` or `PadNoteMap`. The plugin SDK host contract and TUI reference provide no identified bridge to that resolved layout. No live label subscription or bank-switch behaviour was tested.
+- XL dynamic-symbol inspection of the installed executable (`llvm-objdump -T`) found no exported name containing `PadPerform`, `BanksAsync`, `GetNoteForPad` or `PadNoteMap`. The plugin SDK host contract and TUI reference provide no identified bridge to that resolved layout.
 
 ### Result: no read path for the active Pad Perform assignment before a key is struck
 
@@ -43,9 +42,3 @@ The plugin suppresses a captured note and its release. The release lookup uses t
 In a developer build, enable `key_mode=info` before arming to log the first forwarded and first selected note-on per arming. Check forwarding during playback and selection after stopping for both values of `live_flag`.
 
 Oscillator Setup also uses the note values the host resolves. With From Akai Hardware on, real-time Note On events, or Note On events while transport is stopped, toggle the current oscillator’s Transpose Snap pitch class. The events continue through the sound path. The note bits are combined on the MIDI thread and applied on the UI thread, preserving Snap Note and cancelling the input session when the oscillator or editor changes.
-
-## Open questions
-
-- Does any `audioMaster` opcode switch the host tab or page? The SDK describes none.
-- Can a separate, optional device script under `/usr/share/Akai` use the Lua API for the plugin (for example to turn a Q-Link)? No source describes installing one.
-- Which node is the XL control surface, and does the host act on controller messages injected there? No log exists.

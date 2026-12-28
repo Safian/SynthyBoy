@@ -28,7 +28,7 @@ All variants are 125 px wide. Face height alone does not guarantee a 56 px touch
 ## Variants
 
 - `build_name_value_definition(..., stacked=True, caption_height=24, box_height=56, box_top=None, box_width=132)`: the name stands centred ABOVE the field (on one line with the caption row of a neighbouring dial or labelled selector), the boxed value below it, `box_width` wide, in `font.value.large`. The box is at least 56 px high (touch target).
-- `name_value.inline_field_definition(width, skins_dir)`: the Osc page TUNE and UNISON VOICES fields. Its rounded box has a left-aligned name, a vertical divider and a left-aligned value. The full field opens the number menu for TUNE or the shared choice list for UNISON VOICES. The disabled variant retains the same geometry.
+- `name_value.inline_field_definition(width, skins_dir)`: the Osc page TUNE and UNISON VOICES fields. Its rounded box has a left-aligned name, a vertical divider and a left-aligned value. The full field opens the number menu; the fields with a minus side (TUNE) open the one whose arc starts at the centre. The disabled variant retains the same geometry.
 
 ![Osc TUNE inline field](../../components/native/name_value/img/catalog-name-value-inline.png)
 

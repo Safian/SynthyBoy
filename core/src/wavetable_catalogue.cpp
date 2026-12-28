@@ -358,34 +358,18 @@ size_t WavetableCatalogue::entryCount() const noexcept
 
 int WavetableCatalogue::findFile (const std::string& pack, const std::string& file, int& entry) const noexcept
 {
-    // Match the store's WAV-to-FLAC fallback without allocating in this noexcept lookup.
-    // An exact entry in any category takes precedence over a compressed copy.
-    const size_t dot = file.rfind ('.');
-    const bool wav = dot != std::string::npos && file.size() - dot == 4
-        && std::tolower (static_cast<unsigned char> (file[dot + 1])) == 'w'
-        && std::tolower (static_cast<unsigned char> (file[dot + 2])) == 'a'
-        && std::tolower (static_cast<unsigned char> (file[dot + 3])) == 'v';
-    int fallback = -1;
     entry = -1;
     for (size_t c = 0; c < categories.size(); ++c)
         for (size_t i = 0; i < categories[c].entries.size(); ++i)
         {
             const WavetableEntry& e = categories[c].entries[i];
-            if (! e.isFile() || e.ref.pack != pack)
-                continue;
-            if (e.ref.file == file)
+            if (e.isFile() && e.ref.pack == pack && e.ref.file == file)
             {
                 entry = static_cast<int> (i);
                 return static_cast<int> (c);
             }
-            if (wav && fallback < 0 && e.ref.file.size() == dot + 5 && e.ref.file.compare (0, dot, file, 0, dot) == 0
-                && e.ref.file.compare (dot, 5, ".flac") == 0)
-            {
-                fallback = static_cast<int> (c);
-                entry = static_cast<int> (i);
-            }
         }
-    return fallback;
+    return -1;
 }
 
 int WavetableCatalogue::findBuiltin (int choice, int& entry) const noexcept

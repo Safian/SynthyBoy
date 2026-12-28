@@ -49,7 +49,6 @@ public:
 
         active_ = true;
         screen.setNativeControls (true);
-        const bool inlineSource = owner != n::PlayLfo;
         const auto bind = [&]
         {
             n::State state;
@@ -61,12 +60,12 @@ public:
             state.preset = inst.stateGeneration();
             state.bindings[n::Back] = {0, 0, nativeui::kFxDial};
             const bool hasCapacity = uibind::freeSlot (inst) >= 0;
-            screen.setSourceAddRow (inlineSource, hasCapacity);
-            if (hasCapacity && (! inlineSource || screen.sourceAddVisible()))
+            screen.setSourceAdd (hasCapacity);
+            if (hasCapacity)
             {
                 const auto route = n::sharedAdd (owner, inst.nativeLfoPick(), hasCapacity) ? n::ScreenAdd
                                  : mode == n::Targets ? n::PickTarget : n::PickSource;
-                state.bindings[n::Add] = {route, inlineSource ? screen.numRows() + 1 : n::kAddInToolbar, nativeui::kFxDial};
+                state.bindings[n::Add] = {route, n::kAddInToolbar, nativeui::kFxDial};
             }
             if (screen.page.state.count > 1)
                 state.bindings[n::Page] = {screen.page.state.count, state.page, nativeui::kFxDial};

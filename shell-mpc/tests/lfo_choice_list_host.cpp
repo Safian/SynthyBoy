@@ -1,4 +1,4 @@
-// The LFO page's header dropdowns (WAVEFORM 2788, STYLE 2789, DIVISION 2795; MODE and DIRECTION are radio columns): an opener write through setInternalParameter + choiceListPoll opens the list with the right title and rows.
+// The LFO page's header dropdowns (WAVEFORM and STYLE; MODE and DIRECTION are radio columns, RATE is a dial): an opener write through setInternalParameter + choiceListPoll opens the list with the right title and rows.
 // Usage: lfo_choice_list_host
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -42,7 +42,7 @@ int main()
     state.preset = 1;
     state.fields = n::bit (n::kView);
     for (int field = 0; field < n::kCount; ++field)
-        if (field != n::kStyle && field != n::kRandomMode && field != n::kRandomStereo && field != n::kDivision
+        if (field != n::kStyle && field != n::kRandomMode && field != n::kRandomVoices && field != n::kDivision
             && field != n::kTranspose && field != n::kTune && field != n::kLayout && PluginInstance::nativeLfoInfo (field) != nullptr)
             state.fields |= n::bit (field);
     state.values[n::kLayout] = static_cast<float> (state.layout) / n::kLayoutLast;
@@ -67,7 +67,7 @@ int main()
     // screen, the overlay then withdraws the page state (LfoUi::leftTab -> setNativeLfoState ({})): the list must still open, and the chosen row must still be written.
     const int shapeHandle = synthyboy_mpc::hostmap::kNativeUiBase + nu::kLfoBase;
     const int shapeSlot = cl::slotOfHandle (shapeHandle);
-    check (cl::slotParameter (shapeSlot) == synthyboy_mpc::hostmap::kNativeUiBase + nu::kChoiceListTail + (shapeSlot - cl::kFirstBlockSlots), "WAVEFORM is an opener of the choice-list tail block");
+    check (cl::slotParameter (shapeSlot) == synthyboy_mpc::hostmap::kNativeUiBase + nu::kChoiceList + shapeSlot, "WAVEFORM has its opener in the choice-list block");
     plugin->nativeLfoPoll (&effect);   // the display thread reports the page: writes are armed
     clock = steadyClock();
     setInternalParameter (&effect, cl::slotParameter (shapeSlot), 1.0f);
@@ -162,9 +162,18 @@ int main()
         auto& session = *plugin->choiceSession;
         check (session.isOpen() && session.items().count == sourceCount + 1, "Point SOURCE lists NONE and all sources");
         check (std::strcmp (session.items().names[0], "NONE") == 0, "point source row zero is NONE");
-        check (session.current() == source, "point picker marks the exact stored source");
+        // the rows stand grouped in reading order (NONE first), so the current row is the one that carries the stored source
+        const int at = session.current();
+        check (at >= 0 && at < session.items().count && sourceRange.decode (session.items().values[at]) == source, "point picker marks the exact stored source");
+        bool marked = false;
+        for (int row = 0; row < session.rowsOnPage(); ++row)
+            marked = marked || session.rowIsCurrent (row);
+        check (marked, "the list opens on the page of the stored source");
+        check (session.items().groupCount == synthyboy_mpc::overlay::uibind::kSourceGroups, "Point SOURCE is grouped like the other source lists");
         float none = -1.0f;
-        session.restart();   // the list opens on the page of the stored source; NONE is row 0 of the first page
+        session.up();        // out of the group of the stored source; NONE is row 0 of the first level
+        session.restart();
+        check (! session.deeperLevel() && ! session.rowOpensLevel (0) && std::strcmp (session.rowName (0), "NONE") == 0, "NONE is a final row of the first level");
         check (session.choose (0, none) && sourceRange.decode (none) == 0, "NONE encodes source zero");
         plugin->applyChoiceSelection (&effect, sourceHandle, none);
         check (plugin->overlayView.takeNativeLfoPick (pointPicker, pick::Source, written) && sourceRange.decode (written) == 0,
@@ -188,58 +197,6 @@ int main()
     plugin->applyChoiceSelection (&effect, sourceHandle, 0.0f);
     check (plugin->overlayView.takeNativeLfoPick (pointPicker, pick::Source, written) && written == 0.0f,
            "NONE clears mixed sources despite equal published index");
-    // The submenu prefix shares the host buffer with the name, including for a long title.
-    namespace detail = nu::lfodetail;
-    detail::State menu;
-    menu.context.view = detail::Menu;
-    constexpr char longTitle[] = "0123456789012345678901234567890123456789";
-    menu.names[0] = longTitle;
-    const int headerHost = synthyboy_mpc::hostmap::internalToHost (
-        synthyboy_mpc::hostmap::kNativeUiBase + nu::kLfoDetail + detail::kHeaderHandle);
-    check (headerHost >= 0, "the submenu header has a host parameter");
-    constexpr auto capacity = synthyboy_mpc::kParamStrBytes;
-    for (bool back : { false, true })
-    {
-        menu.headerBack = back;
-        plugin->nativeLfoDetail.publish (menu);
-        char name[capacity + 1];
-        std::memset (name, '?', sizeof name);
-        const std::string expected = std::string (back ? "<  " : "") + longTitle;
-        const auto result = pluginDispatcher (&effect, effGetParamName, headerHost, 0, name, 0.0f);
-        check (result == 1 && std::memcmp (name, expected.data(), capacity - 1) == 0
-                   && name[capacity - 1] == '\0' && name[capacity] == '?',
-               "submenu header fits the host buffer and keeps the optional back prefix");
-    }
-    const int rndHandle = synthyboy_mpc::hostmap::internalToHost (nu::kRndTiming + PluginInstance::nativeUiBase());
-    check (rndHandle >= 0, "RND Timing is a host parameter");
-    for (int sync = 0; sync <= 4; ++sync)
-    {
-        n::ViewState rnd {};
-        rnd.selection = n::kStandard + 1;
-        rnd.layout = sync == 0 ? 4 : sync == 4 ? 6 : 5;
-        rnd.fields = n::bit (n::kSync);
-        rnd.values[n::kLayout] = static_cast<float> (rnd.layout) / n::kLayoutLast;
-        rnd.values[n::kSync] = sync * 0.25f;
-        plugin->nativeLfo.publish (rnd);
-        plugin->nativeLfoPoll (&effect);
-        check (pluginGetParameter (&effect, rndHandle) == (rnd.layout - 4) * 0.5f, "RND radio shows the selected timing family");
-        for (int choice = 0; choice < 3; ++choice)
-        {
-            pluginSetParameter (&effect, rndHandle, choice * 0.5f);
-            float next = -1;
-            const bool changed = plugin->nativeLfo.take (rnd, n::kSync, next);
-            check (changed == (rnd.layout != choice + 4), "BPM preserves straight, dotted and triplet on repeat");
-            check (! changed || next == (choice == 1 ? 0.25f : choice * 0.5f), "RND timing maps to the five-way engine domain");
-            check (! plugin->nativeLfo.take (rnd, n::kSync, next), "one timing gesture creates only one edit");
-            pluginSetParameter (&effect, rndHandle, choice * 0.5f);
-            pluginSetParameter (&effect, rndHandle, (rnd.layout - 4) * 0.5f);
-            check (! plugin->nativeLfo.take (rnd, n::kSync, next), "returning to the displayed timing cancels the queued choice before the next tick");
-        }
-    }
-    plugin->nativeLfo.publish (state);
-    plugin->nativeLfoPoll (&effect);
-    pluginSetParameter (&effect, rndHandle, 0.5f);
-    check (! plugin->nativeLfo.take (state, n::kSync, written), "a stale RND timing gesture cannot edit a standard LFO");
     if (fails == 0)
         std::printf ("lfo_choice_list_host: all checks passed\n");
     return fails == 0 ? 0 : 1;

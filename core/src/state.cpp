@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include "synthyboy/sequencer.h"
 #include "synthyboy/state.h"
 
 #include <algorithm>
@@ -454,6 +455,8 @@ private:
                 return readText (m.source, kMaxContentStringBytes, d);
             if (std::strcmp (key, "amount") == 0)
                 return readFloat (m.amount, d);
+            if (std::strcmp (key, "offset") == 0)
+                return readFloat (m.offset, d);
             handled = false;
             return true;
         });
@@ -515,6 +518,34 @@ private:
                 if (std::strcmp (k, "length") == 0) return readFloat (n.length, vd);
                 if (std::strcmp (k, "velocity") == 0) return readFloat (n.velocity, vd);
                 if (std::strcmp (k, "note") == 0) return readInt (n.note, vd);
+                if (std::strcmp (k, "chance") == 0) return readFloat (n.chance, vd);
+                if (std::strcmp (k, "random") == 0) return readFloat (n.random, vd);
+                if (std::strcmp (k, "strum") == 0) return readInt (n.strum, vd);
+                h = false;
+                return true;
+            });
+        });
+    }
+
+    bool readStepNotes (std::vector<ContentStepNote>& notes, int depth)
+    {
+        return readArray (depth, static_cast<size_t> (kMaxStepNotes), [&] (size_t, int d)
+        {
+            notes.emplace_back();
+            auto& n = notes.back();
+            return readObject (d, [&] (const char* k, int vd, bool& h)
+            {
+                h = true;
+                if (std::strcmp (k, "step") == 0) return readInt (n.step, vd);
+                if (std::strcmp (k, "note") == 0) return readInt (n.note, vd);
+                if (std::strcmp (k, "velocity") == 0) return readFloat (n.velocity, vd);
+                if (std::strcmp (k, "length") == 0) return readFloat (n.length, vd);
+                if (std::strcmp (k, "on") == 0) return readBool (n.on, vd);
+                if (std::strcmp (k, "offset") == 0) return readFloat (n.offset, vd);
+                if (std::strcmp (k, "chance") == 0) return readFloat (n.chance, vd);
+                if (std::strcmp (k, "random") == 0) return readFloat (n.random, vd);
+                if (std::strcmp (k, "strum") == 0) return readFloat (n.strum, vd);
+                if (std::strcmp (k, "strum_random") == 0) return readFloat (n.strumRandom, vd);
                 h = false;
                 return true;
             });
@@ -631,26 +662,34 @@ private:
                     c.impulses.emplace_back();
                     return readFileRef (c.impulses.back(), ed);
                 });
-            if (std::strcmp (key, "filter_curves") == 0)
-                return readArray (d, static_cast<size_t> (kMaxContentFilterCurves), [&] (size_t, int ed)
+            if (std::strcmp (key, "filter_drawings") == 0)
+                return readArray (d, static_cast<size_t> (kMaxContentFilterDrawings), [&] (size_t, int ed)
                 {
-                    c.filterCurves.emplace_back();
-                    auto& f = c.filterCurves.back();
+                    c.filterDrawings.emplace_back();
+                    auto& f = c.filterDrawings.back();
                     return readObject (ed, [&] (const char* k, int vd, bool& h)
                     {
                         h = true;
                         if (std::strcmp (k, "filter") == 0) return readText (f.filter, kMaxContentStringBytes, vd);
-                        if (std::strcmp (k, "points") == 0)
-                            return readArray (vd, static_cast<size_t> (kMaxFilterCurvePoints), [&] (size_t, int pd)
+                        if (std::strcmp (k, "graphs") == 0)
+                            return readArray (vd, static_cast<size_t> (kFilterDrawingGraphs), [&] (size_t graph, int gd)
                             {
-                                f.points.emplace_back();
-                                auto& pt = f.points.back();
-                                return readObject (pd, [&] (const char* pk, int xd, bool& ph)
+                                auto& g = f.graphs[graph];
+                                return readObject (gd, [&] (const char* gk, int xd, bool& gh)
                                 {
-                                    ph = true;
-                                    if (std::strcmp (pk, "x") == 0) return readFloat (pt.x, xd);
-                                    if (std::strcmp (pk, "y") == 0) return readFloat (pt.y, xd);
-                                    ph = false;
+                                    gh = true;
+                                    if (std::strcmp (gk, "gain") == 0) return readFloat (g.gain, xd);
+                                    if (std::strcmp (gk, "sections") == 0)   // [kind, pole frequency, pole resonance, zero frequency, zero resonance]
+                                        return readArray (xd, static_cast<size_t> (kFilterDrawingSections), [&] (size_t section, int sd)
+                                        {
+                                            auto& s = g.sections[section];
+                                            return readArray (sd, 5, [&] (size_t i, int nd)
+                                            {
+                                                float* const field[5] = { nullptr, &s.poleFreq, &s.poleReso, &s.zeroFreq, &s.zeroReso };
+                                                return i == 0 ? readInt (s.kind, nd) : readFloat (*field[i], nd);
+                                            });
+                                        });
+                                    gh = false;
                                     return true;
                                 });
                             });
@@ -736,6 +775,10 @@ private:
                 });
             if (std::strcmp (key, "macro_names") == 0)
                 return readMacroNames (c, d);
+            if (std::strcmp (key, "arp_steps") == 0)
+                return readStepNotes (c.arpSteps, d);
+            if (std::strcmp (key, "seq_steps") == 0)
+                return readStepNotes (c.seqSteps, d);
             if (std::strcmp (key, "arp") == 0)
                 return readObject (d, [&] (const char* k, int vd, bool& h)
                 {
@@ -758,6 +801,13 @@ private:
                     if (std::strcmp (k, "wrap_phantom") == 0) return readBool (a.wrapPhantom, vd);
                     if (std::strcmp (k, "wrap_phantom_note") == 0) return readInt (a.wrapPhantomNote, vd);
                     if (std::strcmp (k, "step_chord") == 0) return readBool (a.stepChord, vd);
+                    if (std::strcmp (k, "note_retrig") == 0) return readBool (a.noteRetrig, vd);
+                    if (std::strcmp (k, "first_note_retrig") == 0) return readBool (a.firstNoteRetrig, vd);
+                    if (std::strcmp (k, "beat_retrig_beats") == 0) return readFloat (a.beatRetrigBeats, vd);
+                    if (std::strcmp (k, "velocity_decay") == 0) return readBool (a.velocityDecay, vd);
+                    if (std::strcmp (k, "velocity_decay_s") == 0) return readFloat (a.velocityDecaySeconds, vd);
+                    if (std::strcmp (k, "velocity_target") == 0) return readFloat (a.velocityTarget, vd);
+                    if (std::strcmp (k, "velocity_retrig") == 0) return readBool (a.velocityRetrig, vd);
                     if (std::strcmp (k, "region_end_beats") == 0) return readFloat (a.regionEndBeats, vd);
                     if (std::strcmp (k, "notes") == 0) return readClipNotes (a.pattern, static_cast<size_t> (kMaxArpPatternNotes), vd);
                     h = false;
@@ -777,6 +827,8 @@ private:
                     if (std::strcmp (k, "rate") == 0) return readFloat (cl.rate, vd);
                     if (std::strcmp (k, "note_gate") == 0) return readBool (cl.noteGate, vd);
                     if (std::strcmp (k, "region_end_beats") == 0) return readFloat (cl.regionEndBeats, vd);
+                    if (std::strcmp (k, "quantize") == 0) return readFloat (cl.quantize, vd);
+                    if (std::strcmp (k, "quantize_phase") == 0) return readFloat (cl.quantizePhase, vd);
                     if (std::strcmp (k, "notes") == 0) return readClipNotes (cl.notes, static_cast<size_t> (kMaxClipContentNotes), vd);
                     h = false;
                     return true;
@@ -1017,6 +1069,12 @@ void putMod (std::string& s, const char* key, const ContentModRef& m)
     s += ',';
     putKey (s, "amount");
     putJsonFloat (s, m.amount);
+    if (m.offset != 0.0f)
+    {
+        s += ',';
+        putKey (s, "offset");
+        putJsonFloat (s, m.offset);
+    }
     s += '}';
 }
 
@@ -1220,30 +1278,38 @@ void putContent (std::string& s, const StateContent& c)
         }
         s += ']';
     }
-    if (! c.filterCurves.empty())
+    if (! c.filterDrawings.empty())
     {
-        section ("filter_curves");
+        section ("filter_drawings");
         s += '[';
-        for (size_t i = 0; i < c.filterCurves.size(); ++i)
+        for (size_t i = 0; i < c.filterDrawings.size(); ++i)
         {
-            const auto& f = c.filterCurves[i];
+            const auto& f = c.filterDrawings[i];
             s += i > 0 ? ",{" : "{";
             putKey (s, "filter");
             putJsonString (s, f.filter);
             s += ',';
-            putKey (s, "points");
-            s += '[';
-            for (size_t k = 0; k < f.points.size(); ++k)
+            putKey (s, "graphs");
+            for (size_t k = 0; k < f.graphs.size(); ++k)
             {
-                if (k > 0)
-                    s += ',';
-                s += '{';
-                putKey (s, "x");
-                putJsonFloat (s, f.points[k].x);
+                s += k > 0 ? ",{" : "[{";
+                putKey (s, "gain");
+                putJsonFloat (s, f.graphs[k].gain);
                 s += ',';
-                putKey (s, "y");
-                putJsonFloat (s, f.points[k].y);
-                s += '}';
+                putKey (s, "sections");
+                const auto& sections = f.graphs[k].sections;
+                for (size_t n = 0; n < sections.size(); ++n)
+                {
+                    s += n > 0 ? ",[" : "[[";
+                    putJsonFloat (s, static_cast<float> (sections[n].kind));
+                    for (const float x : { sections[n].poleFreq, sections[n].poleReso, sections[n].zeroFreq, sections[n].zeroReso })
+                    {
+                        s += ',';
+                        putJsonFloat (s, x);
+                    }
+                    s += ']';
+                }
+                s += "]}";
             }
             s += "]}";
         }
@@ -1378,6 +1444,9 @@ void putContent (std::string& s, const StateContent& c)
             putKey (s, "length"); putJsonFloat (s, n.length); s += ',';
             putKey (s, "velocity"); putJsonFloat (s, n.velocity); s += ',';
             putKey (s, "note"); putJsonInt (s, n.note);
+            if (n.chance != 1.0f) { s += ','; putKey (s, "chance"); putJsonFloat (s, n.chance); }
+            if (n.random != 0.0f) { s += ','; putKey (s, "random"); putJsonFloat (s, n.random); }
+            if (n.strum != 0) { s += ','; putKey (s, "strum"); putJsonInt (s, n.strum); }
             s += '}';
         }
         s += ']';
@@ -1404,6 +1473,16 @@ void putContent (std::string& s, const StateContent& c)
         if (a.wrapPhantom) { s += "\"wrap_phantom\":true,"; }
         if (a.wrapPhantomNote != 60) { putKey (s, "wrap_phantom_note"); putJsonInt (s, a.wrapPhantomNote); s += ','; }
         if (a.stepChord) { s += "\"step_chord\":true,"; }
+        if (a.noteRetrig) { s += "\"note_retrig\":true,"; }
+        if (a.firstNoteRetrig) { s += "\"first_note_retrig\":true,"; }
+        if (a.beatRetrigBeats > 0.0f) { putKey (s, "beat_retrig_beats"); putJsonFloat (s, a.beatRetrigBeats); s += ','; }
+        if (a.velocityDecay)
+        {
+            s += "\"velocity_decay\":true,";
+            putKey (s, "velocity_decay_s"); putJsonFloat (s, a.velocityDecaySeconds); s += ',';
+            putKey (s, "velocity_target"); putJsonFloat (s, a.velocityTarget); s += ',';
+            if (a.velocityRetrig) { s += "\"velocity_retrig\":true,"; }
+        }
         if (a.regionEndBeats > 0.0f) { putKey (s, "region_end_beats"); putJsonFloat (s, a.regionEndBeats); s += ','; }
         putKey (s, "notes"); putClipNotes (a.pattern);
         s += '}';
@@ -1422,9 +1501,37 @@ void putContent (std::string& s, const StateContent& c)
         putKey (s, "rate"); putJsonFloat (s, cl.rate); s += ',';
         putKey (s, "note_gate"); s += cl.noteGate ? "true" : "false"; s += ',';
         if (cl.regionEndBeats > 0.0f) { putKey (s, "region_end_beats"); putJsonFloat (s, cl.regionEndBeats); s += ','; }
+        if (cl.quantize > 0.0f) { putKey (s, "quantize"); putJsonFloat (s, cl.quantize); s += ','; }
+        if (cl.quantizePhase > 0.0f) { putKey (s, "quantize_phase"); putJsonFloat (s, cl.quantizePhase); s += ','; }
         putKey (s, "notes"); putClipNotes (cl.notes);
         s += '}';
     }
+    const auto putStepNotes = [&] (const char* key, const std::vector<ContentStepNote>& notes)
+    {
+        if (notes.empty())
+            return;
+        section (key);
+        s += '[';
+        for (size_t i = 0; i < notes.size(); ++i)
+        {
+            const auto& n = notes[i];
+            s += i > 0 ? ",{" : "{";
+            putKey (s, "step"); putJsonInt (s, n.step); s += ',';
+            putKey (s, "note"); putJsonInt (s, n.note); s += ',';
+            putKey (s, "velocity"); putJsonFloat (s, n.velocity);
+            if (n.length != 1.0f) { s += ','; putKey (s, "length"); putJsonFloat (s, n.length); }
+            if (! n.on) s += ",\"on\":false";
+            if (n.offset != 0.0f) { s += ','; putKey (s, "offset"); putJsonFloat (s, n.offset); }
+            if (n.chance != 1.0f) { s += ','; putKey (s, "chance"); putJsonFloat (s, n.chance); }
+            if (n.random != 0.0f) { s += ','; putKey (s, "random"); putJsonFloat (s, n.random); }
+            if (n.strum != 0.0f) { s += ','; putKey (s, "strum"); putJsonFloat (s, n.strum); }
+            if (n.strumRandom != 0.0f) { s += ','; putKey (s, "strum_random"); putJsonFloat (s, n.strumRandom); }
+            s += '}';
+        }
+        s += ']';
+    };
+    putStepNotes ("arp_steps", c.arpSteps);
+    putStepNotes ("seq_steps", c.seqSteps);
     s += '}';
 }
 } // namespace
@@ -1556,7 +1663,10 @@ LoadResult loadImpl (const void* data, size_t size, ParamValues& inOut, StateCon
         if (contentOut != nullptr)
         {
             if (result.content == ContentStatus::ok)
+            {
                 *contentOut = std::move (parsed.content);
+                adoptImportedArp (*contentOut, inOut);
+            }
             else
                 contentOut->clear();
         }

@@ -11,6 +11,7 @@
 
 #if defined(__ARM_NEON) && ! defined(SB_NO_NEON)
  #include <arm_neon.h>
+ #include "../../engine/dsp/neon_mla.h"
  #include "../../engine/dsp/neon_cmp.h"
  #define SB_SAMPLE_NEON 1
 #else
@@ -214,7 +215,7 @@ inline void readClassicStereo (const SampleView& sample, double pos, double step
 }
 
 // ---- the block kernel --------------------------------------------------------------------------------------------------------------
-// Everything that does not change inside one call (the region and loop bounds, the pan gains, the mip level and its blend, the table of the tier) is computed once per call
+// Everything that does not change inside one call (the region and loop bounds, the mip level and its blend, the table of the tier) is computed once per call
 // instead of once per sample; the per sample arithmetic is the reference's (renderFrame), expression by expression, so the output is the same bits.
 
 
@@ -398,7 +399,7 @@ inline void interpN (const float* buf, const int32_t* idx, const int32_t* ph, co
         }
         for (int j = 0; j < 4; ++j)
             for (int u = 0; u < U; ++u)
-                out[u] = vaddq_f32 (out[u], vmulq_f32 (cc[u][j], bb[u][j]));
+                out[u] = neon::madd (out[u], cc[u][j], bb[u][j]);
     }
     // (0 + c0 b0 is c0 b0 exactly: the scalar low form starts with the product, the others with 0 +)
 }
@@ -419,12 +420,12 @@ inline void equalPower4 (float32x4_t theta, float32x4_t& wOut, float32x4_t& wIn)
     const uint32x4_t upper = neoncmp::gtConst (theta, 0.78539816339f);   // theta > pi / 4 on the bit patterns (the float compare is scalar code on 32 bit ARM, neon_cmp.h)
     const float32x4_t r = vbslq_f32 (upper, vsubq_f32 (halfPi, theta), theta);
     const float32x4_t z = vmulq_f32 (r, r);
-    float32x4_t ps = vaddq_f32 (vmulq_f32 (vdupq_n_f32 (-1.9515295891e-4f), z), vdupq_n_f32 (8.3321608736e-3f));
-    ps = vaddq_f32 (vmulq_f32 (ps, z), vdupq_n_f32 (-1.6666654611e-1f));
-    const float32x4_t sn = vaddq_f32 (vmulq_f32 (vmulq_f32 (ps, z), r), r);
-    float32x4_t pc = vaddq_f32 (vmulq_f32 (vdupq_n_f32 (2.443315711809948e-5f), z), vdupq_n_f32 (-1.388731625493765e-3f));
-    pc = vaddq_f32 (vmulq_f32 (pc, z), vdupq_n_f32 (4.166664568298827e-2f));
-    const float32x4_t cs = vaddq_f32 (vsubq_f32 (vmulq_f32 (vmulq_f32 (pc, z), z), vmulq_f32 (vdupq_n_f32 (0.5f), z)), vdupq_n_f32 (1.0f));
+    float32x4_t ps = neon::madd (vdupq_n_f32 (8.3321608736e-3f), vdupq_n_f32 (-1.9515295891e-4f), z);
+    ps = neon::madd (vdupq_n_f32 (-1.6666654611e-1f), ps, z);
+    const float32x4_t sn = neon::madd (r, vmulq_f32 (ps, z), r);
+    float32x4_t pc = neon::madd (vdupq_n_f32 (-1.388731625493765e-3f), vdupq_n_f32 (2.443315711809948e-5f), z);
+    pc = neon::madd (vdupq_n_f32 (4.166664568298827e-2f), pc, z);
+    const float32x4_t cs = vaddq_f32 (neon::msub (vmulq_f32 (vmulq_f32 (pc, z), z), vdupq_n_f32 (0.5f), z), vdupq_n_f32 (1.0f));
     wOut = vbslq_f32 (upper, sn, cs);   // cos (theta): cos (r) below pi / 4, sin (pi / 2 - theta) above
     wIn = vbslq_f32 (upper, cs, sn);
 }
@@ -527,11 +528,10 @@ void SampleVoice::reset() noexcept
     antiClickStep_ = 0.0f;
     selfPdFrames_ = 0.0;
     selfPdHp_ = 0.0f;
+    modulationOffset_ = 0.0;
     selfPdHpX_ = 0.0f;
     unisonPitchRatio_ = 1.0f;
     unisonStartOffset_ = 0.0f;
-    unisonPan_ = 0.0f;
-    unisonLevel_ = 1.0f;
     semitoneOffset_ = std::numeric_limits<float>::quiet_NaN();
     extendedPitchRange_ = false;
     speed_ = 1.0;
@@ -579,6 +579,7 @@ void SampleVoice::noteOn (int midiKey, float velocity, const SampleView* sample,
     antiClickGain_ = params_.classicRead ? 1.0f : 0.0f;
     antiClickStep_ = static_cast<float> (1.0 / rampFrames);
     selfPdHp_ = 0.0f;
+    modulationOffset_ = 0.0;
     selfPdHpX_ = 0.0f;
     active_ = true;
 }
@@ -613,16 +614,6 @@ void SampleVoice::setUnisonPitchRatio (float ratio) noexcept
 void SampleVoice::setUnisonStartOffset (float normalizedOffset) noexcept
 {
     unisonStartOffset_ = std::max (0.0f, std::min (1.0f, normalizedOffset));
-}
-
-void SampleVoice::setUnisonPan (float pan) noexcept
-{
-    unisonPan_ = std::max (-1.0f, std::min (1.0f, pan));
-}
-
-void SampleVoice::setUnisonLevel (float level) noexcept
-{
-    unisonLevel_ = std::max (0.0f, std::min (4.0f, level));
 }
 
 void SampleVoice::setSemitoneOffset (double semitones, bool extendedRange) noexcept
@@ -674,19 +665,19 @@ bool SampleVoice::continueLoop (const LoopPlayback& playback) noexcept
     return true;
 }
 
-void SampleVoice::processModulated (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames, const float* classicGain2x) noexcept
+void SampleVoice::processModulated (float* outLeft, float* outRight, int numFrames, const float* stepMod, const double* extPdFrames, const float* classicGain2x) noexcept
 {
     if (outLeft == nullptr || numFrames <= 0)
         return;
     if (useKernel())
     {
-        renderBlock (outLeft, outRight, numFrames, rateMod, false, extPdFrames, classicGain2x);
+        renderBlock (outLeft, outRight, numFrames, stepMod, false, extPdFrames, classicGain2x);
         return;
     }
     for (int i = 0; i < numFrames; ++i)
     {
         float l = 0.0f, r = 0.0f;
-        renderFrame (l, r, rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0, extPdFrames != nullptr ? extPdFrames[i] : 0.0, classicGain2x ? classicGain2x + i * 2 : nullptr);
+        renderFrame (l, r, stepMod != nullptr ? static_cast<double> (stepMod[i]) : 0.0, extPdFrames != nullptr ? extPdFrames[i] : 0.0, classicGain2x ? classicGain2x + i * 2 : nullptr);
         outLeft[i] = l;
         if (outRight != nullptr)
             outRight[i] = r;
@@ -745,19 +736,19 @@ void SampleVoice::updatePitchRatio() noexcept
 
 void SampleVoice::renderFrame (float& outL, float& outR) noexcept
 {
-    renderFrame (outL, outR, 1.0);
+    renderFrame (outL, outR, 0.0);
 }
 
-void SampleVoice::renderFrame (float& outL, float& outR, double rateMult, double extPd, const float* classicGain2x) noexcept
+void SampleVoice::renderFrame (float& outL, float& outR, double stepAdd, double extPd, const float* classicGain2x) noexcept
 {
     if (!params_.classicRead)
     {
-        readFrame (outL, outR, rateMult, extPd);
+        readFrame (outL, outR, stepAdd, extPd);
         return;
     }
     float firstL, firstR, halfL, halfR;
-    readFrame (firstL, firstR, rateMult, extPd);
-    readFrame (halfL, halfR, rateMult, extPd);
+    readFrame (firstL, firstR, stepAdd, extPd);
+    readFrame (halfL, halfR, stepAdd, extPd);
     decimateClassic (outL, outR, firstL, firstR, halfL, halfR, classicGain2x);
 }
 
@@ -784,7 +775,7 @@ bool SampleVoice::hasClassicOutputTail() const noexcept
     return false;
 }
 
-void SampleVoice::readFrame (float& outL, float& outR, double rateMult, double extPd) noexcept
+void SampleVoice::readFrame (float& outL, float& outR, double stepAdd, double extPd) noexcept
 {
     if (! active_ || sample_ == nullptr || ! sample_->isValid())
     {
@@ -821,8 +812,8 @@ void SampleVoice::readFrame (float& outL, float& outR, double rateMult, double e
         ? std::max (0.0, std::min (0.49 * lLen, static_cast<double> (params_.loopCrossfade) * lLen))
         : 0.0;
 
-    const double stepDir = pitchRatio_ * speed_ * rateMult * direction_;
-    const double effRatio = std::fabs (pitchRatio_ * speed_ * rateMult);
+    const double stepNow = modulatedStep (stepAdd), stepDir = stepNow * direction_;
+    const double effRatio = std::fabs (stepNow);
 
     const auto read = [&] (double pos, float& l, float& r)
     {
@@ -861,21 +852,16 @@ void SampleVoice::readFrame (float& outL, float& outR, double rateMult, double e
     }
     recordSelfPd (sL, sR, selfPdFrames_ != 0.0 ? static_cast<float> (std::exp (-2.0 * kPi * 70.0 / std::max (8000.0, hostSampleRate_))) : 0.0f);
 
-    // Panning (equal-power)
-    const float pan = std::max (-1.0f, std::min (1.0f, params_.pan + unisonPan_));
-    const float theta = (pan + 1.0f) * static_cast<float> (kPi * 0.25);
-    const float gainL = std::cos (theta);
-    const float gainR = std::sin (theta);
     float edge = 1.0f;
     if (params_.edgeFadeMs > 0.0f)
     {
         const double fadeFrames = std::max (1.0, static_cast<double> (params_.edgeFadeMs) * 0.001 * sample_->sampleRate);
         edge = static_cast<float> (std::max (0.0, std::min (1.0, std::min ((playhead_ - boundLo) / fadeFrames, (boundHi - playhead_) / fadeFrames))));
     }
-    const float totalGain = std::max (0.0f, params_.level) * std::max (0.0f, unisonLevel_) * velocity_ * antiClickGain_ * edge;
+    const float totalGain = std::max (0.0f, params_.level) * velocity_ * antiClickGain_ * edge;
 
-    outL = sanitizeFloat (sL * gainL * totalGain);
-    outR = sanitizeFloat (sR * gainR * totalGain);
+    outL = sanitizeFloat (sL * totalGain);
+    outR = sanitizeFloat (sR * totalGain);
 
     // Anti-click ramp update
     if (stopping_)
@@ -896,7 +882,12 @@ void SampleVoice::readFrame (float& outL, float& outR, double rateMult, double e
     }
 
     // Advance playhead
-    const double step = pitchRatio_ * speed_ * rateMult * direction_;
+    double step = stepDir;
+    if (stepAdd != 0.0 && mode == LoopMode::none)
+    {
+        step = pitchRatio_ * speed_ * direction_;
+        modulationOffset_ += stepDir - step;
+    }
     playhead_ += step;
     const double dir = step >= 0.0 ? 1.0 : -1.0; // the effective direction (the scan can run the head backwards)
 
@@ -1025,11 +1016,11 @@ void SampleVoice::processAdd (float* outLeft, float* outRight, int numFrames) no
 }
 
 // Within an uninterrupted forward read, both subframes share the region, pitch and gains.
-void SampleVoice::renderClassicBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept
+void SampleVoice::renderClassicBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept
 {
     const double step = pitchRatio_ * speed_ * direction_;
     const bool simple = active_ && sample_ && sample_->isValid() && step > 0.0 && !stopping_
-                        && selfPdFrames_ == 0.0 && !extPdFrames && !rateMod && params_.edgeFadeMs == 0.0f
+                        && selfPdFrames_ == 0.0 && modulationOffset_ == 0.0 && !extPdFrames && !stepMod && params_.edgeFadeMs == 0.0f
                         && (params_.loopMode == LoopMode::none || params_.loopMode == LoopMode::forward || params_.loopMode == LoopMode::tailed);
     double lo = 0.0, end = 0.0;
     if (simple)
@@ -1048,9 +1039,7 @@ void SampleVoice::renderClassicBlock (float* outLeft, float* outRight, int numFr
             end = std::min (end, lEnd - std::clamp<double> (params_.loopCrossfade, 0.0, 0.49) * (lEnd - lStart));
         }
     }
-    const float theta = (std::clamp (params_.pan + unisonPan_, -1.0f, 1.0f) + 1.0f) * static_cast<float> (kPi * 0.25);
-    const float gainL = std::cos (theta), gainR = std::sin (theta);
-    const float gain = std::max (0.0f, params_.level) * std::max (0.0f, unisonLevel_) * velocity_;
+    const float gain = std::max (0.0f, params_.level) * velocity_;
     for (int i = 0; i < numFrames; ++i)
     {
         float l, r;
@@ -1063,11 +1052,11 @@ void SampleVoice::renderClassicBlock (float* outLeft, float* outRight, int numFr
             readClassicStereo (*sample_, playhead_, step, l1, r1);
             playhead_ += step;
             recordSelfPd (l1, r1, 0.0f);
-            decimateClassic (l, r, sanitizeFloat (l0 * gainL * gain), sanitizeFloat (r0 * gainR * gain),
-                             sanitizeFloat (l1 * gainL * gain), sanitizeFloat (r1 * gainR * gain), gains);
+            decimateClassic (l, r, sanitizeFloat (l0 * gain), sanitizeFloat (r0 * gain),
+                             sanitizeFloat (l1 * gain), sanitizeFloat (r1 * gain), gains);
         }
         else
-            renderFrame (l, r, rateMod ? rateMod[i] : 1.0, extPdFrames ? extPdFrames[i] : 0.0, gains);
+            renderFrame (l, r, stepMod ? stepMod[i] : 0.0, extPdFrames ? extPdFrames[i] : 0.0, gains);
         if (add)
         {
             outLeft[i] += l;
@@ -1081,11 +1070,11 @@ void SampleVoice::renderClassicBlock (float* outLeft, float* outRight, int numFr
     }
 }
 
-void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, const float* rateMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept
+void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept
 {
     if (params_.classicRead)
     {
-        renderClassicBlock (outLeft, outRight, numFrames, rateMod, add, extPdFrames, classicGain2x);
+        renderClassicBlock (outLeft, outRight, numFrames, stepMod, add, extPdFrames, classicGain2x);
         return;
     }
     if (! active_ || sample_ == nullptr || ! sample_->isValid())
@@ -1102,19 +1091,19 @@ void SampleVoice::renderBlock (float* outLeft, float* outRight, int numFrames, c
     switch (params_.quality)
     {
         case QualityTier::low:
-            if (add) renderBlockT<QualityTier::low, true> (outLeft, outRight, numFrames, rateMod, extPdFrames); else renderBlockT<QualityTier::low, false> (outLeft, outRight, numFrames, rateMod, extPdFrames);
+            if (add) renderBlockT<QualityTier::low, true> (outLeft, outRight, numFrames, stepMod, extPdFrames); else renderBlockT<QualityTier::low, false> (outLeft, outRight, numFrames, stepMod, extPdFrames);
             break;
         case QualityTier::medium:
-            if (add) renderBlockT<QualityTier::medium, true> (outLeft, outRight, numFrames, rateMod, extPdFrames); else renderBlockT<QualityTier::medium, false> (outLeft, outRight, numFrames, rateMod, extPdFrames);
+            if (add) renderBlockT<QualityTier::medium, true> (outLeft, outRight, numFrames, stepMod, extPdFrames); else renderBlockT<QualityTier::medium, false> (outLeft, outRight, numFrames, stepMod, extPdFrames);
             break;
         default:
-            if (add) renderBlockT<QualityTier::high, true> (outLeft, outRight, numFrames, rateMod, extPdFrames); else renderBlockT<QualityTier::high, false> (outLeft, outRight, numFrames, rateMod, extPdFrames);
+            if (add) renderBlockT<QualityTier::high, true> (outLeft, outRight, numFrames, stepMod, extPdFrames); else renderBlockT<QualityTier::high, false> (outLeft, outRight, numFrames, stepMod, extPdFrames);
             break;
     }
 }
 
 template <QualityTier Tier, bool Add>
-void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, const float* rateMod, const double* extPdFrames) noexcept
+void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, const float* stepMod, const double* extPdFrames) noexcept
 {
     const auto numFramesD = static_cast<double> (sample_->numFrames);
     const double fStart = std::max (0.0, std::min (1.0, static_cast<double> (params_.startOffset))) * (numFramesD - 1.0);
@@ -1140,13 +1129,12 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
 
     const auto& tables = SincTables::instance();
     const float* const table = Tier == QualityTier::low ? tables.low : (Tier == QualityTier::medium ? tables.med : tables.high);
-    // (the logarithm of the ratio and the pan gains are functions of values that rarely change from one block to the next: made again only when those change;
-    // skipped when rateMod != nullptr because modulated calls select mip levels per sample in readSampleStereo)
-    const double stepBase = pitchRatio_ * speed_;
-    const double baseRatio = std::fabs (stepBase);
+    // (the logarithm of the ratio is made again only when the ratio changes;
+    // skipped when stepMod != nullptr because modulated calls select mip levels per sample in readSampleStereo)
+    const double baseRatio = std::fabs (pitchRatio_ * speed_);
     double rho = 0.0;
     ReadPlan plan;
-    if (rateMod == nullptr)
+    if (stepMod == nullptr)
     {
         if (sample_->numMipLevels > 1 && baseRatio > 1.0)
         {
@@ -1166,24 +1154,14 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         ? std::max (0.0, std::min (0.49 * lLen, static_cast<double> (params_.loopCrossfade) * lLen))
         : 0.0;
 
-    const float pan = std::max (-1.0f, std::min (1.0f, params_.pan + unisonPan_));
-    if (! (pan == cachedPanKey_))
-    {
-        const float theta = (pan + 1.0f) * static_cast<float> (kPi * 0.25);
-        cachedGainL_ = std::cos (theta);
-        cachedGainR_ = std::sin (theta);
-        cachedPanKey_ = pan;
-    }
-    const float gainL = cachedGainL_;
-    const float gainR = cachedGainR_;
     const bool fadeEdges = params_.edgeFadeMs > 0.0f;
     const double fadeFrames = fadeEdges ? std::max (1.0, static_cast<double> (params_.edgeFadeMs) * 0.001 * sample_->sampleRate) : 1.0;
-    const float levelPart = std::max (0.0f, params_.level) * std::max (0.0f, unisonLevel_) * velocity_;
+    const float levelPart = std::max (0.0f, params_.level) * velocity_;
 
 #if SB_SAMPLE_NEON
     // a run of samples in which nothing but the plain read happens (no fade, no release, no rate modulation, no loop event, no crossfade, no mip blend): four at a time
     constexpr int kTaps = Tier == QualityTier::low ? 4 : (Tier == QualityTier::medium ? 8 : 16);
-    const bool runOk = vectors_ && rateMod == nullptr && selfPdFrames_ == 0.0 && extPdFrames == nullptr && ! fadeEdges && plan.kind != ReadPlan::blend && ! plan.useUpper;
+    const bool runOk = vectors_ && stepMod == nullptr && modulationOffset_ == 0.0 && selfPdFrames_ == 0.0 && extPdFrames == nullptr && ! fadeEdges && plan.kind != ReadPlan::blend && ! plan.useUpper;
     // The positions (of the playhead) a run may visit: where no event can happen and every tap of the read lies inside the data. An event bound only matters in the direction the playhead
     // moves towards it: a head moving up meets the end bound (the loop or region end, or the start of the crossfade zone), a head moving down the start bound.
     double evLo = boundLo, evHi = boundHi;
@@ -1225,7 +1203,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
             if (n >= 4)
             {
                 const double inv = plan.kind == ReadPlan::oneLevel ? plan.invScale0 : 1.0;
-                const float32x4_t gL = vdupq_n_f32 (gainL), gR = vdupq_n_f32 (gainR), total = vdupq_n_f32 (levelPart * antiClickGain_ * 1.0f);
+                const float32x4_t total = vdupq_n_f32 (levelPart * antiClickGain_);
                 const double zoneStart = lEnd - xLen, invXLen = 1.0 / xLen;
                 for (int done = 0; done < n; done += 4)
                 {
@@ -1252,15 +1230,15 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
                     float32x4_t wOut, wIn;
                     equalPower4 (theta, wOut, wIn);
                     const float32x4_t aL = interp4<Tier> (plan.a[0], idx1, ph1, table), bL = interp4<Tier> (plan.a[0], idx2, ph2, table);
-                    const float32x4_t xL = vaddq_f32 (vmulq_f32 (wOut, aL), vmulq_f32 (wIn, bL));
+                    const float32x4_t xL = neon::madd (vmulq_f32 (wOut, aL), wIn, bL);
                     float32x4_t xR = xL;
                     if (plan.stereo)
                     {
                         const float32x4_t aR = interp4<Tier> (plan.a[1], idx1, ph1, table), bR = interp4<Tier> (plan.a[1], idx2, ph2, table);
-                        xR = vaddq_f32 (vmulq_f32 (wOut, aR), vmulq_f32 (wIn, bR));
+                        xR = neon::madd (vmulq_f32 (wOut, aR), wIn, bR);
                     }
-                    const float32x4_t l = sanitize4 (vmulq_f32 (vmulq_f32 (xL, gL), total));
-                    const float32x4_t r = sanitize4 (vmulq_f32 (vmulq_f32 (xR, gR), total));
+                    const float32x4_t l = sanitize4 (vmulq_f32 (xL, total));
+                    const float32x4_t r = sanitize4 (vmulq_f32 (xR, total));
                     if (Add)
                     {
                         vst1q_f32 (outLeft + i + done, vaddq_f32 (vld1q_f32 (outLeft + i + done), l));
@@ -1290,7 +1268,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
             if (n >= 4)
             {
                 const double inv = plan.kind == ReadPlan::oneLevel ? plan.invScale0 : 1.0;
-                const float32x4_t gL = vdupq_n_f32 (gainL), gR = vdupq_n_f32 (gainR), total = vdupq_n_f32 (levelPart * antiClickGain_ * 1.0f);
+                const float32x4_t total = vdupq_n_f32 (levelPart * antiClickGain_);
                 for (int done = 0; done < n;)
                 {
                     const int groups = done + 8 <= n ? 2 : 1;
@@ -1321,8 +1299,8 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
                     }
                     for (int u = 0; u < groups; ++u)
                     {
-                        const float32x4_t l = sanitize4 (vmulq_f32 (vmulq_f32 (sL[u], gL), total));
-                        const float32x4_t r = sanitize4 (vmulq_f32 (vmulq_f32 (sR[u], gR), total));
+                        const float32x4_t l = sanitize4 (vmulq_f32 (sL[u], total));
+                        const float32x4_t r = sanitize4 (vmulq_f32 (sR[u], total));
                         const int at = i + done + 4 * u;
                         if (Add)
                         {
@@ -1348,7 +1326,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         float sL = 0.0f;
         float sR = 0.0f;
         const double readHead = selfPdReadHead (boundLo, boundHi, extPdFrames != nullptr ? extPdFrames[i] : 0.0);
-        const double blockStepDir = stepBase * (rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0) * direction_;
+        const double blockStepDir = modulatedStep (stepMod != nullptr ? static_cast<double> (stepMod[i]) : 0.0) * direction_;
         double ppWrap = 0.0, ppT = 0.0;
         if (mode == LoopMode::forward && xLen > 1.0 && readHead >= lEnd - xLen && readHead < lEnd)
         {
@@ -1356,9 +1334,9 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
             const double wrapPos = lStart + t * xLen;
             float outL1 = 0.0f, outR1 = 0.0f;
             float outL2 = 0.0f, outR2 = 0.0f;
-            if (rateMod != nullptr)
+            if (stepMod != nullptr)
             {
-                const double effRatio = std::fabs (pitchRatio_ * speed_ * static_cast<double> (rateMod[i]));
+                const double effRatio = std::fabs (modulatedStep (static_cast<double> (stepMod[i])));
                 readSampleStereo (*sample_, readHead, effRatio, Tier, tables, outL1, outR1);
                 readSampleStereo (*sample_, wrapPos, effRatio, Tier, tables, outL2, outR2);
             }
@@ -1376,9 +1354,9 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         {
             float outL1 = 0.0f, outR1 = 0.0f;
             float outL2 = 0.0f, outR2 = 0.0f;
-            if (rateMod != nullptr)
+            if (stepMod != nullptr)
             {
-                const double effRatio = std::fabs (pitchRatio_ * speed_ * static_cast<double> (rateMod[i]));
+                const double effRatio = std::fabs (modulatedStep (static_cast<double> (stepMod[i])));
                 readSampleStereo (*sample_, readHead, effRatio, Tier, tables, outL1, outR1);
                 readSampleStereo (*sample_, ppWrap, effRatio, Tier, tables, outL2, outR2);
             }
@@ -1392,9 +1370,9 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         }
         else
         {
-            if (rateMod != nullptr)
+            if (stepMod != nullptr)
             {
-                const double effRatio = std::fabs (pitchRatio_ * speed_ * static_cast<double> (rateMod[i]));
+                const double effRatio = std::fabs (modulatedStep (static_cast<double> (stepMod[i])));
                 readSampleStereo (*sample_, readHead, effRatio, Tier, tables, sL, sR);
             }
             else
@@ -1408,8 +1386,8 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         if (fadeEdges)
             edge = static_cast<float> (std::max (0.0, std::min (1.0, std::min ((playhead_ - boundLo) / fadeFrames, (boundHi - playhead_) / fadeFrames))));
         const float totalGain = levelPart * antiClickGain_ * edge;
-        const float l = sanitizeFloat (sL * gainL * totalGain);
-        const float r = sanitizeFloat (sR * gainR * totalGain);
+        const float l = sanitizeFloat (sL * totalGain);
+        const float r = sanitizeFloat (sR * totalGain);
         if (Add)
         {
             outLeft[i] += l;
@@ -1442,7 +1420,12 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
         }
 
         // Advance playhead
-        const double step = stepBase * (rateMod != nullptr ? static_cast<double> (rateMod[i]) : 1.0) * direction_;
+        double step = blockStepDir;
+        if (stepMod != nullptr && mode == LoopMode::none)
+        {
+            step = pitchRatio_ * speed_ * direction_;
+            modulationOffset_ += blockStepDir - step;
+        }
         playhead_ += step;
         const double dir = step >= 0.0 ? 1.0 : -1.0;
 

@@ -2,7 +2,7 @@
 
 SynthyBoy is a synthesizer for standalone Akai MPC hardware. Start with a preset, shape it with the Q-Links or build a sound from scratch.
 
-[Install SynthyBoy](../INSTALL.md) · [Try Fat Reese in five minutes](../quick-start.md) · [Start from Init](../cookbook/first-bass.md)
+[Install SynthyBoy](../INSTALL.md) · [Try Elephant Walk in five minutes](../quick-start.md) · [Start from Init](../cookbook/first-bass.md)
 
 ## What it is
 
@@ -27,7 +27,7 @@ The top bar holds the preset name. Edit the sound in the centre and switch pages
 
 | Function key | Pages, in stepping order | Chapter |
 | :--- | :--- | :--- |
-| Play | Play, Macros | [Play and Macros](play-and-macros.md) |
+| Play | Play, Macros, Arp | [Play and Macros](play-and-macros.md), [Arpeggiator and step sequencer](arp-seq.md) |
 | Osc | Osc A, Osc B, Osc C, Osc D, Noise | [Oscillators](oscillators.md) |
 | Env | Env 1 to Env 6 | [Envelopes](envelopes.md) |
 | LFO | LFO 1 to LFO 8 | [LFOs](lfos.md) |

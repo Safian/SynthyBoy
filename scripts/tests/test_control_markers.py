@@ -33,13 +33,13 @@ class ControlMarkersTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_marker_is_the_upper_left_corner_of_the_control(self):
-        self.assertEqual(marker("env", "Attack"), [23, 592])   # a dial cell: the corner of its knob
-        self.assertEqual(marker("env", "R Curve"), [769, 592])
-        self.assertEqual(marker("env", "Hold"), [1044, 592])
-        self.assertEqual(marker("env", "Beats"), [1155, 578])   # a button: its own corner
-        self.assertEqual(marker("env", "Retrig"), [1155, 646])
-        self.assertEqual(marker("mod-targets", "Back"), [4, 142])
-        self.assertEqual(marker("mod-targets", "Add Target"), [8, 298])
+        self.assertEqual(marker("env", "Attack"), [9, 589])   # a dial cell: the corner of its knob
+        self.assertEqual(marker("env", "R Curve"), [641, 589])
+        self.assertEqual(marker("env", "Hold"), [1085, 589])
+        self.assertEqual(marker("env", "Beats"), [1188, 581])   # a button: its own corner
+        self.assertEqual(marker("env", "Retrig"), [1188, 637])
+        self.assertEqual(marker("mod-targets", "Back"), [8, 113])
+        self.assertEqual(marker("mod-targets", "Add Target"), [1072, 113])
         self.assertEqual(marker("env", "Targets"), [1188, 118])   # a path from the tab of skin/TUI.json
 
     def test_hand_rows_keep_their_marker(self):

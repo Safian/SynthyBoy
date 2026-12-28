@@ -5,7 +5,6 @@
 // Decodes FLAC after RFC 9639: STREAMINFO, constant / verbatim / fixed / LPC subframes, Rice residuals,
 // the three stereo decorrelation modes, wasted bits. CRCs are skipped (frames are decoded directly).
 #include "synthyboy/flac_decode.h"
-#include "synthyboy/wav_header.h"
 
 #include <algorithm>
 #include <cmath>
@@ -427,55 +426,6 @@ bool decodeFlacFloat (const uint8_t* data, size_t size, size_t maxFrames, FlacIn
     {
         info = FlacInfo {};
         interleaved.clear();
-        return false;
-    }
-}
-
-bool flacToCanonicalWav (const uint8_t* data, size_t size, size_t maxFrames, std::vector<uint8_t>& wavOut) noexcept
-{
-    try
-    {
-        wavOut.clear();
-        FlacInfo info;
-        // the header says whether this can become a 16-bit mono WAV: nothing is decoded for a stream that cannot
-        {
-            size_t pos = 0;
-            int rate = 0, channels = 0, bits = 0;
-            uint64_t total = 0;
-            if (! readStreamInfo (data, size, rate, channels, bits, total, pos) || channels != 1 || bits != 16)
-                return false;
-        }
-        // the 16-bit samples are written behind the 44 header bytes block by block: the only whole-stream buffer is the WAV itself
-        wavOut.assign (44u, 0);
-        const bool ok = decodeFlacFrames (data, size, maxFrames, info,
-            [&] (size_t frames) { wavOut.reserve (44u + frames * 2u); },
-            [&] (const std::vector<std::vector<int64_t>>& ch, int blockSize)
-            {
-                const size_t base = wavOut.size();
-                wavOut.resize (base + static_cast<size_t> (blockSize) * 2u);
-                uint8_t* const dst = wavOut.data() + base;
-                const int64_t* const src = ch[0].data();
-                for (int i = 0; i < blockSize; ++i)
-                {
-                    const uint16_t u = static_cast<uint16_t> (static_cast<int16_t> (std::clamp<int64_t> (src[i], -32768, 32767)));
-                    dst[i * 2] = static_cast<uint8_t> (u);
-                    dst[i * 2 + 1] = static_cast<uint8_t> (u >> 8);
-                }
-            });
-        const size_t dataBytes = wavOut.size() - 44u;
-        if (! ok || info.channels != 1 || info.bitsPerSample != 16 || info.sampleRate <= 0 || dataBytes == 0 || dataBytes > 0xFFFFFF00u - 44u)
-        {
-            wavOut.clear();
-            return false;
-        }
-        const uint32_t dataSize = static_cast<uint32_t> (dataBytes);
-        wavheader::putRiffFmt (wavOut.data(), 36u + dataSize, 1u, static_cast<uint32_t> (info.sampleRate), 16u);   // 16 bit mono PCM
-        wavheader::putChunkHead (wavOut.data() + wavheader::kRiffFmtBytes, "data", dataSize);
-        return true;
-    }
-    catch (...)
-    {
-        wavOut.clear();
         return false;
     }
 }

@@ -178,6 +178,12 @@ if(NOT CMAKE_CROSSCOMPILING)
 
     add_test(NAME mixer_binding_host COMMAND mixer_binding_host)
 
+    add_executable(pole_zero_editor_host ui/tests/pole_zero_editor_host.cpp)
+    target_include_directories(pole_zero_editor_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(pole_zero_editor_host PRIVATE synthyboy_core Threads::Threads)
+    target_compile_features(pole_zero_editor_host PRIVATE cxx_std_17)
+    add_test(NAME pole_zero_editor_host COMMAND pole_zero_editor_host)
+
     # Robustness review: the host tests that reproduced the findings; they pass now and are registered.
     add_executable(safe_file_host tests/safe_file_host.cpp)
     target_include_directories(safe_file_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

@@ -9,13 +9,13 @@
 #include <vector>
 #include "lib_osc.h"
 #include "classic_unison_law.h"
+#include "unison_voices.h"
 #include "synthyboy/measure_switch.h"
 #include "../dsp/section_timing.h"
 #include "../dsp/simd.h"
 
 #include <cstdio>
 
-#include "synthyboy/aa_switch.h"
 #include "synthyboy/hash.h"
 #include "synthyboy/params.h"
 
@@ -25,27 +25,13 @@ namespace synth
 {
 namespace
 {
-constexpr float kSpectralGain = 1.957f; // calibrated on vector S4 (-2.90 dB): the library voice is 8.7 dB below the sample level, the vector wants -2.90
-constexpr float kGranularGain = 1.0f; // S4: -1.52 dB measured against the vector -1.49 dB
-constexpr int kFirstSpectralWarp = 76, kLastSpectralWarp = 98;
+constexpr float kSpectralGain = 4.305f; // a steady partial is 12.4 dB above the Sample type before its bins drift apart (docs/dsp-knowledge/spectral-frames.md)
 
 float shapeFn (int type, float x, float amount)
 {
-    return warpSample (type, x, amount, 0.0f);
+    return warpSample (type, x, amount);
 }
 
-bool isPointwiseWarp (int t) noexcept
-{
-    return t == kWarpQuantize || (t >= kWarpDistTube && t <= kWarpDistSoftSat);
-}
-
-float divisionBeats (int idx) noexcept
-{
-    idx = std::clamp (idx, 0, 23);
-    const float whole = 4.0f / static_cast<float> (1 << (idx / 3));
-    const int m = idx % 3;
-    return whole * (m == 1 ? 2.0f / 3.0f : (m == 2 ? 1.5f : 1.0f));
-}
 
 const float* extHannWindow() noexcept
 {
@@ -55,7 +41,7 @@ const float* extHannWindow() noexcept
         Table() noexcept
         {
             for (int i = 0; i < spectral::kFftSize; ++i)
-                w[i] = 0.5f - 0.5f * std::cos (kTwoPif * static_cast<float> (i) / 2048.0f);
+                w[i] = 0.5f - 0.5f * std::cos (kTwoPif * static_cast<float> (i) / static_cast<float> (spectral::kFftSize));
         }
     } table;
     return table.w;
@@ -72,7 +58,7 @@ inline void mixLane (float* d, const float* a, float g0, float g1, int t0, int n
         const float32x4_t vg = vdupq_n_f32 (g0);
         int k = 0;
         for (; k + 4 <= n; k += 4)
-            vst1q_f32 (d + k, vaddq_f32 (vld1q_f32 (d + k), vmulq_f32 (vld1q_f32 (a + k), vg)));
+            vst1q_f32 (d + k, neon::madd (vld1q_f32 (d + k), vld1q_f32 (a + k), vg));
         for (; k < n; ++k)
             d[k] += a[k] * g0;
         return;
@@ -88,35 +74,28 @@ inline void mixLane (float* d, const float* a, float g0, float g1, int t0, int n
     for (int k = 0; k < n; ++k)
         d[k] += a[k] * lerp (g0, g1, static_cast<float> (t0 + k + 1) * invP);
 }
-
-void panLaw (float p, float& l, float& r) noexcept
-{
-    p = std::clamp (p, -1.0f, 1.0f);
-    l = 1.41421356f * std::sin (kPif * 0.25f * (1.0f - p));
-    r = 1.41421356f * std::sin (kPif * 0.25f * (1.0f + p));
-}
 } // namespace
 
 
-/** The magnitude spectrum of external source `e` as of its refresh point: the Hann windowed 2048 samples the ring held then. The refresh point lies extSamples[e] samples
+/** The magnitude spectrum of external source `e` as of its refresh point: the Hann windowed kFftSize samples the ring held then. The refresh point lies extSamples[e] samples
     back; the samples the ring has lost since are the kept ones (render ()), so the window is the one a transform at the refresh point itself would have read. */
 void LibOsc::computeExternalSpectrum (int e) noexcept
 {
     extStale[e] = false;
     const float* hann = extHannWindow();
     const int kept = extSamples[e];
-    const int pos0 = (ringPos - kept) & 2047;
+    const int pos0 = (ringPos - kept) & (spectral::kFftSize - 1);
     float re[spectral::kFftSize], im[spectral::kFftSize];
-    const float* r = ring.data() + e * 2048;
-    const float* keep = ring.data() + 3 * 2048 + e * kExtKeep;
+    const float* r = ring.data() + e * spectral::kFftSize;
+    const float* keep = ring.data() + 3 * spectral::kFftSize + e * kExtKeep;
     for (int i = 0; i < kept; ++i)
     {
         re[i] = keep[i] * hann[i];
         im[i] = 0.0f;
     }
-    for (int i = kept; i < 2048; ++i)
+    for (int i = kept; i < spectral::kFftSize; ++i)
     {
-        re[i] = r[(pos0 + i) & 2047] * hann[i];
+        re[i] = r[(pos0 + i) & (spectral::kFftSize - 1)] * hann[i];
         im[i] = 0.0f;
     }
     spectral::Fft::instance().forward (re, im);
@@ -195,7 +174,7 @@ LibOsc::TypePayload LibOsc::makeTypePayload (double sampleRate, int maxUnison, i
         for (auto& v : p.specVoices)
             v.prepare (sampleRate);
         p.filterGain.assign (spectral::kBins, 1.0f);
-        p.ring.assign (3 * 2048 + 3 * kExtKeep, 0.0f);   // the three rings, then the kept samples of each (computeExternalSpectrum ())
+        p.ring.assign (3 * spectral::kFftSize + 3 * kExtKeep, 0.0f);   // the three rings, then the kept samples of each (computeExternalSpectrum ())
         p.extMag.assign (3 * spectral::kBins, 0.0f);
     }
     else if (type == kOscTypeMultisample)
@@ -281,7 +260,6 @@ void LibOsc::prepare (double sampleRate, int maxUnison, uint8_t typesMask)
         preparedTypes_ = 0;
         maxUnison_ = cappedU;
     }
-    spectralGain_ = kSpectralGain * std::pow (static_cast<float> (sr / 48000.0), 1.457f);
     prepareTypes (static_cast<uint8_t> (typesMask | preparedTypes_));
 
     fadeTotal = std::max (1, static_cast<int> (0.010 * sampleRate));
@@ -307,17 +285,14 @@ void LibOsc::stopAll() noexcept
         l.voice.reset();
     for (auto& s : noteStarted)
         s = true; // a stopped player is not restarted before the next note
-    specPending_ = 0;
-    specReleasePending_ = false;
     from = -1;
-    for (auto& lane : postAa)
-        for (auto& ch : lane)
-            for (auto& slot : ch)
-                slot = warpadaa::State();
+    std::fill_n (&postFilter[0][0][0], sizeof (postFilter) / sizeof (float), 0.0f);
 }
 
-void LibOsc::resetForNote() noexcept
+void LibOsc::resetForNote (bool goesOn) noexcept
 {
+    if (! goesOn)
+        output = {};
     // The players (up to 68 per slot) are reset only if a library type has run on this slot since the last reset: a slot that plays
     // wavetables never touches them. A reset clears flags only (the spectral voice's 37 KB of buffers and the 48 grains of a cloud are not
     // written again: a note start clears or writes what it reads, tests in core/spectral and core/granular).
@@ -329,8 +304,6 @@ void LibOsc::resetForNote() noexcept
     for (auto& s : noteStarted)
         s = false;
     loopExited_ = false;
-    specPending_ = 0;
-    specReleasePending_ = false;
     cur = 0;
     from = -1;
     fadePos = 0;
@@ -345,20 +318,12 @@ void LibOsc::resetForNote() noexcept
         extValid[e] = false;
         extStale[e] = false;
     }
-    for (auto& lane : postAa)
-        for (auto& ch : lane)
-            for (auto& slot : ch)
-                slot = warpadaa::State();
+    std::fill_n (&postFilter[0][0][0], sizeof (postFilter) / sizeof (float), 0.0f);
 }
 
 void LibOsc::setType (int newType, bool fresh) noexcept
 {
     newType = std::clamp (newType, 0, 4);
-    if (newType != cur && newType != kOscTypeSpectral)
-    {
-        specPending_ = 0;   // a Spectral voice that is still waiting for its start never starts once the type is another
-        specReleasePending_ = false;
-    }
     if (fresh)
     {
         cur = newType;
@@ -419,74 +384,6 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     const ContentSet::Sample* smp = content != nullptr && oscIndex >= 0 && oscIndex < 4 ? &content->sample[oscIndex] : nullptr;
     const bool haveSample = smp != nullptr && smp->valid;
     const int type = cur;
-    // ---- the X|Y control: the Y value takes over the parameter of the axis
-    float yLevel = 1.0f;
-    {
-        const bool gr = type == kOscTypeGranular, sp = type == kOscTypeSpectral;
-        const int axis = gr ? static_cast<int> (lp.v[lk_gYAxis] + 0.5f) : (sp ? static_cast<int> (lp.v[lk_pYAxis] + 0.5f) : 0);
-        const float y = clamp01 ((gr ? lp.v[lk_gXyY] : lp.v[lk_pXyY]) * 0.01f);
-        if (axis > 0)
-        {
-            float* w = lp.v;
-            if (axis == 1)
-                yLevel = y;
-            else if (axis == 2 || axis == 3)
-                tick.warpAmount[axis - 2] = y;
-            else if (gr)
-            {
- auto cachedXyPow = [&] (int key, float (*fn) (float)) noexcept -> float
- {
- if (! cache_.xyPow || cache_.xyPowKey != key || ! (cache_.xyPowY == y))
- {
- cache_.xyPowVal = fn (y);
- cache_.xyPowKey = key;
- cache_.xyPowY = y;
- cache_.xyPow = true;
- }
- return cache_.xyPowVal;
- };
-                switch (axis)
-                {
- case 4: w[lk_gDensity] = cachedXyPow (4, [] (float yy) { return 0.1f * std::pow (10.0f, 4.0f * yy); }); break;
- case 5: w[lk_gLength] = cachedXyPow (5, [] (float yy) { return std::pow (4000.0f, yy); }); break;
-                    case 6: w[lk_gWindowAmount] = 100.0f * y; break;
-                    case 7: w[lk_gWindowSkew] = 100.0f * (2.0f * y - 1.0f); break;
-                    case 8: w[lk_gRandOffset] = 100.0f * y; break;
-                    case 9: w[lk_gRandDir] = 100.0f * y; break;
-                    case 10: w[lk_gRandPitch] = 24.0f * y; break;
-                    case 11: w[lk_gRandLength] = 100.0f * y; break;
-                    case 12: w[lk_gRandPan] = 100.0f * y; break;
-                    case 13: w[lk_gRandLevel] = 100.0f * y; break;
-                    case 14: w[lk_gRandWindow] = 100.0f * y; break;
-                    case 15: w[lk_gRandSkew] = 100.0f * y; break;
-                    case 16: w[lk_gRandWarp] = 100.0f * y; break;
-                    case 17: w[lk_gRandWarp2] = 100.0f * y; break;
-                    default: break;
-                }
-            }
-            else
-            {
-                switch (axis)
-                {
-                    case 4: w[lk_pCut] = 100.0f * (2.0f * y - 1.0f); break;
-                    case 5: w[lk_pMix] = 100.0f * y; break;
- case 6: case 7:
- {
- if (! cache_.xyPow || cache_.xyPowKey != 106 || ! (cache_.xyPowY == y))
- {
- cache_.xyPowVal = 20.0f * std::pow (1000.0f, y);
- cache_.xyPowKey = 106;
- cache_.xyPowY = y;
- cache_.xyPow = true;
- }
- w[axis == 6 ? lk_pFreqLo : lk_pFreqHi] = cache_.xyPowVal;
- break;
- }
-                    default: break;
-                }
-            }
-        }
-    }
     if (cur == kOscTypeSample && !noteStarted[kOscTypeSample])
     {
         // slices: the key chooses a slice and pitch tracking is off
@@ -497,31 +394,19 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         const int sm = static_cast<int> (v[lk_sSliceMode] + 0.5f);
         if (sm != 0 && haveSample)
         {
-            float arr[130];
-            int n = 0;
-            if (sm == 1)
-            {
-                arr[n++] = 0.0f;
-                const float need = 1.0f - clamp01 (v[lk_sSliceThreshold] * 0.01f);
-                for (const auto& on : smp->onsets)
-                    if (on.strength >= need && on.position > 0.0f && n < 128)
-                        arr[n++] = on.position;
-            }
-            else
-                for (float f : smp->manualSlices)
-                    if (n < 128)
-                        arr[n++] = f;
+            float arr[ContentSet::Sample::kMaxSlices];
+            const int n = smp->slices (sm, v[lk_sSliceThreshold] * 0.01f, arr);
             if (n > 0)
             {
                 const bool single = v[lk_sSlicePlay] >= 0.5f;
                 int idx = lp.key - static_cast<int> (v[lk_sSliceRoot] + 0.5f);
                 if (single)
                     idx += static_cast<int> (std::lround (v[lk_sSlice] * 0.01f * static_cast<float> (n - 1)));
-                // imported mode: with the loop mode off or tailed a slice ends at the next marker; with a loop it plays on
+                // with the loop mode off or tailed a slice ends at the next marker; with a loop it plays on
                 const int sliceLoop = static_cast<int> (v[lk_sLoopMode] + 0.5f);
-                const bool toNextMarker = single || (tick.law == 1 && (sliceLoop == 0 || sliceLoop == 4));
-                // imported mode: a key below the root or beyond the last slice plays nothing; the native Auto mode clamps to the first / last slice
-                sliceSilent = tick.law == 1 && (idx < 0 || idx >= n);
+                const bool toNextMarker = single || sliceLoop == 0 || sliceLoop == 4;
+                // a key below the root or beyond the last slice plays nothing
+                sliceSilent = idx < 0 || idx >= n;
                 idx = std::clamp (idx, 0, n - 1);
                 sparams.startOffset = arr[idx];
                 if (toNextMarker)
@@ -532,7 +417,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     }
     // ---- pitch relative to the root of the recorded sample (the zone centre for the multisample type)
     const float root = type == kOscTypeMultisample ? 0.0f : v[lk_sRoot];
-    const bool keyTrack = lp.pitchTrack && (type == kOscTypeMultisample || v[lk_sKeytrack] >= 0.5f) && !sliced;
+    const bool keyTrack = lp.pitchTrack && !sliced;
     float semis = lp.transposeTune;
     if (keyTrack)
         semis += lp.noteSemis - root;
@@ -543,82 +428,34 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     U = std::clamp (tick.voices, 1, maxU);
     if (! cache_.pan || ! (tick.pan == cache_.panIn) || ! (tick.panRight == cache_.panRightIn))
     {
-        float panL2, panR2;
-        panLaw (tick.pan, cache_.panL, panL2);
-        panLaw (tick.panRight, panR2, cache_.panR);
         // the left lane drives the left channel, the right lane the right channel (as in the wavetable oscillator)
-        (void) panL2;
-        (void) panR2;
+        cache_.panL = classicunison::panLeft (tick.pan);
+        cache_.panR = classicunison::panRight (tick.panRight);
         cache_.panIn = tick.pan;
         cache_.panRightIn = tick.panRight;
         cache_.pan = true;
     }
     const float panL = cache_.panL, panR = cache_.panR;
     const float blend = clamp01 (tick.blend);
-    const bool classicUnison = tick.law == 1 && (type == kOscTypeSample || type == kOscTypeGranular || type == kOscTypeMultisample);
-    float sumSq = 0.0f;
-    float w[kMaxU];
-    float tt[kMaxU];
-    for (int u = 0; u < U; ++u)
-        tt[u] = U > 1 ? 2.0f * static_cast<float> (u) / static_cast<float> (U - 1) - 1.0f : 0.0f;
-    if (!classicUnison)
-    {
-        const float centreW = 1.0f - 0.5f * blend, detunedW = std::max (0.25f, 1.0f - (1.0f - blend) * (1.0f - blend));
-        for (int u = 0; u < U; ++u)
-        {
-            const bool centre = U == 1 || ((U & 1) != 0 && u == (U - 1) / 2);
-            w[u] = centre ? centreW : detunedW;
-            sumSq += w[u] * w[u];
-        }
-    }
-    const float norm = !classicUnison ? 1.0f / std::sqrt (std::max (sumSq, 1.0e-9f)) : 1.0f;
-    // the spectral voice's raw level depends on the rate it runs at; the factor 5.3703 is for 96 kHz, the level target is the 2x value:
-    // 0.2601 RMS at 48 kHz and 0.0948 at 96 kHz fit raw ~ rate^-1.457, so the factor for the host rate is kSpectralGain * (rate / 48 kHz)^1.457
-    const float spectralGain = spectralGain_;   // (made in prepare (): a power per control period and oscillator was a library call each)
-    const float typeGain = type == kOscTypeGranular ? kGranularGain
-                         : (type == kOscTypeSample ? (tick.law == 1 ? 1.41421356f : 1.0f)
-                         : (type == kOscTypeSpectral ? spectralGain : 1.0f));
-    float gNorm = yLevel;
+    const float typeGain = type == kOscTypeSpectral ? kSpectralGain : 1.0f;
+    float gNorm = 1.0f;
     if (type != kOscTypeMultisample && v[lk_sNormalize] >= 0.5f && haveSample)
         gNorm *= smp->data.normalizeGain();
-    // (tt depends on U only: the detune curve and the spread pan of the lanes are made again only when U or their key changes)
-    if (! cache_.shape || cache_.shapeU != U || ! (cache_.shapeCurve == tick.curve))
+    // the places of the voices are made again only when their inputs change
+    if (! cache_.shape || cache_.shapeU != U || ! (cache_.shapeCurve == tick.curve) || cache_.shapeMode != tick.mode || cache_.shapeStack != tick.stack
+        || cache_.shapeRepeat != tick.stackRepeat || (tick.mode == 4 && cache_.shapeSerial != lp.serial))
     {
-        for (int u = 0; u < U; ++u)
-            cache_.shape_[u] = (tt[u] < 0.0f ? -1.0f : 1.0f) * powerShape (std::fabs (tt[u]), tick.curve);
+        float draw[kMaxU] = {};
+        if (tick.mode == 4) unison::randomDraws (lp.serial * 16u + static_cast<uint32_t> (oscIndex) + 1u, draw, kMaxU);
+        unison::placeLanes (U, tick.curve, tick.mode, tick.stack, tick.stackRepeat, draw, cache_.shape_, cache_.stack_);
         cache_.shapeU = U;
         cache_.shapeCurve = tick.curve;
+        cache_.shapeMode = tick.mode;
+        cache_.shapeStack = tick.stack;
+        cache_.shapeRepeat = tick.stackRepeat;
+        cache_.shapeSerial = lp.serial;
         cache_.shape = true;
     }
-    if (!classicUnison)
-    {
-        if (! cache_.spread || cache_.spreadU != U || ! (cache_.spreadIn == tick.spread))
-        {
-            for (int u = 0; u < U; ++u)
-                panLaw (tt[u] * clamp01 (tick.spread), cache_.spreadL[u], cache_.spreadR[u]);
-            cache_.spreadU = U;
-            cache_.spreadIn = tick.spread;
-            cache_.spread = true;
-        }
-        for (int u = 0; u < U; ++u)
-        {
-            Unison& un = uni[u];
-            un.gPrevL = un.gL;
-            un.gPrevR = un.gR;
-            const float sh = cache_.shape_[u];
-            un.det = sh * tick.detuneSemis;
-            un.semis = semis + un.det;
-            const float pl = cache_.spreadL[u], pr = cache_.spreadR[u];
-            un.gL = w[u] * norm * pl * panL * tick.level * typeGain * gNorm;
-            un.gR = w[u] * norm * pr * panR * tick.level * typeGain * gNorm;
-            if (!anyPlaying)
-            {
-                un.gPrevL = un.gL;
-                un.gPrevR = un.gR;
-            }
-        }
-    }
-    else
     {
         // Classic unison law matching wt_osc.h for Sample/Granular and measured MultiSample scaling.
         using namespace classicunison;
@@ -629,14 +466,14 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         const float centreG = U == 2 ? 1.0f : interp (kCentre, kBlendAt, 11, blend);
         const float outerG = interp (kOuter, kBlendAt, 11, blend);
         const bool odd = (U & 1) != 0;
-        const float gBase = (U <= 1) ? 1.0f : (type == kOscTypeMultisample ? 2.12f * kG[std::min (U, 16)] : kG[std::min (U, 16)]);
+        const float gBase = voiceGain (std::min (U, 16), type == kOscTypeMultisample);
         for (int u = 0; u < U; ++u)
         {
             Unison& un = uni[u];
             un.gPrevL = un.gL;
             un.gPrevR = un.gR;
             un.det = cache_.shape_[u] * tick.detuneSemis;
-            un.semis = semis + un.det;
+            un.semis = semis + cache_.stack_[u] + un.det;
             float wl = 1.0f, wr = 1.0f, amp = 1.0f;
             if (U > 1)
             {
@@ -667,11 +504,6 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     // ---- the region and speed shared by the sample, granular and spectral types
     const float start = clamp01 (v[lk_sStart] * 0.01f), end = clamp01 (v[lk_sEnd] * 0.01f);
     float loopLo = clamp01 (v[lk_sLoopStart] * 0.01f), loopHi = clamp01 (v[lk_sLoopEnd] * 0.01f);
-    if (v[lk_sLoopRelative] >= 0.5f)
-    {
-        loopLo = start + loopLo * (end - start);
-        loopHi = start + loopHi * (end - start);
-    }
     const int lm = static_cast<int> (v[lk_sLoopMode] + 0.5f);
     sampleosc::LoopMode loopMode = sampleosc::LoopMode::none;
     switch (lm)
@@ -683,27 +515,34 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         default: break;
     }
     // imported sliced sample: the tail after the slice end is -36 dB at 0.2 s and below -60 dB after, the slice is played as with the loop off
-    if (sliced && tick.law == 1 && lm == 4)
+    if (sliced && lm == 4)
         loopMode = sampleosc::LoopMode::none;
     const double fileSeconds = haveSample ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
     sampleFrames_ = haveSample ? static_cast<double> (smp->view.numFrames) : 0.0;
     const float scanRange = static_cast<float> (1 << std::clamp (static_cast<int> (v[lk_sScanRange] + 0.5f), 0, 3));
     double speed = static_cast<double> (v[lk_sScan]) * 0.01 * scanRange;
-    if (v[lk_sScanReverse] >= 0.5f)
-        speed = -speed;
-    if (v[lk_sScanLockTempo] >= 0.5f)
-        speed *= lp.bpm / 120.0;
     if (v[lk_sScanToBpm] >= 0.5f)
     {
         const double target = static_cast<double> (std::max (v[lk_sLengthBeats], 0.01f)) * 60.0 / std::max (static_cast<double> (lp.bpm), 1.0);
-        speed *= (std::fabs (end - start) * fileSeconds) / target;
+        speed = (speed < 0.0 ? -fileSeconds : fileSeconds) / target;   // the whole file, whatever part of it plays; the scan only gives the direction (m-1284)
     }
     rateSpeed = speed;
-    const float crossFadeFrac = [&]
+    // A granular scan runs faster with the tuning of the oscillator (octave, semitone, fine, coarse), so that 100 % stays the speed of the recording (a spectral scan does not); both follow the key only
+    // with their own key tracking on.
+    const float tuneRatio = type == kOscTypeGranular ? semitonesToRatio (lp.transposeTune) : 1.0f;
+    auto scanKeyRatio = [&] (bool on) noexcept
     {
-        const double loopSec = std::fabs (loopHi - loopLo) * fileSeconds;
-        return loopSec > 1.0e-6 ? clamp01 (static_cast<float> (v[lk_sLoopXfade] * 0.001 / loopSec)) : 0.0f;
-    }();
+        if (! on)
+            return 1.0f;
+        if (! cache_.scanKey || ! (cache_.scanKeySemis == lp.noteSemis))
+        {
+            cache_.scanKeyRatio = semitonesToRatio (lp.noteSemis - 60.0f);
+            cache_.scanKeySemis = lp.noteSemis;
+            cache_.scanKey = true;
+        }
+        return cache_.scanKeyRatio;
+    };
+    const float crossFadeFrac = clamp01 (v[lk_sLoopXfade] * 0.01f); // of the length of the loop
 
     if (type == kOscTypeSample)
     {
@@ -722,9 +561,8 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         static const float kFadeMs[9] = { 0.0f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f, 128.0f };
         sparams.edgeFadeMs = kFadeMs[std::clamp (static_cast<int> (v[lk_sFadeEdges] + 0.5f), 0, 8)];
         sparams.quality = static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2));
-        sparams.classicPingPongXfade = tick.law == 1;
+        sparams.classicPingPongXfade = true;
         sparams.level = sliceSilent ? 0.0f : 1.0f;
-        sparams.pan = 0.0f;
     }
     else if (type == kOscTypeGranular)
     {
@@ -736,44 +574,34 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         g.loopHi = loopHi;
         g.loopGrains = v[lk_gLoopGrains] >= 0.5f;
         g.loopCrossfade = crossFadeFrac;
-        g.manual = v[lk_gManual] >= 0.5f;
-        g.position = clamp01 (v[lk_gPosition] * 0.01f);
- float scanKt = 1.0f;
- if (v[lk_gScanKeytrack] >= 0.5f)
- {
- if (! cache_.scanKey || ! (cache_.scanKeySemis == lp.noteSemis))
- {
- cache_.scanKeyRatio = semitonesToRatio (lp.noteSemis - 60.0f);
- cache_.scanKeySemis = lp.noteSemis;
- cache_.scanKey = true;
- }
- scanKt = cache_.scanKeyRatio;
- }
- g.scanSpeed = static_cast<float> (speed) * scanKt;
-        const int dm = static_cast<int> (v[lk_gDensityMode] + 0.5f), lmod = static_cast<int> (v[lk_gLengthMode] + 0.5f);
-        float lengthSec = std::max (v[lk_gLength], 1.0f) * 0.001f;
-        if (lmod == 1)
-            lengthSec = divisionBeats (static_cast<int> (v[lk_gLengthSync] + 0.5f)) * 60.0f / std::max (lp.bpm, 1.0f);
-        float density = std::clamp (v[lk_gDensity], 0.1f, 1000.0f);
-        if (dm == 1)
-            density = lp.bpm / 60.0f / divisionBeats (static_cast<int> (v[lk_gDensitySync] + 0.5f));
-        else if (dm == 2)
-            density = std::max (1.0f, v[lk_gDensityGrains]) / std::max (lengthSec, 1.0e-3f);
-        density = std::clamp (density, 0.1f, 1000.0f);
-        // Grains + Percent uses the free duration for the spawn rate. Percent then sets
-        // the sounding length in spawn intervals, so it controls the final overlap.
-        if (lmod == 2)
-            lengthSec = std::max (v[lk_gLengthPercent], 5.0f) * 0.01f / density;
-        g.densityHz = density;
-        g.lengthSec = std::clamp (lengthSec, 0.001f, 8.0f);
-        g.maxGrains = std::clamp (static_cast<int> (v[lk_gMaxGrains]) / U, 1, granular::kMaxGrains);
+        g.manual = v[lk_sManual] >= 0.5f;
+        g.position = clamp01 (v[lk_sPosition] * 0.01f);
+        g.scanSpeed = static_cast<float> (speed) * tuneRatio * scanKeyRatio (v[lk_sScanKeytrack] >= 0.5f);
+        granular::GrainRates rates;
+        rates.densityMode = static_cast<int> (v[lk_gDensityMode] + 0.5f);
+        rates.lengthMode = static_cast<int> (v[lk_gLengthMode] + 0.5f);
+        rates.densityHz = v[lk_gDensity];
+        rates.grains = v[lk_gDensityGrains];
+        rates.densityDivision = static_cast<int> (v[lk_gDensitySync] + 0.5f);
+        rates.lengthSec = v[lk_gLength] * 0.001f;
+        rates.lengthDivision = static_cast<int> (v[lk_gLengthSync] + 0.5f);
+        rates.lengthPercent = v[lk_gLengthPercent];
+        rates.bpm = lp.bpm;
+        rates.resolve (g.densityHz, g.lengthSec);
+        g.unison = U;
+        g.maxTogether = std::max (1, static_cast<int> (v[lk_gMaxGrains] + 0.5f));
+        grainShare_ = granular::kMaxGrains;
+        if (lp.grainsPerCloud < std::clamp (g.maxTogether / U, 1, granular::kMaxGrains))
+        {
+            // the share of the device limit: the grains start further apart, so the cloud stays even (a full pool would skip every spawn until the first grains end)
+            grainShare_ = lp.grainsPerCloud;
+            g.densityHz = std::min (g.densityHz, static_cast<float> (grainShare_) / std::max (g.lengthSec, 1.0e-3f));
+        }
         g.shape = static_cast<granular::WindowShape> (std::clamp (static_cast<int> (v[lk_gWindowShape] + 0.5f), 0, granular::kNumWindowShapes - 1));
         g.windowAmount = clamp01 (v[lk_gWindowAmount] * 0.01f);
         g.windowSkew = std::clamp (v[lk_gWindowSkew] * 0.01f, -1.0f, 1.0f);
         g.randOffset = clamp01 (v[lk_gRandOffset] * 0.01f);
         g.randDir = clamp01 (v[lk_gRandDir] * 0.01f);
-        g.reverseGrains = v[lk_gReverseGrains] >= 0.5f;
-        g.classicOverlapNorm = tick.law == 1;
         g.randPitch = v[lk_gRandPitch];
         g.randLength = clamp01 (v[lk_gRandLength] * 0.01f);
         g.randPan = clamp01 (v[lk_gRandPan] * 0.01f);
@@ -800,20 +628,9 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         s.loopMode = loopMode;
         s.loopLo = loopLo;
         s.loopHi = loopHi;
-        s.manual = v[lk_pManual] >= 0.5f;
-        s.position = clamp01 (v[lk_pPosition] * 0.01f);
- float scanKt = 1.0f;
- if (v[lk_pScanKeytrack] >= 0.5f)
- {
- if (! cache_.scanKey || ! (cache_.scanKeySemis == lp.noteSemis))
- {
- cache_.scanKeyRatio = semitonesToRatio (lp.noteSemis - 60.0f);
- cache_.scanKeySemis = lp.noteSemis;
- cache_.scanKey = true;
- }
- scanKt = cache_.scanKeyRatio;
- }
- s.scanSpeed = static_cast<float> (speed) * scanKt;
+        s.manual = v[lk_sManual] >= 0.5f;
+        s.position = clamp01 (v[lk_sPosition] * 0.01f);
+        s.scanSpeed = static_cast<float> (speed) * scanKeyRatio (v[lk_sScanKeytrack] >= 0.5f);
         s.freqLoHz = std::clamp (v[lk_pFreqLo], 20.0f, 20000.0f);
         s.freqHiHz = std::clamp (v[lk_pFreqHi], 20.0f, 20000.0f);
         s.bandSmooth = v[lk_pLohiSmooth] >= 0.5f;
@@ -839,7 +656,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
                 s.external[e] = extMag.data() + e * spectral::kBins;
                 if (!extValid[e] || extSamples[e] >= spectral::kStartStep)
                 {
-                    // the refresh point of this source. Its spectrum is computed when a frame reads it (startPendingSpectral (), renderType ()): a voice makes a
+                    // the refresh point of this source. Its spectrum is computed when a frame reads it (renderType ()): a voice makes a
                     // frame every kHop samples, so with fewer than kStartSteps unison voices most refresh points are read by nobody.
                     extValid[e] = true;
                     extSamples[e] = 0;
@@ -927,11 +744,6 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
             beginType (type);
         }
     }
-    else if (type == kOscTypeSpectral && specPending_ != 0)
-    {
-        SB_SECTION (sections::libNoteStart);
-        startPendingSpectral();   // the voices of the note that did not fit the start budget ask again, once per control period
-    }
     if (type == kOscTypeSample && ! sampleVoices.empty())
     {
         auto sp = sparams;
@@ -955,7 +767,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
 
 bool LibOsc::hasClassicLayerTail() const noexcept
 {
-    return cur == kOscTypeMultisample && tick.law == 1
+    return cur == kOscTypeMultisample
         && std::any_of (layers.begin(), layers.end(), [] (const Layer& layer) { return layer.voice.isActive(); });
 }
 
@@ -993,16 +805,21 @@ void LibOsc::beginType (int type) noexcept
     const bool haveSample = smp != nullptr && smp->valid;
     const float phase = lp.v[lk_phase] * (1.0f / 360.0f), rp = clamp01 (v[lk_randomPhase] * 0.01f);
     const float r0 = randomPerNote;
+    // Random Phase of a sample, granular or spectral oscillator moves its start by up to 0.183 s of the file (measured), times the cube of the amount, whatever the length of
+    // the file or of its region; every unison voice has its own draw.
+    constexpr double kRandomStartSeconds = 0.183;
+    const double regionSeconds = haveSample && smp->view.sampleRate > 0.0
+        ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate * std::max (1.0e-3, std::fabs (static_cast<double> (clamp01 (v[lk_sEnd] * 0.01f)) - clamp01 (v[lk_sStart] * 0.01f)))
+        : 1.0;
+    const float randomSpan = static_cast<float> (std::min (1.0, kRandomStartSeconds * rp * rp * rp / std::max (1.0e-6, regionSeconds)));
     auto startFraction = [&] (int u) noexcept
     {
         const float tu = U > 1 ? static_cast<float> (u) / static_cast<float> (U - 1) : 0.0f;
-        const float ru = rng.uni();
-        float f = phase + rp * r0 + clamp01 (v[lk_sUniStart] * 0.01f) * ru + clamp01 (v[lk_sUniSpan] * 0.01f) * tu;
+        float f = phase + randomSpan * (u == 0 || rp <= 0.0f ? r0 : rng.uni()) + clamp01 (v[lk_sUniSpan] * 0.01f) * tu;
         return f - std::floor (f);
     };
     if (type == kOscTypeSample && haveSample && ! sampleVoices.empty())
     {
-        (void) smp;
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
         {
@@ -1027,23 +844,23 @@ void LibOsc::beginType (int type) noexcept
             else if (pattern == 3)
                 spawn = rng.uni();
             grainVoices[static_cast<size_t> (u)].reset();
-            gparams.pitchRatio = ratioOf (uni[u]);
-            grainVoices[static_cast<size_t> (u)].noteOn (&smp->view, gparams, lp.serial * 131u + static_cast<uint32_t> (u) * 17u + static_cast<uint32_t> (oi), spawn,
+            grainVoices[static_cast<size_t> (u)].noteOn (&smp->view, cloudParams (u, U, ratioOf (uni[u])), lp.serial * 131u + static_cast<uint32_t> (u) * 17u + static_cast<uint32_t> (oi), spawn,
                                                          v[lk_gJumpStart] >= 0.5f, startFraction (u));
         }
     }
     else if (type == kOscTypeSpectral && haveSample && smp->analysis.valid() && lp.scratch != nullptr && ! specVoices.empty())
     {
-        // the start positions are drawn now, in unison order, whenever a voice may start: the draws do not depend on how long a voice waits for the start ledger
         const int n = std::min (U, static_cast<int> (specVoices.size()));
         for (int u = 0; u < n; ++u)
         {
-            specVoices[static_cast<size_t> (u)].reset();
-            specStartFrac_[u] = startFraction (u);
+            // the voices of a chord and of the unison make their frames at different points of a hop, so that every block carries about an eighth of them. The note serial counts the notes of
+            // the engine (the same for a render and its repetition), the unison voice and the oscillator move the point on.
+            const uint32_t step = (lp.serial * static_cast<uint32_t> (U) + static_cast<uint32_t> (u) + 2u * static_cast<uint32_t> (oscIdx)) % static_cast<uint32_t> (spectral::kStartSteps);
+            spectral::SpectralVoice& sv = specVoices[static_cast<size_t> (u)];
+            sv.setReferenceKernels (lp.referenceKernels);
+            specParams.pitchRatio = ratioOf (uni[u]);
+            sv.noteOn (&smp->analysis, specParams, startFraction (u), static_cast<int> (step), lp.scratch->late);
         }
-        specPending_ = static_cast<uint8_t> ((1u << n) - 1u);
-        specReleasePending_ = false;
-        startPendingSpectral();
     }
     else if (type == kOscTypeMultisample && cs != nullptr && cs->instrument[oi] != nullptr && ! layers.empty())
     {
@@ -1051,12 +868,10 @@ void LibOsc::beginType (int type) noexcept
         for (auto& l : layers)
             l.voice.reset();
         noteVelocity127 = std::clamp (static_cast<int> (lp.velocity * 127.0f + 0.5f), 1, 127);
-        noteVelocity01 = tick.law == 1 ? lp.velocity : -1.0f;
+        noteVelocity01 = lp.velocity;
         // the source picks the zone by the played key plus static transposition (without continuous fine/LFO pitch modulation)
-        zoneKey_ = tick.law == 1 ? std::clamp (lp.key + static_cast<int> (std::lround (lp.zoneTranspose)), 0, 127) : lp.key;
-        const int key = tick.law == 1
-            ? std::clamp (zoneKey_ - static_cast<int> (std::lround (v[lk_mTimbre] * 0.01f)), 0, 127)
-            : multisample::Instrument::timbreKey (zoneKey_, std::clamp (v[lk_mTimbre] * 0.01f, -1.0f, 1.0f));
+        zoneKey_ = std::clamp (lp.key + static_cast<int> (std::lround (lp.zoneTranspose)), 0, 127);
+        const int key = multisample::Instrument::timbreKey (zoneKey_, v[lk_mTimbre]);
         int zones[multisample::kMaxLayers];
         numHeld = inst.selectZones (key, noteVelocity127, rng.uni(), lp.serial, lp.switchKey >= 0 ? lp.switchKey : inst.switchDefault(), zones, multisample::kMaxLayers);
         multisample::EnvelopeSettings env;
@@ -1067,8 +882,7 @@ void LibOsc::beginType (int type) noexcept
         env.decay = v[lk_mDecay] * 0.001f;
         env.sustain = clamp01 (v[lk_mSustain] * 0.01f);
         env.release = v[lk_mRelease] * 0.001f;
-        const float fallbackRel = tick.law == 1 && !over ? 0.5f : -1.0f;
-        const bool classicVel = tick.law == 1;
+        const float fallbackRel = ! over ? 0.5f : -1.0f;
         const float velTrack = v[lk_mVelOverride] >= 0.5f ? v[lk_mVelTrack] : -1.0f;
         if (numHeld > 0)
         {
@@ -1088,6 +902,15 @@ void LibOsc::beginType (int type) noexcept
             seq = ++*lp.chokeCounter;
         }
         const int lim = std::min (U, maxUnison_);
+        // Random Phase of a multisample is a late start: up to 375 ms times the cube of the amount, drawn for each unison voice. The outermost pair is not delayed (with an
+        // odd number of voices only the last one is not); the zones of one voice stay together.
+        int late[kMaxU] = {};
+        for (int u = 0; u < lim; ++u)
+        {
+            const bool prompt = lim > 1 && (u == lim - 1 || (u == 0 && (lim & 1) == 0));
+            const float draw = rp <= 0.0f ? 0.0f : u == 0 ? r0 : rng.uni();
+            late[u] = prompt ? 0 : static_cast<int> (0.375f * static_cast<float> (sr) * rp * rp * rp * draw);
+        }
         for (int h = 0; h < numHeld; ++h)
         {
             heldZones[h] = zones[h];
@@ -1095,55 +918,11 @@ void LibOsc::beginType (int type) noexcept
             for (int u = 0; u < lim; ++u)
             {
                 auto& layer = layers[static_cast<size_t> (h * maxUnison_ + u)].voice;
-                layer.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq,
-                              static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), fallbackRel, classicVel, noteVelocity01, classicVel);
-                // Keep layered zones aligned and respect each region's offset and end.
-                if (rp > 0.0f)
-                    layer.seekFraction (rp * r0);
+                layer.noteOn (inst, zones[h], zoneKey_, noteVelocity127, over ? &env : nullptr, velTrack, seq, fallbackRel, noteVelocity01);
+                layer.startAfter (late[u]);
             }
         }
     }
-}
-
-void LibOsc::startPendingSpectral() noexcept
-{
-    const ContentSet* cs = boundSet;
-    const ContentSet::Sample* smp = cs != nullptr && oscIdx >= 0 && oscIdx < 4 ? &cs->sample[oscIdx] : nullptr;
-    if (smp == nullptr || !smp->valid || !smp->analysis.valid() || lp.scratch == nullptr || specVoices.empty())
-    {
-        specPending_ = 0;
-        specReleasePending_ = false;
-        return;
-    }
-    const int n = std::min (U, static_cast<int> (specVoices.size()));
-    specPending_ = static_cast<uint8_t> (specPending_ & ((1u << n) - 1u));   // (the unison voices that are no longer rendered do not start)
-    bool smears = false;
-    for (int w = 0; w < 2; ++w)
-        smears = smears || (specParams.warpType[w] == static_cast<int> (spectral::Warp::smear) && specParams.warpAmount[w] > 0.0f);
-    const int channels = smp->analysis.channels() > 1 ? 2 : 1;
-    for (int u = 0; u < n; ++u)
-    {
-        if ((specPending_ & (1u << u)) == 0)
-            continue;
-        // the frames of a voice come every kHop samples: the voices of a chord and of the unison start at different offsets inside their hop (a quarter of a hop apart), so that in the steady
-        // state every block carries about a quarter of their frames and not all of them every fourth block. The note serial counts the notes of the engine (the same for a render and its
-        // repetition), the unison voice and the oscillator move the start on, so notes struck together and their voices fall on different quarters.
-        const uint32_t quarter = (lp.serial * static_cast<uint32_t> (U) + static_cast<uint32_t> (u) + 2u * static_cast<uint32_t> (oscIdx)) % static_cast<uint32_t> (spectral::kStartSteps);
-        const int offset = static_cast<int> (quarter) * spectral::kStartStep;
-        // the start ledger (tier low): the voice starts when the start work of this and the next blocks fits the budget, in the order of the note serial; disabled it always says yes
-        if (!lp.scratch->start.request (spectral::startKey (lp.serial, oscIdx, u), spectral::SpectralVoice::startPattern (offset, smears, channels)))
-            continue;   // the later unison voices ask too: they register now and wait behind this one in key order (their wait counts from the note start)
-        spectral::SpectralVoice& sv = specVoices[static_cast<size_t> (u)];
-        sv.setReferenceKernels (lp.referenceKernels);
-        specParams.pitchRatio = ratioOf (uni[u]);
-        ensureExternalSpectra();   // the frames of the note start read them
-        sv.noteOn (&smp->analysis, specParams, specStartFrac_[u], offset);
-        specPending_ = static_cast<uint8_t> (specPending_ & ~(1u << u));
-        if (specReleasePending_)
-            sv.releaseLoop();
-    }
-    if (specPending_ == 0)
-        specReleasePending_ = false;
 }
 
 void LibOsc::noteOff (bool loopExit) noexcept
@@ -1159,8 +938,6 @@ void LibOsc::noteOff (bool loopExit) noexcept
     for (auto& v : specVoices)
         if (loopExit || specParams.loopMode == sampleosc::LoopMode::tailed)
             v.releaseLoop();
-    if (specPending_ != 0 && (loopExit || specParams.loopMode == sampleosc::LoopMode::tailed))
-        specReleasePending_ = true;   // a voice that has not started has nothing to release yet: it is released when it starts
     if (cur == kOscTypeMultisample && ! layers.empty() && boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->instrument[oscIdx] != nullptr)
     {
         const multisample::Instrument& inst = *boundSet->instrument[oscIdx];
@@ -1173,9 +950,7 @@ void LibOsc::noteOff (bool loopExit) noexcept
         const int lim = std::min (U, maxUnison_);
         for (int h = 0; h < n; ++h)
             for (int u = 0; u < lim; ++u)
-                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial,
-                                                                                                         static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2)), -1.0f,
-                                                                                                         tick.law == 1, noteVelocity01, tick.law == 1);
+                layers[static_cast<size_t> ((multisample::kMaxLayers + h) * maxUnison_ + u)].voice.noteOn (inst, zones[h], zoneKey_, noteVelocity127, nullptr, -1.0f, lp.chokeCounter != nullptr ? ++*lp.chokeCounter : lp.serial, -1.0f, noteVelocity01);
     }
 }
 
@@ -1186,62 +961,47 @@ float LibOsc::modulator (int /*warpType*/, int slot, const float* const* cross, 
     return m;
 }
 
-void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const float* const* cross, float invP) noexcept
+void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const float* const* cross, float invP, float* modulatorOut) noexcept
 {
     const bool pointwiseOnVoice = type == kOscTypeSample || type == kOscTypeMultisample;
-    // frequency modulation of the read speed (sample and granular types) and the sample domain warps
-    bool fm = false;
-    float modA[2] = { 0, 0 };
-    int fmKind[2] = { 0, 0 };
-    for (int s = 0; s < 2; ++s)
+    // a frequency modulation adds file frames to the step of the read head (sample, multisample and granular types)
+    const auto active = [&] (int s) { return warpIsFm (tick.warp[s]) && tick.warpAmount[s] > 0.0f; };
+    const bool fm = (active (0) || active (1)) && type != kOscTypeSpectral;
+    const auto linear = [&] (int s) { return tick.warp[s] == kWarpFmLinA || tick.warp[s] == kWarpFmLinB; };
+    const bool fmStops = fm && ((active (0) && linear (0)) || (active (1) && linear (1)));
+    float stepBuf[kControlPeriod];
+    const float* stepMod = fm ? stepBuf : nullptr;
+    if (fm)
     {
-        const int w = tick.warp[s];
-        switch (w)
-        {
-            case kWarpFmA: case kWarpFmB: case kWarpFmLinA: case kWarpFmLinB: case kWarpFmTzA: case kWarpFmTzB: fmKind[s] = 1; fm = true; break;
-            case kWarpFmExpA: case kWarpFmExpB: fmKind[s] = 2; fm = true; break;
-            default: break;
-        }
-        modA[s] = tick.warpAmount[s];
-    }
- float rateBuf[kControlPeriod];
-    float* rm = nullptr;
-    if (fm && (type == kOscTypeSample || type == kOscTypeGranular))
-    {
-        for (int k = 0; k < n; ++k)
-        {
-            float rate = 1.0f;
-            for (int s = 0; s < 2; ++s)
-                if (fmKind[s] != 0)
+        std::fill_n (stepBuf, n, 0.0f);
+        const float scale = kFmSampleFrames / (kFmHz * static_cast<float> (sr));
+        for (int s = 0; s < 2; ++s)
+            if (active (s))
+            {
+                const float depth = fmDepth (tick.warpAmount[s]);
+                for (int k = 0; k < n; ++k)
                 {
                     float m;
                     modulator (tick.warp[s], s, cross, k, m);
-                    const float a2 = 4.0f * modA[s] * modA[s] * m;
-                    rate *= fmKind[s] == 1 ? std::max(1.0f + a2, 0.0f) : std::exp2 (a2);
+                    stepBuf[k] += scale * fmHz (tick.warp[s], depth, ! linear (s) ? m : type == kOscTypeMultisample ? 0.75f * m : std::max (m, 0.0f));
                 }
- rateBuf[k] = rate;
-        }
- rm = rateBuf;
+            }
     }
-    // precompute per-block constants for Quantize and Granular 1-pole LPF/HPF warps.
-    float quantizeLevels[2] = { 0.0f, 0.0f };
-    float granFilterG[2] = { 0.0f, 0.0f };
+    // the constant of the one pole LPF / HPF warps
+    float filterG[2] = { 0.0f, 0.0f };
     for (int s = 0; s < 2; ++s)
     {
         const int w = tick.warp[s];
         const float a = tick.warpAmount[s];
-        if (w == kWarpQuantize)
-            quantizeLevels[s] = std::exp2 (1.0f + 14.0f * (1.0f - a) * (1.0f - a) * (1.0f - a));
-        else if (type == kOscTypeGranular && (w == kWarpFilterLpf || w == kWarpFilterHpf))
+        if (w == kWarpFilterLpf || w == kWarpFilterHpf)
         {
-            // Measured Granular kFilterLPF / kFilterHPF: fixed-Hz 1-pole filter (~45.6 / 42.0 * 2^(10*a)).
-            const float fc = (w == kWarpFilterLpf ? 45.6f : 42.0f) * std::exp2 (10.0f * clamp01 (a));
-            const float x = std::min (6.2831853f * fc / static_cast<float> (std::max (8000.0, sr)), 8.0f);
-            granFilterG[s] = x / (1.0f + x);
+            const float x = warpFilterGain (a, sr, sr);
+            filterG[s] = x / (1.0f + x);
         }
     }
-    const bool libWarpAa = tick.law != 1 && (aa::off () & aa::kLibWarp) == 0;
-    auto postWarp = [&] (float y, int k, int u, int ch, bool applyPointwise) noexcept
+    // a Dist warp of the Granular type is in every grain, in front of its window (GrainParams::shapeFn), not on the sum of the grains
+    const bool grainsShaped = type == kOscTypeGranular;
+    auto postWarp = [&] (float y, int k, int u, int ch) noexcept
     {
         for (int s = 0; s < 2; ++s)
         {
@@ -1253,45 +1013,29 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             {
                 float m;
                 modulator (w, s, cross, k, m);
-                if (tick.law == 1)
-                    y = classicAmRmSample (w, s, tick.warpSrc[s], y, a, m);
-                else if (w == kWarpRmA || w == kWarpRmB)
-                    y *= 1.0f + a * (m - 1.0f);
-                else
-                    y *= (1.0f - a) + a * (0.5f + 0.5f * m);
+                y = amRmSample (w, s, y, a, m);
             }
-            else if (type == kOscTypeGranular && (w == kWarpFilterLpf || w == kWarpFilterHpf))
+            else if ((w == kWarpFilterLpf || w == kWarpFilterHpf))
             {
-                float& z = postAa[u][ch][s].y;
-                z += granFilterG[s] * (y - z);
-                y = (w == kWarpFilterLpf) ? z : (y - z);
+                float& z = postFilter[u][ch][s];
+                const float d = filterG[s] * (y - z), low = z + d;
+                z = low + d;
+                y = (w == kWarpFilterLpf) ? low : (y - low);
             }
-            else if (applyPointwise && w == kWarpQuantize)
+            else if (! grainsShaped && warpIsSampleDomain (w))
             {
-                const float levels = quantizeLevels[s];
-                if (libWarpAa)
-                    y = warpadaa::stepQuantize (postAa[u][ch][s], y, levels);
-                else
-                    y = std::round (y * levels) / levels;
-            }
-            else if (applyPointwise && w >= kWarpDistTube && w <= kWarpDistSoftSat)
-            {
-                const int effW = tick.law == 1 ? classicWavetableWarp (w) : w;
-                if (libWarpAa)
-                    y = warpadaa::step (effW, postAa[u][ch][s], y, a, false);
-                else
-                    y = warpSample (effW, y, a, 0.0f);
+                if (w != kWarpDistDiode1 || a > 0.0f)
+                    y = warpSample (w, y, a);
             }
         }
         return y;
     };
-    const bool anyPost = tick.warp[0] != 0 || tick.warp[1] != 0;
+    const auto shapesOutput = [&] (int w) { return w != kWarpNone && ! (grainsShaped && warpIsSampleDomain (w)); };
+    const bool anyPost = shapesOutput (tick.warp[0]) || shapesOutput (tick.warp[1]);
     float a[kControlPeriod], b[kControlPeriod];
     // Sample: +64 * a frames (measured on pd_025_k48); MultiSample: -64 * a^2 frames (measured on the brass osc1 self PD sweep)
     auto computeSelfPdFrames = [&] (bool multiSample) noexcept -> double
     {
-        if (tick.law != 1)
-            return 0.0;
         double frames = 0.0;
         for (int s = 0; s < 2; ++s)
             if (tick.warp[s] == kWarpPdSelf)
@@ -1301,23 +1045,18 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
         return frames;
     };
-    auto computeExtPd = [&] (double srate, int rootKey, double* extPd) noexcept -> const double*
+    auto computeExtPd = [&] (double* extPd) noexcept -> const double*
     {
-        if (tick.law != 1)
-            return nullptr;
         bool anyPd = false;
         std::fill_n (extPd, n, 0.0);
-        const double baseHz = 440.0 * std::exp2 ((static_cast<double> (rootKey) - 69.0) / 12.0);
-        const double cycleFrames = (srate > 0.0 && baseHz > 0.0) ? (srate / baseHz) : 183.46;
         for (int s = 0; s < 2; ++s)
         {
             const int w = tick.warp[s];
-            if (w == kWarpPdA || w == kWarpPdB || w == kWarpPdAClassic || w == kWarpPdBClassic || (w >= kWarpPdNoiseClassic && w <= kWarpPdF2Classic))
+            if (w == kWarpPdA || w == kWarpPdB)
             {
                 const float wa = tick.warpAmount[s];
                 const double a2 = static_cast<double> (wa) * static_cast<double> (wa);
-                const double kSrc = (tick.warpSrc[s] == 3) ? (2.0 / 3.0) : 0.70710678;
-                const double amp = 10.55 * kSrc * (a2 * a2) * cycleFrames;
+                const double amp = kPdSampleFrames * a2 * a2;
                 if (amp != 0.0)
                 {
                     anyPd = true;
@@ -1337,7 +1076,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
         const double selfPdFrames = computeSelfPdFrames (false);
         double extPd[kControlPeriod] = {};
         const double* extPdPtr = (boundSet != nullptr && oscIdx >= 0 && oscIdx < 4 && boundSet->sample[oscIdx].valid)
-            ? computeExtPd (boundSet->sample[oscIdx].data.sampleRate(), lp.pitchTrack ? sparams.rootKey : 60, extPd)
+            ? computeExtPd (extPd)
             : nullptr;
         const int lim = std::min (U, static_cast<int> (sampleVoices.size()));
         for (int u = 0; u < lim; ++u)
@@ -1351,7 +1090,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             }
             sv.setReferenceKernels (lp.referenceKernels);
             sv.setSelfPdFrames (selfPdFrames);
-            sv.processModulated (a, b, n, rm, extPdPtr);
+            sv.processModulated (a, b, n, stepMod, extPdPtr);
             if (u == 0)
                 headFrac_ = sampleFrames_ > 1.0 ? static_cast<float> (std::min (1.0, std::max (0.0, sv.getPlayheadPosition() / sampleFrames_))) : -1.0f;
             if (! (anyPost && pointwiseOnVoice))
@@ -1360,13 +1099,11 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                 mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
                 continue;
             }
-            const float preScale = tick.law == 1 ? 1.41421356f : 1.0f;
-            const float postScale = tick.law == 1 ? 0.70710678f : 1.0f;
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;
-                const float sl = postWarp (a[k] * preScale, k, u, 0, true) * postScale;
-                const float sr2 = postWarp (b[k] * preScale, k, u, 1, true) * postScale;
+                const float sl = postWarp (a[k], k, u, 0);
+                const float sr2 = postWarp (b[k], k, u, 1);
                 L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
                 R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
             }
@@ -1375,20 +1112,26 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
     else if (type == kOscTypeGranular && ! grainVoices.empty())
     {
         const int lim = std::min (U, static_cast<int> (grainVoices.size()));
+        double extPd[kControlPeriod];
+        const double* const extPdPtr = computeExtPd (extPd);
         for (int u = 0; u < lim; ++u)
         {
             granular::GranularVoice& gv = grainVoices[static_cast<size_t> (u)];
             if (!gv.isActive())
                 continue;
-            granular::GrainParams gp = gparams;
-            gp.pitchRatio = ratioOf (uni[u]);
+            granular::GrainParams gp = cloudParams (u, U, ratioOf (uni[u]));
+            gp.shift = extPdPtr;
             gv.setReferenceKernels (lp.referenceKernels);
-            gv.process (gp, a, b, n, rm);
-            const bool postWarped = tick.warp[0] == kWarpRmA || tick.warp[0] == kWarpRmB || tick.warp[0] == kWarpAmA || tick.warp[0] == kWarpAmB
-                                    || tick.warp[0] == kWarpFilterLpf || tick.warp[0] == kWarpFilterHpf
-                                    || tick.warp[1] == kWarpRmA || tick.warp[1] == kWarpRmB || tick.warp[1] == kWarpAmA || tick.warp[1] == kWarpAmB
-                                    || tick.warp[1] == kWarpFilterLpf || tick.warp[1] == kWarpFilterHpf;
-            if (! postWarped)
+            if (u == lim - 1 && modulatorOut != nullptr)   // a modulator is the last cloud alone, whatever the unison and the level
+            {
+                float tapL[kControlPeriod], tapR[kControlPeriod];
+                gv.process (gp, a, b, n, stepMod, tapL, tapR);
+                simd::halfSum (modulatorOut, tapL, tapR, n);
+            }
+            else
+                gv.process (gp, a, b, n, stepMod);
+            // the warps that shape the output see it at the level the oscillator has at full volume
+            if (! anyPost)
             {
                 mixLane (L, a, uni[u].gPrevL, uni[u].gL, t0, n, invP);
                 mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
@@ -1397,7 +1140,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             for (int k = 0; k < n; ++k)
             {
                 const float t = static_cast<float> (t0 + k + 1) * invP;
-                const float sl = postWarp (a[k], k, u, 0, false), sr2 = postWarp (b[k], k, u, 1, false);
+                const float sl = postWarp (a[k], k, u, 0), sr2 = postWarp (b[k], k, u, 1);
                 L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
                 R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
             }
@@ -1417,6 +1160,12 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
             if (sv.frameDueWithin (n))
                 ensureExternalSpectra();
             sv.process (sp, a, b, n);
+            if (anyPost) // the warps that shape the output, at the level the oscillator has at full volume
+                for (int k = 0; k < n; ++k)
+                {
+                    a[k] = postWarp (a[k] * kSpectralGain, k, u, 0) * (1.0f / kSpectralGain);
+                    b[k] = postWarp (b[k] * kSpectralGain, k, u, 1) * (1.0f / kSpectralGain);
+                }
             mixLane (L, a, uni[u].gPrevL, uni[u].gL, t0, n, invP);
             mixLane (R, b, uni[u].gPrevR, uni[u].gR, t0, n, invP);
         }
@@ -1430,7 +1179,7 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
         {
             float vL[kControlPeriod] = {}, vR[kControlPeriod] = {};
             bool any = false;
-            const bool classicPreGainWarp = tick.law == 1 && anyPost && pointwiseOnVoice;
+            const bool warpsFirst = anyPost && pointwiseOnVoice;
             for (int slot = 0; slot < kSlots; ++slot)
             {
                 Layer& l = layers[static_cast<size_t> (slot * maxUnison_ + u)];
@@ -1443,53 +1192,39 @@ void LibOsc::renderType (int type, int t0, int n, float* L, float* R, const floa
                     st += lp.noteSemis - center;
                 else
                     st += (lp.bendTrack ? lp.noteSemis - lp.noteRaw : 0.0f);
-                st += uni[u].det;
+                st += cache_.stack_[u] + uni[u].det;
                 l.voice.setReferenceKernels (lp.referenceKernels);
                 l.voice.setSelfPdFrames (selfPdFrames);
+                l.voice.setModulationStops (fmStops);
                 double extPd[kControlPeriod] = {};
-                const auto* zdata = inst.data (zi);
-                const double* extPdPtr = computeExtPd (zdata != nullptr ? zdata->sampleRate() : sr, lp.pitchTrack ? inst.zone (zi).region.center : 60, extPd);
-                if (classicPreGainWarp)
+                const double* extPdPtr = computeExtPd (extPd);
+                if (warpsFirst)
                 {
-                    // In classic mode, Sample/MultiSample waveshapers run on the raw SFZ sample amplitude (undoing SampleVoice's 1/sqrt(2) center pan) before region volume, velocity and ampeg.
-                    l.voice.processDry (a, b, n, st, nullptr, extPdPtr);
+                    // the wave shapers see the sample as it is recorded, in front of the volume, the velocity, the pan and the envelope of the zone
+                    l.voice.processDry (a, b, n, st, stepMod, extPdPtr);
                     for (int k = 0; k < n; ++k)
                     {
-                        a[k] = postWarp (a[k] * 1.41421356f, k, u, 0, true) * 0.70710678f;
-                        b[k] = postWarp (b[k] * 1.41421356f, k, u, 1, true) * 0.70710678f;
+                        a[k] = postWarp (a[k], k, u, 0);
+                        b[k] = postWarp (b[k], k, u, 1);
                     }
                     l.voice.finishAdd (vL, vR, a, b, n, 1.0f, 1.0f);
                 }
                 else
                 {
-                    l.voice.processAdd (vL, vR, a, b, n, st, nullptr, 1.0f, 1.0f, extPdPtr);
+                    l.voice.processAdd (vL, vR, a, b, n, st, stepMod, 1.0f, 1.0f, extPdPtr);
                 }
                 any = true;
             }
             if (any)
             {
-                if (! (anyPost && pointwiseOnVoice) || classicPreGainWarp)
-                {
-                    mixLane (L, vL, uni[u].gPrevL, uni[u].gL, t0, n, invP);
-                    mixLane (R, vR, uni[u].gPrevR, uni[u].gR, t0, n, invP);
-                }
-                else
-                {
-                    for (int k = 0; k < n; ++k)
-                    {
-                        const float t = static_cast<float> (t0 + k + 1) * invP;
-                        const float sl = postWarp (vL[k], k, u, 0, true);
-                        const float sr2 = postWarp (vR[k], k, u, 1, true);
-                        L[k] += sl * lerp (uni[u].gPrevL, uni[u].gL, t);
-                        R[k] += sr2 * lerp (uni[u].gPrevR, uni[u].gR, t);
-                    }
-                }
+                mixLane (L, vL, uni[u].gPrevL, uni[u].gL, t0, n, invP);
+                mixLane (R, vR, uni[u].gPrevR, uni[u].gR, t0, n, invP);
             }
         }
     }
 }
 
-void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cross, float invP) noexcept
+bool LibOsc::render (int t0, int n, float* L, float* R, const float* const* cross, float invP, float* modulatorOut) noexcept
 {
     if (cur == kOscTypeSpectral || from == kOscTypeSpectral)
     {
@@ -1502,11 +1237,11 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
         }
         if (needExt && ! ring.empty())
         {
-            const int first = std::min (n, 2048 - ringPos);
+            const int first = std::min (n, spectral::kFftSize - ringPos);
             const int second = n - first;
             for (int e = 0; e < 3; ++e)
             {
-                float* dst = ring.data() + static_cast<size_t> (e) * 2048u;
+                float* dst = ring.data() + static_cast<size_t> (e) * spectral::kFftSize;
                 if (extStale[e])
                 {
                     // the samples this write replaces belong to the window of the spectrum that is not computed yet: they are kept; without room for them (a refresh point
@@ -1517,7 +1252,7 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
                     }
                     else
                     {
-                        float* keep = ring.data() + 3 * 2048 + e * kExtKeep + extSamples[e];
+                        float* keep = ring.data() + 3 * spectral::kFftSize + e * kExtKeep + extSamples[e];
                         std::memcpy (keep, dst + ringPos, static_cast<size_t> (first) * sizeof (float));
                         if (second > 0)
                             std::memcpy (keep + first, dst, static_cast<size_t> (second) * sizeof (float));
@@ -1537,28 +1272,39 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
                 }
                 extSamples[e] += n;
             }
-            ringPos = (ringPos + n) & 2047;
+            ringPos = (ringPos + n) & (spectral::kFftSize - 1);
         }
     }
     std::fill (L, L + n, 0.0f);
     std::fill (R, R + n, 0.0f);
+    const bool ownModulator = modulatorOut != nullptr && cur == kOscTypeGranular;
+    if (ownModulator)
+        std::fill (modulatorOut, modulatorOut + n, 0.0f);
     if (cur == 0 && from <= 0)
-        return;
+        return false;
+    const auto finish = [&]
+    {
+        if (modulatorOut != nullptr && ! ownModulator)
+            simd::halfSum (modulatorOut, L, R, n);
+        if (cur != kOscTypeMultisample)   // (measured without any delay)
+            classicwt::hostRateOutput (L, R, n, cur == kOscTypeSpectral, output);
+        return true;
+    };
     if (from < 0)
     {
-        renderType (cur, t0, n, L, R, cross, invP);
-        return;
+        renderType (cur, t0, n, L, R, cross, invP, modulatorOut);
+        return finish();
     }
     const float r0 = clamp01 (static_cast<float> (fadePos) / static_cast<float> (fadeTotal));
     const float r1 = clamp01 (static_cast<float> (fadePos + n) / static_cast<float> (fadeTotal));
- float ml[kControlPeriod], mr[kControlPeriod];
-    auto mixIn = [&] (int type, float g0, float g1)
+    float ml[kControlPeriod], mr[kControlPeriod];
+    auto mixIn = [&] (int type, float g0, float g1, float* out)
     {
         if (type == 0)
             return;
         std::fill (ml, ml + n, 0.0f);
         std::fill (mr, mr + n, 0.0f);
-        renderType (type, t0, n, ml, mr, cross, invP);
+        renderType (type, t0, n, ml, mr, cross, invP, out);
         for (int k = 0; k < n; ++k)
         {
             const float g = lerp (g0, g1, static_cast<float> (k + 1) / static_cast<float> (n));
@@ -1566,11 +1312,12 @@ void LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
             R[k] += mr[k] * g;
         }
     };
-    mixIn (cur, r0, r1);
-    mixIn (from, 1.0f - r0, 1.0f - r1);
+    mixIn (cur, r0, r1, modulatorOut);
+    mixIn (from, 1.0f - r0, 1.0f - r1, nullptr);
     fadePos += n;
     if (fadePos >= fadeTotal)
         from = -1;
+    return finish();
 }
 } // namespace synth
 } // namespace synthyboy
