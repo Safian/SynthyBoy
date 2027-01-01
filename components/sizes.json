@@ -486,7 +486,7 @@
     "font.style.bold": "Bold",
     "panel.group_caption.font": 24,
     "panel.group_caption.height": 28,
-    "page.wheel_buttons": ["fxNativeBandBypass", "fxTogglePill", "fxChoiceSwitch", "focusButton native_button_hit 0 of 3", "focusButton native_button_hit 1 of 3", "focusButton native_button_hit 2 of 3"],
+    "page.wheel_buttons": ["focusButton native_state_hit", "fxNativeBandBypass", "fxTogglePill", "fxChoiceSwitch", "focusButton native_button_hit 0 of 3", "focusButton native_button_hit 1 of 3", "focusButton native_button_hit 2 of 3"],
     "page.ignored_veil_alpha": 184,
     "page.veil_picture": [1280, 572],
     "page.panel_veil_picture": [372, 168],
@@ -790,8 +790,8 @@
         "oscHeaderNoiseSample": {"file": "defs_osc.json", "title_width": 70, "title_kind": "Name", "route": "oscHeaderRoute", "slots": [
             [{"name": "Kind", "cell": "oscHeaderKindButtons", "handles": {"Data": "HdrKind"}}],
             [{"name": "Sample", "cell": "oscHeaderSound", "handles": {"Data": "HdrSource", "ListOpen": "HdrSourceList"}}]]},
-        "lfoHeader": {"file": "defs_lfo.json", "title_width": 79, "title_kind": "Name", "targets": true, "slots": [[{"name": "Waveform", "cell": "lfoHeaderWaveShort", "handles": {"Data": "{kLfoBase}"}}], [{"name": "Edit", "cell": "lfoHeaderEdit", "handles": {"Data": "FromGesture/{kLfoBase + lfo::kView}"}}]]},
-        "rndHeader": {"file": "defs_lfo.json", "title_width": 79, "title_kind": "Name", "targets": true, "slots": [[{"name": "Style", "cell": "lfoHeaderWave", "handles": {"Data": "{kLfoBase + lfo::kStyle}"}}]]}
+        "lfoHeader": {"file": "defs_lfo.json", "title_width": 79, "title_kind": "Name", "targets": "kLfoBase + lfo::kLayout", "slots": [[{"name": "Waveform", "cell": "lfoHeaderWaveShort", "handles": {"Data": "{kLfoBase}"}}], [{"name": "Edit", "cell": "lfoHeaderEdit", "handles": {"Data": "FromGesture/{kLfoBase + lfo::kView}"}}]]},
+        "rndHeader": {"file": "defs_lfo.json", "title_width": 79, "title_kind": "Name", "targets": "kRndLayout", "slots": [[{"name": "Style", "cell": "lfoHeaderWave", "handles": {"Data": "{kLfoBase + lfo::kStyle}"}}]]}
     },
     "name_value.skin_number_variants": {
         "inline": {"divider_x": 88, "caption_font": 21},
@@ -1068,7 +1068,7 @@
         "lfoSyncButtons": {"file": "defs_lfo.json", "texts": ["SYNC", "KEY"], "size": [96, 56], "switches": true, "pass_through": true},
         "lfoModeButtons": {"file": "defs_lfo.json", "texts": ["RETRIGGER", "FREE-RUN", "ENVELOPE", "SUSTAIN ENV", "LOOP AT POINT", "LOOP + HOLD"], "size": [160, 24], "led_layout": "vertical_large", "pass_through": true},
         "rndModeButtons": {"file": "defs_lfo.json", "texts": ["RETRIGGER", "FREE-RUN"], "size": [160, 24], "led_layout": "vertical_large", "pass_through": true},
-        "rndVoicesButtons": {"file": "defs_lfo.json", "texts": ["PER VOICE", "STEREO", "MONO"], "size": [160, 24], "led_layout": "vertical_large", "pass_through": true},
+        "rndVoicesButtons": {"file": "defs_lfo.json", "texts": ["PER VOICE", "STEREO", "MONO"], "size": [144, 24], "led_layout": "vertical_large", "pass_through": true},
         "lfoEditTriggerButtons": {"file": "defs_lfo.json", "texts": ["RETRIGGER", "FREE-RUN", "ENVELOPE", "SUSTAIN ENV", "LOOP AT POINT", "LOOP + HOLD"], "size": [146, 24], "led_layout": "vertical_large", "pass_through": true},
         "lfoEditTargetButtons": {"file": "defs_lfo.json", "texts": ["TIME", "LEVEL", "CURVE"], "size": [146, 24], "led_layout": "vertical_large", "pass_through": true},
         "lfoDirectionButtons": {"file": "defs_lfo.json", "texts": ["FORWARD", "REVERSE", "PING PONG"], "size": [120, 24], "led_layout": "vertical_large", "pass_through": true},

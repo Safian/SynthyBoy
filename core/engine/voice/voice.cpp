@@ -2018,7 +2018,9 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             const float octSemis = static_cast<float> ((static_cast<int> (std::round (op.transpose)) / 12) * 12);
             // without key tracking the sub plays the fixed note (the oscillator's own C3) at every key, as the other oscillators do
             const float subNote = ! op.track ? (op.fixedNote >= 0.5f ? op.fixedNote : 60.0f) : noteSemis + foldSemis;
-            t.semis = subNote + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis[o] : 0.0f);
+            // the page of a Sub shows no FIN: only what a route adds to TUNE counts, never a value left from another oscillator type
+            const float routedTune = op.tune001 - g.base[static_cast<size_t> (oi.tune)] * 0.01f;
+            t.semis = subNote + octSemis + op.rawCoarseSemis + routedTune + (vcApplies ? vc.detuneSemis[o] : 0.0f);
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
             const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (op.frame * 5.0f)), 0, 5) : 0;

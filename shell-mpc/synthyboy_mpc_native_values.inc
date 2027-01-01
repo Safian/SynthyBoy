@@ -334,7 +334,7 @@
 
     int filterOutTarget (int offset) const noexcept
     {
-        const int filter = nativeFilter.layout();
+        const int filter = nativeFilterView.load (std::memory_order_relaxed);
         return filter >= 1 && filter <= 2 && nativeui::isFilterOut (offset) ? filterOutTargets[filter - 1][offset - nativeui::kFilterOut] : -1;
     }
 
@@ -365,7 +365,7 @@
             return detail && (nativeModDetailApplies.load (std::memory_order_relaxed) & (1u << (offset - nativeui::kModDetailApplies))) != 0 ? 1.0f : 0.0f;
         }
         if (offset == nativeui::kOscPositionPolarity)
-            return nativeui::osc::positionPolarity (nativeOscSettings.layout());
+            return nativeui::osc::positionPolarity (nativeOscSettings.abcLayout());
         if (nativeui::isVoiceShownOffset (offset))
         {
             const int param = nativeVoice.displayShown (offset).target;
@@ -485,7 +485,7 @@
         if (nativeui::isOscWarpEnabledOffset (offset))
         {
             const int bit = offset == nativeui::kOscWarp1Enabled ? 1 : 2;
-            return nativeOscSettings.layout() >= nativeui::osc::SettingsWavetable
+            return nativeOscSettings.abcLayout() >= nativeui::osc::SettingsWavetable
                 && (nativeOscWarpMask.load (std::memory_order_relaxed) & bit) != 0 ? 1.0f : 0.0f;
         }
         if (offset == nativeui::kModSourceAddPosition)
@@ -506,6 +506,18 @@
             return static_cast<float> (nativeQFrameStage.load (std::memory_order_relaxed)) / nativeui::kQFrameStageLast;
         if (nativeui::isScreenOpenerOffset (offset) || nativeui::isActionButtonOffset (offset))
             return 0.0f;
+        if (offset == nativeui::kCurveView)
+            return static_cast<float> (nativeCurveView.load (std::memory_order_acquire)) / nativeui::kFilterLastViewFrame;
+        if (offset == nativeui::kRndLayout)
+            return static_cast<float> (nativeRndLayout.load (std::memory_order_relaxed)) / nativeui::lfo::kLayoutLast;
+        if (offset == nativeui::kOscNoiseView)
+        {
+            if (nativeOscSettings.noiseCovered())
+                return 0.0f;
+            static const int type = synthyboy_mpc::overlay::uibind::indexOfKey ("noise.type");
+            const bool sample = type >= 0 && paramMirror[type].load (std::memory_order_relaxed) >= 0.5f;
+            return static_cast<float> (sample ? nativeui::osc::SettingsNoiseSample : nativeui::osc::SettingsNoise) / nativeui::osc::kLastSettings;
+        }
         if (nativeui::isIgnoredOffset (offset))
             return nativeIgnored[static_cast<size_t> (offset - nativeui::kIgnored)].load (std::memory_order_relaxed) ? 1.0f : 0.0f;
         if (nativeui::isPzToolbarOffset (offset))
@@ -593,7 +605,7 @@
         if (offset >= nativeui::kOscRoutingBySource)
             return nativeOsc.snapshot().routingValue (offset - nativeui::kOscRoutingBySource + 1);
         if (offset == nativeui::kOscSettingsView)
-            return static_cast<float> (nativeOscSettings.layout()) / nativeui::osc::kLastSettings;
+            return static_cast<float> (nativeOscSettings.abcLayout()) / nativeui::osc::kLastSettings;
         if (offset >= nativeui::kMasterOutput)
         {
             namespace m = nativeui::master;
@@ -646,11 +658,13 @@
         if (offset >= nativeui::kOscBase)
             return nativeOsc.snapshot().value (offset - nativeui::kOscBase);
         if (offset == nativeui::kFilterBase)
-            return static_cast<float> (nativeFilter.layout()) / nativeui::kFilterLastViewFrame;
+            return static_cast<float> (nativeFilterView.load (std::memory_order_acquire)) / nativeui::kFilterLastViewFrame;
         if (offset >= nativeui::kFilterIndicatorBase)
             return static_cast<float> (nativeFilterIndicators[offset - nativeui::kFilterIndicatorBase].load (std::memory_order_relaxed) & nativeui::kFilterIndicatorLastFrame) / nativeui::kFilterIndicatorLastFrame;
         if (offset >= nativeui::kFilterValueBase)
             return nativeFilterValue (offset - nativeui::kFilterValueBase);
+        if (offset == nativeui::kLfoBase + nativeui::lfo::kLayout)
+            return static_cast<float> (nativeLfoLayout.load (std::memory_order_relaxed)) / nativeui::lfo::kLayoutLast;
         if (offset >= nativeui::kLfoBase)
             return nativeLfo.value (offset - nativeui::kLfoBase);
         if (offset >= nativeui::kFxValueBase)

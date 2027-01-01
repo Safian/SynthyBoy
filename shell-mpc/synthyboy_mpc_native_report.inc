@@ -43,7 +43,7 @@
         namespace n = nativeui::seqeditor;
         constexpr int base = nativeui::kSeqEditor;
         const bool shown = nativeSeqEditor.display().view != n::kHidden;
-        if (nativeSeqEditor.suspended() || (! shown && nativeUiReported[base + n::kView] == 0.0f))
+        if ((! preparedSeqDue.exchange (false, std::memory_order_acq_rel) && nativeSeqEditor.suspended()) || (! shown && nativeUiReported[base + n::kView] == 0.0f))
             return;
         for (int field = 0; field < n::kHandles; ++field)
         {
@@ -141,6 +141,28 @@
         env->prepareSnapshot (overlayView, ov::EnvUi::envOfSustain (nativeEnvEditor.at (nativeui::env::Sustain).cell().target));
     }
 
+    /** Cold pre-population of the Filter, Note, Velo, Macros, Arp, Mixer, Voice, Master and Tuning tabs (page-load pattern rule 7). A live Filter or Arp tab is left alone; the other pages publish the same
+        values themselves. */
+    void prepareRemainingPresentation()
+    {
+        namespace ov = synthyboy_mpc::overlay;
+        if (nativeFilter.suspended() || nativeFilter.layout() == 0)
+        {
+            auto filter = std::make_unique<ov::FilterUi>();
+            filter->prepareSnapshot (overlayView, 3);   // the slots of the curve pages
+            filter->prepareSnapshot (overlayView, 1);
+        }
+        if (nativeSeqEditor.suspended() || nativeSeqEditor.display().view == nativeui::seqeditor::kHidden)
+        {
+            std::make_unique<ov::ArpSeqUi>()->prepareSnapshot (overlayView);
+            preparedSeqDue.store (true, std::memory_order_release);
+        }
+        std::make_unique<ov::MacroUi>()->prepareSnapshot (overlayView);
+        std::make_unique<ov::MixerUi>()->markIgnored (overlayView);
+        std::make_unique<ov::VoiceUi>()->markIgnored (overlayView);
+        std::make_unique<ov::MasterUi>()->prepareSnapshot (overlayView);
+    }
+
     /** The engine parameters the constructor wrote with a side effect (IEngine::applyDefaultParams); the host test reads it. */
     int defaultParamWrites = 0;
     /** How many times preparePlayPresentation () has run (the host tests). */
@@ -173,6 +195,7 @@
         prepareFxPresentation();
         prepareModPresentation();
         prepareEnvPresentation();
+        prepareRemainingPresentation();
         // Private models build the exact same compact bindings as Play without touching
         // the displayed page, its Q group, pending gestures or the audio engine.
         auto osc = std::make_unique<ov::OscUi>();
@@ -294,7 +317,12 @@
             if (field != n::kLayout && ((active & n::bit (field)) != 0 || readOnly))
                 reportNativeValue (e, nativeui::kLfoBase + field, values[field], moved);
         }
-        reportNativeValue (e, nativeui::kLfoBase + n::kLayout, values[n::kLayout]);
+        // An LFO and an RND tab each keep their layout while the other is open. 0 (the shape editor, a page above) belongs to the page that is open.
+        auto& gate = layout > n::kLayoutLast / 2 || (layout == 0 && lfoGateIsRnd) ? nativeRndLayout : nativeLfoLayout;
+        lfoGateIsRnd = &gate == &nativeRndLayout;
+        gate.store (layout, std::memory_order_relaxed);
+        reportNativeValue (e, nativeui::kLfoBase + n::kLayout, nativeUiValue (nativeui::kLfoBase + n::kLayout));
+        reportNativeValue (e, nativeui::kRndLayout, nativeUiValue (nativeui::kRndLayout));
         nativeLfo.report (active);
         nativeLfoAnnounced = active;
     }
@@ -313,14 +341,11 @@
         if (nativeFilterRetireDue.load (std::memory_order_acquire) && ! choiceListHeld())
         {
             nativeFilterRetireDue.store (false, std::memory_order_release);
-            for (int i = 0; i < nativeui::kFilterCurveStateValues; ++i)
-                nativeFilterCurve[i].store (0.0f, std::memory_order_relaxed);
-            for (int i = 0; i < nativeui::kFilterIndicators; ++i)
-                nativeFilterIndicators[i].store (0, std::memory_order_relaxed);
-            nativeFilter.publish (0, nullptr);
+            nativeFilter.suspend();
         }
         const float view = nativeUiValue (nativeui::kFilterBase);
-        if (view == 0.0f && nativeUiReported[nativeui::kFilterBase] == 0.0f)
+        const float curveView = nativeUiValue (nativeui::kCurveView);
+        if (view == 0.0f && curveView == 0.0f && nativeUiReported[nativeui::kFilterBase] == 0.0f && nativeUiReported[nativeui::kCurveView] == 0.0f)
             return;
         reportNativeValue (e, nativeui::kFilterChainMenu, nativeUiValue (nativeui::kFilterChainMenu));
         bool modelChanged = false;
@@ -354,6 +379,7 @@
             reportNativeValue (e, nativeui::kFilterOut + i, nativeUiValue (nativeui::kFilterOut + i), view != nativeUiReported[nativeui::kFilterBase]);
         reportNativeValue (e, nativeui::kFilterFamily, nativeUiValue (nativeui::kFilterFamily));
         reportNativeValue (e, nativeui::kFilterBase, view);
+        reportNativeValue (e, nativeui::kCurveView, curveView);
     }
 
     void nativeOscPoll (AEffect* e)
@@ -434,7 +460,7 @@
     {
         if (! preparedOscSettingsDue.exchange (false, std::memory_order_acq_rel) && nativeOscSettings.suspended())
             return;
-        const int settings = nativeOscSettings.layout();
+        const int settings = nativeOscSettings.abcLayout();
         const float view = static_cast<float> (settings) / nativeui::osc::kLastSettings;
         if (view == 0.0f && nativeUiReported[nativeui::kOscSettingsView] == 0.0f)
             return;
@@ -596,8 +622,8 @@
         const auto now = std::chrono::steady_clock::now();
         const int stage = nativeQFrameStage.load (std::memory_order_relaxed);
         int next = stage;
-        if (! nativeQFrameOff.load (std::memory_order_relaxed))
-            next = 0;
+        if (nativeQFrameLeft.exchange (false, std::memory_order_relaxed) || ! nativeQFrameOff.load (std::memory_order_relaxed))
+            next = 0;   // the host draws the frame on every new tab: between two pages without it the steps start again
         else if (stage == 0 || (stage < nativeui::kQFrameStageLast && now - nativeQFrameStageSince >= mpckit::DisplayThread::kPeriod))
             next = stage + 1;
         if (next != stage)
@@ -890,6 +916,7 @@
         const bool switchedFxCard = std::exchange (fxCardChangedThisPoll, false);
         if (! switchedFxCard && std::exchange (fxQNamesDue, false))
             requestNativeControlNames();
+        reportNativeValue (e, nativeui::kOscNoiseView, nativeUiValue (nativeui::kOscNoiseView));
         for (int c = 0; c < nativeui::ignored::kControls; ++c)
             reportNativeValue (e, nativeui::kIgnored + c, nativeUiValue (nativeui::kIgnored + c));
         qBank.poll ([&] (int q, float v) { audioMaster (e, audioMasterAutomate, synthyboy_mpc::hostmap::internalToHost (base + q), 0, nullptr, v); },

@@ -6308,7 +6308,7 @@
         "boundsType": "Absolute",
         "bounds": "971 64 141 28",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6335,7 +6335,7 @@
         "boundsType": "Absolute",
         "bounds": "976 94 96 1",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6383,7 +6383,7 @@
         "boundsType": "Absolute",
         "bounds": "976 100 96 112",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6429,7 +6429,7 @@
         "boundsType": "Absolute",
         "bounds": "1107 64 165 28",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6456,7 +6456,7 @@
         "boundsType": "Absolute",
         "bounds": "1112 94 160 1",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6496,7 +6496,7 @@
         "boundsType": "Absolute",
         "bounds": "1112 100 160 54",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6540,9 +6540,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "971 316 301 28",
+        "bounds": "971 316 149 28",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6567,9 +6567,9 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "976 346 296 1",
+        "bounds": "976 346 144 1",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6607,9 +6607,49 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "976 352 160 84",
+        "bounds": "976 352 144 84",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529"
+         "RangedEnabling/4/6/7/Parameter 1255"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "RND Fade In",
+        "type": "lfoCompactDial_uni",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 532"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[FADE IN]/Parameter 532"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 62"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1128 276 144 168",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/4/6/7/Parameter 1255"
         ]
        }
       },
@@ -6649,7 +6689,7 @@
         "boundsType": "Absolute",
         "bounds": "976 452 144 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/4/7/Parameter 529"
+         "IndexedEnabling/4/7/Parameter 1255"
         ]
        }
       },
@@ -6689,7 +6729,7 @@
         "boundsType": "Absolute",
         "bounds": "976 452 144 168",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/5/7/Parameter 529"
+         "IndexedEnabling/5/7/Parameter 1255"
         ]
        }
       },
@@ -6729,7 +6769,7 @@
         "boundsType": "Absolute",
         "bounds": "976 489 146 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/7/Parameter 529"
+         "IndexedEnabling/6/7/Parameter 1255"
         ]
        }
       },
@@ -6769,7 +6809,7 @@
         "boundsType": "Absolute",
         "bounds": "976 551 146 56",
         "additionalInvalidatingHandles": [
-         "IndexedEnabling/6/7/Parameter 529"
+         "IndexedEnabling/6/7/Parameter 1255"
         ]
        }
       },
@@ -6809,7 +6849,7 @@
         "boundsType": "Absolute",
         "bounds": "1128 452 144 168",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529",
+         "RangedEnabling/4/6/7/Parameter 1255",
          "IndexedEnabling/0/2/Parameter 1051"
         ]
        }
@@ -6850,7 +6890,7 @@
         "boundsType": "Absolute",
         "bounds": "1128 452 144 168",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529",
+         "RangedEnabling/4/6/7/Parameter 1255",
          "IndexedEnabling/1/2/Parameter 1051"
         ]
        }
@@ -6883,7 +6923,7 @@
         "boundsType": "Absolute",
         "bounds": "1128 452 144 168",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/4/6/7/Parameter 529",
+         "RangedEnabling/4/6/7/Parameter 1255",
          "IndexedEnabling/1/2/Parameter 1051"
         ]
        }
@@ -7520,7 +7560,7 @@
         "boundsType": "Absolute",
         "bounds": "1188 8 84 40",
         "additionalInvalidatingHandles": [
-         "RangedEnabling/1/6/7/Parameter 529"
+         "RangedEnabling/1/6/7/Parameter 1255"
         ]
        }
       }
@@ -12812,8 +12852,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_led_vertical_large_per_voice_160x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_per_voice_160x24_off.png",
+         "onImage": "btn_radio_led_vertical_large_per_voice_144x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_per_voice_144x24_off.png",
          "buttonId": 0,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -12830,7 +12870,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 0 160 24"
+        "bounds": "0 0 144 24"
        }
       },
       {
@@ -12841,8 +12881,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_led_vertical_large_stereo_160x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_stereo_160x24_off.png",
+         "onImage": "btn_radio_led_vertical_large_stereo_144x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_stereo_144x24_off.png",
          "buttonId": 1,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -12859,7 +12899,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 30 160 24"
+        "bounds": "0 30 144 24"
        }
       },
       {
@@ -12870,8 +12910,8 @@
         "type": "Button",
         "data": {
          "version": 2,
-         "onImage": "btn_radio_led_vertical_large_mono_160x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_mono_160x24_off.png",
+         "onImage": "btn_radio_led_vertical_large_mono_144x24_on.png",
+         "offImage": "btn_radio_led_vertical_large_mono_144x24_off.png",
          "buttonId": 2,
          "numButtonsInGroup": 3,
          "handleName": "Data",
@@ -12888,7 +12928,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "0 60 160 24"
+        "bounds": "0 60 144 24"
        }
       }
      ]

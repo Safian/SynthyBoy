@@ -20,7 +20,7 @@ Open **LFO** for LFO 1–8 or **LFO 9** for LFO 9–10 and RND 1–4. The compac
 
 **Top bar:** the instance title, **WAVEFORM** dropdown (or **STYLE** for random LFOs) and **TARGETS** (the routes of this LFO). The **EDIT** button next to it swaps the controls around the curve for the editor controls; the curve itself is always directly editable.
 
-**Display** (full width above the controls): one cycle of the shape with the phase marker and a cursor that runs with the sounding voice. A strip above the graph shows the delay and fade-in when set. With sync on KEY the display shows the shape at full height.
+**Display** (full width above the controls): one cycle of the shape with the phase marker and a cursor that runs with the sounding voice. With sync on KEY the display shows the shape at full height.
 
 **WAVEFORM** (13 choices): SINE, TRI, SAW UP, SAW DN, SQUARE, PULSE (25 percent), STEP UP, STEP DN, RANDOM (random steps), EXP UP, EXP DN, HALF (half sine), DRAWN (your own shape).
 
@@ -51,7 +51,7 @@ Open **LFO** for LFO 1–8 or **LFO 9** for LFO 9–10 and RND 1–4. The compac
 
 ## Random LFOs
 
-Choose **STYLE** from PERLIN, S & H (sample and hold), SINE INT, LORENZ and ROSSLER. For stepped variation, try **S & H** on Filter 1 Cutoff at a small depth. Switch to **PERLIN** to hear a smoother drift. The display is the trace of the output. Beside it stand the switches SYNC and KEY, the trigger MODE (Retrigger or Free-run), VOICES (PER VOICE: every voice moves on its own; STEREO: the right channel moves on its own too; MONO: one movement for all voices), RATE (0.01 .. 200 Hz, default 2) and SMOOTH. Random LFOs have no EDIT button.
+Choose **STYLE** from PERLIN, S & H (sample and hold), SINE INT, LORENZ and ROSSLER. For stepped variation, try **S & H** on Filter 1 Cutoff at a small depth. Switch to **PERLIN** to hear a smoother drift. The display is the trace of the output. Beside it stand the switches SYNC and KEY, the trigger MODE (Retrigger or Free-run), VOICES (PER VOICE: every voice moves on its own; STEREO: the right channel moves on its own too; MONO: one movement for all voices), RATE (0.01 .. 200 Hz, default 2), SMOOTH and FADE IN (0 .. 8000 ms to reach full depth). Random LFOs have no EDIT button.
 
 ![The random LFO page](../../screens/rnd.jpg)
 

@@ -26,7 +26,7 @@ local listened = {}
 local loaded = false
 local boundSo = ""
 local cb = {}
-local lastCmdSeq = 0
+local lastCmdSeq = nil   -- nil: the command file was not read yet
 local lastHeartbeatMs = -HEARTBEAT_MS
 local lastMode = ""
 local lastPopup = ""
@@ -39,7 +39,7 @@ local function resetState()
     loaded = false
     boundSo = ""
     cb = {}
-    lastCmdSeq = 0
+    lastCmdSeq = nil
     lastHeartbeatMs = -HEARTBEAT_MS
     lastMode = ""
     lastPopup = ""
@@ -223,7 +223,17 @@ local function pollCommand()
         bindCallbacks(cmd.so)
     end
     local seq = cmd.seq
-    if type(seq) == "number" and seq > lastCmdSeq then
+    if type(seq) ~= "number" then
+        return
+    end
+    -- The file outlives the MPC application: its first command belongs to the run before (a close_popup would close Select Project).
+    -- A lower number comes from a plugin that started again and counts from 0.
+    if lastCmdSeq == nil then
+        lastCmdSeq = seq
+    elseif seq < lastCmdSeq then
+        lastCmdSeq = 0
+    end
+    if seq > lastCmdSeq then
         lastCmdSeq = seq
         pcall(dispatchCommand, cmd)
     end

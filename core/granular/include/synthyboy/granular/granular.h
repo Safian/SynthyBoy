@@ -160,12 +160,13 @@ private:
         // what the kernel needs of a grain that does not change while it plays, made once at the spawn (the window, 1 / length, the mip level of the read)
         GrainWindow window;
         int mip = 0;
+        float mipUpper = 0.0f;   // the share of level mip + 1 (sampleosc::mipBlend); a rate modulated grain picks one level per sample instead
         float windowAt = 0.0f;   // the window at the age windowAge (-1: not known), where the last run of the kernel ended
         int windowAge = -1;
         int windowLine = 0;      // samples between two computed values of the window (0: every sample is computed)
     };
 
-    void spawn (const GrainParams& p, int delay, int age, double headFraction, bool wrapped = false) noexcept;
+    void spawn (const GrainParams& p, int delay, int age, double headFraction) noexcept;
     bool isLooping (const GrainParams& p) const noexcept { return p.loopMode != LoopMode::none && ! (p.loopMode == LoopMode::tailed && released_); }
     /** Renders the playing ones of `count` grains into left / right (added). Returns true if any grain was playing. The kernel and the reference loop give the same bits. */
     bool renderGrains (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept;

@@ -186,6 +186,7 @@ public:
         refreshEditor (inst, structureSignature());
         publishNative (inst);
         syncNativeCellsPublishOnly (inst);
+        markIgnored (inst);
     }
 
     void drawPageGround (gpu::SceneBuilder&) const noexcept {}
@@ -1364,10 +1365,9 @@ private:
         d.filter.cutoffActive = editor_.isLive (editor_.controlOfKey ("fxfilter.cutoff"));
     }
 
-    /** The banks of the page are the areas of the panel on screen (FxEditorModel::bankControl); a dim control has no knob. */
-    void publishQGroup (IInstanceView& inst)
+    /** The controls of the panel the effect leaves out now. */
+    void markIgnored (IInstanceView& inst)
     {
-        const char* name = "";
         FxEditorModel& ed = editor_;
         qSlots_.beginIgnored();
         const auto mark = [&] (int control, int p)
@@ -1381,6 +1381,13 @@ private:
         for (int choice = 0; choice < nativeui::kFxChoices; ++choice)
             mark (nativeui::ignored::FxChoice0 + choice, ed.choiceControl (choice));
         qSlots_.ignore (inst, nativeui::ignored::FxBandBypass, bandsShown() && ! ed.powerOn, -1);   // a splitter that is off publishes no knob
+    }
+    /** The banks of the page are the areas of the panel on screen (FxEditorModel::bankControl); a dim control has no knob. */
+    void publishQGroup (IInstanceView& inst)
+    {
+        const char* name = "";
+        FxEditorModel& ed = editor_;
+        markIgnored (inst);
         if (editorShown_ && selectedSlot_ >= 0 && selectedSlot_ < static_cast<int> (cardItems_.size()))
         {
             const int row = ed.activeRow();

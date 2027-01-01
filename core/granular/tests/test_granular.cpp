@@ -1201,30 +1201,26 @@ TEST (granular_forward_loop_first_500ms_jump_start_and_loop_grains)
         const auto loopScalar = runCase (true, jumpStart, false, false, onLoopScalar, grainsLoopScalar);
         const auto loopRef = runCase (true, jumpStart, true, true, onLoopRef, grainsLoopRef);
 
-        // Pre-roll forward grains before 0.0 must be culled regardless of loopGrains, so jumpStart starts with 1 grain (not folded pre-roll).
-        const int expectedOn = jumpStart ? 1 : 0;
-        CHECK_EQ (onNoLoop, expectedOn);
-        CHECK_EQ (onLoopVec, expectedOn);
-        CHECK_EQ (onLoopScalar, expectedOn);
-        CHECK_EQ (onLoopRef, expectedOn);
+        // The pre-roll grains from before 0.0 have read past the end of the file: without loopGrains they are not started, with it they fold into the loop.
+        CHECK_EQ (onNoLoop, jumpStart ? 1 : 0);
+        CHECK_EQ (onLoopVec, jumpStart ? 8 : 0);
+        CHECK_EQ (onLoopScalar, onLoopVec);
+        CHECK_EQ (onLoopRef, onLoopVec);
         CHECK_EQ (grainsNoLoop, 1);
-        CHECK_EQ (grainsLoopVec, 1);
-        CHECK_EQ (grainsLoopScalar, 1);
-        CHECK_EQ (grainsLoopRef, 1);
+        CHECK_EQ (grainsLoopVec, jumpStart ? 8 : 1);
+        CHECK_EQ (grainsLoopScalar, grainsLoopVec);
+        CHECK_EQ (grainsLoopRef, grainsLoopVec);
 
-        // Without loopGrains, early grains read [0.0, 0.10) at 220 Hz; with loopGrains, grains wrap into [0.10, 0.30] at 880 Hz.
+        // A new grain in front of the loop plays the file there ([0.0, 0.10) at 220 Hz) in both cases; the folded pre-roll grains add the loop (880 Hz).
         CHECK_NEAR (crossingHz (noLoop, 1000, 6000) / 220.0, 1.0, 0.15);
-        CHECK_NEAR (crossingHz (loopVec, 1000, 6000) / 880.0, 1.0, 0.15);
+        if (jumpStart)
+            CHECK (crossingHz (loopVec, 1000, 6000) > 500.0);
+        else
+            CHECK_NEAR (crossingHz (loopVec, 1000, 6000) / 220.0, 1.0, 0.15);
         CHECK (rms (noLoop, 512) > 0.05);
         CHECK (rms (loopVec, 512) > 0.05);
         CHECK (nearlyEqual (loopVec, loopScalar));
         CHECK (nearlyEqual (loopVec, loopRef));
     }
 
-    // Even when scanSpeed > pitchRatio (so wrapped then + inc * age < fileFrames), wrapped pre-roll forward grains still must not fold into [loopLo, loopHi].
-    int fastOn = 0, fastBlock = 0;
-    const auto fastOut = runCase (true, true, true, false, fastOn, fastBlock, 2.0f);
-    CHECK_EQ (fastOn, 1);
-    CHECK_EQ (fastBlock, 1);
-    CHECK (rms (fastOut, 512) > 0.05);
 }

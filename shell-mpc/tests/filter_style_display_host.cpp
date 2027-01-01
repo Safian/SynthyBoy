@@ -288,7 +288,7 @@ int main()
         const int model = index (prefix + "model");
         n::FxCell cells[n::FilterSlots] {};
         cells[n::FilterModel] = { model, model, n::kFxFirstDomain + n::kFxModel };
-        plugin.nativeFilter.publish (filter, cells);
+        plugin.overlayView.setNativeFilterControls (filter, cells, nullptr, nullptr);
         for (int m = 0; m < n::filterstyles::kModels; ++m)
         {
             plugin.paramMirror[model].store (static_cast<float> (m));
@@ -310,8 +310,37 @@ int main()
             check (plugin.qReadNorm (real) == before, "OUT is a read-only mirror");
         }
     }
-    plugin.nativeFilter.publish (0, nullptr);
-    check (plugin.filterOutTarget (n::kFilterOut) == -1, "OUT retires with the filter");
+    {
+        // The Filter and the NOTE / VELO pages keep their own view and slots while the other one is open.
+        const int cutoff = index ("filter2.cutoff");
+        n::FxCell filterCells[n::FilterSlots] {}, curveCells[n::FilterSlots] {};
+        filterCells[n::FilterCutoff] = { cutoff, cutoff, n::kFxDial };
+        curveCells[n::FilterY] = { 0, 0, n::kFxDial };
+        float values[n::kFilterCurveStateValues] {};
+        values[n::FilterY - n::FilterPoint] = 0.25f;
+        auto& view = plugin.overlayView;
+        const auto keeps = [&] (int filter, int curve, const char* what) {
+            check (plugin.nativeUiValue (n::kFilterBase) == static_cast<float> (filter) / n::kFilterLastViewFrame
+                       && plugin.nativeUiValue (n::kCurveView) == static_cast<float> (curve) / n::kFilterLastViewFrame
+                       && plugin.nativeFilter.at (n::FilterCutoff).cell().target == cutoff
+                       && plugin.nativeUiValue (n::kFilterValueBase + n::FilterY) == 0.25f, what);
+        };
+        view.setNativeFilterControls (2, filterCells, nullptr, nullptr);
+        view.setNativeFilterControls (3, curveCells, values, nullptr);
+        keeps (2, 3, "The curve page leaves the filter page as it was");
+        view.suspendNativeFilter();
+        view.setNativeFilterControls (2, filterCells, nullptr, nullptr);
+        keeps (2, 3, "The filter page leaves the curve page as it was");
+        view.suspendNativeFilter();
+        keeps (2, 3, "A page that was left stays readable");
+        float taken = 0.0f;
+        plugin.nativeFilter.report (plugin.nativeFilter.at (n::FilterCutoff));
+        pluginSetParameter (&effect, synthyboy_mpc::hostmap::internalToHost (PluginInstance::nativeUiBase() + n::kFilterValueBase + n::FilterCutoff), 0.9f);
+        check (! view.takeNativeFilterSlot (n::FilterCutoff, filterCells[n::FilterCutoff], taken), "A page that was left takes no write");
+    }
+    check (plugin.filterOutTarget (n::kFilterOut) >= 0, "OUT stays readable after the page was left");
+    plugin.overlayView.setNativeFilterControls (0, nullptr, nullptr, nullptr);
+    check (plugin.filterOutTarget (n::kFilterOut) == -1 && plugin.nativeUiValue (n::kCurveView) > 0.0f, "A page above the filter hides the filter only");
     std::printf ("Filter raw STYLE display: %s (%d cases, %d failures)\n", failures ? "FAIL" : "PASS", checked, failures);
     return failures ? 1 : 0;
 }

@@ -154,6 +154,16 @@ public:
     void dropGesture() noexcept { gesture_ = false; dragNote_ = -1; lastUndo_ = -1; }
     void forgetQGroup() noexcept { activeGroup_ = 0; qSlots_.forget(); }
     int topPage() const noexcept { return 0; }
+    /** Cold pre-population (page-load pattern rule 7): the page of the preset is published before the tab is shown, then suspended. Meant for a private ArpSeqUi. */
+    void prepareSnapshot (IInstanceView& inst)
+    {
+        changeState (inst, inst.stateGeneration());
+        readConfig (inst);
+        pull (inst);
+        inst.setNativeSeqEditor (state());
+        markIgnored (inst);
+        inst.suspendNativeSeqEditor();
+    }
     void leftTab (IInstanceView& inst) noexcept
     {
         dropGesture();
@@ -966,7 +976,8 @@ private:
         static constexpr int kArpNotes[] { kRange, kShift, kTranspose, kLowKey }, kPatternNotes[] { kSteps, kShift, kTranspose, kLowKey }, kSeqNotes[] { kSteps, kTranspose, kLowKey, kHighKey };
         return params_[(seq() ? kSeqNotes : config_.stepped() ? kPatternNotes : kArpNotes)[slot]];
     }
-    void publishQGroup (IInstanceView& inst)
+    /** The controls the sequencer leaves out now. */
+    void markIgnored (IInstanceView& inst)
     {
         qSlots_.beginIgnored();
         qSlots_.ignore (inst, nativeui::ignored::ArpStart, ! config_.sync && ! config_.retrig, params_[kStartMode]);   // a rate in Hz has no beat to start on
@@ -988,6 +999,10 @@ private:
         qSlots_.ignore (inst, g::ArpNote, ! s.hasNote);
         qSlots_.ignore (inst, g::ArpStrum, ! s.hasNote || seq());
         qSlots_.ignore (inst, g::ArpStrumRandom, ! s.hasNote || seq() || s.strum == 0.0f);
+    }
+    void publishQGroup (IInstanceView& inst)
+    {
+        markIgnored (inst);
         qSlots_.publish (inst, config_.on ? QRouter::kGroups : 0, [this] (int k, int* t)
         {
             for (int s = 0; s < 4; ++s)

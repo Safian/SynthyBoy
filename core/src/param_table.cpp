@@ -351,7 +351,7 @@ constexpr float kVoiceCutoffMin = 8.1758f, kVoiceCutoffMax = 22094.6f;
     pick ("rlfo" #N ".voices", "Random LFO " #N " Voices", "Random LFO " #N, kRandomVoices, 0), \
     whole ("rlfo" #N ".keytrack_transpose", "Random LFO " #N " Key Follow Transpose", "Random LFO " #N " / Key Follow", -60.0f, 36.0f, -12.0f, Unit::semitone, kMod), \
     cont ("rlfo" #N ".keytrack_tune", "Random LFO " #N " Key Follow Tune", "Random LFO " #N " / Key Follow", -100.0f, 100.0f, 0.0f, Unit::cents, kMod), \
-    cont ("rlfo" #N ".fade_in", "Random LFO " #N " Fade In", "Random LFO " #N, 0.0f, 8000.0f, 0.0f, Unit::ms, kAuto), \
+    cont ("rlfo" #N ".fade_in", "Random LFO " #N " Fade In", "Random LFO " #N, 0.0f, 8000.0f, 0.0f, Unit::ms, kAuto, 1, 0.4f), \
     SB_PCT ("rlfo" #N ".smooth", "Random LFO " #N " Smooth", "Random LFO " #N, 0.0f, kAuto)
 
 // one route of the modulation matrix

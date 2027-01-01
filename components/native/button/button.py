@@ -34,15 +34,16 @@ REGULAR_FONT_FILE = _shared_font_path("regular")
 
 
 TRANSPARENT_HIT = "native_button_hit.png"
+STATE_HIT = "native_state_hit.png"   # the same picture under a toggle whose state another component draws: focus_stops tells it from a button that only acts by this name
 HIT_ALPHA = 3   # the least alpha the host gives a touch area (Open MPC SDK-PORTING.md section 10)
 
 
-def write_transparent_hit(directory):
+def write_transparent_hit(directory, name=TRANSPARENT_HIT):
     """The touch picture of a Button that draws nothing: one pixel of alpha 3. A fully transparent picture has no touch area, alpha 3 is enough and invisible (Open MPC `docs/SDK-PORTING.md` section 10 "Skin: tapping a display")."""
-    path = Path(directory) / TRANSPARENT_HIT
+    path = Path(directory) / name
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGBA", (1, 1), (0, 0, 0, HIT_ALPHA)).save(path)
-    return TRANSPARENT_HIT
+    return name
 
 
 def gradient_face(size, *, inset, radius, frame, fill, line, span):
@@ -833,6 +834,7 @@ __all__ = [
     "FONT_FILE",
     "IMG_DIR",
     "TRANSPARENT_HIT",
+    "STATE_HIT",
     "LOOKS",
     "SAMPLE_KEYS",
     "SAMPLE_STATES",

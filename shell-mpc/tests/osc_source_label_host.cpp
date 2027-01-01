@@ -447,6 +447,22 @@ static void runNoiseSample()
     check (soundHost >= 0 && plugin->nativeOscSettings.at (8).cell().target == noiseSample,
            "Noise generator slot retains noise.sample binding");
 
+    // A page above hides the panel it covers, and only that one; the panel comes back with the page.
+    {
+        n::SettingsBank bank;
+        const nativeui::FxCell cells[n::kSettingsAll] {};
+        bank.publish (1, n::SettingsWavetable, cells);
+        bank.publish (0, n::SettingsHidden, nullptr);
+        check (bank.abcLayout() == n::SettingsHidden && ! bank.noiseCovered(), "A page above an Osc page hides the Osc panel");
+        bank.publish (1, n::SettingsGranular, cells);
+        bank.publish (5, n::SettingsNoise, cells);
+        check (bank.abcLayout() == n::SettingsGranular && ! bank.noiseCovered(), "The Osc panel keeps its value under the Noise tab");
+        bank.publish (0, n::SettingsHidden, nullptr);
+        check (bank.abcLayout() == n::SettingsGranular && bank.noiseCovered(), "A page above the Noise page hides the Noise panel");
+        bank.publish (5, n::SettingsNoise, cells);
+        check (! bank.noiseCovered(), "The Noise panel comes back");
+    }
+
     // Sample mode switches to SettingsNoiseSample, enables the shared source opener.
     view.writeParam (noiseType, 1.0f);
     tick();

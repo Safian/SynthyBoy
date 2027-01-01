@@ -144,6 +144,115 @@ inline bool sameParams (const StageFilterParams& a, const StageFilterParams& b) 
         && sameBits (a.drive, b.drive) && sameBits (a.mix, b.mix)
         && a.clean == b.clean && sameBits (a.x, b.x) && sameBits (a.y, b.y);
 }
+
+template <class V> struct Lanes2 { V a, b; };                                   // the two states of a section
+template <class V> struct DiffusorTerms { V step, kg, inv, twoK; };             // g, k + g, 1 / (1 + g (g + k)), 2 k
+
+/** G equal all-pass sections of the Diffusor over the m ticks of y, in place. Section j is one tick behind section j - 1, so the G sections of a round need no result of each other and the
+    core runs them side by side; every section still takes its ticks in order, so the samples are those of the chain run tick by tick. The coefficients are those of sample u >> shift of tick u
+    (Moving), else the first ones. */
+template <int G, bool Moving, class V>
+void diffusorSections (V* y, int m, Lanes2<V>* state, const DiffusorTerms<V>* c, int shift) noexcept
+{
+    V a[G], b[G];
+    for (int j = 0; j < G; ++j) { a[j] = state[j].a; b[j] = state[j].b; }
+    const DiffusorTerms<V> first = c[0];
+    auto section = [&] (int j, int u, V x) noexcept
+    {
+        const DiffusorTerms<V>& k = Moving ? c[u >> shift] : first;
+        const V high = (x - k.kg * a[j] - b[j]) * k.inv, d1 = k.step * high, band = d1 + a[j];
+        a[j] = band + d1;
+        const V d2 = k.step * band;
+        b[j] = b[j] + d2 + d2;
+        return V (x - k.twoK * band);
+    };
+    V wait[G] {};   // the output of section j - 1 that section j takes in the next round
+    auto round = [&] (int t, int from, int to) noexcept
+    {
+        for (int j = to; j >= from; --j)   // from the last section back: wait[j + 1] is free again before it is written
+        {
+            const V out = section (j, t - j, j == 0 ? y[t] : wait[j]);
+            if (j == G - 1)
+                y[t - j] = out;
+            else
+                wait[j + 1] = out;
+        }
+    };
+    int t = 0;
+    for (; t < G - 1 && t < m; ++t)
+        round (t, 0, t);
+    for (; t < m; ++t)
+        round (t, 0, G - 1);
+    for (; t < m + G - 1; ++t)
+        round (t, t - m + 1, std::min (t, G - 1));
+    for (int j = 0; j < G; ++j) { state[j].a = a[j]; state[j].b = b[j]; }
+}
+
+template <bool Moving, class V>
+void diffusorChain (V* y, int m, Lanes2<V>* state, int sections, const DiffusorTerms<V>* c, int shift) noexcept
+{
+    int i = 0;
+    for (; i + 4 <= sections; i += 4)
+        diffusorSections<4, Moving> (y, m, state + i, c, shift);
+    if (sections - i == 3)
+        diffusorSections<3, Moving> (y, m, state + i, c, shift);
+    else if (sections - i == 2)
+        diffusorSections<2, Moving> (y, m, state + i, c, shift);
+    else if (sections - i == 1)
+        diffusorSections<1, Moving> (y, m, state + i, c, shift);
+}
+
+/** The value written `d` ticks ago (the next write is at `w`) on both sides, silence where nothing was written since the reset (`filled` ticks ago at most). */
+template <class V>
+V delayed (const float* memory, int frames, int w, const int (&d)[2], int filled) noexcept
+{
+    int p = w - d[0];
+    p += p < 0 ? frames : 0;
+    if (d[0] == d[1])
+        return d[0] <= filled ? loadPair (&memory[2 * p], V {}) : V::all (0.0f);
+    int q = w - d[1];
+    q += q < 0 ? frames : 0;
+    return V::set (d[0] <= filled ? memory[2 * p] : 0.0f, d[1] <= filled ? memory[2 * q + 1] : 0.0f);
+}
+
+/** G feedback combs of a side by side over the m ticks of a block: each reads its line, adds to `sum`, damps and writes. Held: the read place walks with the write, else `read` (comb, tick, write
+    place) gives the value. */
+template <class V, int G>
+struct CombSide { float* memory[G]; int frames[G], write[G], read[G]; V damp[G], low[G]; };
+
+template <bool Held, class V, int G, class Read>
+void combSide (CombSide<V, G>& side, V* sum, const V* fed, int m, int shift, const V* back, const V* damping, V body, V bodyPart, Read&& read) noexcept
+{
+    float* memory[G];
+    int frames[G], w[G], r[G];
+    V damp[G], low[G];
+    for (int j = 0; j < G; ++j) { memory[j] = side.memory[j]; frames[j] = side.frames[j]; w[j] = side.write[j]; r[j] = side.read[j]; damp[j] = side.damp[j]; low[j] = side.low[j]; }
+    for (int t = 0; t < m; ++t)
+    {
+        const V x = fed[t], feed = back[t >> shift], share = damping[t >> shift];
+        V all = sum[t];
+        for (int j = 0; j < G; ++j)
+        {
+            V out;
+            if constexpr (Held)
+            {
+                out = loadPair (&memory[j][2 * r[j]], V {});
+                r[j] = r[j] + 1 == frames[j] ? 0 : r[j] + 1;
+            }
+            else
+                out = read (j, t, w[j]);
+            const V old = damp[j];
+            all = all + out;
+            low[j] = low[j] + body * (old - low[j]);
+            damp[j] = out + share * (old - bodyPart * low[j] - out);
+            storePair (&memory[j][2 * w[j]], V::sanitized (x + feed * damp[j]));
+            w[j] = w[j] + 1 == frames[j] ? 0 : w[j] + 1;
+        }
+        sum[t] = all;
+    }
+    for (int j = 0; j < G; ++j) { side.write[j] = w[j]; side.damp[j] = damp[j]; side.low[j] = low[j]; }
+}
+
 constexpr int kLongest = 8192;   // a longer delay starts again at the short end (cutoffs below 14 Hz)
 int lengthOf (int line, float period) noexcept
 {
@@ -518,7 +627,7 @@ void SpaceFilter::set (int type, const StageFilterParams& p, int rampSamples) no
 template <class V, int K>
 void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* outR, int n, const float* cutL, const float* cutR) noexcept
 {
-    constexpr bool combs = K == sCombs || K == sReverb, allpasses = K == sReverb || K == sAllpasses, lines = combs || allpasses || K == sComb2 || K == sFrench || isDist (K);
+    constexpr bool combs = K == sCombs, lines = combs || K == sComb2 || K == sFrench || isDist (K);
     V c[cCount];
     for (int i = 0; i < cCount; ++i)
         c[i] = load<V> (cur_[i]);
@@ -573,10 +682,16 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
         else if constexpr (K == sFrench)
             for (int s = 0; s < 2; ++s)
                 d[0][s] = std::max (1, std::min (static_cast<int> (c[cPeriod].get (s)), lines_[0].frames - 1));
-        else if constexpr (lines)
-            for (int i = combs ? 0 : kCombs; i < (allpasses ? kLines : kCombs); ++i)
-                for (int s = 0; s < 2; ++s)
-                    d[i][s] = std::min (lengthOf (i, c[cPeriod].get (s)), lines_[i].frames - 1);
+        else if constexpr (combs)
+        {
+            const float period[2] = { c[cPeriod].get (0), c[cPeriod].get (1) };
+            for (int i = 0; i < kCombs; ++i)
+            {
+                const int length = lengthOf (i, period[0]);
+                d[i][0] = std::min (length, lines_[i].frames - 1);
+                d[i][1] = std::min (period[1] == period[0] ? length : lengthOf (i, period[1]), lines_[i].frames - 1);
+            }
+        }
     };
     // the band passes at the start and the end of the block, a straight line between
     V band[5][4], bandInc[5][4];
@@ -675,12 +790,6 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
     if (left > 0)
         for (int i = 0; i < cCount; ++i)
             inc[i] = load<V> (inc_[i]);
-    V diffusorKg {}, diffusorTwoK {};
-    if constexpr (K == sDiffusor)
-    {
-        diffusorKg = c[cDamping] + c[cStep];
-        diffusorTwoK = c[cDamping] + c[cDamping];
-    }
     place();
 
     auto runSamples = [&] (auto allFilledTag, auto sameDelayTag) noexcept
@@ -885,21 +994,6 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
             }
             y = sum;
         }
-        if constexpr (allpasses)
-            for (int i = kCombs; i < kLines; ++i)
-            {
-                V out = read (i), g = V::all (kReverbAllpass);
-                if constexpr (K == sAllpasses)
-                {
-                    damp[i] = out + c[cDamp] * (damp[i] - out);
-                    low[i] = low[i] + lowCut * (damp[i] - low[i]);
-                    out = damp[i] - low[i];
-                    g = c[cBack];
-                }
-                const V in = y + g * out;
-                write (i, in);
-                y = out - g * in;
-            }
         if constexpr (K == sComb2)
         {
             const Line& l = lines_[0];
@@ -964,17 +1058,6 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
             }
             y = V::set (held[0], held[1]);
         }
-        else if constexpr (K == sDiffusor)
-        {
-            for (int i = 0; i < sections; ++i)
-            {
-                const V high = (y - diffusorKg * sa[i] - sb[i]) * c[cInv], d1 = c[cStep] * high, band = d1 + sa[i];
-                sa[i] = band + d1;
-                const V d2 = c[cStep] * band;
-                sb[i] = sb[i] + d2 + d2;
-                y = y - diffusorTwoK * band;
-            }
-        }
         else
             filled = std::min (filled + 1, 1 << 24);
         return c[cWet] * y + c[cDry] * x;
@@ -1007,12 +1090,6 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
             {
                 c[cSecond] = c[cDamping] * (V::all (1.0f) - V::all (0.5f) * c[cStep]);
                 c[cInv] = V::all (1.0f) / (V::all (1.0f) - V::smaller (c[cStep] * c[cSecond] * V::all (1.0f - sallenLate_), V::all (1.0f - kSallenRoom)));
-            }
-            if constexpr (K == sDiffusor) // from the g of this sample: with a value of its own ramp the sections are no all passes and build up
-            {
-                c[cInv] = V::all (1.0f) / (V::all (1.0f) + c[cStep] * (c[cStep] + c[cDamping]));
-                diffusorKg = c[cDamping] + c[cStep];
-                diffusorTwoK = c[cDamping] + c[cDamping];
             }
             place();
         }
@@ -1055,9 +1132,7 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
             }
             else
             {
-                const int first = combs || K == sFrench || isDist (K) ? 0 : kCombs;
-                const int last = allpasses ? kLines : (K == sFrench ? 1 : (isDist (K) ? 2 : kCombs));
-                for (int i = first; i < last; ++i)
+                for (int i = 0; i < (combs ? kCombs : isDist (K) ? 2 : 1); ++i)
                 {
                     maxDelay = std::max (maxDelay, std::max (d[i][0], d[i][1]));
                     sameDelay = sameDelay && d[i][0] == d[i][1];
@@ -1066,9 +1141,7 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
         }
         else
         {
-            const int first = combs || K == sComb2 || K == sFrench || isDist (K) ? 0 : kCombs;
-            const int last = allpasses ? kLines : (K == sComb2 || K == sFrench ? 1 : (isDist (K) ? 2 : kCombs));
-            for (int i = first; i < last; ++i)
+            for (int i = 0; i < (combs ? kCombs : isDist (K) ? 2 : 1); ++i)
                 maxDelay = std::max (maxDelay, lines_[i].frames - 1);
             sameDelay = false;
         }
@@ -1106,6 +1179,223 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
     keep (hb_.previousOdd, down.previousOdd);
 }
 
+/** Diffusor, Reverb and Allpasses block by block: the input and the coefficients of all ticks first, then one group of sections or delay lines after the other over them (the Diffusor:
+    diffusorSections; four combs side by side; the four all passes a tick), then the way down. Every section and line sees its ticks in order. */
+template <class V, int K>
+void SpaceFilter::blockwise (const float* inL, const float* inR, float* outL, float* outR, int n, const float* cutL, const float* cutR) noexcept
+{
+    constexpr int kChunk = 32;
+    constexpr bool diffusor = K == sDiffusor, combs = K == sReverb, allpasses = K == sReverb || K == sAllpasses;
+    constexpr int firstLine = combs ? 0 : kCombs, lastLine = allpasses ? kLines : kCombs;
+    V c[cCount], inc[cCount];
+    for (int i = 0; i < cCount; ++i)
+        c[i] = load<V> (cur_[i]);
+    HalfBandUp<V> up;
+    HalfBandDown<V> down;
+    for (int i = 0; i < 3; ++i) { up.p0[i] = load<V> (hb_.up0[i]); down.p0[i] = load<V> (hb_.down0[i]); }
+    for (int i = 0; i < 2; ++i) { up.p1[i] = load<V> (hb_.up1[i]); down.p1[i] = load<V> (hb_.down1[i]); }
+    down.previousOdd = load<V> (hb_.previousOdd);
+    const int sections = diffusor ? sections_ : 0, shift = doubled_ ? 1 : 0;
+    const V third = V::all (1.0f / 3.0f);
+    Lanes2<V> state[kSections];
+    for (int i = 0; i < sections; ++i)
+        state[i] = { load<V> (a_[i]), load<V> (b_[i]) };
+    int left = left_;
+    if (left > 0)
+        for (int i = 0; i < cCount; ++i)
+            inc[i] = load<V> (inc_[i]);
+    DiffusorTerms<V> term { c[cStep], c[cDamping] + c[cStep], c[cInv], c[cDamping] + c[cDamping] };
+
+    V damp[kLines], low[kLines];
+    if constexpr (! diffusor)
+        for (int i = firstLine; i < lastLine; ++i) { damp[i] = load<V> (damp_[i]); low[i] = load<V> (low_[i]); }
+    const V body = V::all (bodyA_), bodyPart = V::all (kBody), lowCut = V::all (lowCutA_);
+    int filled = filled_;
+    // the delays of each side in whole samples
+    int d[kLines][2] = {};
+    auto place = [&]() noexcept
+    {
+        const float period[2] = { c[cPeriod].get (0), c[cPeriod].get (1) };
+        for (int i = firstLine; i < lastLine; ++i)
+        {
+            const int length = lengthOf (i, period[0]);
+            d[i][0] = std::min (length, lines_[i].frames - 1);
+            d[i][1] = std::min (period[1] == period[0] ? length : lengthOf (i, period[1]), lines_[i].frames - 1);
+        }
+    };
+    int delays[kChunk][kLines][2];   // of every sample, of the first alone where nothing moves
+    V back[kChunk], damping[kChunk], sum[2 * kChunk];   // Reverb, Allpasses
+    if constexpr (! diffusor)
+        place();
+
+    V y[2 * kChunk], fed[2 * kChunk], wet[kChunk], dry[kChunk];
+    DiffusorTerms<V> terms[kChunk];
+    for (int from = 0; from < n; from += kChunk)
+    {
+        const int count = std::min (kChunk, n - from), m = count << shift;
+        const bool moves = left > 0 || cutL != nullptr;
+        for (int i = 0; i < count; ++i)
+        {
+            const bool moving = left > 0;
+            if (moving)
+            {
+                if (--left == 0)
+                    for (int j = 0; j < cCount; ++j)
+                        c[j] = load<V> (target_[j]);
+                else
+                    for (int j = 0; j < cCount; ++j)
+                        c[j] = c[j] + inc[j];
+            }
+            if (cutL != nullptr)
+            {
+                float a[cCount], b[cCount];
+                for (int j = cPeriod; j < cCount; ++j) { a[j] = c[j].get (0); b[j] = c[j].get (1); }
+                frequencyCoefs (cutL[from + i], a);
+                frequencyCoefs (cutR[from + i], b);
+                for (int j = cPeriod; j < cCount; ++j)
+                    c[j] = V::set (a[j], b[j]);
+            }
+            if (diffusor && (moving || cutL != nullptr))
+            {
+                // from the g of this sample: with a value of its own ramp the sections are no all passes and build up
+                c[cInv] = V::all (1.0f) / (V::all (1.0f) + c[cStep] * (c[cStep] + c[cDamping]));
+                term = { c[cStep], c[cDamping] + c[cStep], c[cInv], c[cDamping] + c[cDamping] };
+            }
+            wet[i] = c[cWet];
+            dry[i] = c[cDry];
+            if constexpr (diffusor)
+                terms[i] = term;
+            else
+            {
+                if (moving || cutL != nullptr)
+                    place();
+                if (moves || i == 0)
+                    std::memcpy (delays[i][firstLine], d[firstLine], sizeof (d[0]) * (lastLine - firstLine));
+                back[i] = c[cBack];
+                damping[i] = c[cDamp];
+            }
+            auto driven = [&] (V x) noexcept { x = V::clampedOne (x * c[cDrive]); return x - x * x * x * third; };
+            const V x = V::sanitized (V::set (inL[from + i], inR[from + i]));
+            if (shift != 0)
+            {
+                V even, odd;
+                up.step (x, even, odd);
+                fed[2 * i] = driven (even);
+                fed[2 * i + 1] = driven (odd);
+            }
+            else
+                fed[i] = driven (x);
+        }
+        std::copy (fed, fed + m, y);
+        if constexpr (diffusor)
+        {
+            if (moves)
+                diffusorChain<true> (y, m, state, sections, terms, shift);
+            else
+                diffusorChain<false> (y, m, state, sections, terms, shift);
+        }
+        const int still = moves ? 1 : 0;   // times the sample: where its delays are
+        if constexpr (combs)
+        {
+            std::fill (sum, sum + m, V::all (0.0f));
+            constexpr int kSide = 4;   // combs side by side
+            for (int first = 0; first < kCombs; first += kSide)
+            {
+                CombSide<V, kSide> side;
+                bool held = ! moves;   // nothing moves, the delays of the two sides are equal and every line is written that far: a read place that walks with the write
+                for (int j = 0; j < kSide; ++j)
+                {
+                    const Line& l = lines_[first + j];
+                    side.memory[j] = l.memory; side.frames[j] = l.frames; side.write[j] = l.write;
+                    side.damp[j] = damp[first + j]; side.low[j] = low[first + j];
+                    held = held && d[first + j][0] == d[first + j][1] && d[first + j][0] <= filled;
+                    side.read[j] = l.write - d[first + j][0];
+                    side.read[j] += side.read[j] < 0 ? l.frames : 0;
+                }
+                if (held)
+                    combSide<true> (side, sum, fed, m, shift, back, damping, body, bodyPart, [] (int, int, int) noexcept { return V {}; });
+                else
+                    combSide<false> (side, sum, fed, m, shift, back, damping, body, bodyPart, [&, first] (int j, int t, int w) noexcept
+                                     { return delayed<V> (side.memory[j], side.frames[j], w, delays[still * (t >> shift)][first + j], filled + t); });
+                for (int j = 0; j < kSide; ++j)
+                {
+                    lines_[first + j].write = side.write[j];
+                    damp[first + j] = side.damp[j]; low[first + j] = side.low[j];
+                }
+            }
+            std::copy (sum, sum + m, y);
+        }
+        if constexpr (allpasses)
+        {
+            V dp[kAllpasses], lw[kAllpasses];
+            float* memory[kAllpasses];
+            int frames[kAllpasses], w[kAllpasses];
+            for (int j = 0; j < kAllpasses; ++j)
+            {
+                const Line& l = lines_[kCombs + j];
+                memory[j] = l.memory; frames[j] = l.frames; w[j] = l.write;
+                dp[j] = damp[kCombs + j]; lw[j] = low[kCombs + j];
+            }
+            for (int t = 0; t < m; ++t)
+            {
+                const int s = t >> shift;
+                const V share = damping[s], feed = back[s];
+                V x = y[t];
+                for (int j = 0; j < kAllpasses; ++j)
+                {
+                    V out = delayed<V> (memory[j], frames[j], w[j], delays[still * s][kCombs + j], filled + t), g = V::all (kReverbAllpass);
+                    if constexpr (K == sAllpasses)
+                    {
+                        dp[j] = out + share * (dp[j] - out);
+                        lw[j] = lw[j] + lowCut * (dp[j] - lw[j]);
+                        out = dp[j] - lw[j];
+                        g = feed;
+                    }
+                    const V in = x + g * out;
+                    storePair (&memory[j][2 * w[j]], V::sanitized (in));
+                    w[j] = w[j] + 1 == frames[j] ? 0 : w[j] + 1;
+                    x = out - g * in;
+                }
+                y[t] = x;
+            }
+            for (int j = 0; j < kAllpasses; ++j)
+            {
+                lines_[kCombs + j].write = w[j];
+                damp[kCombs + j] = dp[j]; low[kCombs + j] = lw[j];
+            }
+        }
+        if constexpr (! diffusor)
+            filled = std::min (filled + m, 1 << 24);
+        for (int i = 0; i < count; ++i)
+        {
+            auto mixed = [&] (int t) noexcept { return V (wet[i] * y[t] + dry[i] * fed[t]); };
+            V out;
+            if (shift != 0)
+            {
+                const V y0 = mixed (2 * i), y1 = mixed (2 * i + 1);
+                out = down.step (y0, y1);
+            }
+            else
+                out = mixed (i);
+            outL[from + i] = out.get (0);
+            outR[from + i] = out.get (1);
+        }
+    }
+
+    followed_ = cutL != nullptr;
+    left_ = left;
+    for (int i = 0; i < cCount; ++i)
+        store (cur_[i], c[i]);
+    auto keep = [] (Lanes& a, V x) noexcept { store (a, V::sanitized (x)); };
+    for (int i = 0; i < sections; ++i) { keep (a_[i], state[i].a); keep (b_[i], state[i].b); }
+    if constexpr (! diffusor)
+        for (int i = firstLine; i < lastLine; ++i) { keep (damp_[i], damp[i]); keep (low_[i], low[i]); }
+    filled_ = filled;
+    for (int i = 0; i < 3; ++i) { keep (hb_.up0[i], up.p0[i]); keep (hb_.down0[i], down.p0[i]); }
+    for (int i = 0; i < 2; ++i) { keep (hb_.up1[i], up.p1[i]); keep (hb_.down1[i], down.p1[i]); }
+    keep (hb_.previousOdd, down.previousOdd);
+}
+
 template <class V>
 void SpaceFilter::run (const float* inL, const float* inR, float* outL, float* outR, int n, const float* cutL, const float* cutR) noexcept
 {
@@ -1118,10 +1408,10 @@ void SpaceFilter::run (const float* inL, const float* inR, float* outL, float* o
     switch (kind_)
     {
         case sCombs: loop<V, sCombs> (inL, inR, outL, outR, n, cutL, cutR); break;
-        case sReverb: loop<V, sReverb> (inL, inR, outL, outR, n, cutL, cutR); break;
-        case sAllpasses: loop<V, sAllpasses> (inL, inR, outL, outR, n, cutL, cutR); break;
+        case sReverb: blockwise<V, sReverb> (inL, inR, outL, outR, n, cutL, cutR); break;
+        case sAllpasses: blockwise<V, sAllpasses> (inL, inR, outL, outR, n, cutL, cutR); break;
         case sComb2: loop<V, sComb2> (inL, inR, outL, outR, n, cutL, cutR); break;
-        case sDiffusor: loop<V, sDiffusor> (inL, inR, outL, outR, n, cutL, cutR); break;
+        case sDiffusor: blockwise<V, sDiffusor> (inL, inR, outL, outR, n, cutL, cutR); break;
         case sPoleZero: loop<V, sPoleZero> (inL, inR, outL, outR, n, cutL, cutR); break;
         case sFormant: loop<V, sFormant> (inL, inR, outL, outR, n, cutL, cutR); break;
         case sRing: loop<V, sRing> (inL, inR, outL, outR, n, cutL, cutR); break;

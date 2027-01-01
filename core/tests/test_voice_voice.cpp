@@ -875,6 +875,32 @@ TEST (voice_idle_filters_checksum)
     }
 }
 
+TEST (voice_sub_follows_routes_to_tune_and_frame)
+{
+    // A Sub at 220 Hz: a route to TUNE bends it, the FIN value left from another type does not, and a route to FRAME changes the waveform.
+    auto run = [] (const char* target, float amount, float tune)
+    {
+        auto e = make();
+        set (*e, "filter1.on", 0);
+        set (*e, "osc1.type", static_cast<float> (kOscTypeSub));
+        set (*e, "osc1.frame", 0);
+        set (*e, "osc1.tune", tune);
+        set (*e, "macro.1", 100);
+        set (*e, "mod01.source", srcChoice ("macro1"));
+        set (*e, "mod01.destination", dstChoice (target));
+        set (*e, "mod01.amount", amount);
+        return sbtest::render (*e, { sbtest::noteOn (0, 57) }, static_cast<int> (0.7 * kSr), 256);
+    };
+    const auto plain = run ("osc1.tune", 0.0f, 0.0f), leftTune = run ("osc1.tune", 0.0f, 100.0f), bent = run ("osc1.tune", 50.0f, 0.0f), shaped = run ("osc1.frame", 100.0f, 0.0f);
+    const double level = lineAt (plain.left, 0.3, 220.0), semitone = 220.0 * std::pow (2.0, 1.0 / 12.0);
+    CHECK (level > 0.05);
+    CHECK (leftTune.left == plain.left);
+    std::printf ("    220 Hz: plain %.4f, tuned by a route %.4f (a semitone up %.4f); 3rd harmonic plain %.5f, other frame %.5f\n",
+                 level, lineAt (bent.left, 0.3, 220.0), lineAt (bent.left, 0.3, semitone), lineAt (plain.left, 0.3, 660.0), lineAt (shaped.left, 0.3, 660.0));
+    CHECK (lineAt (bent.left, 0.3, semitone) > 0.95 * level);   // the window leaks a fifth of a line into the next semitone
+    CHECK (shaped.left != plain.left);
+}
+
 TEST (voice_lowest_only_gates_only_for_sub_type)
 {
     auto runChord = [] (int oscType, bool lowestOnly, const std::vector<Event>& ev)

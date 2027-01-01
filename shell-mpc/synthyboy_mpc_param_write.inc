@@ -597,7 +597,7 @@ static void nativeWriteMasterScaleInput (PluginInstance* inst, VstInt32, int, fl
 /** The routing menu of the Filter tab. */
 static void nativeWriteFilterChainMenu (PluginInstance* inst, VstInt32, int, float parameter)
 {
-    if (! std::isfinite (parameter) || parameter < 0.0f || parameter > 1.0f || inst->nativeFilter.layout() == 0
+    if (! std::isfinite (parameter) || parameter < 0.0f || parameter > 1.0f || inst->nativeFilterView.load (std::memory_order_acquire) == 0 || inst->nativeFilter.suspended()
         || ! inst->nativeFilter.matches (inst->stateGeneration.load (std::memory_order_acquire)))
         return;
     const int choice = static_cast<int> (std::lround (parameter * nativeui::kFilterChainLastChoice));

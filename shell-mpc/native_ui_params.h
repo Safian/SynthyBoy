@@ -360,7 +360,12 @@ constexpr int kPointPrevious = FirstSource + kSourceButtons, kPointNext = kPoint
 constexpr int kButtons = kPointNext + 1;
 }
 constexpr int kActionButton = kScreenOpener + screenlist::kOpeners;
-constexpr int kCount = kActionButton + actionbutton::kButtons;
+/** The panel of the Noise tab (osc::SettingsNoise or osc::SettingsNoiseSample on the scale of kOscSettingsView). It follows the parameter and is right whatever page is open, so the host paints the tab whole. */
+constexpr int kOscNoiseView = kActionButton + actionbutton::kButtons;
+/** The views kFilterBase and the LFO layout handle do not share: NOTE / VELO (the view numbers 3 and 4 of the filter bank) and the layouts of RND (4 .. 6). Each keeps its last value while another page is open. */
+constexpr int kCurveView = kOscNoiseView + 1, kRndLayout = kCurveView + 1;
+constexpr int kCount = kRndLayout + 1;
+constexpr bool isOwnViewOffset (int offset) noexcept { return offset >= kOscNoiseView && offset < kCount; }
 constexpr bool isActionButtonOffset (int offset) noexcept { return offset >= kActionButton && offset < kActionButton + actionbutton::kButtons; }
 constexpr bool isScreenOpenerOffset (int offset) noexcept { return offset >= kScreenOpener && offset < kScreenOpener + screenlist::kOpeners; }
 /** The field that shows the value of opener `opener` and takes the data wheel (its Data handle), -1 for a list of the Play page. */
@@ -539,7 +544,8 @@ inline constexpr WriteRange kWriteRanges[] =
     { kSeqEditor + seqeditor::kExtra, kModDetailApplies, Writer::SeqEditor },
     { kModDetailApplies, kScreenOpener, Writer::Ignored },
     { kScreenOpener, kActionButton, Writer::ScreenOpener },
-    { kActionButton, kCount, Writer::ActionButton },
+    { kActionButton, kOscNoiseView, Writer::ActionButton },
+    { kOscNoiseView, kCount, Writer::Ignored },
 };
 inline constexpr int kWriteRangeCount = static_cast<int> (sizeof (kWriteRanges) / sizeof (kWriteRanges[0]));
 constexpr bool writeRangesTile() noexcept

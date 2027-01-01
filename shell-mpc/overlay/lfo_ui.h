@@ -110,7 +110,7 @@ public:
     struct RowSpec { int id; const char* standard; const char* random; T type; };
     static constexpr RowSpec kRows[] = {
         { kShape, "shape", "", T::Choice },           { kStyle, "", "style", T::Choice },             { kRate, "rate", "rate", T::Dial },
-        { kDivision, "rate_beat", "rate_beat", T::Choice }, { kRise, "fade_in", "", T::Dial },             { kSmoothTime, "smooth_time", "smooth", T::Dial },
+        { kDivision, "rate_beat", "rate_beat", T::Choice }, { kRise, "fade_in", "fade_in", T::Dial },             { kSmoothTime, "smooth_time", "smooth", T::Dial },
         { kSync, "sync", "sync", T::Choice },               { kPicker, "shape", "style", T::Picker },
         { kPagePicker, "shape", "style", T::Choice }, { kSmoothPick, "smooth", "", T::Toggle },
         { kMode, "sync_type", "", T::Choice },        { kModeList, "", "sync_type", T::List },         { kPhase, "phase", "", T::Dial },
@@ -473,7 +473,9 @@ public:
         page_ = nativePage_ = true;
         pageSlot_ = 0;
         prepareCompactPresentation (inst);
-        return nativeView (inst);
+        const auto root = nativeView (inst);
+        markIgnored (inst);
+        return root;
     }
     bool freeRun() const noexcept { return ! random() && syncType_ == 1; }
 
@@ -866,7 +868,7 @@ private:
             case n::kShape: case n::kSmooth: case n::kSmoothTime: case n::kMode:
             case n::kPhase: case n::kDelay: case n::kDirection: case n::kSwing:
             case n::kStereo: case n::kMono: case n::kHost: return ! random();
-            case n::kRise: case n::kView: return ! random();
+            case n::kView: return ! random();
             case n::kStyle: case n::kRandomMode: case n::kRandomVoices: case n::kRandomSmooth: return random();
             default: return true;
         }
@@ -1305,18 +1307,6 @@ private:
             const bool hasModifier = phase > 1.0e-4f || swing_ > 1.0e-4f || direction_ != 0 || smoothOn_ || std::fabs (stereo) > 1.0e-4f;
             editor_.canvas.state.processedY = (editingLive && hasModifier) ? curve_ : nullptr;
             editor_.canvas.state.processedN = (editingLive && hasModifier) ? kCurvePoints : 0;
-            const double hz = rateHz (v);
-            if (hz > 0.0)
-            {
-                const double period = 1.0 / hz;
-                d.delayShare = static_cast<float> (std::min (4.0, static_cast<double> (v.param (paramOf ("delay"))) * 0.001 / period));
-                d.riseShare = static_cast<float> (std::min (4.0, static_cast<double> (v.param (paramOf ("fade_in"))) * 0.001 / period));
-            }
-            else
-            {
-                d.delayShare = 0.0f;
-                d.riseShare = 0.0f;
-            }
             d.gridX = d.gridY = 0;
             // the cursors: one per sounding voice (the mono LFO has one), each sitting on the displayed shape curve
             d.numCursors = 0;
@@ -3053,11 +3043,11 @@ private:
         }
         else
         {
-            // The order of the LFO page: RATE (RATE or DIVISION, in the key follow TRANSPOSE and TUNE, then SMOOTH), TIMING (TIMING, MODE), VOICES (one radio), STYLE.
+            // The order of the LFO page: RATE (RATE or DIVISION, in the key follow TRANSPOSE and TUNE, then SMOOTH and FADE IN), TIMING (TIMING, MODE), VOICES (one radio), STYLE.
             if (keyActive_)
-                next ("Rate", 0, kKeyTranspose, kKeyTune, kSmoothTime);
+                next ("Rate", 0, kKeyTranspose, kKeyTune, kSmoothTime, kRise);
             else
-                next ("Rate", 0, kMemberRate, kSmoothTime);
+                next ("Rate", 0, kMemberRate, kSmoothTime, kRise);
             next ("Timing", 1, kMemberSync, kModeList);
             next ("Voices", 2, kVoices);
             next ("Style", 3, pick);

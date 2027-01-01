@@ -46,7 +46,7 @@ TEST (perf_modules)
     CHECK (model != nullptr);
     CHECK (warp != nullptr);
     if (model != nullptr)
-        CHECK_EQ (countGroup (cases, "filter"), static_cast<size_t> (model->numChoices));
+        CHECK_EQ (countGroup (cases, "filter"), static_cast<size_t> (model->numChoices) + 2);   // every model, and the Allpasses and Reverb styles of Smear
     if (warp != nullptr)
         CHECK_EQ (countGroup (cases, "warp"), static_cast<size_t> (warp->numChoices - 1));
     CHECK_EQ (countGroup (cases, "morph"), static_cast<size_t> (1));

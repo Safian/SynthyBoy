@@ -60,3 +60,13 @@ Code: [spectral.cpp](../../core/spectral/src/spectral.cpp), [spectral.h](../../c
 ## Unison
 
 A Spectral oscillator plays at most seven unison voices ([m-1283](../measurements/README.md#m-1283)).
+
+The unison gain law is not what separates the two instruments (a short kick, the sound with the largest difference, Mac):
+
+| Setting | Level, ours - reference | Side / mid ratio, ours against the reference |
+| --- | --- | --- |
+| 2, 3, 5 voices, Detune 10 % | within 0.1 dB | within 1.3 dB |
+| 1 voice shifted by 32 or 64 cents | -1.0 to +1.7 dB | mono |
+| 2, 3, 5 voices, Detune 40 % | +0.3 to +1.4 dB | 2.5 to 5 dB apart, either way |
+
+Open: the differences at wide detune come from the pitch shift of each voice (the reference's peak shift is not known, see **Pitch** above), so no unison gain can remove them.

@@ -1,5 +1,5 @@
 // SynthyBoy - MPC plugin-drawn layer: the LFO DISPLAY. What the picture of an LFO in its display rectangle is made of, in the language of theme.h: a block with hairline grid, the shape of one cycle as one
-// thin crisp line along the LFO's two colours over a faint area, the RISE and DELAY of the LFO as a faint lead-in in front of it, the loop point of an envelope type, and (the only thing that moves) one
+// thin crisp line along the LFO's two colours over a faint area, the loop point of an envelope type, and (the only thing that moves) one
 // cursor per sounding voice: a vertical hairline and a dot on the shape at the position the voice is at. No light around lines, values or text. A RANDOM LFO has no cycle: the display shows the trace of
 // its output over the last moments (the data is a ring the owner fills, oldest first) with a dot at the newest value.
 // The data comes in a plain struct (Data); nothing here knows an engine. `draw` is the still part (two cached cells: the ground and the curve), `drawLive` what moves.
@@ -44,8 +44,6 @@ struct Data
     // Optional processed curve drawn bright over a faint raw shape (Dual-Curve in the shape editor).
     const float* overlayY = nullptr;
     int overlayN = 0;
-    // the lead-in in front of the cycle: the shares 0 .. 1 of a cycle's time that the DELAY and the RISE take (the owner computes them from the rate; the display only draws them, at most 30 % of the width)
-    float delayShare = 0.0f, riseShare = 0.0f;
     int gridX = 0, gridY = 0;    // divisions of the cycle (vertical lines) and of the height (horizontal lines) of the grid of the shape editor (2 .. 32); gridX 0 = quarters, gridY 0 = no horizontal lines
     float loopX = -1.0f;         // x 0 .. 1 of the loop point of an envelope type, < 0 = none
     float phase = 0.0f;          // start phase 0 .. 1 (0 .. 360 degrees)
@@ -61,43 +59,23 @@ struct Data
     bool dim = false;            // the LFO does nothing (the picture stays, faint)
     Rect area;                   // optional explicit plot area below the header controls
     Rect aperture;               // a host-owned button inside the graph frame
-    bool editing = false;        // the shape editor has the same ground and curve under its handles: no lead-in
+    bool editing = false;        // the shape editor has the same ground and curve under its handles
 };
 
 inline uint32_t a (uint32_t rgb, int alpha) noexcept { return (rgb << 8) | static_cast<uint32_t> (std::min (255, std::max (0, alpha))); }
 
-inline bool hasLeadStrip (const Data&) noexcept
-{
-    return false;
-}
 /** The compact view (the third of the Play page, playrows.h) is the one whose owner gave the plot area (Data::area, not empty). The buttons stand in the header band of the third above the display (playrows::headerBandRect), the plot area
     fills the display (playrows::compactPlotRect: the same for the oscillator wave, the envelope graph and the LFO curve). */
 inline bool isCompact (const Rect&, const Data& d) noexcept { return ! d.editing && ! d.area.empty(); }
-inline Rect stripRect (const Rect& r, const Data& d) noexcept
-{
-    if (! hasLeadStrip (d))
-        return {};
-    if (isCompact (r, d))
-    {
-        const Rect area = d.area;   // the strip is the top of the plot area: under the band, clear of the buttons
-        return { area.x, area.y, area.w, 18 };
-    }
-    const Rect in = r.inset (8);
-    return { in.x, in.y + 2, in.w, 18 };
-}
-/** The rectangle of the curve inside the block: the shape graph is one clean cycle. With delay or rise > 0 a small separate strip sits above the graph. The compact view: inside playrows::plotRect (below the header band), the
-    strip at its top; the other views (the full page, the shape editor) as before. */
+/** The rectangle of the curve inside the block: one clean cycle. The compact view: the plot area its owner gave; the other views (the full page, the shape editor): the block without its margin. */
 inline Rect plotRect (const Rect& r, const Data& d) noexcept
 {
     if (isCompact (r, d))
     {
-        const Rect area = d.area;
-        const int stripH = hasLeadStrip (d) ? 24 : 0;
-        return { area.x, area.y + stripH, area.w, std::max (0, area.h - stripH) };
+        return d.area;
     }
     const Rect in = r.inset (8);
-    const int topPad = (hasLeadStrip (d) ? 24 : 6);
-    return { in.x, in.y + topPad, in.w, std::max (0, in.h - topPad - 6) };
+    return { in.x, in.y + 6, in.w, std::max (0, in.h - 12) };
 }
 /** The row of the value v (-1 .. 1) in a plot rectangle. */
 inline float rowOf (const Rect& plot, float v) noexcept
@@ -107,7 +85,7 @@ inline float rowOf (const Rect& plot, float v) noexcept
 }
 inline float colOf (const Rect& plot, float x) noexcept { return static_cast<float> (plot.x) + std::clamp (x, 0.0f, 1.0f) * static_cast<float> (std::max (1, plot.w - 1)); }
 
-/** The level of detail (theme.h Detail): the reduced tier (the Key 61) draws no faint area under the curve, no lead-in, at most two cursors and half the points of the curve. */
+/** The level of detail (theme.h Detail): the reduced tier (the Key 61) draws no faint area under the curve, at most two cursors and half the points of the curve. */
 inline bool rich() noexcept { return theme::detailLevel() == 1; }
 
 /** The four stops of the line of an LFO: its two colours (the look's LFO gradient) in four equal steps. */
@@ -129,7 +107,7 @@ inline void drawTraceMarker (gpu::SceneBuilder& sb, const Rect& plot, const Data
 
 enum class Part { All, Ground, Data };
 
-/** The block, the grid, then the lead-in, the shape or the trace. `cached`: the data is one cached cell (drawn again only when it changes); false: it changes every picture (a handle being dragged). */
+/** The block, the grid, then the shape or the trace. `cached`: the data is one cached cell (drawn again only when it changes); false: it changes every picture (a handle being dragged). */
 inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cached = true, Part part = Part::All)
 {
     const theme::Look& T = theme::L();
@@ -186,32 +164,6 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
     float rows[kMaxPoints];
     if (d.kind == Data::Kind::Shape && d.y != nullptr && d.n >= 2)
     {
-        if (! d.editing && (d.delayShare > 0.0f || d.riseShare > 0.0f) && rich())
-        {
-            // Option C: subtle translucent left-to-right fade-in envelope ramp inside the LFO plot area
-            constexpr int kEnvPoints = 64;
-            float envRows[kEnvPoints];
-            for (int i = 0; i < kEnvPoints; ++i)
-            {
-                const float t = static_cast<float> (i) / static_cast<float> (kEnvPoints - 1);
-                float env = 1.0f;
-                if (t <= d.delayShare)
-                    env = 0.0f;
-                else if (d.riseShare > 0.0f && t < d.delayShare + d.riseShare)
-                    env = (t - d.delayShare) / d.riseShare;
-                envRows[i] = bottom - env * (bottom - top);
-            }
-            if (sb.curve (envRows, kEnvPoints, plot.x, plot.w) >= 0)
-            {
-                sb.fillGradient (bottom, top, bottom, a (st[1], d.dim ? 12 : 32), a (st[1], 0));
-                sb.style (1.0f, false);
-                sb.stroke (T.hair + 0.3f, a (st[1], d.dim ? 35 : 95));
-                sb.paintOff();
-            }
-            const char* cap = d.delayShare > 0.0f ? "DELAY / FADE IN" : "FADE IN";
-            const float capW = static_cast<float> (std::strlen (cap)) * (T.fSmall - 1.0f) * 0.62f;
-            sb.text (std::max (x0 + 6.0f, x1 - 80.0f - capW), top + 13.0f, T.fSmall - 1.0f, cap, a (T.textDim, d.dim ? 70 : 150));
-        }
         auto sampleRows = [&] (const float* srcY, int srcN) -> int
         {
             const int step = (rich() || d.editing) ? 1 : 2;   // never decimate in the editor; reduced tier drops every second point but keeps local extremes

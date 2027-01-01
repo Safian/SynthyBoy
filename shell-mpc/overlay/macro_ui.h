@@ -340,6 +340,13 @@ public:
     /** The macro whose targets page is open (0 .. 15), -1 none. */
     int targetsOf() const noexcept { return pageTop_ == kPageTargets || (pageTop_ == kPageList && underList_ == kPageTargets) ? targetMacro_ : -1; }
 
+    /** Cold pre-population (page-load pattern rule 7): the names and the target counts of the cards, before the tab is ever shown. Meant for a private MacroUi. */
+    void prepareSnapshot (IInstanceView& inst)
+    {
+        names_.load (inst.content().get());
+        publishNativeText (inst);
+        publishTargetCounts (inst);
+    }
     /** The text a card carries as its name: "MACRO n" for the default, else the name in capitals (the style of the labels of the pages). */
     std::string cardName (int m) const
     {

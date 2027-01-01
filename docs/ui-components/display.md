@@ -1,11 +1,11 @@
 # Oscillator display and LFO display (display.h, lfo_display.h)
 
 ## What it is
-Stateless functions draw oscillator waves, wavetable stacks, unison voices, sample and grain ranges, noise, LFO cycles, lead-ins and random traces.
+Stateless functions draw oscillator waves, wavetable stacks, unison voices, sample and grain ranges, noise, LFO cycles and random traces.
 
 ## Header and types
 `shell-mpc/ui/display.h`, namespace `synthyboy_mpc::ui::display`: `Data`, `draw`, `drawLive`, helpers `stopsOf`, `cycleCrop`, `smoothCycle`, `framesDiffer`, `noiseShape`.
-`shell-mpc/ui/lfo_display.h`, namespace `synthyboy_mpc::ui::lfodisplay`: `Data`, `draw`, `drawLive`, `plotRect`, `stripRect`, `leadWidth`, `hasLeadStrip`, `rowOf`, `colOf`, `restPath`.
+`shell-mpc/ui/lfo_display.h`, namespace `synthyboy_mpc::ui::lfodisplay`: `Data`, `draw`, `drawLive`, `plotRect`, `rowOf`, `colOf`, `restPath`.
 
 ## State fields: display::Data
 | Field | Meaning | Default |
@@ -22,7 +22,7 @@ Stateless functions draw oscillator waves, wavetable stacks, unison voices, samp
 | `stackWeight` | the blend of the two wave views (`Kind::Wave`), 0 to 1: 0 = **2D** (the current wave only), 1 = **STACK** (the table's frames as an axonometric row, the current wave at its position in it). Between 0 and 1 are the frames of a view switch (below). The weight has no effect when the frames are not given or do not differ from the current wave | 0 |
 | `area` | the plot area the picture is drawn in, edge to edge (the Play page: `playrows::plotRect (display)`, below the header band that holds the power button and the route choice); empty = the display rectangle with its 8 px margin (the full screens and pages) | empty |
 
-`lfodisplay::Data`: `kind { None, Shape, Random }`, `y`, `n` (one cycle, -1 to 1), `delayShare`, `riseShare`, `gridX`, `gridY`, `loopX`, `phase`, `envelope`, `numCursors`, `cx[]`, `cy[]`, `trace`, `traceN`, `traceHasSignal`, `traceMarkerCached`, `style` (0 to 4), `label`, `dim`, `area`, `editing`. A display whose `area` is not empty (`isCompact`: the Play page's third, whose owner sets `area = playrows::plotRect (display)`; empty = the whole rectangle, as the full page and the shape editor draw) is the Play-page form: `plotRect` is `area` (the lead-in strip is the top of it), `stripRect` lies in it; the full page and the shape editor (`editing`) keep their rectangle.
+`lfodisplay::Data`: `kind { None, Shape, Random }`, `y`, `n` (one cycle, -1 to 1), `gridX`, `gridY`, `loopX`, `phase`, `envelope`, `numCursors`, `cx[]`, `cy[]`, `trace`, `traceN`, `traceHasSignal`, `traceMarkerCached`, `style` (0 to 4), `label`, `dim`, `area`, `editing`. A display whose `area` is not empty (`isCompact`: the Play page's third, whose owner sets `area = playrows::plotRect (display)`; empty = the whole rectangle, as the full page and the shape editor draw) is the Play-page form: `plotRect` is `area` (the lead-in strip is the top of it), `stripRect` lies in it; the full page and the shape editor (`editing`) keep their rectangle.
 
 ## Size
 The Play page's displays have a header band at the top (`playrows::kBandH`, 72 px) with the header controls in it; the picture is drawn below it (`display::Data::area`, `lfodisplay::plotRect` of the Play page, `EnvGraph::plotArea`), so no curve runs under a header control. The functions take the rectangle: `display::draw (sb, rect, data, cached = true)`. No minimum is enforced; the pages give them the display rectangle (`playrows::displayRect (third)`, 292 px high on the Play page).

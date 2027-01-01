@@ -81,11 +81,9 @@ float hermite (const float* d, int64_t n, double pos) noexcept
     return ((c3 * t + c2) * t + c1) * t + y1;
 }
 
-void readSample (const SampleView& s, double pos, double rate, float& l, float& r) noexcept
+/** One read of the mip level `m` (the reference kernel). */
+void readSample (const SampleView& s, double pos, int m, float& l, float& r) noexcept
 {
-    int m = 0;
-    if (rate > 1.0 && s.numMipLevels > 1)
-        m = std::min (s.numMipLevels - 1, static_cast<int> (std::ceil (std::log2 (rate))));
     if (m > 0 && s.mipLevels != nullptr)
     {
         const auto& lvl = s.mipLevels[m];
@@ -125,7 +123,7 @@ inline float hermiteFast (const float* d, int n, double pos) noexcept
     return ((c3 * t + c2) * t + c1) * t + y1;
 }
 
-/** Where a grain reads for one mip level (readSample () of the reference picks the level from the rate, for every sample). */
+/** Where a grain reads for one mip level. */
 struct GrainRead
 {
     const float* ch[2] = { nullptr, nullptr };
@@ -162,7 +160,7 @@ struct GrainRead
     }
 };
 
-/** The mip level the reference picks for a read at `rate` (frames per output sample, > 0). */
+/** The mip level of a rate modulated grain at `rate` (frames per output sample, > 0), picked for every sample. A grain without rate modulation has its two levels from sampleosc::mipBlend. */
 inline int mipFor (const SampleView& s, double rate) noexcept
 {
     if (rate > 1.0 && s.numMipLevels > 1)
@@ -236,6 +234,39 @@ inline LoopXFadePlan computeLoopXfade (const GrainParams& p, double fileFrames, 
         }
     }
     return lp;
+}
+
+/** The loop crossfade of one read at `pos` of a grain that runs in `direction` (1 forward, -1 backward): the weights of its own read and of a second one a loop length away. */
+struct LoopFade
+{
+    bool on = false;
+    bool beforeWrap = false;   // the grain's own read fades out, else it fades in
+    float own = 0.0f, other = 0.0f;
+    double offset = 0.0;       // from `pos` to the second read
+
+    /** One channel of the two reads mixed (the order of the terms is the one of the vector form). */
+    float mix (float sample, float second) const noexcept { return beforeWrap ? sample * own + second * other : second * own + sample * other; }
+};
+
+inline LoopFade loopFadeAt (const LoopXFadePlan& lp, int direction, double pos) noexcept
+{
+    LoopFade f;
+    const LoopXFade mode = direction > 0 ? lp.fwdMode : (direction < 0 ? lp.revMode : LoopXFade::none);
+    if (mode == LoopXFade::none)
+        return f;
+    const double length = direction > 0 ? lp.fwdXf : lp.revXf;
+    f.beforeWrap = mode == LoopXFade::beforeWrap;
+    // the distance to the marker the fade lies at: the end going forward into a `beforeWrap`, the start otherwise, mirrored going backward
+    const bool toEnd = (direction > 0) == f.beforeWrap;
+    const double d = toEnd ? lp.lg1 - pos : pos - lp.lg0;
+    if (! (d >= 0.0 && d < length))
+        return f;
+    const float u = f.beforeWrap ? static_cast<float> (1.0 - d / length) : static_cast<float> (d / length);
+    f.on = true;
+    f.own = std::cos (u * 1.5707963f);
+    f.other = std::sin (u * 1.5707963f);
+    f.offset = toEnd ? -lp.loopLen : lp.loopLen;
+    return f;
 }
 } // namespace
 
@@ -382,13 +413,9 @@ void GranularVoice::noteOn (const SampleView* sample, const GrainParams& p, uint
         {
             const int age = static_cast<int> (static_cast<double> (j) * period);
             double then = head_ - perSample * age;
-            bool wrapped = false;
             if (then < 0.0)
-            {
-                then += 1.0;   // before the start of the file it runs round to the end: a forward grain from there reads past the end and is silent
-                wrapped = true;
-            }
-            spawn (p, 0, age, then, wrapped);
+                then += 1.0;   // before the start of the file it runs round to the end: a forward grain from there reads past the end and is silent, without Loop Grains
+            spawn (p, 0, age, then);
         }
         spawnTimer_ = period * (1.0 + static_cast<double> (spawnFraction));
     }
@@ -396,7 +423,7 @@ void GranularVoice::noteOn (const SampleView* sample, const GrainParams& p, uint
         spawnTimer_ = period * static_cast<double> (spawnFraction);
 }
 
-void GranularVoice::spawn (const GrainParams& p, int delay, int age, double headFraction, bool wrapped) noexcept
+void GranularVoice::spawn (const GrainParams& p, int delay, int age, double headFraction) noexcept
 {
     const int limit = std::min (p.maxGrains, kMaxGrains);
     Grain* slot = nullptr;
@@ -428,15 +455,9 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     if (! loopGrains)
     {
         if (fraction < 0.0)
-        {
             fraction += 1.0;
-            wrapped = true;
-        }
         else if (fraction > 1.0)
-        {
             fraction -= 1.0;
-            wrapped = true;
-        }
     }
     const bool backwards = random01() < p.randDir;
     const double pitchRand = static_cast<double> (random01());
@@ -447,9 +468,8 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     g.inc = std::max (1.0e-4, std::min (64.0, rate)) * fileRate / sampleRate_ * (backwards ? -1.0 : 1.0);
     const double fileFrames = static_cast<double> (sample_->numFrames);
     g.pos = fraction * fileFrames + 1.0 + g.inc * g.age;   // the reference reads one sample ahead
-    const double l0 = std::min (p.loopLo, p.loopHi), l1 = std::max (p.loopLo, p.loopHi);
-    if (age > 0 && ! backwards && ((g.pos >= fileFrames && (! loopGrains || wrapped || headFraction < l0 || headFraction > l1)) || (loopGrains && wrapped)))
-        return;   // a grain of the cloud before the note that has read past the end of the file or wrapped past its start: it does not take a place among the grains that may sound
+    if (age > 0 && ! backwards && ! loopGrains && g.pos >= fileFrames)
+        return;   // a grain of the cloud before the note that has read past the end of the file: it does not take a place among the grains that may sound
     const float panRand = random01();
     const float level = p.gain * (1.0f - p.randGain * random01());
     // The more grains sound at the same time, in all the clouds of the unison together, the lower each of them is. A single cloud whose grains never overlap plays them as they are.
@@ -481,7 +501,9 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     const bool steep = p.shape == WindowShape::gaussian || p.shape == WindowShape::sinc || p.shape == WindowShape::expDec || p.shape == WindowShape::expDecRev;
     const int longGrain = steep ? 65536 : 16384;
     g.windowLine = g.length >= longGrain ? 32 : (g.length >= longGrain / 4 ? 8 : 0);
-    g.mip = mipFor (*sample_, std::fabs (g.inc));
+    const auto blend = sampleosc::mipBlend (sample_->numMipLevels, std::fabs (g.inc));
+    g.mip = blend.level;
+    g.mipUpper = blend.upper;
     g.active = true;
     grainsLive_ = true;
     if (followed_ < 0 || ! grains_[followed_].active || grains_[followed_].length - grains_[followed_].age <= delay)
@@ -596,6 +618,17 @@ bool GranularVoice::renderGrainsReference (Grain* grains, int count, const Grain
         const int start = std::max(0, g.delay);
         g.delay = 0;
         const int sw = p.shapeFn != nullptr ? 1 : 0;
+        // a grain between two mip levels plays twice, each level at its share
+        const int passes = stepMod == nullptr && g.mipUpper > 0.0f ? 2 : 1;
+        const double startPos = g.pos;
+        const int startAge = g.age;
+        for (int pass = 0; pass < passes; ++pass)
+        {
+        g.pos = startPos;
+        g.age = startAge;
+        g.active = true;
+        const float share = passes == 1 ? 1.0f : (pass == 0 ? 1.0f - g.mipUpper : g.mipUpper);
+        const float gl = g.gl * share, gr = g.gr * share;
         for (int i = start; i < numFrames; ++i)
         {
             if (g.age >= g.length)
@@ -614,69 +647,21 @@ bool GranularVoice::renderGrainsReference (Grain* grains, int count, const Grain
             }
             if (wrap)
             {
-                while (g.pos >= lg1) g.pos -= loopLen;
-                while (g.pos < lg0) g.pos += loopLen;
+                // a grain wraps only at the marker it runs towards: one that starts in front of the loop plays the file up to it
+                while (step >= 0.0 && g.pos >= lg1) g.pos -= loopLen;
+                while (step <= 0.0 && g.pos < lg0) g.pos += loopLen;
             }
             const double shift = p.shift != nullptr ? p.shift[i] : 0.0;
+            const int mip = stepMod != nullptr ? mipFor (*sample_, rate) : g.mip + pass;
             float sl, sr;
-            readSample (*sample_, shift + g.pos, rate, sl, sr);
-            if (step > 0.0)
+            readSample (*sample_, shift + g.pos, mip, sl, sr);
+            const LoopFade fade = loopFadeAt (lp, step > 0.0 ? 1 : (step < 0.0 ? -1 : 0), g.pos);
+            if (fade.on)
             {
-                if (fwdMode == LoopXFade::beforeWrap)
-                {
-                    const double toEnd = lg1 - g.pos;
-                    if (toEnd < fwdXf)
-                    {
-                        const float t = static_cast<float> (1.0 - toEnd / fwdXf);
-                        float al, ar;
-                        readSample (*sample_, shift + g.pos - loopLen, rate, al, ar);
-                        const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
-                        sl = sl * a + al * b;
-                        sr = sr * a + ar * b;
-                    }
-                }
-                else if (fwdMode == LoopXFade::afterWrap)
-                {
-                    const double fromStart = g.pos - lg0;
-                    if (fromStart < fwdXf)
-                    {
-                        const float u = static_cast<float> (fromStart / fwdXf);
-                        float al, ar;
-                        readSample (*sample_, shift + g.pos + loopLen, rate, al, ar);
-                        const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
-                        sl = al * a + sl * b;
-                        sr = ar * a + sr * b;
-                    }
-                }
-            }
-            else if (step < 0.0)
-            {
-                if (revMode == LoopXFade::beforeWrap)
-                {
-                    const double toStart = g.pos - lg0;
-                    if (toStart < revXf)
-                    {
-                        const float t = static_cast<float> (1.0 - toStart / revXf);
-                        float al, ar;
-                        readSample (*sample_, shift + g.pos + loopLen, rate, al, ar);
-                        const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
-                        sl = sl * a + al * b;
-                        sr = sr * a + ar * b;
-                    }
-                }
-                else if (revMode == LoopXFade::afterWrap)
-                {
-                    const double toEnd = lg1 - g.pos;
-                    if (toEnd < revXf)
-                    {
-                        const float u = static_cast<float> (toEnd / revXf);
-                        float al, ar;
-                        readSample (*sample_, shift + g.pos - loopLen, rate, al, ar);
-                        const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
-                        sl = al * a + sl * b;
-                        sr = ar * a + sr * b;
-                    }
-                }
+                float al, ar;
+                readSample (*sample_, shift + g.pos + fade.offset, mip, al, ar);
+                sl = fade.mix (sl, al);
+                sr = fade.mix (sr, ar);
             }
             if (sw != 0)
                 for (int s = 0; s < 2; ++s)
@@ -685,13 +670,14 @@ bool GranularVoice::renderGrainsReference (Grain* grains, int count, const Grain
                         sl = p.shapeFn (p.shapeType[s], sl, g.warpAmount[s]);
                         sr = p.shapeFn (p.shapeType[s], sr, g.warpAmount[s]);
                     }
-            left[i] += sl * w * g.gl;
-            right[i] += sr * w * g.gr;
+            left[i] += sl * w * gl;
+            right[i] += sr * w * gr;
             g.pos += step;
             ++g.age;
         }
         if (g.age >= g.length)
             g.active = false;
+        }
     }
     return any;
 }
@@ -921,7 +907,7 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
         if (! g.active)
             continue;
         any = true;
-        int i = std::max (0, g.delay);
+        const int start = std::max (0, g.delay);
         g.delay = 0;
 
         const int avail = g.length - g.age;
@@ -930,9 +916,21 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
             g.active = false;
             continue;
         }
-        const int end = std::min (numFrames, i + avail);
-        if (i >= end)
+        const int end = std::min (numFrames, start + avail);
+        if (start >= end)
             continue;
+
+        // a grain between two mip levels plays twice, each level at its share
+        const int passes = stepMod == nullptr && g.mipUpper > 0.0f ? 2 : 1;
+        const double startPos = g.pos;
+        const int startAge = g.age;
+        for (int pass = 0; pass < passes; ++pass)
+        {
+        g.pos = startPos;
+        g.age = startAge;
+        g.active = true;
+        const float share = passes == 1 ? 1.0f : (pass == 0 ? 1.0f - g.mipUpper : g.mipUpper);
+        int i = start;
 
         // the window of this grain
         const GrainWindow& win = g.window;
@@ -944,13 +942,13 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
         int curMip = -1;
         if (stepMod == nullptr)
         {
-            curMip = g.mip;
+            curMip = g.mip + pass;
             read.set (smp, curMip);
         }
         const int nRead = read.n;
         double gPos = g.pos;
         int gAge = g.age;
-        const float gl = g.gl, gr = g.gr;
+        const float gl = g.gl * share, gr = g.gr * share;
 
         // Fast-skip grains that have already played completely past the sample boundaries (output is guaranteed 0.0f).
         if (! wrap && stepMod == nullptr && p.shift == nullptr && ! shaped)
@@ -977,9 +975,9 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
             const double endPos = gPos + static_cast<double> (8 * groups) * step0;
             const double lo = std::min (gPos, endPos), hi = std::max (gPos, endPos);
             bool inside = lo * read.invScale >= 1.0 + 1.0e-6 && hi * read.invScale + 3.0 < static_cast<double> (nRead);
-            if (wrap)
-                inside = inside && lo >= lg0 + (xfadeActive ? std::max (fwdMode == LoopXFade::afterWrap ? fwdXf : 0.0, revMode == LoopXFade::beforeWrap ? revXf : 0.0) : 0.0)
-                                && hi < lg1 - (xfadeActive ? std::max (fwdMode == LoopXFade::beforeWrap ? fwdXf : 0.0, revMode == LoopXFade::afterWrap ? revXf : 0.0) : 0.0);
+            if (wrap)   // the run reaches neither the marker the grain runs towards nor a crossfade
+                inside = inside && (step0 >= 0.0 ? hi < lg1 - (fwdMode == LoopXFade::beforeWrap ? fwdXf : 0.0) && (fwdMode != LoopXFade::afterWrap || lo >= lg0 + fwdXf)
+                                                 : lo >= lg0 + (revMode == LoopXFade::beforeWrap ? revXf : 0.0) && (revMode != LoopXFade::afterWrap || hi < lg1 - revXf));
             const double step = step0 * read.invScale;
             if (inside && std::fabs (step) <= kRunMaxStep)
             {
@@ -1002,15 +1000,15 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
 #endif
 
         // Single-subtract fast path (bit-identical for normal steps) + O(1) fmod fallback (prevents audio-thread hang on tiny loopLen).
-        const auto wrapped = [&] (double q) noexcept
+        const auto wrapped = [&] (double q, double step) noexcept
         {
-            if (q >= lg1)
+            if (q >= lg1 && step >= 0.0)
             {
                 q -= loopLen;
                 if (q >= lg1)
                     q = lg0 + std::fmod (q - lg0, loopLen);
             }
-            else if (q < lg0)
+            else if (q < lg0 && step <= 0.0)
             {
                 q += loopLen;
                 if (q < lg0)
@@ -1061,7 +1059,7 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
                 else if (xfadeActive && way != direction)
                     return false;
                 if (wrap)
-                    q = wrapped (q);
+                    q = wrapped (q, step);
                 at[k] = q;
                 q += step;
             }
@@ -1074,8 +1072,8 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
             float a[4], b[4];
             uint32_t fading[4] = { 0, 0, 0, 0 };
             bool fade = false;
-            const LoopXFade mode = direction > 0 ? fwdMode : (direction < 0 ? revMode : LoopXFade::none);
-            const double length = direction > 0 ? fwdXf : revXf;
+            const bool mayFade = (direction > 0 ? fwdMode : (direction < 0 ? revMode : LoopXFade::none)) != LoopXFade::none;
+            bool before = false;
             for (int k = 0; k < 4; ++k)
             {
                 const double shift = p.shift != nullptr ? p.shift[i + k] : 0.0;
@@ -1083,22 +1081,20 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
                     return false;
                 double second = shift + at[k];
                 a[k] = b[k] = 0.0f;
-                if (mode != LoopXFade::none)
+                if (mayFade)
                 {
-                    // the distance to the marker the fade lies at: the end going forward into a `beforeWrap`, the start otherwise, mirrored going backward
-                    const bool toEnd = (direction > 0) == (mode == LoopXFade::beforeWrap);
-                    const double d = toEnd ? lg1 - at[k] : at[k] - lg0;
-                    if (d < length)
+                    const LoopFade f = loopFadeAt (lp, direction, at[k]);
+                    before = f.beforeWrap;
+                    if (f.on)
                     {
-                        const float u = mode == LoopXFade::beforeWrap ? static_cast<float> (1.0 - d / length) : static_cast<float> (d / length);
-                        a[k] = std::cos (u * 1.5707963f);
-                        b[k] = std::sin (u * 1.5707963f);
+                        a[k] = f.own;
+                        b[k] = f.other;
                         fading[k] = 0xffffffffu;
                         fade = true;
-                        second = (mode == LoopXFade::beforeWrap) == (direction > 0) ? shift + at[k] - loopLen : shift + at[k] + loopLen;
+                        second = shift + at[k] + f.offset;
                     }
                 }
-                if (mode != LoopXFade::none && ! other.set (read, k, second))
+                if (mayFade && ! other.set (read, k, second))
                     return false;
             }
             float32x4_t w, sl, sr;
@@ -1111,7 +1107,6 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
                 const float32x4_t va = vld1q_f32 (a), vb = vld1q_f32 (b);
                 const uint32x4_t in = vld1q_u32 (fading);
                 // beforeWrap: the grain's own read fades out; afterWrap: it fades in
-                const bool before = mode == LoopXFade::beforeWrap;
                 const float32x4_t ml = before ? vaddq_f32 (vmulq_f32 (sl, va), vmulq_f32 (al, vb)) : vaddq_f32 (vmulq_f32 (al, va), vmulq_f32 (sl, vb));
                 const float32x4_t mr = before ? vaddq_f32 (vmulq_f32 (sr, va), vmulq_f32 (ar, vb)) : vaddq_f32 (vmulq_f32 (ar, va), vmulq_f32 (sr, vb));
                 sl = vbslq_f32 (in, ml, sl);
@@ -1163,69 +1158,19 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
                 }
             }
             if (wrap)
-                gPos = wrapped (gPos);
+                gPos = wrapped (gPos, step);
             const double shift = p.shift != nullptr ? p.shift[i] : 0.0;
             float sl, sr;
             read.read (shift + gPos, sl, sr);
             if (xfadeActive)
             {
-                if (step > 0.0)
+                const LoopFade fade = loopFadeAt (lp, step > 0.0 ? 1 : (step < 0.0 ? -1 : 0), gPos);
+                if (fade.on)
                 {
-                    if (fwdMode == LoopXFade::beforeWrap)
-                    {
-                        const double toEnd = lg1 - gPos;
-                        if (toEnd < fwdXf)
-                        {
-                            const float t = static_cast<float> (1.0 - toEnd / fwdXf);
-                            float al, ar;
-                            read.read (shift + gPos - loopLen, al, ar);
-                            const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
-                            sl = sl * a + al * b;
-                            sr = sr * a + ar * b;
-                        }
-                    }
-                    else if (fwdMode == LoopXFade::afterWrap)
-                    {
-                        const double fromStart = gPos - lg0;
-                        if (fromStart < fwdXf)
-                        {
-                            const float u = static_cast<float> (fromStart / fwdXf);
-                            float al, ar;
-                            read.read (shift + gPos + loopLen, al, ar);
-                            const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
-                            sl = al * a + sl * b;
-                            sr = ar * a + sr * b;
-                        }
-                    }
-                }
-                else if (step < 0.0)
-                {
-                    if (revMode == LoopXFade::beforeWrap)
-                    {
-                        const double toStart = gPos - lg0;
-                        if (toStart < revXf)
-                        {
-                            const float t = static_cast<float> (1.0 - toStart / revXf);
-                            float al, ar;
-                            read.read (shift + gPos + loopLen, al, ar);
-                            const float a = std::cos (t * 1.5707963f), b = std::sin (t * 1.5707963f);
-                            sl = sl * a + al * b;
-                            sr = sr * a + ar * b;
-                        }
-                    }
-                    else if (revMode == LoopXFade::afterWrap)
-                    {
-                        const double toEnd = lg1 - gPos;
-                        if (toEnd < revXf)
-                        {
-                            const float u = static_cast<float> (toEnd / revXf);
-                            float al, ar;
-                            read.read (shift + gPos - loopLen, al, ar);
-                            const float a = std::cos (u * 1.5707963f), b = std::sin (u * 1.5707963f);
-                            sl = al * a + sl * b;
-                            sr = ar * a + sr * b;
-                        }
-                    }
+                    float al, ar;
+                    read.read (shift + gPos + fade.offset, al, ar);
+                    sl = fade.mix (sl, al);
+                    sr = fade.mix (sr, ar);
                 }
             }
             if (shaped)
@@ -1245,6 +1190,7 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
         g.age = gAge;
         if (gAge >= g.length)
             g.active = false;
+        }
     }
     return any;
 }

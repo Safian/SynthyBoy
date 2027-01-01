@@ -211,7 +211,7 @@ public:
         if (generation != stateGeneration_)
         {
             blockedNativeSlot_ = nativeTouchSlot_;
-            hideNativeControls (inst);
+            inst.suspendNativeFilter();
             stateGeneration_ = generation;
             dropGesture();
             curve_[0].discardPending();
@@ -351,6 +351,21 @@ public:
     const char* qGroupName() const noexcept { return qName_; }
     int topPage() const noexcept { return pageTop_; }
     ui::Rect displayRect() const noexcept { return geo_.displayRect(); }
+    /** Cold pre-population (page-load pattern rule 7): the values, texts and dimmed controls of the view `instance` (1 .. 4) are published before a tab is shown. No write is armed and no Q group is claimed.
+        Meant for a private FilterUi. */
+    void prepareSnapshot (IInstanceView& inst, int instance)
+    {
+        const bool curve = instance >= 3;
+        adoptState (curve ? 0 : instance - 1, curve ? instance - 3 : 0, curve);
+        if (curve)
+            curveUi().pull (inst, 0.0);
+        else
+            pullControls (inst);
+        publishNativeControls (inst);
+        publishNativeTexts (inst);
+        markIgnored (inst);
+        inst.suspendNativeFilter();
+    }
     void leftTab (IInstanceView& inst)
     {
         curve_[0].flush (inst, nowMs_, true);
@@ -358,9 +373,14 @@ public:
         nativeTargets_.hide (inst, targets_);
         nativeModulations_.hide (inst, mods_);
         listCells_.hide (inst);
-        clearNativeTexts (inst);
         pzOwner_ = nullptr;
-        hideNativeControls (inst);
+        if (pageTop_ != 0)   // the next visit opens the page itself: its handles hold that page, also when a page above it was left
+        {
+            pageTop_ = 0;
+            publishNativeControls (inst);
+            publishNativeTexts (inst);
+        }
+        inst.suspendNativeFilter();   // the values and the texts stay readable
         inst.setNativePzToolbar (0, nativeui::pz::None);
         inst.setUiFullOpen (false);
     }
@@ -934,7 +954,7 @@ private:
         {
             if (nativeTouchSlot_ >= 0)
                 blockedNativeSlot_ = nativeTouchSlot_;
-            hideNativeControls (inst);
+            inst.suspendNativeFilter();
             nativeLastView_ = view_;
             nativeLastScalar_ = scalarSel_;
             nativeLastModel_ = model;
@@ -1006,6 +1026,12 @@ private:
             nativeLastOn_ = powerOn_;
             nativeLastAnyOn_ = anyOn_;
         }
+        publishNativeControls (inst);
+    }
+    /** The cells, the values of the curve page, the indicators and the view of the page on screen. */
+    void publishNativeControls (IInstanceView& inst) const
+    {
+        using namespace nativeui;
         FxCell cells[FilterSlots];
         float values[kFilterCurveStateValues] {};
         int readout[FilterSlots] {};   // an inactive value cell of the shown filter (it is off) still shows the value of its parameter
@@ -1760,10 +1786,15 @@ private:
         char hdr[48] = {};
         if (filterPage && ! geo_.displayRect().empty())
             std::snprintf (hdr, sizeof hdr, "FILTER %d", view_ == kViewF2 ? 2 : 1);   // the power switch next to it shows on / off
-        inst.setNativeText (t::FilterTitle, powerOn_ ? hdr : "");
-        inst.setNativeText (t::FilterTitleOff, powerOn_ ? "" : hdr);
+        if (! curvePage)
+        {
+            inst.setNativeText (t::FilterTitle, powerOn_ ? hdr : "");
+            inst.setNativeText (t::FilterTitleOff, powerOn_ ? "" : hdr);
+        }
         const ui::ScalarCurveEditor::UsedBy empty;
         const ui::ScalarCurveEditor::UsedBy& used = curvePage ? curveUi().screen.used : empty;
+        if (filterPage)
+            return;   // the lines below are those of the curve page
         const int rows = std::min (used.count, ui::ScalarCurveEditor::kShownRows);
         for (int r = 0; r < ui::ScalarCurveEditor::kShownRows; ++r)
         {
@@ -1780,13 +1811,25 @@ private:
         inst.setNativeText (t::CurveUsedMore, more);
         inst.setNativeText (t::CurveUsedEmpty, curvePage && used.total <= 0 ? "NOT ROUTED: tap TARGETS to add" : "");
     }
-    void clearNativeTexts (IInstanceView& inst) const noexcept
+    /** The controls of the page the engine leaves out now. */
+    void markIgnored (IInstanceView& v)
     {
-        namespace t = nativeui::nativetext;
-        for (int line = t::FilterTitle; line <= t::CurveUsedEmpty; ++line)
-            inst.setNativeText (line, "");
+        qSlots_.beginIgnored();
+        if (curveView())
+        {
+            const ScalarCurveUi& cu = curveUi();
+            const auto& canvas = cu.screen.canvas;
+            qSlots_.ignore (v, nativeui::ignored::CurveLegato, ! masterrules::monoLegato ([&v] (int p) { return v.param (p); }), cu.legatoParam());
+            qSlots_.ignore (v, nativeui::ignored::CurveCurve, canvas.state.selected == canvas.model.n - 1, QRouter::encode (3, QRouter::kVirtual));   // no segment starts at the last point
+            qSlots_.ignore (v, nativeui::ignored::PointPrevious, canvas.state.selected <= 0);
+            qSlots_.ignore (v, nativeui::ignored::PointNext, canvas.state.selected >= canvas.model.n - 1);
+            return;
+        }
+        for (const Optional& o : kOptional)
+            qSlots_.ignore (v, o.control, hasNativeCell (o.slot) && ! modelUsesSlot (o.slot), params_[editFilter_ - 1][o.slot]);
+        qSlots_.ignore (v, nativeui::ignored::FilterEnv1, hasNativeCell (nativeui::FilterEnv1) && ! envApplies_, params_[editFilter_ - 1][nativeui::FilterEnv1]);
+        qSlots_.ignore (v, nativeui::ignored::FilterRouting, anyOn_ && ! routingApplies_, params_[editFilter_ - 1][nativeui::FilterRouting]);
     }
-
     /** The groups of the page in reading order: the filter screen has MAIN, TRACK, OUT (and FORMANT with the Formant model); the modulation list one per row (q_publish.h). */
     void publishQGroup (IInstanceView& v)
     {
@@ -1805,23 +1848,14 @@ private:
             ScalarCurveUi& cu = curveUi();
             const int ag = std::clamp (cu.screen.activeGroup(), 0, ui::ScalarCurveEditor::kMaxGroups - 1);
             name = ui::ScalarCurveEditor::groupName (ag);
-            const auto& canvas = cu.screen.canvas;
-            qSlots_.beginIgnored();
-            qSlots_.ignore (v, nativeui::ignored::CurveLegato, ! masterrules::monoLegato ([&v] (int p) { return v.param (p); }), cu.legatoParam());
-            qSlots_.ignore (v, nativeui::ignored::CurveCurve, canvas.state.selected == canvas.model.n - 1, QRouter::encode (3, QRouter::kVirtual));   // no segment starts at the last point
-            qSlots_.ignore (v, nativeui::ignored::PointPrevious, canvas.state.selected <= 0);
-            qSlots_.ignore (v, nativeui::ignored::PointNext, canvas.state.selected >= canvas.model.n - 1);
+            markIgnored (v);
             qSlots_.publish (v, ui::ScalarCurveEditor::kMaxGroups, [&cu] (int g, int* t) { cu.qTargets (g, t); });
         }
         else if (pageTop_ == 0)
         {
             const int ag = activeGroup_;
             name = groupName (ag);
-            qSlots_.beginIgnored();
-            for (const Optional& o : kOptional)
-                qSlots_.ignore (v, o.control, hasNativeCell (o.slot) && ! modelUsesSlot (o.slot), params_[editFilter_ - 1][o.slot]);
-            qSlots_.ignore (v, nativeui::ignored::FilterEnv1, hasNativeCell (nativeui::FilterEnv1) && ! envApplies_, params_[editFilter_ - 1][nativeui::FilterEnv1]);
-            qSlots_.ignore (v, nativeui::ignored::FilterRouting, anyOn_ && ! routingApplies_, params_[editFilter_ - 1][nativeui::FilterRouting]);
+            markIgnored (v);
             // When both filters are OFF, filter Q-Link exposes no targets. When only
             // one filter is OFF, shared filter.routing in OUT stays writable while it matters.
             if (! powerOn_ && ! anyOn_)

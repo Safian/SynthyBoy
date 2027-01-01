@@ -299,7 +299,7 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
     // ---- Filter chain routing (Parallel, F1 to F2, F2 to F1)
     if (nativeui::isFilterChainMenu (offset))
     {
-        if (nativeFilter.layout() == 0)
+        if (nativeFilterView.load (std::memory_order_acquire) == 0 || nativeFilter.suspended())
             return false;
         choiceNames (nativeui::kFilterChainNames, nativeui::kFilterChainRoutes, filterRoutingChoice());
         title ("FILTER CHAIN");

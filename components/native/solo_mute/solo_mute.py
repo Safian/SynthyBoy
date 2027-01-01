@@ -31,7 +31,7 @@ try:
 except ImportError:
     Image = None
 
-from components.native.button.button import TRANSPARENT_HIT as ASSET_HIT, action_art, write_transparent_hit
+from components.native.button.button import STATE_HIT as ASSET_HIT, action_art, write_transparent_hit
 from components.native.selector.selector import save_png_filter0
 from components.style import (
     color as _style_color,
@@ -114,7 +114,7 @@ def write_solo_mute_assets(directory: Path) -> None:
     save_png_filter0(render_filmstrip_sheet("S", STATE_SOLO), directory / ASSET_SOLO_STATES)
     save_png_filter0(render_filmstrip_sheet("M", STATE_MUTE), directory / ASSET_MUTE_STATES)
     save_png_filter0(render_filmstrip_sheet("FX", "fx_on"), directory / ASSET_FX_STATES)
-    write_transparent_hit(directory)
+    write_transparent_hit(directory, ASSET_HIT)
 
 
 def build_skin_pictures(skins_dir) -> dict:

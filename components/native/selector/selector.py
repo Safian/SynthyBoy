@@ -715,7 +715,7 @@ def list_cells(skins_dir, file):
 
 # ---- The header rows of the Osc pages (title, power, the cells of the row with their Off look, the route cell) ----
 HEADER_TARGETS = "hdrTargetsButton"                           # the TARGETS button that closes an LFO / RND row
-HEADER_TARGETS_GATE = "RangedEnabling/1/6/7/{kLfoBase + lfo::kLayout}"   # the LFO layouts that have targets
+HEADER_TARGETS_GATE = "RangedEnabling/1/6/7/{%s}"   # the layouts that have targets; the `targets` of the row names the layout handle (an LFO and an RND tab have their own)
 HEADER_ALIASES = {"title": "HdrTitle", "power": "HdrPower", "on": "HdrOn", "off": "HdrOff", "page": "HdrOscGate", "targets": "HdrTargets",
                   "route": (("Data", "HdrRoute"), ("NativeActiveGate1", "HdrGate1"), ("NativeActiveGate2", "HdrGate2"), ("ListOpen", "HdrRouteList"))}
 HEADER_POWER = ("hdr_power_on_40x40.png", "hdr_power_off_40x40.png")
@@ -789,7 +789,7 @@ def header_row_definition(row, *, skins_dir=None):
     members = [member for slot in row["slots"] for member in slot]
     view_names = tuple(dict.fromkeys(f"osc::{name}" for member in members for name in member.get("views", ())))
     views = host_params.offsets(*view_names, "osc::kLastSettings") if view_names else {}
-    page_gate, view_handle, targets_gate = host_params.resolve(HEADER_PAGE_GATE, "{%s}" % HEADER_VIEW, HEADER_TARGETS_GATE)
+    page_gate, view_handle, targets_gate = host_params.resolve(HEADER_PAGE_GATE, "{%s}" % HEADER_VIEW, HEADER_TARGETS_GATE % (row.get("targets") or "kLfoBase + lfo::kLayout"))
     powered = "route" in row
 
     def remaps(member):

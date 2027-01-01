@@ -157,14 +157,14 @@ class TestNativeMixerComponents(unittest.TestCase):
             self.assertEqual(nodes[base]["bounds"]["acceptsHWFocus"], "No")
             self.assertTrue(frame_defs[nodes[base]["componentData"]["type"]]["disableCoarseDataWheel"])
             ctl = " Master Mute" if i == 9 else " Mute"
-            # an action button writes on the gesture (components/AGENTS.md: focus stops)
-            self.assertEqual(remap(ctl + " Button")["Data"], "FromGesture/" + native[f"kMixerControl + mixer::kMute + {i}"])
+            # a toggle binds its handle as it is: behind FromGesture a tap changes nothing
+            self.assertEqual(remap(ctl + " Button")["Data"], native[f"kMixerControl + mixer::kMute + {i}"])
             self.assertEqual(remap(ctl + " Visual")["Data"], native[f"kMixerMuteVisual + {i}"])
             self.assertEqual(remap(" FX Enable Visual" if i == 9 else " Solo Visual")["Data"], native[f"kMixerSoloVisual + {i}"])
             if i < 9:
-                self.assertEqual(remap(" Solo Button")["Data"], "FromGesture/" + native[f"kMixerControl + mixer::kSolo + {i}"])
+                self.assertEqual(remap(" Solo Button")["Data"], native[f"kMixerControl + mixer::kSolo + {i}"])
             else:
-                self.assertEqual(remap(" FX Enable Button")["Data"], "FromGesture/" + engine["main.fx_bypass"])
+                self.assertEqual(remap(" FX Enable Button")["Data"], engine["main.fx_bypass"])
             for k, field in fields.items():
                 if i < 7 or (i < 9 and k == "destination"):
                     value = engine[prefix + "." + field]

@@ -54,6 +54,13 @@ inline std::vector<ModuleCase> moduleCases()
             cases.push_back (std::move (c));
         }
 
+    // Allpasses and Reverb are styles of the Smear model; the cases above take the first style of every model (Combs)
+    if (const ParamInfo* model = findParamByKey ("filter1.model"))
+        for (int m = 0; m < static_cast<int> (model->numChoices); ++m)
+            if (std::string (model->choices[m]) == "Smear")
+                for (int style = 1; style <= 2; ++style)
+                    cases.push_back ({ "filter", style == 1 ? "Allpasses" : "Reverb", { { "filter1.on", 1.0f }, { "filter1.model", static_cast<float> (m) }, { "filter1.style", static_cast<float> (style) }, { "filter1.cutoff", 3000.0f }, { "filter1.resonance", 40.0f } } });
+
     // a warp type (entry 0 is "none")
     if (const ParamInfo* warp = findParamByKey ("osc1.warp.type"))
         for (int w = 1; w < static_cast<int> (warp->numChoices); ++w)

@@ -62,6 +62,7 @@
 #include "local_mod_bus.h"
 #include "output_stage.h"
 #include "safe_file.h"
+#include "host_image_cache.h"
 #include "plugin_paths.h"
 #include "poll_guard.h"
 #include "program_list.h"

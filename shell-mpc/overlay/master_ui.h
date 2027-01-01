@@ -507,6 +507,19 @@ private:
         }
     }
 
+    /** The same for a page that is not shown (page-load pattern rule 7): both sides, from the instance. */
+public:
+    void prepareSnapshot (IInstanceView& inst)
+    {
+        mpeOn_ = readOn (inst, kRowMpeOn);
+        scaleOff_ = params_[kRowScaleType] >= 0 && std::lround (inst.param (params_[kRowScaleType])) <= 0;
+        for (const int side : { SideTuning, SideMain })
+        {
+            side_ = side;
+            markIgnored (inst);
+        }
+    }
+private:
     /** The controls the engine leaves out now, beside the ones the native handles of the page dim (liveRow). */
     void markIgnored (IInstanceView& inst)
     {

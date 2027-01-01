@@ -82,7 +82,9 @@ The developer installer uses the MPC's BusyBox `stat` to report available blocks
 
 Osc A–D and Noise use darker marker pairs in the static host picture (same geometry, exact colour matching; the layout JSON, C++ detector and XL shim agree).
 
-The host loads decoded filmstrip images into its heap. XL read-only mapping and FD checks showed no mapping of `/var/tmp/filmstrips`; modifying those files does not change the loaded skin. [Platform cache observations](platform-key61.md#device-notes) describe the Key 61 disk cache.
+### Host picture cache
+
+The host writes every scaled skin picture to `/var/tmp/filmstrips/temp_<time in hex>.img` under a new name at every start and removes none. It maps none of them, but it reads them when a page is opened for the first time: with the files of the running host removed, no page that was not open before shows its markers. With the folder full (XL, a 2 MB tmpfs over it) the host writes empty files: the controls show, the markers are black, the status says `no view on screen` and no curve is drawn; free space does not bring the loaded pages back. The plugin therefore removes the files of earlier runs when it is loaded (`shell-mpc/host_image_cache.h`). [Platform cache observations](platform-key61.md#device-notes) describe the Key 61 disk cache.
 
 ## Cached GPU frame scratch
 

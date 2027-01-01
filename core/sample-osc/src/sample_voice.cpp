@@ -169,14 +169,22 @@ inline void readSampleStereo (const SampleView& sample, double pos, double stepR
     }
     else
     {
-        const int m = std::max (0, std::min (sample.numMipLevels - 1, static_cast<int> (std::ceil (rho))));
-        const double scale = static_cast<double> (1 << m);
-        const double posM = pos / scale;
-        const auto& lvl = sample.mipLevels[m];
-        outL = interpolateChannel (lvl.channels[0], lvl.numFrames, posM, tier, tables);
-        outR = (sample.numChannels == 2)
-            ? interpolateChannel (lvl.channels[1], lvl.numFrames, posM, tier, tables)
-            : outL;
+        const MipBlend blend = mipBlend (sample.numMipLevels, stepRatio);
+        const auto level = [&] (int m, float& l, float& r) noexcept
+        {
+            const double posM = pos / static_cast<double> (1 << m);
+            const auto& lvl = sample.mipLevels[m];
+            l = interpolateChannel (lvl.channels[0], lvl.numFrames, posM, tier, tables);
+            r = (sample.numChannels == 2) ? interpolateChannel (lvl.channels[1], lvl.numFrames, posM, tier, tables) : l;
+        };
+        level (blend.level, outL, outR);
+        if (blend.upper > 0.0f)
+        {
+            float upperL = 0.0f, upperR = 0.0f;
+            level (blend.level + 1, upperL, upperR);
+            outL = (1.0f - blend.upper) * outL + blend.upper * upperL;
+            outR = (1.0f - blend.upper) * outR + blend.upper * upperR;
+        }
     }
 }
 
@@ -279,7 +287,7 @@ struct ReadPlan
     double alpha = 0.0, oneMinusAlpha = 1.0;
 };
 
-/** `rho` = std::log2 (stepRatio), handed in by the caller (it caches it; only read when the sample has mip levels and the ratio is above 1). */
+/** `rho` = std::log2 (stepRatio), handed in by the caller (it caches it; only the high tier reads it, when the sample has mip levels and the ratio is above 1). */
 inline ReadPlan makePlan (const SampleView& sample, double stepRatio, QualityTier tier, double rho) noexcept
 {
     ReadPlan r;
@@ -316,13 +324,25 @@ inline ReadPlan makePlan (const SampleView& sample, double stepRatio, QualityTie
         }
         return r;
     }
-    const int m = std::max (0, std::min (sample.numMipLevels - 1, static_cast<int> (std::ceil (rho))));
-    const auto& lvl = sample.mipLevels[m];
+    const MipBlend blend = mipBlend (sample.numMipLevels, stepRatio);
+    const auto& lvl = sample.mipLevels[blend.level];
     r.kind = ReadPlan::oneLevel;
     r.a[0] = lvl.channels[0];
     r.a[1] = r.stereo ? lvl.channels[1] : nullptr;
     r.na = static_cast<int> (lvl.numFrames);
-    r.invScale0 = 1.0 / static_cast<double> (1 << m);
+    r.invScale0 = 1.0 / static_cast<double> (1 << blend.level);
+    if (blend.upper > 0.0f)
+    {
+        const auto& upper = sample.mipLevels[blend.level + 1];
+        r.kind = ReadPlan::blend;
+        r.useUpper = true;
+        r.b[0] = upper.channels[0];
+        r.b[1] = r.stereo ? upper.channels[1] : nullptr;
+        r.nb = static_cast<int> (upper.numFrames);
+        r.invScale1 = 0.5 * r.invScale0;
+        r.alpha = blend.upper;
+        r.oneMinusAlpha = 1.0f - blend.upper;
+    }
     return r;
 }
 
@@ -350,8 +370,16 @@ inline void readPlanned (const ReadPlan& r, const float* table, double pos, floa
             const double pos1 = pos * r.invScale1;
             const float l1 = interpBlock<Tier> (r.b[0], r.nb, pos1, table);
             const float r1 = r.stereo ? interpBlock<Tier> (r.b[1], r.nb, pos1, table) : l1;
-            outL = static_cast<float> (r.oneMinusAlpha * l0 + r.alpha * l1);
-            outR = static_cast<float> (r.oneMinusAlpha * r0 + r.alpha * r1);
+            if (Tier == QualityTier::high)
+            {
+                outL = static_cast<float> (r.oneMinusAlpha * l0 + r.alpha * l1);
+                outR = static_cast<float> (r.oneMinusAlpha * r0 + r.alpha * r1);
+            }
+            else   // in float, the bits of the block kernel
+            {
+                outL = static_cast<float> (r.oneMinusAlpha) * l0 + static_cast<float> (r.alpha) * l1;
+                outR = static_cast<float> (r.oneMinusAlpha) * r0 + static_cast<float> (r.alpha) * r1;
+            }
         }
         else
         {
@@ -1159,9 +1187,9 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
     const float levelPart = std::max (0.0f, params_.level) * velocity_;
 
 #if SB_SAMPLE_NEON
-    // a run of samples in which nothing but the plain read happens (no fade, no release, no rate modulation, no loop event, no crossfade, no mip blend): four at a time
+    // a run of samples in which nothing but the plain read happens (no fade, no release, no rate modulation, no loop event, no crossfade, no mip blend of the high tier): four at a time
     constexpr int kTaps = Tier == QualityTier::low ? 4 : (Tier == QualityTier::medium ? 8 : 16);
-    const bool runOk = vectors_ && stepMod == nullptr && modulationOffset_ == 0.0 && selfPdFrames_ == 0.0 && extPdFrames == nullptr && ! fadeEdges && plan.kind != ReadPlan::blend && ! plan.useUpper;
+    const bool runOk = vectors_ && stepMod == nullptr && modulationOffset_ == 0.0 && selfPdFrames_ == 0.0 && extPdFrames == nullptr && ! fadeEdges && (plan.kind != ReadPlan::blend || (Tier != QualityTier::high && plan.useUpper));
     // The positions (of the playhead) a run may visit: where no event can happen and every tap of the read lies inside the data. An event bound only matters in the direction the playhead
     // moves towards it: a head moving up meets the end bound (the loop or region end, or the start of the crossfade zone), a head moving down the start bound.
     double evLo = boundLo, evHi = boundHi;
@@ -1176,12 +1204,17 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
     }
     double safeLo, safeHi;
     {
-        const double inv = plan.kind == ReadPlan::oneLevel ? plan.invScale0 : 1.0;
+        const double inv = plan.invScale0;   // 1 for the direct read
         const double marginLo = static_cast<double> (kTaps / 2 - 1) + 1.0, marginHi = static_cast<double> (kTaps / 2) + 1.0;
         safeLo = marginLo / inv;
         safeHi = (static_cast<double> (plan.na) - marginHi) / inv;
+        if (plan.useUpper)
+        {
+            safeLo = std::max (safeLo, marginLo / plan.invScale1);
+            safeHi = std::min (safeHi, (static_cast<double> (plan.nb) - marginHi) / plan.invScale1);
+        }
         // the loop crossfade zone [lEnd - xLen, lEnd): the playhead reads there and the wrapped position lStart .. lStart + xLen; both must lie in the safe part of the data
-        xfadeRunOk = runOk && zoneCap && lStart >= safeLo && lStart + xLen <= safeHi;
+        xfadeRunOk = runOk && plan.kind != ReadPlan::blend && zoneCap && lStart >= safeLo && lStart + xLen <= safeHi;
         xfadeLo = std::max (lEnd - xLen, safeLo);
         xfadeHi = std::min (lEnd, safeHi);
     }
@@ -1267,7 +1300,6 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
             int n = std::min (fit, numFrames - i) & ~3;
             if (n >= 4)
             {
-                const double inv = plan.kind == ReadPlan::oneLevel ? plan.invScale0 : 1.0;
                 const float32x4_t total = vdupq_n_f32 (levelPart * antiClickGain_);
                 for (int done = 0; done < n;)
                 {
@@ -1279,7 +1311,7 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
                     int32_t idx[8], ph[8];
                     for (int k = 0; k < 4 * groups; ++k)
                     {
-                        const double q = plan.kind == ReadPlan::oneLevel ? pos[k] * inv : pos[k];
+                        const double q = pos[k] * plan.invScale0;
                         idx[k] = static_cast<int> (q);
                         ph[k] = static_cast<int> ((q - static_cast<double> (idx[k])) * SincTables::kPhases);
                     }
@@ -1296,6 +1328,24 @@ void SampleVoice::renderBlockT (float* outLeft, float* outRight, int numFrames, 
                     {
                         interpN<Tier, 1> (plan.a[0], idx, ph, table, sL);
                         sR[0] = plan.stereo ? interp4<Tier> (plan.a[1], idx, ph, table) : sL[0];
+                    }
+                    if (plan.useUpper)
+                    {
+                        // the coarser level at the same positions, mixed in (never in the high tier, whose blend runs per sample)
+                        const float wLower = static_cast<float> (plan.oneMinusAlpha), wUpper = static_cast<float> (plan.alpha);
+                        for (int k = 0; k < 4 * groups; ++k)
+                        {
+                            const double q = pos[k] * plan.invScale1;
+                            idx[k] = static_cast<int> (q);
+                            ph[k] = static_cast<int> ((q - static_cast<double> (idx[k])) * SincTables::kPhases);
+                        }
+                        for (int u = 0; u < groups; ++u)
+                        {
+                            const float32x4_t upperL = interp4<Tier> (plan.b[0], idx + 4 * u, ph + 4 * u, table);
+                            const float32x4_t upperR = plan.stereo ? interp4<Tier> (plan.b[1], idx + 4 * u, ph + 4 * u, table) : upperL;
+                            sL[u] = vaddq_f32 (vmulq_n_f32 (sL[u], wLower), vmulq_n_f32 (upperL, wUpper));
+                            sR[u] = vaddq_f32 (vmulq_n_f32 (sR[u], wLower), vmulq_n_f32 (upperR, wUpper));
+                        }
                     }
                     for (int u = 0; u < groups; ++u)
                     {

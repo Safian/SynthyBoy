@@ -12,6 +12,17 @@
 
 SynthyBoy is in public beta. Small corrections are still possible before the 1.0 parameter freeze. To participate, see [Contributing](../CONTRIBUTING.md).
 
+### New in 0.9.1
+
+- **Page changes**: Noise, Filter, NOTE / VELO, RND and the first visit of every page open whole, without the controls of the page before.
+- **Mixer**: the S and M buttons and the FX button of MAIN work by touch again.
+- **Display**: the curves no longer stay empty after many restarts of the MPC application. The plugin removes the picture files that earlier runs left behind.
+- **Filters**: Diode and Reverb need less CPU, with the same sound.
+- **Samples and grains**: no step in brightness where a note plays just above the root key. Looped grains (Loop Grains) start at the right level.
+- **LFO display**: the curve shows only the shape of the cycle.
+- **Random LFOs**: FADE IN has a dial and a Q-Link.
+- **Sub**: a modulation of TUNE bends the pitch of a Sub oscillator.
+
 ### New in 0.9.0
 
 - **ARP / SEQ**: a new page with an arpeggiator, a pattern editor and a step sequencer. Each step has pitch, velocity, length, offset, chance, random and strum. [Arpeggiator and sequencer](usermanual/en/arp-seq.md)
@@ -35,13 +46,11 @@ In four-track playback with fast pan automation, internal stereo recordings on [
 
 ### Known issues
 
-- MPC Key 61: once, after work with the Studio and SynthyBoyEQ plugins, the curves stayed empty when SynthyBoy was loaded again. Installing the package again brought them back.
-- MPC Key 61: the old and the new page can overlap for a moment when ARP SETUP or the Noise page opens.
 - MPC One: a player reported flickering envelope curves, slow page changes and dropouts with dense granular sounds in an earlier version. This model is untested. Please [report](https://github.com/Safian/SynthyBoy/issues) what you see.
 
 ### Presets and projects
 
-The host index order groups related controls. Saved automation lanes and Q-Link assignments from earlier alpha builds can address different controls. Start with a new project for 0.9.0.
+The host index order groups related controls. Saved automation lanes and Q-Link assignments from earlier alpha builds can address different controls. Start with a new project when you come from an alpha build. Projects saved with 0.9.0 keep their assignments.
 
 During the 0.9 public beta, small corrections are still possible before the 1.0 parameter freeze. Keep the exact version of SynthyBoy you used if you reopen saved test presets or MPC projects.
 

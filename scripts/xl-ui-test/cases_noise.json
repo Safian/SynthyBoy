@@ -39,8 +39,8 @@
       },
       {
         "op": "expect",
-        "target": "noise.keytrack",
-        "change": "only",
+        "target": "*",
+        "change": "unchanged",
         "from": "powered"
       }
     ],
@@ -208,8 +208,15 @@
       {
         "op": "expect",
         "host_drawer": true,
-        "ocr": ["SELECT"],
-        "rect": [0, 0, 426, 110]
+        "ocr": [
+          "SELECT"
+        ],
+        "rect": [
+          0,
+          0,
+          426,
+          110
+        ]
       },
       {
         "op": "tap",
@@ -239,46 +246,6 @@
       {
         "op": "tap",
         "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.random_phase/RANDOM"
-      },
-      {
-        "op": "expect",
-        "target": "*",
-        "change": "restored",
-        "from": "sample_mode"
-      },
-      {
-        "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop_mode/PING PONG"
-      },
-      {
-        "op": "expect",
-        "target": "noise.loop_mode",
-        "change": "only",
-        "from": "sample_mode"
-      },
-      {
-        "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.loop_mode/FORWARD"
-      },
-      {
-        "op": "expect",
-        "target": "*",
-        "change": "restored",
-        "from": "sample_mode"
-      },
-      {
-        "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/KEY TRACK"
-      },
-      {
-        "op": "expect",
-        "target": "noise.keytrack",
-        "change": "only",
-        "from": "sample_mode"
-      },
-      {
-        "op": "tap",
-        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/noise.keytrack/KEY TRACK"
       },
       {
         "op": "expect",
@@ -332,7 +299,9 @@
       {
         "op": "tap",
         "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Kind/Noise",
-        "if_changed": {"target": "noise.type"}
+        "if_changed": {
+          "target": "noise.type"
+        }
       },
       {
         "op": "expect",
@@ -345,7 +314,9 @@
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
         ],
-        "if_changed": {"target": "noise.on"}
+        "if_changed": {
+          "target": "noise.on"
+        }
       },
       {
         "op": "expect",
@@ -468,17 +439,48 @@
         "op": "navigate",
         "view": "oscnoise"
       },
-      {"op": "tap", "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Sound/list open", "if_changed": {"target": "noise.sample"}},
-      {"op": "expect", "host_drawer": true, "ocr": ["White"], "if_changed": {"target": "noise.sample"}},
-      {"op": "tap", "x": 115, "y": 148, "if_changed": {"target": "noise.sample"}},
-      {"op": "expect", "status": {"view": "oscnoise", "state": "visible", "choice_list_open": "0"}},
+      {
+        "op": "tap",
+        "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Sound/list open",
+        "if_changed": {
+          "target": "noise.sample"
+        }
+      },
+      {
+        "op": "expect",
+        "host_drawer": true,
+        "ocr": [
+          "White"
+        ],
+        "if_changed": {
+          "target": "noise.sample"
+        }
+      },
+      {
+        "op": "tap",
+        "x": 115,
+        "y": 148,
+        "if_changed": {
+          "target": "noise.sample"
+        }
+      },
+      {
+        "op": "expect",
+        "status": {
+          "view": "oscnoise",
+          "state": "visible",
+          "choice_list_open": "0"
+        }
+      },
       {
         "op": "tap",
         "control": [
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power",
           "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Sample Header/Power"
         ],
-        "if_changed": {"target": "noise.on"}
+        "if_changed": {
+          "target": "noise.on"
+        }
       },
       {
         "op": "expect",

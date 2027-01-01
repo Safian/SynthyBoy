@@ -18,10 +18,10 @@ from components.style import host_font_height, size as _style_size   # noqa: E40
 
 # The view and per-Warp enabled handles come from the C++ header.
 _WARP_FIELDS = ("kOscWarp1Enabled", "kOscWarp2Enabled")
-_HANDLES = host_params.parameter_numbers("kOscSettingsView", "kOscPositionPolarity", *_WARP_FIELDS)
+_HANDLES = host_params.parameter_numbers("kOscSettingsView", "kOscNoiseView", "kOscPositionPolarity", *_WARP_FIELDS)
 POSITION_HANDLE = f"Parameter {_HANDLES['kOscPositionPolarity']}"
 ROOT_LOAD_HANDLE = "FromGesture/" + host_params.parameter("kOscRootLoad")
-VIEW_HANDLE = f"Parameter {_HANDLES['kOscSettingsView']}"
+VIEW_HANDLES = tuple(f"Parameter {_HANDLES[name]}" for name in ('kOscSettingsView', 'kOscNoiseView'))   # A .. D and the Noise tab
 WARP_HANDLES = tuple(f"Parameter {_HANDLES[field]}" for field in _WARP_FIELDS)
 
 # the settings view (kOscSettingsView) values and the ordinals of the OscAbc<N> aliases are read from shell-mpc/native_osc_controls.h (`osc::SettingsView`, `osc::AbcSetting`).
@@ -104,7 +104,7 @@ def _visible(entry, view, mask=0, flag=0):
     for gate in entry["bounds"].get("additionalInvalidatingHandles", []):
         parts = gate.split("/")
         handle = parts[-1]
-        if handle == VIEW_HANDLE:
+        if handle in VIEW_HANDLES:
             value = view
         elif handle in WARP_HANDLES:
             value = (mask >> WARP_HANDLES.index(handle)) & 1

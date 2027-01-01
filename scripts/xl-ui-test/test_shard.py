@@ -74,13 +74,13 @@ class ShardTest(unittest.TestCase):
         image = Image.new("RGB", (1280, 800))
         image.putpixel((319, 742), (211, 17, 69))
         device.image.return_value = image
-        views = iter(["osca", "osca", "osca", "oscnoise", "oscnoise", "oscnoise"])
+        views = iter(["osca", "osca", "osca", "oscnoise", "osca", "oscnoise", "oscnoise"])
         device.status.side_effect = lambda: {"state":"visible", "view":next(views)}
         with patch("device.time.sleep") as sleep:
             state = navigate(device, {"osca": {"group": 1}, "oscnoise": {"group": 1}}, "oscnoise")
         self.assertEqual(state["view"], "oscnoise")
         device.send_gesture.assert_called_once_with(319, 770)
-        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(sleep.call_count, 4)   # two reads of the old page, then a stale one: the page counts only when two reads agree
 
     def test_dimmed_xl_footer_wakes_only_a_confirmed_function_key(self):
         device = Mock(spec=XL)
@@ -91,7 +91,7 @@ class ShardTest(unittest.TestCase):
         lit.putpixel((107, 742), (211, 17, 69))
         lit.putpixel((319, 742), (36, 36, 40))
         device.image.side_effect = [dim, lit]
-        device.status.side_effect = [{"state": "visible", "view": view} for view in ("play1", "play1", "osca")]
+        device.status.side_effect = [{"state": "visible", "view": view} for view in ("play1",) * 4 + ("osca",) * 3]
         with patch("device.time.sleep"):
             navigate(device, {"play1": {"group": 0}, "osca": {"group": 1}}, "osca")
         self.assertEqual([entry.args for entry in device.send_gesture.call_args_list], [(107, 770), (319, 770)])

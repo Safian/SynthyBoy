@@ -779,7 +779,7 @@ TEST (sampleosc_block_kernel_equals_reference)
 
     const QualityTier tiers[3] = { QualityTier::low, QualityTier::medium, QualityTier::high };
     const LoopMode modes[5] = { LoopMode::none, LoopMode::forward, LoopMode::pingPong, LoopMode::reverse, LoopMode::tailed };
-    const float semis[4] = { 0.0f, 7.3f, 19.0f, -5.0f };
+    const float semis[6] = { 0.0f, 1.5f, -2.5f, 7.3f, 19.0f, -5.0f };   // 1.5 / -2.5: in the blend of two mip levels
     int configs = 0, different = 0;
     for (const SampleView& view : views)
         for (QualityTier tier : tiers)
@@ -865,6 +865,39 @@ TEST (sampleosc_block_kernel_equals_reference)
 
 // sampleosc_mip_selection_blocks_fractional_octave_and_scan_aliasing
 // Reuses helper types, includes, set-up calls and check macros from sampleosc_aliasing_sanity_noise_pitch_up (lines 515-576)
+TEST (sampleosc_mip_levels_blend_without_a_jump_above_the_root)
+{
+    // 15 kHz lies above what level 1 keeps: a hard switch to it at any ratio above 1 removes the tone at once.
+    constexpr int kFrames = 8192;
+    std::vector<float> tone (kFrames);
+    for (int i = 0; i < kFrames; ++i)
+        tone[static_cast<size_t> (i)] = static_cast<float> (std::sin (2.0 * kPi * 15000.0 * static_cast<double> (i) / 44100.0));
+    SampleData sd;
+    CHECK (sd.loadFromFrames (tone.data(), nullptr, kFrames, 44100.0, 60));
+    const auto view = sd.view();
+
+    for (QualityTier tier : { QualityTier::low, QualityTier::medium })
+    {
+        const auto level = [&] (double ratio)
+        {
+            SampleVoice voice;
+            voice.prepare (44100.0, 512);
+            SampleOscParams params;
+            params.quality = tier;
+            params.loopMode = LoopMode::forward;
+            voice.noteOn (60, 1.0f, &view, params);
+            voice.setSpeedMultiplier (ratio);
+            std::vector<float> out (4096, 0.0f);
+            for (int s = 0; s < 4096; s += 256)
+                voice.process (out.data() + s, nullptr, 256);
+            return sbtest::rmsOf (out, 512, 4096);
+        };
+        CHECK (level (1.001) > 0.8 * level (0.999));
+        CHECK (level (1.125) < 0.75 * level (1.001));   // half way through the blend
+        CHECK (level (1.26) < 0.05 * level (1.001));    // level 1 alone
+    }
+}
+
 TEST (sampleosc_mip_selection_blocks_fractional_octave_and_scan_aliasing)
 {
     const double sampleRate = 44100.0;

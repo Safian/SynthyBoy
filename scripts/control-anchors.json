@@ -187,6 +187,7 @@
    "Source": ["TUI.json", "RND 1", "RND 1 Header > Title"],
    "Targets": ["TUI.json", "RND 1", "RND 1 Header > Targets"],
    "Rate": ["TUI.json", "RND 1", "Screen Top > RND Rate"],
+   "Fade In": ["TUI.json", "RND 1", "Screen Top > RND Fade In"],
    "Smooth": ["TUI.json", "RND 1", "Screen Top > RND Smooth"],
    "Mono": ["TUI.json", "RND 1", "Screen Top > RND Voices > MONO"]
   },

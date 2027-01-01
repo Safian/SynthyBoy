@@ -530,7 +530,8 @@
         ["random-lfo-stereo", "Stereo", "Gives every voice a random movement of its own, and the right channel another one.", 976, 492],
         ["lfo-mono", "Mono", "Runs one random movement for all voices.", 976, 522],
         ["lfo-trigger-mode", "Mode", "Chooses whether the random LFO retriggers or runs freely.", 1112, 210],
-        ["lfo-smoothing-time", "Smooth", "Rounds the steps of the random movement.", 1152, 598]
+        ["lfo-smoothing-time", "Smooth", "Rounds the steps of the random movement.", 1152, 598],
+        ["lfo-rise", "Fade In", "Sets how long the random movement takes to reach its full depth.", 1152, 422]
       ]
     },
     {

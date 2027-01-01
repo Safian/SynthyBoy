@@ -684,6 +684,7 @@ public:
             }
         }
         out.detail = prepareNativeDetail (true, preset);
+        markIgnored (inst);
         return out;
     }
 

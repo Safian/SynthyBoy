@@ -43,7 +43,7 @@ class RunnerTest(unittest.TestCase):
     def test_key61_footer_arrow_identifies_the_bank_with_stale_status(self):
         dev = unittest.mock.Mock(footer_profile="k61")
         dev.status.side_effect = [
-            {"view": view, "state": "visible"} for view in ("lfo9", "voice")
+            {"view": view, "state": "visible"} for view in ("lfo9", "voice", "voice", "voice")
         ]
         cells = ["arrow", "key", "active", "key", "key", "key"]
         footer = {"footer_x": (107, 319, 532, 745, 958, 1172), "key_y": 770}

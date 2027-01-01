@@ -49,12 +49,14 @@ The levels: [m-1289](../measurements/README.md#m-1289).
 
 ## Start of a note
 
-- Jump Start (on by default): the cloud sounds as if it had run before the note. A grain of age `a` started where the head was then, |scan speed| x `a` earlier in either direction of the scan, wrapping before the start of the file; a forward grain past the end of the file is not started (including when `loopGrains` is on if the wrapped start or pre-roll origin lies outside `[loopLo, loopHi]`). Random lengths count grains up to the longest length. Without it the first grain starts at age 0.
+- Jump Start (on by default): the cloud sounds as if it had run before the note. A grain of age `a` started where the head was then, |scan speed| x `a` earlier in either direction of the scan, wrapping before the start of the file; a forward grain that has read past the end of the file is not started, unless Loop Grains folds it into the loop. Random lengths count grains up to the longest length. Without it the first grain starts at age 0.
 - [m-1203](../measurements/README.md#m-1203). Test: `granular_jump_start_continues_a_running_cloud`.
 
 ## Loops
 
 - `loopGrains` and its loop crossfade are active only while a loop mode is active (`loopMode != none`, and not `tailed` after `releaseLoop`).
+- A looped grain wraps only at the marker it runs towards (forward at the end, backward at the start): a forward grain that starts in front of the loop plays the file up to it. Forward loops are within 0.05 dB of the reference over three samples.
+- Open: Loop Grains in Ping-pong mode is up to 2 dB off in single 250 ms stretches.
 - Reverse loop mode starts at `lo` (or `hi` when `scanSpeed < 0`), scans forward into the loop until hitting the loop end, then latches and loops backwards inside `[l0, l1]`.
 - Tests: `granular_reverse_mode_scans_forward_to_loop_end_then_loops_backwards`, `granular_loop_grains_is_gated_on_active_loop_mode`, `granular_forward_loop_first_500ms_jump_start_and_loop_grains`.
 
@@ -69,7 +71,7 @@ Another oscillator's warp (FM, PD, AM, RM) does not read the cloud but one grain
 
 `Quality::maxGrains` limits the grains of all notes and oscillators of an instance together: 256 at low, none in the tiers above, 1024 in the profiles medium and high of the MPC shell (`HYPOTHESIS`: four times low, the XL is not measured). `SynthEngine::shareGrains` divides it by the clouds that play. A cloud whose share is below length x density starts its grains length / share apart, so it stays even. A pool of a fixed size is the usual practice: [Clouds](https://github.com/pichenettes/eurorack/blob/master/clouds/dsp/granular_sample_player.h) has 32 to 57 grains, drops a grain that finds none free and reads with a cheaper interpolation while many play.
 
-## Kernel (`plainRun`)
+## Mip levels\n\nA grain between two sample levels is rendered once for each, with its share ([anti-aliasing](antialiasing.md#mip-level-blend)).\n\n## Kernel (`plainRun`)
 
 A grain with rate modulation, pointwise warp, phase distortion, loop wrap or crossfade runs four samples at a time with the operations of the loop per sample (same bits, `granular_four_wide_form_gives_the_bits_of_the_per_sample_loop`). The others play through one vector loop:
 

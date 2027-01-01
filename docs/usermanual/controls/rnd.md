@@ -49,3 +49,7 @@ Chooses whether the random LFO retriggers or runs freely.
 ### 11. Smooth
 
 Rounds the steps of the random movement.
+
+### 12. Fade In
+
+Sets how long the random movement takes to reach its full depth.

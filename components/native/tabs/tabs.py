@@ -17,13 +17,13 @@ BACKGROUNDS_MANIFEST = Path(__file__).resolve().parents[3] / "shell-mpc" / "over
 # ---- The handles of the tabs: the C++ symbol of each, resolved to its host index (`Parameter N`) by components/native/host_params ----
 OVERLAY_INSTANCE = "hostmap::kOverlayIndex"   # internal parameter id outside the native UI bank
 NATIVE_HANDLES = {   # name -> offset expression of shell-mpc/native_ui_params.h
-    "lfo_title": "kLfoBase + lfo::kShape", "lfo_layout": "kLfoBase + lfo::kLayout", "lfo_targets": "kLfoTargetsAction",
+    "lfo_title": "kLfoBase + lfo::kShape", "lfo_layout": "kLfoBase + lfo::kLayout", "rnd_layout": "kRndLayout", "lfo_targets": "kLfoTargetsAction",
     "env_view": "kEnvView", "env_targets": "kEnvFields + env::Targets", "env_fit": "kEnvFields + env::Fit",
     "mod_view": "kModTargets + targets::kView",
     "osc_base": "kOscBase", "osc_visibility": "kOscBase + osc::kVisibility", "osc_detail": "kOscDetail", "osc_root_load_view": "kOscRootLoadView",
     "osc_wave_view": "kOscWaveView", "osc_wave_view_shown": "kOscWaveViewShown",
     "osc_missing": "nativeTextHandle (nativetext::OscMissingPage)", "osc_message": "nativeTextHandle (nativetext::OscMessage)",
-    "filter_base": "kFilterBase", "filter_formant": "kFilterValueBase + FilterFormantX", "curve_init": "kActionButton + actionbutton::CurveInit", "curve_undo": "kActionButton + actionbutton::CurveUndo",
+    "filter_base": "kFilterBase", "curve_view": "kCurveView", "filter_formant": "kFilterValueBase + FilterFormantX", "curve_init": "kActionButton + actionbutton::CurveInit", "curve_undo": "kActionButton + actionbutton::CurveUndo",
     "curve_delete": "kActionButton + actionbutton::CurveDelete", "curve_targets": "kActionButton + actionbutton::CurveTargets",
     "used_more": "nativeTextHandle (nativetext::CurveUsedMore)", "used_empty": "nativeTextHandle (nativetext::CurveUsedEmpty)",
     **{f"{kind}{index}": f"nativeTextHandle (nativetext::{name}{index})" for index in range(4)
@@ -152,13 +152,14 @@ LFO_KINDS = {"lfo": {"curve": "curve_host_lfo.png", "frame": "8 60 956 384"}, "r
 def build_lfo_tab(row):
     kind, view, title = row["kind"], row["view"], row["tab"]
     spec = LFO_KINDS[kind]
-    header = [("Data", handle("lfo_layout")), ("HdrTitle", f"WithName[{title}]/{handle('lfo_title')}"), ("HdrTargets", f"FromGesture/{handle('lfo_targets')}")]
+    layout = handle("lfo_layout" if kind == "lfo" else "rnd_layout")
+    header = [("Data", layout), ("HdrTitle", f"WithName[{title}]/{handle('lfo_title')}"), ("HdrTargets", f"FromGesture/{handle('lfo_targets')}")]
     # The controls and the shared TARGETS / MODULATIONS page are mutually exclusive.
     controls_gate = [f"IndexedEnabling/0/8/{handle('mod_view')}"]
     controls = (_layer("Screen Top", "lfoScreenTop", [("Data", handle("mod_view"))], hw="Children", show="Hide", gates=controls_gate) if kind == "lfo" else
-                _layer("Screen Top", "rndNativeControls", [("Data", handle("lfo_layout"))], hw="Children", show="Hide", gates=controls_gate))
+                _layer("Screen Top", "rndNativeControls", [("Data", layout)], hw="Children", show="Hide", gates=controls_gate))
     keyboard = [_layer("Screen Top 3", "lfoScreenTop3")] if kind == "lfo" else []
-    main_view = [f"RangedEnabling/1/6/7/{handle('lfo_layout')}"]   # not the shape editor, whose canvas is larger
+    main_view = [f"RangedEnabling/1/6/7/{layout}"]   # not the shape editor, whose canvas is larger
     return _tab(row, [
         _image(f"Host Curve Frame {title}", spec["curve"], spec["frame"], show="Hide", gates=main_view),   # the controls above it have a clear ground, so the empty window stands before the first curve
         _layer("Screen", "lfoScreen", hw="Children"),
@@ -335,7 +336,7 @@ CURVE_TABS = [
      "curve": "curve_host_velo.png", "modulation_page": 4},
 ]
 def used_gate():
-    return f"RangedEnabling/3/4/5/{handle('filter_base')}"
+    return f"RangedEnabling/3/4/5/{handle('curve_view')}"
 
 
 def _used_row(index, dot, y):
@@ -356,7 +357,7 @@ def _used_row(index, dot, y):
 def build_curve_tab(row):
     view, title = row["view"], row["tab"]
     gate = [f"IndexedEnabling/0/8/{handle('mod_view')}"]
-    header = [("Data", handle("filter_base")), ("HdrTitle", f"WithName[{row['title']}]/{handle('filter_base')}"), *((key, f"FromGesture/{handle(name)}") for key, name in (("HdrInit", "curve_init"), ("HdrUndo", "curve_undo"), ("HdrDelPoint", "curve_delete"), ("HdrTargets", "curve_targets"))), ("HdrTitleGate", gate[0])]
+    header = [("Data", handle("curve_view")), ("HdrTitle", f"WithName[{row['title']}]/{handle('curve_view')}"), *((key, f"FromGesture/{handle(name)}") for key, name in (("HdrInit", "curve_init"), ("HdrUndo", "curve_undo"), ("HdrDelPoint", "curve_delete"), ("HdrTargets", "curve_targets"))), ("HdrTitleGate", gate[0])]
     used = []
     for index in range(4):
         used += _used_row(index, row["dot"], 326 + 36 * index)
@@ -365,8 +366,8 @@ def build_curve_tab(row):
         _layer("Native Modulation Editor", "nativeModulationEditor", [("Data", handle("mod_view"))], hw="Children", show="Hide",
                gates=[f"IndexedEnabling/{row['modulation_page']}/8/{handle('mod_view')}"]),
         _layer(f"Filter Native Glide {row['glide']}", "curveEditNumber_140x56", [("Data", handle("glide_time")), ("Caption", f"WithName[TIME]/{handle('glide_time')}")], hw="Yes", show="Hide",
-               gates=[f"IndexedEnabling/{row['glide_page']}/5/{handle('filter_base')}", f"IndexedEnabling/1/2/{handle(row['glide_param'])}"], rect="979 154 140 56"),
-        _layer("Filter Native Curve Surface", "filterNativeCurveSurface", [("Data", handle("filter_base"))], hw="Children", show="Hide", gates=[used_gate()]),
+               gates=[f"IndexedEnabling/{row['glide_page']}/5/{handle('curve_view')}", f"IndexedEnabling/1/2/{handle(row['glide_param'])}"], rect="979 154 140 56"),
+        _layer("Filter Native Curve Surface", "filterNativeCurveSurface", [("Data", handle("curve_view"))], hw="Children", show="Hide", gates=[used_gate()]),
         *_header_markers(view, 1),
         _layer(f"{title} Header", "curveHeader", header, hw="Children", show="Hide", rect="0 0 1280 56"),
         *used,
@@ -387,7 +388,7 @@ MIXER_TABS = [{"tab": "Mix", "fn": 6, "sub": 0}]
 def build_mixer_tab(row):
     from components.style import size
     from components.native.host_params import host_params as host
-    from components.native.button.button import button, TRANSPARENT_HIT
+    from components.native.button.button import button, STATE_HIT
     from components.native.fader.fader import create_fader_instance
     from components.native.meter.meter import meter_data, stereo_meter_assets
     from components.native.solo_mute.solo_mute import ASSET_SOLO_STATES, ASSET_MUTE_STATES, ASSET_FX_STATES
@@ -449,7 +450,7 @@ def build_mixer_tab(row):
             data = {"version": 3, "knobType": "FilmStrip", "filmStrip": image, "invert": False, "dragOrientation": "None", "numFrames": 5, "handleName": "Data"}
             components.append(_component(base + label + " Visual", "Knob", data, [("Data", target)], _bounds(rect_text(box), "No", "Hide", root_gate)))
         for label, target, box in zip(labels, controls, ground["boxes"]):
-            components.append(button(base + label + " Button", rect(box), TRANSPARENT_HIT, remaps=[("Data", f"FromGesture/{target}")], gates=active))
+            components.append(button(base + label + " Button", rect(box), STATE_HIT, remaps=[("Data", target)], gates=active))
         if not master:
             destination = engine[prefix + ".destination"]
             slot = slot_handles.index(int(destination.split()[-1]))

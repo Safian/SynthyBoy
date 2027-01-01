@@ -214,6 +214,9 @@ class Device:
     def status_fields(self):
         """Read one status snapshot, ignoring files from an earlier run."""
         out = self._ssh(f"mtime=$(stat -c %Y {STATUS} 2>/dev/null) || exit 0; "
+                        # right after a restart the file is still the one of the ended application, which may have written it in the second of the restart
+                        "pid=$(pidof MPC) || exit 0; begun=$(sed 's/.*) //' /proc/${pid%% *}/stat | cut -d' ' -f20); "
+                        "[ $mtime -gt $(( $(sed -n 's/^btime //p' /proc/stat) + begun / 100 + 1 )) ] || exit 0; "
                         f"echo age $(( $(date +%s) - mtime )); cat {STATUS} 2>/dev/null")
         lines = out.splitlines()
         try:

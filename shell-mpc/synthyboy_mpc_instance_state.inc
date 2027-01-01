@@ -570,11 +570,38 @@
                 return;
             }
             inst.nativeFilterRetireDue.store (false, std::memory_order_release);
-            for (int i = 0; i < nativeui::kFilterCurveStateValues; ++i)
-                inst.nativeFilterCurve[i].store (fields != nullptr ? fields[i] : 0.0f, std::memory_order_relaxed);
-            for (int i = 0; i < nativeui::kFilterIndicators; ++i)
-                inst.nativeFilterIndicators[i].store (indicators != nullptr ? indicators[i] : 0, std::memory_order_relaxed);
-            inst.nativeFilter.publishPreset (stateGeneration(), view, cells, readout);
+            const bool curve = view == 0 ? inst.nativeFilter.layout() > 2 : view > 2;
+            auto& gate = curve ? inst.nativeCurveView : inst.nativeFilterView;
+            if (view == 0 || cells == nullptr)
+            {
+                gate.store (0, std::memory_order_release);
+                inst.nativeFilter.suspend();
+                return;
+            }
+            // The filter and the curve pages own separate slots of the bank: a page leaves the slots of the other one as they are.
+            nativeui::FxCell merged[nativeui::FilterSlots];
+            int shown[nativeui::FilterSlots] {};
+            for (int slot = 0; slot < nativeui::FilterSlots; ++slot)
+            {
+                const bool own = slot == nativeui::FilterAction || (slot >= nativeui::FilterPoint) == curve;
+                merged[slot] = own ? cells[slot] : inst.nativeFilter.at (slot).cell();
+                shown[slot] = own ? (readout != nullptr ? readout[slot] : 0) : merged[slot].target < 0 ? merged[slot].source + 1 : 0;
+            }
+            if (curve && fields != nullptr)
+                for (int i = 0; i < nativeui::kFilterCurveStateValues; ++i)
+                    inst.nativeFilterCurve[i].store (fields[i], std::memory_order_relaxed);
+            if (! curve)
+                for (int i = 0; i < nativeui::kFilterIndicators; ++i)
+                    inst.nativeFilterIndicators[i].store (indicators != nullptr ? indicators[i] : 0, std::memory_order_relaxed);
+            inst.nativeFilter.publishPreset (stateGeneration(), view, merged, shown);
+            gate.store (view, std::memory_order_release);
+        }
+        void suspendNativeFilter() noexcept override
+        {
+            if (inst.choiceListHeld())
+                inst.nativeFilterRetireDue.store (true, std::memory_order_release);
+            else
+                inst.nativeFilter.suspend();
         }
         bool takeNativeFilterSlot (int slot, const nativeui::FxCell& expected, float& value) noexcept override
         {
@@ -1008,7 +1035,11 @@
             const int field = opener - nativeui::screenlist::OscSource;
             return field >= 0 && field < nativeui::screenlist::kSteppers ? inst.nativeListSteps[static_cast<size_t> (field)].exchange (0, std::memory_order_relaxed) : 0;
         }
-        void setQFrameOff (bool off) noexcept override { inst.nativeQFrameOff.store (off, std::memory_order_relaxed); }
+        void setQFrameOff (bool off) noexcept override
+        {
+            if (inst.nativeQFrameOff.exchange (off, std::memory_order_relaxed) && ! off)
+                inst.nativeQFrameLeft.store (true, std::memory_order_relaxed);
+        }
         void setIgnored (int control, bool ignored) noexcept override
         {
             if (control >= 0 && control < nativeui::ignored::kControls)

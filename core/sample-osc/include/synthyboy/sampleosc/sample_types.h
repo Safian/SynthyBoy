@@ -17,6 +17,33 @@ inline float flushDenormal (float v) noexcept
     return std::fabs (v) < 1.0e-18f ? 0.0f : v;
 }
 
+/** The two mip levels a read plays: `level`, and `upper` = the weight of the next coarser one (0: `level` alone). */
+struct MipBlend
+{
+    int level = 0;
+    float upper = 0.0f;
+};
+
+/** The read ratio, relative to the octave below it, at which the finer level has faded out. */
+inline constexpr double kMipBlendEnd = 1.25;
+
+/** The levels for a read at `ratio` (source frames per output sample). Level k is the only one with the full band at ratio 2^k, and above it folds back what lies over the output's Nyquist.
+    It fades out linearly from 2^k to kMipBlendEnd * 2^k, level k + 1 fades in: no jump of brightness, and what folds back stays above (2 - kMipBlendEnd) of the output's Nyquist. */
+inline MipBlend mipBlend (int numLevels, double ratio) noexcept
+{
+    if (numLevels <= 1 || ! (ratio > 1.0))
+        return {};
+    int exponent = 0;
+    const double x = 2.0 * std::frexp (ratio, &exponent);   // ratio = x * 2^(exponent - 1), x in [1, 2)
+    const int level = exponent - 1;
+    if (level >= numLevels - 1)
+        return { numLevels - 1, 0.0f };
+    const float upper = static_cast<float> ((x - 1.0) / (kMipBlendEnd - 1.0));
+    if (upper >= 1.0f)
+        return { level + 1, 0.0f };
+    return { level, upper };
+}
+
 /** Sanitize floats against NaN, infinity, and denormals. */
 inline float sanitizeFloat (float v) noexcept
 {

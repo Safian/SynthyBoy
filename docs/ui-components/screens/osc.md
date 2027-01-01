@@ -49,7 +49,7 @@ Noise views 1 and 2 share the ENVELOPE group, KEY TRACK, SEM, FIN, BLEND and one
 
 Noise uses the same grid with a 956 px window. The ENVELOPE group (`oscNoiseEnvButtons`) selects OFF or ENV 1–4. `noise.env` controls amplitude on Effects and Direct Out. Through a filter, the filter's ENV 1 switch decides. Both kinds have the RANDOM switch (Active Text, 132 × 56); Sample mode adds START and the loop-mode radio (`oscNoiseLoopButtons`: ONE-SHOT, FORWARD, PING PONG). START is dimmed while RANDOM is on.
 
-`kOscSettingsView` identifies Noise layouts 1–2 and A–D layouts 3–8 (Sub = 8). The view index is 1–5 for A–D and Noise, the layer source ID 0–4. `kOscPower` gates disabled variants.
+`kOscSettingsView` identifies the A–D layouts 3–8 (Sub = 8) and keeps its value on the Noise tab; `kOscNoiseView` identifies the Noise layouts 1–2 from `noise.type` alone. The view index is 1–5 for A–D and Noise, the layer source ID 0–4. `kOscPower` gates disabled variants.
 
 Osc A..D share ONE `oscNativeAbcSettings` instance, ONE `oscHeaderAbc` instance, and ONE `oscNativeTune` hierarchy (retargeted via the aliases `OscAbc0..16` = the handles `kOscAbcSettings + N`, N the ordinal of `osc::AbcSetting`; the four after them are Tune SEM/FIN/CRS/TRACK, then the title `kOscAbcTitle`; the shared header uses `kOscPower + 1` and `kOscRoutingBySource + 1`, while Noise uses `noise.on` and `kOscRoutingBySource + 4`, MONO `kOscSettings + osc::kAbcExtraSlot[osc::ExtraMono]`; `SettingsBank::publish` bumps revisions on source switch so in-flight gestures from the previous oscillator are rejected). The skin number of a handle: `python3 scripts/host-param.py "<symbol expression>"`. OscUi id `115` is reserved (`shell-mpc/overlay/osc_ui.h`).
 

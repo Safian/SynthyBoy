@@ -98,12 +98,13 @@ inline Full full (const ui::Rect& tab, bool random, bool keyActive) noexcept
     else
     {
         // The page of a random LFO: its trace over the whole height, the column on the right with TIMING, MODE and VOICES where the LFO page has TIMING, MODE and MOTION,
-        // and RATE with SMOOTH on the line of the dials of the LFO page. The skin cells of `rndNativeControls` stand on these rectangles (tab coordinates + tab.y).
+        // and RATE with SMOOTH on the line of the dials of the LFO page, FADE IN above SMOOTH. The skin cells of `rndNativeControls` stand on these rectangles (tab coordinates + tab.y).
         const int y0 = tab.y;
         constexpr int colX = 976, rightX = 1128, dialW = 144, dialY = 452;
         f.syncMode = { colX, y0 + 100, 96, 112 };
         f.modeList = { colX + 136, y0 + 100, 160, 54 };
-        f.voices = { colX, y0 + 352, 160, 84 };
+        f.voices = { colX, y0 + 352, 144, 84 };
+        f.rise = { rightX, y0 + 276, dialW, ui::playrows::kDialH };
         f.rate = { colX, y0 + dialY, dialW, ui::playrows::kDialH };
         f.smoothTime = { rightX, y0 + dialY, dialW, ui::playrows::kDialH };
         if (keyActive)

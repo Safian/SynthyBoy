@@ -291,7 +291,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
             return 1;
         }
         const int field = PluginInstance::nativeOscSettingField (offset);
-        if (offset == nativeui::kOscSettingsView || nativeui::isOscWarpEnabledOffset (offset) || field >= 0)
+        if (offset == nativeui::kOscSettingsView || nativeui::isOwnViewOffset (offset) || nativeui::isOscWarpEnabledOffset (offset) || field >= 0)
         {
             const auto cell = inst->nativeOscSettings.at (field).cell();
             std::memset (props, 0, sizeof (*props));
@@ -320,7 +320,8 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
                 return 1;
             }
             if (field < 0)
-                props->maxInteger = offset == nativeui::kOscSettingsView ? n::kLastSettings : 1;
+                props->maxInteger = offset == nativeui::kOscSettingsView || offset == nativeui::kOscNoiseView ? n::kLastSettings
+                    : offset == nativeui::kCurveView ? nativeui::kFilterLastViewFrame : offset == nativeui::kRndLayout ? nativeui::lfo::kLayoutLast : 1;
             else if (field == n::kSettings + n::AbcType)   // the host may cache TYPE before the oscillator binds
                 props->maxInteger = static_cast<int> (std::size (n::kTypeChoices)) - 1;
             else if (cell.target < 0)

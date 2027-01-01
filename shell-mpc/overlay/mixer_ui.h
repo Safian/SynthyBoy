@@ -216,8 +216,9 @@ private:
             && (nativeCellsAvailable_ || hostConfirmed());
     }
 
-    /** The banks of the page are the LEVELS of the strips, from left to right. PAN, the sends and the destinations are touch only. */
-    void publishQGroup (IInstanceView& inst)
+public:
+    /** The controls the engine leaves out now (also for a page that is not shown, page-load pattern rule 7). */
+    void markIgnored (IInstanceView& inst)
     {
         // a filter that is off passes its input on as it is; in series the first filter feeds the second and has no output of its own (core/engine/voice/voice.cpp)
         namespace ig = nativeui::ignored;
@@ -230,6 +231,12 @@ private:
         qSlots_.ignore (inst, ig::MixFilter2Level, off[1], uibind::indexOfKey ("filter2.level"));
         qSlots_.ignore (inst, ig::MixFilter2Pan, off[1]);
         qSlots_.ignore (inst, ig::MixFilter2Out, series == 2);
+    }
+private:
+    /** The banks of the page are the LEVELS of the strips, from left to right. PAN, the sends and the destinations are touch only. */
+    void publishQGroup (IInstanceView& inst)
+    {
+        markIgnored (inst);
         qSlots_.publish (inst, kMaxGroups, [this] (int g, int* t)
         {
             for (int k = 0; k < binding::QTable<kMaxGroups>::kSlots; ++k)

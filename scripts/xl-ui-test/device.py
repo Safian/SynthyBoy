@@ -329,6 +329,18 @@ def navigate(dev, tabs, target):
     def visible(status):
         return status.get("state") == "visible" and status["view"] in tabs and status.get("list") != "open"
 
+    def settled(deadline):
+        # The status file trails the screen: one read after a tap can still name the page before it, and the next tap would then step past the target.
+        last = dev.status()
+        while True:
+            time.sleep(0.15)
+            now = dev.status()
+            if visible(now) and now["view"] == last.get("view"):
+                return now
+            if time.monotonic() >= deadline:
+                raise Unavailable(f"the editor view does not settle towards {target}: {last.get('view')}, {now.get('view')}")
+            last = now
+
     def footer_frame(frame):
         return frame.crop((0, 738, 1280, 800)).tobytes()
 
@@ -393,7 +405,7 @@ def navigate(dev, tabs, target):
                 return any(k in ("key", "active") for k in kinds) and footer_frame(frame) != old_footer
             image = wait_until(dev.image, changed_page, deadline,
                                lambda _: Unavailable(f"footer page did not change towards {target}"))
-            state = dev.status()
+            state = settled(deadline)
         elif "active" not in cells and not key61_page:
             def read_wake():
                 return dev.status(), dev.image()
@@ -405,9 +417,11 @@ def navigate(dev, tabs, target):
 
             state, image = wait_until(read_wake, woke, deadline,
                                       lambda _: Unavailable(f"footer did not wake or change from {view}"))
+            state = settled(deadline)
         else:
             state = wait_until(dev.status, lambda status: visible(status) and status["view"] != view, deadline,
                                lambda _: Unavailable(f"editor view did not change from {view} towards {target}"))
+            state = settled(deadline)
             image = None
         footer_deadline = time.monotonic() + 5
     raise AssertionError(f"failed to enter {target} after {attempts}")

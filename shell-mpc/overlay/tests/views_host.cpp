@@ -1596,17 +1596,13 @@ int main()
             check (ct[0] == keyIdx ("lfo3.shape") && ct[1] == keyIdx ("lfo3.sync_type")
                    && ct[2] == keyIdx ("lfo3.rate") && ct[3] == keyIdx ("lfo3.fade_in"),
                    "LfoUi compactTargets binds [shape, sync_type, rate, fade_in] for standard LFO in Retrigger");
-            check (lfoQ.displayData().riseShare > 0.0f,
-                   "LfoUi displayData populates riseShare > 0 when sync_type != 1 and fade_in > 0");
-
             inst.set ("lfo3.sync_type", 1.0f);   // Free-run
             lfoQ.update (inst, lfoStack, (now += 50.0), nullptr);
             lfoQ.compactTargets (ct);
             check (ct[0] == keyIdx ("lfo3.shape") && ct[1] == keyIdx ("lfo3.sync_type")
                    && ct[2] == keyIdx ("lfo3.rate") && ct[3] == keyIdx ("lfo3.fade_in"),
                    "LfoUi compactTargets keeps FADE IN in Free-run (the engine applies it)");
-            check (lfoQ.freeRun() && lfoQ.displayData().riseShare > 0.0f,
-                   "LfoUi keeps riseShare in Free-run (sync_type == 1)");
+            check (lfoQ.freeRun(), "LfoUi is free-running at sync_type == 1");
 
             // Free-run also gates kRise out of nativeView and LFO page Rate Q-group
             struct NativeLfoInst final : FakeInstance
@@ -1685,17 +1681,14 @@ int main()
                    && ct[2] == keyIdx ("rlfo2.rate") && ct[3] == -1,
                    "LfoUi compactTargets binds [style, sync_type, rate, -] for random LFO");
 
-            // Option C fade-in envelope rendering inside LfoDisplay plot area
+            // the picture of an LFO is its cycle alone
             const synthyboy_mpc::ui::Rect box { 0, 0, 400, 180 };
             static constexpr float flatY[64] = {};
             synthyboy_mpc::ui::lfodisplay::Data d;
             d.kind = synthyboy_mpc::ui::lfodisplay::Data::Kind::Shape;
             d.y = flatY;
             d.n = 64;
-            d.riseShare = 0.5f;
-            check (! synthyboy_mpc::ui::lfodisplay::hasLeadStrip (d)
-                   && synthyboy_mpc::ui::lfodisplay::plotRect (box, d).h == box.inset (8).h - 12,
-                   "LfoDisplay Option C keeps full plot height without top lead strip");
+            check (synthyboy_mpc::ui::lfodisplay::plotRect (box, d).h == box.inset (8).h - 12, "LfoDisplay plot fills the block");
 
             auto countOps = [] (const gpu::SceneData& sc, uint8_t kind, const char* needle = nullptr)
             {
@@ -1709,20 +1702,6 @@ int main()
                 }
                 return n;
             };
-            auto fadeScene = std::make_unique<gpu::SceneData>();
-            {
-                gpu::SceneBuilder fsb (*fadeScene);
-                fsb.begin (gpu::kKindPlay, 0, box.w, box.h);
-                synthyboy_mpc::ui::lfodisplay::draw (fsb, box, d, false);
-            }
-            check (countOps (*fadeScene, gpu::kOpCurve) >= 2
-                   && countOps (*fadeScene, gpu::kOpFillGradient) >= 2
-                   && countOps (*fadeScene, gpu::kOpText, "FADE IN") == 1
-                   && countOps (*fadeScene, gpu::kOpRRect) <= 2,
-                   "LfoDisplay Option C draws translucent fade-in envelope ramp + FADE IN inside plot without top strip rrect");
-
-            d.riseShare = 0.0f;
-            d.delayShare = 0.0f;
             auto cleanScene = std::make_unique<gpu::SceneData>();
             {
                 gpu::SceneBuilder csb (*cleanScene);
@@ -1731,7 +1710,7 @@ int main()
             }
             check (countOps (*cleanScene, gpu::kOpCurve) == 1
                    && countOps (*cleanScene, gpu::kOpText, "FADE IN") == 0,
-                   "LfoDisplay suppresses fade-in envelope when riseShare == 0 and delayShare == 0");
+                   "LfoDisplay draws one curve and no caption");
         }
         {
             namespace nu = synthyboy_mpc::nativeui;

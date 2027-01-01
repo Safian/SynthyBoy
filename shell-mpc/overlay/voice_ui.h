@@ -395,10 +395,11 @@ private:
         }
     }
 
-    /** The four banks of the page: STEP, RANDOM, SCALING with the 10x switch, TARGETS. */
-    void publishQGroup (IInstanceView& inst)
+public:
+    /** The controls the engine leaves out now (also for a page that is not shown, page-load pattern rule 7). */
+    void markIgnored (IInstanceView& inst)
     {
-        const bool list = pageTop_ != 0 || ! enabled_;
+        enabled_ = inst.param (power_) >= 0.5f;
         namespace ig = nativeui::ignored;
         const auto on = [&inst] (const char* key) { return uibind::choiceOf (inst, key) != 0; };
         const bool source[] { on ("osc1.on"), on ("osc2.on"), on ("osc3.on"), on ("osc4.on"), on ("noise.on") };
@@ -413,6 +414,13 @@ private:
         qSlots_.ignore (inst, ig::VoiceRandPan, enabled_ && ! target, params_[kRowRandPan]);
         qSlots_.ignore (inst, ig::VoiceRandDetune, enabled_ && ! target, params_[kRowRandDetune]);
         qSlots_.ignore (inst, ig::VoiceRandCutoff, enabled_ && ! on ("filter1.on") && ! on ("filter2.on"), params_[kRowRandCutoff]);
+    }
+private:
+    /** The four banks of the page: STEP, RANDOM, SCALING with the 10x switch, TARGETS. */
+    void publishQGroup (IInstanceView& inst)
+    {
+        const bool list = pageTop_ != 0 || ! enabled_;
+        markIgnored (inst);
         qSlots_.publish (inst, list ? 0 : kMaxGroups, [this] (int k, int* t)
         {
             for (int s = 0; s < binding::QTable<kMaxGroups>::kSlots; ++s)

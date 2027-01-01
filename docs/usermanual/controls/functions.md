@@ -97,7 +97,7 @@
 | LFO delay | [LFO 12](lfo.md#12-delay) |
 | LFO direction | [LFO 14](lfo.md#14-direction) |
 | LFO display | [Play 15](play.md#15-lfo-display) |
-| LFO fade in | [Play 20](play.md#20-fade-in), [LFO 5](lfo.md#5-fade-in) |
+| LFO fade in | [Play 20](play.md#20-fade-in), [LFO 5](lfo.md#5-fade-in), [Random LFO 12](rnd.md#12-fade-in) |
 | LFO host clock | [LFO 13](lfo.md#13-song-sync) |
 | LFO key follow | [LFO 9](lfo.md#9-key), [Random LFO 6](rnd.md#6-key) |
 | LFO mono | [LFO 17](lfo.md#17-mono), [Random LFO 9](rnd.md#9-mono) |

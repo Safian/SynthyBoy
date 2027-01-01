@@ -9,7 +9,7 @@
 # Mounts: /src (read-only source tree), /build (CMake tree of this architecture), /build-bench (bench tree), /out (output directory), /mpc-sdk.
 #
 # Results: /build/shell-mpc/synthyboy_mpc.so (unstripped, kept for profiling), /build/shell-mpc/synthyboy_mpc.stripped.so (the one that is packaged) and,
-# with WITH_BENCH=1, /out/bench-<ARCH>/synthyboy_bench and synthyboy_noteon_bench.
+# with WITH_BENCH=1, /out/bench-<ARCH>/synthyboy_bench, synthyboy_noteon_bench and synthyboy_tier_bench.
 #
 # The checks are the same for both architectures (see check_elf): ELF class and machine, DT_NEEDED limited to libc / libm / libdl / libpthread / the dynamic
 # loader, VSTPluginMain as the only exported symbol before and after strip, and the highest referenced GLIBC symbol version at most the ceiling of the device of that architecture
@@ -151,10 +151,10 @@ if [ "$WITH_BENCH" = 1 ]; then
         -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=OFF \
         -DMPC_SDK_DIR="$MPC_SDK_DIR" \
         -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
-    cmake --build /build-bench --target synthyboy_bench synthyboy_noteon_bench --parallel "$JOBS"
+    cmake --build /build-bench --target synthyboy_bench synthyboy_noteon_bench synthyboy_tier_bench --parallel "$JOBS"
     rm -rf "/out/bench-$ARCH"
     mkdir -p "/out/bench-$ARCH"
-    for t in synthyboy_bench synthyboy_noteon_bench; do
+    for t in synthyboy_bench synthyboy_noteon_bench synthyboy_tier_bench; do
         cp "/build-bench/bench/$t" "/out/bench-$ARCH/$t"
         check_elf "/out/bench-$ARCH/$t" tool
     done

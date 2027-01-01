@@ -8,6 +8,7 @@ Over the whole skin (scripts/sync-skin-from-components.py), before the dimmed tw
   button (`Toggle Switch` on Enter Pressed). A button of a larger group (a tool of seven) has no press: the wheel steps the group;
 - a Button that stands alone in a page or a panel with `acceptsHWFocus` Yes gets such a definition around it (`focusButton ...`), one per look.
 A button that only acts (one picture, no state to show) binds its handle as `FromGesture/...`, so the wheel does not fire it: `apply` stops with the list of those that do not (`page.wheel_buttons`: one picture, but a state).
+A toggle never binds `FromGesture/...`: the host then drops the tap as well (the Mixer buttons of 0.9.0).
 `strip` puts the bare Buttons back, so the generators and the instance checks never see the wrappers; what `apply` writes into a definition stays there and is written again as it is.
 """
 import copy

@@ -67,6 +67,7 @@ private:
     struct Line { float* memory = nullptr; int frames = 0, write = 0; };
 
     template <class V, int K> void loop (const float*, const float*, float*, float*, int, const float*, const float*) noexcept;
+    template <class V, int K> void blockwise (const float*, const float*, float*, float*, int, const float*, const float*) noexcept;
     template <class V> void run (const float*, const float*, float*, float*, int, const float*, const float*) noexcept;
     void frequencyCoefs (float hz, float* c) const noexcept;
     void layOut() noexcept;

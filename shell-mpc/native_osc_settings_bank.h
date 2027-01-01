@@ -31,11 +31,20 @@ public:
         }
         else if (wasSuspended || ! interactive)
             renewInputRevisions();
+        const int before = layout();
         NativeCellBank<kSettingsAll>::publish (view, fields);
+        if (view >= SettingsWavetable || (view == SettingsHidden && before >= SettingsWavetable))
+            abcLayout_.store (view, std::memory_order_release);
+        else if (view != SettingsHidden || before != SettingsHidden)
+            noiseCovered_.store (view == SettingsHidden, std::memory_order_release);
         suspended_.store (! interactive, std::memory_order_release);
     }
 
     int source() const noexcept { return source_; }
+    /** The panel of the last A .. D page, hidden while a page above it (the targets of a dial, SETUP) is open. The Noise tab has a handle of its own, so this one keeps its value there. */
+    int abcLayout() const noexcept { return abcLayout_.load (std::memory_order_acquire); }
+    /** A page above the Noise page is open. */
+    bool noiseCovered() const noexcept { return noiseCovered_.load (std::memory_order_acquire); }
 
     void post (Snapshot current, float value) noexcept
     {
@@ -74,6 +83,8 @@ public:
 
 private:
     std::atomic<bool> suspended_ { true };
+    std::atomic<int> abcLayout_ { SettingsHidden };
+    std::atomic<bool> noiseCovered_ { false };
     int source_ = 0;
 };
 } // namespace synthyboy_mpc::nativeui::osc

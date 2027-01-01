@@ -20,7 +20,7 @@
 #   --cmake-arg ARG  an extra argument of the CMake configure step of the plugin module, e.g. --cmake-arg -DSYNTHYBOY_MPC_SPECTRUM=ON (repeatable; no
 #                    spaces inside an argument). A CMake tree keeps the options of earlier runs in its cache: when one tree is used for several variants
 #                    (--build-dir), pass every option of the variant each time. Not applied to the --bench trees.
-#   --bench          also build synthyboy_bench and synthyboy_noteon_bench for each architecture (own CMake tree with SYNTHYBOY_BUILD_TESTS=ON, libstdc++
+#   --bench          also build synthyboy_bench, synthyboy_noteon_bench and synthyboy_tier_bench for each architecture (own CMake tree with SYNTHYBOY_BUILD_TESTS=ON, libstdc++
 #                    linked statically) into <out>/bench-<arch>/; they are measurement tools and not part of the plugin folder
 #   --release        the public release: -DSYNTHYBOY_MPC_DEV_LOG=OFF (no developer log, no diagnostic files in /tmp; the plugin binary holds no log tag: `strings synthyboy-*.so | grep -c "mpckit\|startup"`
 #                    style checks are in docs/ui-components/LOGGING.md). Without it the build is what it always was (log and files on).

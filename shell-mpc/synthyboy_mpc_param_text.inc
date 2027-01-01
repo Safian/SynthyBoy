@@ -686,9 +686,12 @@ static VstIntPtr hostParamText (PluginInstance* inst, VstInt32 opcode, VstInt32 
             }
             return 1;
         }
-        if (offset == nativeui::kOscSettingsView || nativeui::isOscWarpEnabledOffset (offset))
+        if (offset == nativeui::kOscSettingsView || nativeui::isOwnViewOffset (offset) || nativeui::isOscWarpEnabledOffset (offset))
         {
             const char* name = offset == nativeui::kOscSettingsView ? "Osc Settings View"
+                : offset == nativeui::kOscNoiseView ? "Osc Noise View"
+                : offset == nativeui::kCurveView ? "Curve View"
+                : offset == nativeui::kRndLayout ? "RND Layout"
                 : offset == nativeui::kOscWarp1Enabled ? "Osc Warp 1 Enabled" : "Osc Warp 2 Enabled";
             synthyboy_mpc::putBounded (buf, kCap, opcode == effGetParamName ? name : "");
             return 1;

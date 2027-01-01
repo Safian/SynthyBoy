@@ -276,6 +276,7 @@
     std::atomic<int> nativePzPresentation {0};
     std::array<std::atomic<bool>, nativeui::kPzActionSlots> nativePzAcks {};
     std::mutex oscPresentationMutex;
+    std::atomic<bool> preparedSeqDue { false };
     std::atomic<bool> preparedOscTabDue { false }, preparedOscSettingsDue { false }, preparedOscDetailDue { false };
     nativeui::osc::Bank nativeOsc;
     nativeui::osc::SettingsBank nativeOscSettings;
@@ -346,6 +347,7 @@
     std::atomic<uint64_t> nativeMasterViewPreset {};
     std::atomic<bool> nativeMasterClip { false };
     std::atomic<bool> nativeQFrameOff { false };
+    std::atomic<bool> nativeQFrameLeft { false };   // a page without the frame was left: the steps of kQFrameOff run again, also when the next page has none either
     std::atomic<int> nativeQFrameStage { 0 };   // nativeui::kQFrameOff, written by the display thread (nativeQFramePoll)
     std::array<std::atomic<bool>, nativeui::ignored::kControls> nativeIgnored {};
     std::array<std::atomic<int>, nativeui::screenlist::kSteppers> nativeListSteps {};     // the wheel steps of a list field, until its page takes them
@@ -416,6 +418,7 @@
     std::mutex choiceDiagMutex;
     char choiceDiagTitle[32] = {};                           // the title of the last choiceItems (the mutex)
     std::atomic<bool> choiceListKeepsEditor { false };   // the editor consumes a leaf while the host popup covers the page
+    bool lfoGateIsRnd = false;   // the layout reported last was one of RND (display thread)
     std::atomic<bool> nativeLfoRetireDue { false };   // the LFO page withdrew its state while a list was up or requested: nativeLfoPoll withdraws it once none is
     std::atomic<bool> nativeFilterRetireDue { false };   // the Filter page withdrew its state while a list was up or requested: nativeFilterPoll withdraws it once none is
     /** A choice list is open, or its opener was written a moment ago (the display thread has not taken it yet): the state of the page behind the popup must stay. */
@@ -510,6 +513,8 @@
     int nativeEnvTagCountReported = -1;
     nativeui::voice::Bank nativeVoice;
     uint64_t nativeOscAnnounced = 0;
+    std::atomic<int> nativeFilterView { 0 }, nativeCurveView { 0 };   // what the Filter and the NOTE / VELO tabs show (kFilterBase, kCurveView); each keeps its value while another page is open
+    std::atomic<int> nativeLfoLayout { 0 }, nativeRndLayout { 4 };    // the same for the LFO and the RND tabs (kLfoBase + lfo::kLayout, kRndLayout)
     std::atomic<float> nativeFilterCurve[nativeui::kFilterCurveStateValues] {};
     std::atomic<int> nativeFilterIndicators[nativeui::kFilterIndicators] {};
     static_assert (nativeui::kFilterIndicatorBase - nativeui::kFilterValueBase == nativeui::FilterSlots);

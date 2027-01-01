@@ -192,8 +192,15 @@ public:
                 const int m = std::min (8 - (pos % 8), n - i);
                 const float t = static_cast<float> ((pos / 8) * 8 + 8) / static_cast<float> (kControlPeriod);
                 const DiodeSetup z = diodeRampAt (A.dioRampA, A.dioRampB, t);
-                A.diodeRun (z, inA + i, outA + i, m);
-                B.diodeRun (z, inB + i, outB + i, m);
+#if SB_NEON
+                if (!A.scalarLoops && !B.scalarLoops)
+                    diodePair (A, B, z, z, inA + i, outA + i, inB + i, outB + i, m);
+                else
+#endif
+                {
+                    A.diodeRun (z, inA + i, outA + i, m);
+                    B.diodeRun (z, inB + i, outB + i, m);
+                }
                 i += m;
             }
             return;
@@ -347,7 +354,7 @@ public:
             case 0: ensureSvf (p); svfModel (in, out, n, 0, false); break;
             case 1: ensureSvf (p); svfModel (in, out, n, 1, false); break;
             case 2: ladder (in, out, n, f, r, d, p.style, braw - 1.0f); break;
-            case 4: diode (in, out, n, f, r, d, p); break;
+            case 4: ensureDiode (p); diodeRun (dio, in, out, n); break;
             case 5: formant (in, out, n, p); break;
             case 6: combFilter (in, out, n, f, r, p); break;
             case 7: ensurePhaser (p); phaserRun (phs, in, out, n); break;
@@ -620,6 +627,20 @@ public:
             A.ensurePhaser (bA);
             B.ensurePhaser (bB);
             phaserPair (A, B, inA, outA, inB, outB, n);
+            return true;
+        }
+        if (model == 4 && bB.model == 4 && bA.fast && bB.fast && !A.scalarLoops && !B.scalarLoops)
+        {
+            A.remember (bA);
+            B.remember (bB);
+            A.ensureDiode (bA);
+            if (!B.dioValid && sameParams (bA, bB))
+            {
+                B.dio = A.dio;
+                B.dioValid = true;
+            }
+            B.ensureDiode (bB);
+            diodePair (A, B, A.dio, B.dio, inA, outA, inB, outB, n);
             return true;
         }
 #endif
@@ -1111,16 +1132,16 @@ private:
         z.invSum = 1.0f / (1.0f + (z.k + kDiodeDamp) * z.e[3]);
         return z;
     }
-    void diode (const float* in, float* out, int n, float f, float r, float d, const ClassicParams& p) noexcept
+    /** The setup of the Diode for the parameters last passed to remember (). */
+    void ensureDiode (const ClassicParams& p) noexcept
     {
         // Everything below up to the sample loop is a function of the parameters alone (a square root, four tangents, an exp2, a dozen divisions): it is kept while
         // they stay the same (remember ()), as the setups of the other models are. The same expressions, so the same values.
         if (!dioValid)
         {
-            dio = diodeDerive (diodeBase (f, r, d, p));
+            dio = diodeDerive (diodeBase (mf, mr, md, p));
             dioValid = true;
         }
-        diodeRun (dio, in, out, n);
     }
     /** Tier low, Diode with moving parameters: the base setup (square root, tangents, exp2) is computed at the two ends of the 32 sample control period (the end of one period is the
         start of the next: one setup per voice and period), and g, gh, k, dIn, post and amount are interpolated linearly over the four pieces of 8 samples, from which
@@ -1224,6 +1245,83 @@ private:
             out[i] = dv[3] * post;
         }
     }
+#if SB_NEON
+    /** th () at tier low (fastmath::tanh) in two lanes: the same operations and the same clamp. On 32 bit ARM, which has no vector division, the quotient is a reciprocal estimate with
+        two Newton steps (as WtOsc::div4), a unit in the last place off the scalar one at most. */
+    static float32x2_t tanhPair (float32x2_t x) noexcept
+    {
+        const float32x2_t x2 = vmul_f32 (x, x);
+        const float32x2_t num = vmul_f32 (x, neon::madd (vdup_n_f32 (135135.0f), x2, neon::madd (vdup_n_f32 (17325.0f), x2, vadd_f32 (vdup_n_f32 (378.0f), x2))));
+        const float32x2_t den = neon::madd (vdup_n_f32 (135135.0f), x2, neon::madd (vdup_n_f32 (62370.0f), x2, neon::madd (vdup_n_f32 (3150.0f), vdup_n_f32 (28.0f), x2)));
+ #if defined(__aarch64__)
+        const float32x2_t q = vdiv_f32 (num, den);
+ #else
+        float32x2_t r = vrecpe_f32 (den);
+        r = vmul_f32 (r, vrecps_f32 (den, r));
+        r = vmul_f32 (r, vrecps_f32 (den, r));
+        const float32x2_t q = vmul_f32 (num, r);
+ #endif
+        const uint32x2_t bits = vreinterpret_u32_f32 (x), lo = vdup_n_u32 (0x409f1aa0u);
+        const uint32x2_t beyond = vcle_u32 (vsub_u32 (vand_u32 (bits, vdup_n_u32 (neoncmp::kAbsMask)), lo), vsub_u32 (vdup_n_u32 (neoncmp::kInfBits), lo));
+        const uint32x2_t one = vorr_u32 (vand_u32 (bits, vdup_n_u32 (0x80000000u)), vdup_n_u32 (0x3f800000u));
+        return vbsl_f32 (beyond, vreinterpret_f32_u32 (one), q);
+    }
+    /** diodeRun () of two channels at tier low (both fastMath), each with its setup, in the two lanes: the operations of the scalar loop one by one. */
+    static void diodePair (ClassicFilter& A, ClassicFilter& B, const DiodeSetup& za, const DiodeSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
+    {
+        const auto pair = [] (float a, float b) noexcept { float32x2_t r = vdup_n_f32 (a); r[1] = b; return r; };
+        const float32x2_t k = pair (za.k, zb.k), post = pair (za.post, zb.post), g = pair (za.g, zb.g), amount = pair (za.amount, zb.amount), dIn = pair (za.dIn, zb.dIn);
+        const float32x2_t h = vmul_f32 (vdup_n_f32 (0.5f), g), g2 = vadd_f32 (g, g), omG = vsub_f32 (vdup_n_f32 (1.0f), g);
+        const float32x2_t gh = pair (za.gh, zb.gh), hpInv = pair (za.hpInv, zb.hpInv), hfA = pair (za.hfA, zb.hfA), invSum = pair (za.invSum, zb.invSum);
+        const float32x2_t sumK = vadd_f32 (k, vdup_n_f32 (kDiodeDamp)), damp = vdup_n_f32 (kDiodeDamp);
+        const float32x2_t cp0 = pair (za.cp[0], zb.cp[0]), cp1 = pair (za.cp[1], zb.cp[1]), cp2 = pair (za.cp[2], zb.cp[2]);
+        const float32x2_t e0 = pair (za.e[0], zb.e[0]), e1 = pair (za.e[1], zb.e[1]), e2 = pair (za.e[2], zb.e[2]), e3 = pair (za.e[3], zb.e[3]);
+        const float32x2_t i0 = pair (za.invD[0], zb.invD[0]), i1 = pair (za.invD[1], zb.invD[1]), i2 = pair (za.invD[2], zb.invD[2]), i3 = pair (za.invD[3], zb.invD[3]);
+        float32x2_t dv0 = pair (A.dv[0], B.dv[0]), dv1 = pair (A.dv[1], B.dv[1]), dv2 = pair (A.dv[2], B.dv[2]), dv3 = pair (A.dv[3], B.dv[3]);
+        float32x2_t hp0 = pair (A.dHp[0], B.dHp[0]), hp1 = pair (A.dHp[1], B.dHp[1]), dFb = pair (A.dFb, B.dFb), dU = pair (A.dU, B.dU);
+        for (int i = 0; i < n; ++i)
+        {
+            const float32x2_t x = pair (inA[i], inB[i]);
+            const float32x2_t v1 = vmul_f32 (neon::madd (hp0, gh, vsub_f32 (x, hp1)), hpInv), v2 = neon::madd (hp1, gh, v1);
+            hp0 = neoncmp::flushTiny (vsub_f32 (vadd_f32 (v1, v1), hp0));
+            hp1 = neoncmp::flushTiny (vsub_f32 (vadd_f32 (v2, v2), hp1));
+            const float32x2_t hp = vsub_f32 (vsub_f32 (x, v1), v2);
+            const float32x2_t drive = vmul_f32 (dIn, neon::madd (x, vsub_f32 (hp, x), amount));
+            const float32x2_t c0 = vsub_f32 (tanhPair (dv0), dv0), c1 = vsub_f32 (tanhPair (dv1), dv1), c2 = vsub_f32 (tanhPair (dv2), dv2), c3 = vsub_f32 (tanhPair (dv3), dv3);
+            const float32x2_t p0 = vmul_f32 (neon::madd (neon::madd (vmul_f32 (omG, dv0), g, vadd_f32 (dU, dv1)), g2, vsub_f32 (c1, c0)), i0);
+            const float32x2_t p1 = vmul_f32 (neon::msub (neon::madd (neon::madd (vmul_f32 (omG, dv1), h, vadd_f32 (vadd_f32 (dv0, dv2), p0)), g, vadd_f32 (c0, c2)), g2, c1), i1);
+            const float32x2_t p2 = vmul_f32 (neon::msub (neon::madd (neon::madd (vmul_f32 (omG, dv2), h, vadd_f32 (vadd_f32 (dv1, dv3), p1)), g, c1), g2, c2), i2);
+            const float32x2_t p3 = vmul_f32 (neon::madd (neon::madd (vmul_f32 (omG, dv3), g, vadd_f32 (dv2, p2)), g2, c2), i3);
+            const float32x2_t held = vadd_f32 (p3, c3);
+            const float32x2_t y4 = neon::madd (held, e3, vmul_f32 (neon::msub (vsub_f32 (drive, dFb), sumK, held), invSum));
+            const float32x2_t sum = tanhPair (neon::msub (drive, k, y4));
+            const float32x2_t vf = vmul_f32 (vsub_f32 (sum, dFb), hfA), lpf = vadd_f32 (vf, dFb);
+            dFb = neoncmp::flushTiny (vadd_f32 (lpf, vf));
+            const float32x2_t u = neon::msub (vsub_f32 (sum, lpf), damp, y4);
+            dU = u;
+            float32x2_t next = neon::madd (p3, e3, u);
+            dv3 = neoncmp::flushTiny (next);
+            next = neon::msub (neon::madd (p2, e2, u), cp2, next);
+            dv2 = neoncmp::flushTiny (next);
+            next = neon::msub (neon::madd (p1, e1, u), cp1, next);
+            dv1 = neoncmp::flushTiny (next);
+            next = neon::msub (neon::madd (p0, e0, u), cp0, next);
+            dv0 = neoncmp::flushTiny (next);
+            const float32x2_t out = vmul_f32 (dv3, post);
+            outA[i] = vget_lane_f32 (out, 0);
+            outB[i] = vget_lane_f32 (out, 1);
+        }
+        const auto keep = [] (float& a, float& b, float32x2_t v) noexcept { a = vget_lane_f32 (v, 0); b = vget_lane_f32 (v, 1); };
+        keep (A.dv[0], B.dv[0], dv0);
+        keep (A.dv[1], B.dv[1], dv1);
+        keep (A.dv[2], B.dv[2], dv2);
+        keep (A.dv[3], B.dv[3], dv3);
+        keep (A.dHp[0], B.dHp[0], hp0);
+        keep (A.dHp[1], B.dHp[1], hp1);
+        keep (A.dFb, B.dFb, dFb);
+        keep (A.dU, B.dU, dU);
+    }
+#endif
     float dv[4] = {}, dHp[2] = {}, dFb = 0.0f, dU = 0.0f, tilt = 0.0f;
     DiodeSetup dio;      // the setup of the diode model for the parameters last passed to remember ()
     bool dioValid = false;

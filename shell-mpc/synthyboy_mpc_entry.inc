@@ -225,6 +225,7 @@ extern "C"
         (void) synthyboy_mpc::outputPeak(); (void) synthyboy_mpc::noteDiagnostics();   // belt and braces: touched before any instance exists (they are constant-initialised globals, no guard on the MIDI or audio thread)
         synthyboy::setHelperThreadStartHook (&engineHelperThreadPolicy);   // before any engine exists: its helper threads get the policy above
         try { MPCKIT_LOG_START ("synthyboy", mpckit::Level::info); } catch (...) {}   // dev builds only: the developer log (kit/log.h), info by default, configurable via /tmp/synthyboy-log.conf
+        synthyboy_mpc::imagecache::sweepOnce();   // before the host loads the page: an earlier run's picture files may fill its cache
         // Load theme tokens once from Content/{colors,sizes}.json on the creating host thread before any instance or overlay starts.
         {
             Dl_info info;

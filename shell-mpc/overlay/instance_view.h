@@ -175,6 +175,8 @@ public:
     virtual void suspendNativeFx() noexcept {}
     virtual void setNativeFilterControls (int /*view*/, const nativeui::FxCell* /*cells*/, const float* /*curveValues*/, const int* /*indicators*/,
                                           const int* /*readout*/ = nullptr) noexcept {}   // readout: per slot, the parameter + 1 an inactive cell still shows (0 none)
+    /** The page was left: its values stay readable, writes are disarmed (page-load pattern rule 6). */
+    virtual void suspendNativeFilter() noexcept {}
     virtual bool takeNativeFilterSlot (int /*slot*/, const nativeui::FxCell& /*expected*/, float& /*value*/) noexcept { return false; }
     virtual bool nativeMacroTargetsSupported() const noexcept { return false; }
     virtual void publishNativeMacroTargets (bool) noexcept {}
