@@ -31,7 +31,7 @@ class FilmstripCacheTest(unittest.TestCase):
         data = b"new"
         manifest = hashlib.sha256(data).hexdigest().encode() + b"  VST/synthyboy-arm64.so\n"
         with tarfile.open(fileobj=archive, mode="w") as tar:
-            for name, content in (("VST/synthyboy-arm64.so", data), ("skin.sha256", manifest)):
+            for name, content in (("VST/synthyboy-arm64.so", data), ("package.sha256", manifest)):
                 entry = tarfile.TarInfo(name)
                 entry.size = len(content)
                 tar.addfile(entry, io.BytesIO(content))
@@ -40,6 +40,11 @@ class FilmstripCacheTest(unittest.TestCase):
         stubs = r'''
 systemctl() { printf '%s\n' "$1" >> "$events"; }
 sleep() { :; }
+pidof() {
+    [ -f "$events" ] || { echo 1; return; }
+    [ "$(tail -n 1 "$events")" = start ] || return 1
+    grep -c . "$events"
+}
 df() { echo "unexpected df call" >&2; return 2; }
 stat() {
     [ "$#" = 4 ] && [ "$1" = -f ] && [ "$2" = -c ] &&

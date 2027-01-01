@@ -77,14 +77,14 @@ target_link_libraries(synthyboy_import_bench PRIVATE synthyboy_core Threads::Thr
 set_target_properties(synthyboy_import_bench PROPERTIES CXX_EXTENSIONS OFF)
 synthyboy_apply_cxx_flags(synthyboy_import_bench)
 
-# The cost of one effect object on its own: Reverb (six algorithms), Convolve (five impulse lengths), Hyper / Dimension (bench/fx_cost_bench.cpp).
+# The cost of one effect object on its own: Reverb (six algorithms), Convolve (five impulse lengths), Hyper / Dimension, Bode (bench/fx_cost_bench.cpp).
 add_executable(synthyboy_fx_cost_bench fx_cost_bench.cpp)
 target_link_libraries(synthyboy_fx_cost_bench PRIVATE synthyboy_core Threads::Threads)
 target_include_directories(synthyboy_fx_cost_bench PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 set_target_properties(synthyboy_fx_cost_bench PROPERTIES CXX_EXTENSIONS OFF)
 synthyboy_apply_cxx_flags(synthyboy_fx_cost_bench)
 add_test(NAME synthyboy_fx_cost_smoke COMMAND synthyboy_fx_cost_bench --quick --repeat 1)
-set_tests_properties(synthyboy_fx_cost_smoke PROPERTIES PASS_REGULAR_EXPRESSION "FXCOST-DONE lines=25" TIMEOUT 600)
+set_tests_properties(synthyboy_fx_cost_smoke PROPERTIES PASS_REGULAR_EXPRESSION "FXCOST-DONE lines=27" TIMEOUT 600)
 
 # The cost of the math functions the engine calls and of the two clocks (bench/libm_probe.cpp; run it on the device, a static and a dynamic build of it give the
 # difference of the two links).

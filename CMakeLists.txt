@@ -23,10 +23,10 @@ cmake_minimum_required(VERSION 3.22)
 # (arm64 on Apple Silicon); pass -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" for a universal build.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS deployment target")
 
-# The product version has ONE source: <version>major.minor.patch</version> in mpc-package/version.xml (scripts/product_version.py reads the same file).
+# The product version has ONE source: <version>major.minor.patch.0</version> in mpc-package/version.xml (scripts/product_version.py reads the same file).
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/mpc-package/version.xml" SYNTHYBOY_VERSION_XML)
-if(NOT SYNTHYBOY_VERSION_XML MATCHES "<version>([0-9]+\\.[0-9]+\\.[0-9]+)</version>")
-    message(FATAL_ERROR "mpc-package/version.xml has no <version>major.minor.patch</version>")
+if(NOT SYNTHYBOY_VERSION_XML MATCHES "<version>([0-9]+\\.[0-9]+\\.[0-9]+)\\.0</version>")
+    message(FATAL_ERROR "mpc-package/version.xml has no <version>major.minor.patch.0</version>")
 endif()
 set(SYNTHYBOY_PRODUCT_VERSION "${CMAKE_MATCH_1}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/mpc-package/version.xml")

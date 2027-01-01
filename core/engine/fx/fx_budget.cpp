@@ -23,9 +23,14 @@ namespace
      - distortion filter order 2 (Post): the Pre figure (the same filter runs);
      - EQ without the second mid band, utility without mono bass: the figure with them (the nearest measured one);
      - Flanger: the Chorus figure (the same kind of modulated delay), not measured on the device;
-     - Reverb, Hyper / Dimension, Bode, Convolve: retain the 20 % allowance across configurations; device probes cover specific settings (m-085);
+     - Reverb (by type), Hyper / Dimension (by unison, Dimension on), Bode (Blur on), Convolve without an impulse: the cost of the effect alone (m-1331) and 0.72 % for its
+       place in the rack (m-1332), plus 25 % reserve;
+     - Convolve with an impulse: 20 %, twice its median, because it works in bursts: one block in a hundred takes 34 % (m-1331);
      - Splitters: 1.5 % (Low/High, Mid/Side) and 3 % (Low/Mid/High: two crossovers), the utility mono bass figure per crossover, not measured. */
-constexpr int kChorus = 601, kPhaser = 428, kFlanger = kChorus, kHeavyUnmeasured = 2000, kUtility = 150;
+constexpr int kChorus = 601, kPhaser = 428, kFlanger = kChorus, kBode = 1175, kUtility = 150;
+constexpr int kReverb[5] = { 482, 391, 1155, 206, 482 };                  // Plate, Hall, Vintage, Space, Abyss
+constexpr int kHyper[8] = { 276, 276, 326, 381, 432, 487, 532, 587 };     // unison 0 .. 7
+constexpr int kConvolve[2] = { 83, 2000 };                                // no impulse, any impulse
 constexpr int kCompressorBands = 420, kCompressorLimit = 372, kCompressorPeak = 258; // the highest paired Key 61 median cost in m-158 plus 25 % reserve
 // delay: [style 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay][hq]
 constexpr int kDelay[5][2] = { { 217, 405 }, { 222, 406 }, { 218, 406 }, { 214, 412 }, { 219, 407 } };
@@ -44,9 +49,12 @@ constexpr int kUtilityMono[2] = { kUtility, kUtility };
 /** The schema rows of the values the cost depends on. */
 struct Keys
 {
-    int multiband, ratio, delayStyle, delayHq, distType, distOrder, eqMid2, filterModel, monoBass;
+    int reverbType, hyperUnison, convolveIr, multiband, ratio, delayStyle, delayHq, distType, distOrder, eqMid2, filterModel, monoBass;
     Keys()
     {
+        reverbType = fxModuleKeyIndex ("reverb.type");
+        hyperUnison = fxModuleKeyIndex ("hyperdim.unison");
+        convolveIr = fxModuleKeyIndex ("convolve.ir");
         multiband = fxModuleKeyIndex ("compressor.multiband");
         ratio = fxModuleKeyIndex ("compressor.ratio");
         delayStyle = fxModuleKeyIndex ("delay.style");
@@ -85,8 +93,11 @@ int costOf (int module, Get&& get) noexcept
         case 5: return kFilterModel[pick (get (k.filterModel), 28)];
         case 6: return kFlanger;
         case 7: return kPhaser;
-        case 8: case 9: case 11: case 12: return kHeavyUnmeasured;
+        case 8: return kReverb[pick (get (k.reverbType), 4)];
+        case 9: return kHyper[pick (get (k.hyperUnison), 7)];
         case 10: return kUtilityMono[pick (get (k.monoBass), 1)];
+        case 11: return kBode;
+        case 12: return kConvolve[pick (get (k.convolveIr), 1)];
         case 13: case 15: return 150;
         case 14: return 300;
         default: return 0;

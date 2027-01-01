@@ -21,7 +21,7 @@ namespace
 {
 constexpr double kPi = 3.14159265358979323846;
 constexpr float kTwoPi = 6.28318530717958647692f;
-constexpr float kOutputScale = 1.0f / 1.25f; // 1.25: the sum of Hann (analysis) times squared Hann (output) at a quarter overlap
+constexpr float kOutputScale = 1.0f / 1.25f; // 1.25: the sum of the two windows' product at a quarter overlap
 /** The voice stops when the play head runs out, with a fade of this length. */
 constexpr int kEndFade = 48;
 /** How far the bins of a frozen frame are pulled towards their own centres, a share of the distance. */
@@ -42,65 +42,6 @@ const float* hannTable() noexcept
 }
 
 float hannAt (int n) noexcept { return hannTable()[n]; }
-
-/** What the bins of a partial do when it moves by a displacement that is not a whole number of bins (measured, docs/dsp-knowledge/spectral-frames.md): each one runs a little off the
-    frequency of the partial, so that they drift apart and the partial beats, and its strength in the sum depends on the side it lies on. Rows: the part of the displacement over the whole number
-    (-0.5 .. 0.5), columns: the bin minus the partial (-2.25 .. 2.25 bins). */
-struct SpreadTable
-{
-    static constexpr int kRows = 41, kColumns = 73;
-    static constexpr float kReach = 2.25f, kPerRow = 40.0f, kPerColumn = 16.0f;
-    float error[kRows][kColumns];   // bins, for ratios from 1 up
-    float gain[kRows][kColumns];
-
-    SpreadTable()
-    {
-        // the errors in 1/1000 bin for a displacement 0, 0.1 .. 0.5 over a whole number, bins -2.25, -2 .. 2.25 from the partial
-        static constexpr float kError[6][19] = {
-            { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-            { -100, -95, -87, -70, -62, -63, -64, -40, -20, -21, -21, 23, 69, 97, 126, 228, 300, 310, 320 },
-            { -190, -180, -167, -149, -129, -113, -114, -84, -46, -31, -28, 30, 106, 144, 169, 273, 404, 410, 420 },
-            { -260, -247, -239, -215, -185, -162, -154, -110, -57, -29, -21, 52, 135, 195, 217, 314, 403, 430, 440 },
-            { -340, -318, -301, -265, -220, -195, -170, -110, -38, -18, 15, 96, 179, 212, 259, 346, 400, 433, 440 },
-            { -400, -380, -355, -309, -238, -213, -183, -107, -27, 0, 27, 107, 183, 213, 238, 309, 355, 380, 400 } };
-        for (int row = 0; row < kRows; ++row)
-            for (int column = 0; column < kColumns; ++column)
-            {
-                const float q = static_cast<float> (row) / kPerRow - 0.5f, u = static_cast<float> (column) / kPerColumn - kReach, side = q < 0.0f ? -1.0f : 1.0f;
-                const float x = std::fabs (q) * 10.0f, y = (u * side + kReach) * 4.0f;
-                const int a = std::min (4, static_cast<int> (x)), b = std::min (17, static_cast<int> (y));
-                const float fx = x - static_cast<float> (a), fy = y - static_cast<float> (b);
-                error[row][column] = side * 0.001f * ((1.0f - fx) * (kError[a][b] * (1.0f - fy) + kError[a][b + 1] * fy) + fx * (kError[a + 1][b] * (1.0f - fy) + kError[a + 1][b + 1] * fy));
-                // the strength of the bin in the sum over what the window leaves of a bin that far beside the partial it plays; both sum up to the level of the partial that stands still
-                const float v = std::fabs (u - q), window = v < 1.0e-3f ? 1.0f : std::fabs (v - 1.0f) < 1.0e-3f ? 2.0f / 3.0f : std::fabs (v - 2.0f) < 1.0e-3f ? 1.0f / 6.0f
-                                  : 4.0f * std::sin (static_cast<float> (kPi) * v) / (static_cast<float> (kPi) * v * (1.0f - v * v) * (4.0f - v * v));
-                const float level = std::pow (10.0f, 0.05f * (-2.4f + 2.5f * std::fabs (q) - 8.0f * (1.0f - 2.0f * std::fabs (q)) * side * u));
-                const float full = std::min (kMaxGain, level / std::max (0.02f, window)), near = std::min (1.0f, std::fabs (q) * 10.0f);
-                gain[row][column] = 1.0f + (full - 1.0f) * near * std::max (0.0f, std::min (1.0f, (kReach - std::fabs (u)) * 4.0f));
-            }
-    }
-    static constexpr float kMaxGain = 1.7f;
-    static const SpreadTable& instance() { static const SpreadTable table; return table; }
-};
-
-/** The bins `from` .. `to` around the peak `centre` of the analysis, which move by a displacement `over` bins over a whole number; `partial` = the place of the partial in bins. */
-void spreadPartial (const SpreadTable& table, float* mag, float* freq, int from, int to, float partial, float over, float errorScale) noexcept
-{
-    const float x = (over + 0.5f) * SpreadTable::kPerRow;
-    const int row = std::max (0, std::min (SpreadTable::kRows - 2, static_cast<int> (x)));
-    const float fx = x - static_cast<float> (row);
-    const float *e0 = table.error[row], *e1 = table.error[row + 1], *g0 = table.gain[row], *g1 = table.gain[row + 1];
-    for (int k = from; k <= to; ++k)
-    {
-        const float y = std::max (0.0f, std::min (static_cast<float> (SpreadTable::kColumns - 1), (static_cast<float> (k) - partial + SpreadTable::kReach) * SpreadTable::kPerColumn));
-        const int c = std::min (SpreadTable::kColumns - 2, static_cast<int> (y));
-        const float fy = y - static_cast<float> (c);
-        const float a0 = e0[c] + (e0[c + 1] - e0[c]) * fy, a1 = e1[c] + (e1[c + 1] - e1[c]) * fy;
-        const float b0 = g0[c] + (g0[c + 1] - g0[c]) * fy, b1 = g1[c] + (g1[c + 1] - g1[c]) * fy;
-        freq[k] += errorScale * (a0 + (a1 - a0) * fx);
-        mag[k] *= b0 + (b1 - b0) * fx;
-    }
-}
 
 float wrapPi (float x) noexcept
 {
@@ -236,12 +177,12 @@ void Analysis::read (int ch, int64_t at, float* mag, float* phase, float* freq, 
     const kernels::RealIfft& fft = kernels::RealIfft::instance();
     float* const samples = scratch.re;
     cut (ch, at, samples, reversed);
-    fft.analyse (samples, hannTable(), mag, phase, scratch.zr, scratch.zi, neon);
+    fft.analyse (samples, kernels::analysisWindow(), mag, phase, scratch.zr, scratch.zi, neon);
     const float* before = last;
     if (last == nullptr || *lastAt != earlier)
     {
         cut (ch, earlier, samples, reversed);
-        fft.analyse (samples, hannTable(), nullptr, scratch.im, scratch.zr, scratch.zi, neon);
+        fft.analyse (samples, kernels::analysisWindow(), nullptr, scratch.im, scratch.zr, scratch.zi, neon);
         before = scratch.im;
     }
     kernels::binFrequencies (phase, before, freq, kBins, neon);
@@ -292,7 +233,7 @@ void buildFilterGains (float* gains, const float* x, const float* y, int numPoin
     int segment = 0; // pos is non-decreasing with k, so the walk is O(kBins + numPoints)
     for (int k = 0; k < kBins; ++k)
     {
-        const double f = std::max (20.0, static_cast<double> (k) * binHz);
+        const double f = std::max (20.0, (static_cast<double> (k) + 0.5) * binHz);
         const float pos = std::min (1.0f, std::max (0.0f, static_cast<float> (std::log (f * 0.05) * kInvLog1000))) - offset;
         float value;
         if (pos <= x[0])
@@ -363,7 +304,7 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
             while (last + 1 < kBins && m[last + 1] <= m[last])
                 ++last;
             const float ratio = peak == strongest ? 1.0f : factor;
-            const int offset = static_cast<int> (std::lround (static_cast<float> (peak) * (ratio - 1.0f)));
+            const int offset = static_cast<int> (std::lround ((static_cast<float> (peak) + 0.5f) * (ratio - 1.0f)));
             const float turn = f[peak] * (ratio - 1.0f);
             for (int k = std::max (first, 1 - offset); k <= last && k + offset < kBins; ++k)
                 if (const float value = wet * m[k]; value > tm[k + offset])
@@ -379,16 +320,13 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
     {
         case Warp::comb:
         {
-            // teeth of 50 .. 1000 bins (the amount): over the first half of a tooth the level falls from +6 dB to 0 dB, over the second half from 0 dB to -12 dB; the variation makes both bends steeper. A bin with an edge of a tooth in it gets the mean of both sides (m-1265)
+            // teeth of 50 .. 1000 bins (the amount): over the first half of a tooth the level falls from +6 dB to 0 dB, over the second half from 0 dB to -12 dB; the variation makes both bends steeper.
             const float period = 50.0f + 950.0f * a, bend = 0.5f + 4.5f * v;
             const auto shape = [bend] (float u) noexcept { return u < 1.0f ? 1.0f + std::exp (-bend * u) : 1.0f - 0.75f * std::exp (-bend * (2.0f - u)); };
             const auto gainOf = [&] (int k) noexcept
             {
-                const float lo = 2.0f * std::max (0.0f, static_cast<float> (k) - 0.25f) / period, hi = 2.0f * (static_cast<float> (k) + 0.25f) / period;
-                const auto place = [] (float at) noexcept { return at - 2.0f * std::floor (0.5f * at); };
-                if (std::floor (lo) == std::floor (hi))
-                    return shape (place (2.0f * static_cast<float> (k) / period));
-                return 0.5f * (shape (place (lo)) + shape (place (hi)));   // an edge of a tooth inside the bin
+                const float at = (2.0f * static_cast<float> (k) + 1.0f) / period;
+                return shape (at - 2.0f * std::floor (0.5f * at));
             };
             if (cache != nullptr)
             {
@@ -414,13 +352,13 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
             if (testhooks::referenceAddHarmonics)
             {
                 for (int k = 1; k < kBins; ++k)
-                    for (int h = 2; h <= n + 1 && k * h < kBins; ++h)
+                    for (int h = 2, t = 2 * k + 1; h <= n + 1 && t < kBins; ++h, t = k * h + h / 2)   // (k + 1/2) h lies in bin k h + h / 2
                     {
                         const float value = a * m[k] / static_cast<float> (h);
-                        if (value > tm[k * h])
+                        if (value > tm[t])
                         {
-                            tm[k * h] = value;
-                            tf[k * h] = f[k] * static_cast<float> (h);
+                            tm[t] = value;
+                            tf[t] = f[k] * static_cast<float> (h);
                         }
                     }
             }
@@ -428,14 +366,14 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
                 for (int k = 1; k < kBins; ++k)
                 {
                     const float am = a * m[k]; // the product of the division below, formed once for the bin
-                    for (int h = 2; h <= n + 1 && k * h < kBins; ++h)
+                    for (int h = 2, t = 2 * k + 1; h <= n + 1 && t < kBins; ++h, t = k * h + h / 2)   // (k + 1/2) h lies in bin k h + h / 2
                     {
                         // x / 2 and x / 4 are x * 0.5 and x * 0.25 exactly (the same correctly rounded value of the same real number, subnormals included); 3 and 5 keep the division
                         const float value = h == 2 ? am * 0.5f : (h == 4 ? am * 0.25f : am / static_cast<float> (h));
-                        if (value > tm[k * h])
+                        if (value > tm[t])
                         {
-                            tm[k * h] = value;
-                            tf[k * h] = f[k] * static_cast<float> (h);
+                            tm[t] = value;
+                            tf[t] = f[k] * static_cast<float> (h);
                         }
                     }
                 }
@@ -448,11 +386,10 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
             copyOut();
             if (cache != nullptr)
             {
-                // the multiples of each target in the order of the loop below (k = t h rises with h), without a division or a remainder per bin
+                // the multiples of each target in the order of the loop below (k = t h + h / 2 rises with h), without a division or a remainder per bin
                 for (int h = 2; h <= n + 1; ++h)
-                    for (int t = 1; t * h < kBins; ++t)
+                    for (int t = 1, k = h + h / 2; k < kBins; ++t, k += h)
                     {
-                        const int k = t * h;
                         const float value = a * m[k] * 0.7f;
                         if (value > tm[t])
                         {
@@ -465,7 +402,7 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
             }
             for (int k = 2; k < kBins; ++k)
                 for (int h = 2; h <= n + 1; ++h)
-                    if (k % h == 0)
+                    if (k >= h && k % h == h / 2)
                     {
                         const int t = k / h;
                         const float value = a * m[k] * 0.7f;
@@ -489,15 +426,14 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
         case Warp::shepardNarrow:
         case Warp::shepardFilter:
         {
-            // log2(k) depends only on k: precomputed once
+            // the place of a bin in octaves: precomputed once
             static const struct Log2BinTable
             {
                 float v[kBins];
                 Log2BinTable() noexcept
                 {
-                    v[0] = 0.0f;
-                    for (int k = 1; k < kBins; ++k)
-                        v[k] = std::log2 (static_cast<float> (k));
+                    for (int k = 0; k < kBins; ++k)
+                        v[k] = std::log2 (static_cast<float> (k) + 0.5f);
                 }
             } tab;
             // one band per 1 .. 2 octaves (the variation); the amount moves the bands up by one spacing, so that 0 and 1 are the same
@@ -592,13 +528,13 @@ float applyWarp (int w, float a, float v, float* m, float* f, float* tm, float* 
         case Warp::mirror:
         {
             copyOut();
-            for (int k = 1; k < kBins; ++k)
+            for (int k = 1; k < kBins - 1; ++k)
             {
-                const float value = a * m[kBins - 1 - k];
+                const float value = a * m[kBins - 2 - k];
                 if (value > m[k])
                 {
                     tm[k] = value;
-                    tf[k] = kTwoPi * static_cast<float> (k) / kFftSize;
+                    tf[k] = kTwoPi * (static_cast<float> (k) + 0.5f) / kFftSize;
                 }
             }
             copyBack();
@@ -640,7 +576,6 @@ void SpectralVoice::prepare (double hostSampleRate) noexcept
 {
     Fft::instance();
     hannAt (0);
-    SpreadTable::instance();
     kernels::warmTables();   // the tables are built here, not on the audio thread
     hostRate_ = hostSampleRate > 1000.0 ? hostSampleRate : 48000.0;
 }
@@ -742,9 +677,9 @@ void SpectralVoice::advanceHead (const SpectralParams& p) noexcept
 
 /** The first half of a hop of one channel, shared by the voice and by the display (computeMagnitudeSpectrum): the frame of channel `src` at the exact place `frame` (in hops of the file), the
     spectral filter, the band, the warps and the pitch / frequency shift, down to the magnitudes (scratch.om), frequencies (scratch.of) and phases (scratch.oth) of the output bins.
-    `smear`: the per channel state of the smear warp (kBins values). `twist`: the phase twist the warps ask for. `last`, `lastAt`: Analysis::read. One code for both, so that the display shows
+    `smear`: the per channel state of the smear warp (kBins values). `twist`: the phase twist the warps ask for. `phases`: the frame needs scratch.oth also without Phase Lock (the voice takes its phases from it). `last`, `lastAt`: Analysis::read. One code for both, so that the display shows
     what the voice plays. */
-static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, double frame, double hostRate, Scratch& scratch, float* smear, float& twist, bool fast,
+static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, double frame, double hostRate, Scratch& scratch, float* smear, float& twist, bool fast, bool phases,
                         float* last, int64_t* lastAt, bool reversed) noexcept
 {
     float* const mag_ = scratch.mag; float* const freq_ = scratch.freq; float* const theta_ = scratch.theta;
@@ -756,7 +691,10 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
     an.read (src, static_cast<int64_t> (std::llround (std::max (-static_cast<double> (kPreFrames), std::min (static_cast<double> (an.numFrames()), frame)) * kHop)), mag_, theta_, freq_, scratch, last, lastAt, reversed);
     const auto band = [&] (float* m, double binHz)
     {
-        const float lo = std::max (1.0f, p.freqLoHz), hi = std::max (lo, p.freqHiHz);
+        // an edge at its end is open (measured): the lowest bins lie at 6 and 18 Hz
+        const float lo = p.freqLoHz <= 20.0f ? 0.0f : p.freqLoHz, hi = p.freqHiHz >= 20000.0f ? static_cast<float> (hostRate) : std::max (lo, p.freqHiHz);
+        if (lo <= 0.0f && p.freqHiHz >= 20000.0f)
+            return;
         if (fast)
         {
             // the gains depend on the settings and the bin spacing only: computed when they change, not for every frame of every voice
@@ -764,18 +702,13 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
             {
                 for (int k = 0; k < kBins; ++k)
                 {
-                    const float f = static_cast<float> (k * binHz);
+                    const float f = static_cast<float> ((k + 0.5) * binHz);
                     float g;
                     if (p.bandSmooth)
                     {
-                        if (f <= 0.0f)
-                            g = 0.0f;
-                        else
-                        {
-                            const float a = lo / f, b = f / hi;
-                            const float a2 = a * a, a4 = a2 * a2, b2 = b * b, b4 = b2 * b2;
-                            g = 1.0f / std::sqrt ((1.0f + a4) * (1.0f + b4));
-                        }
+                        const float a = lo / f, b = p.freqHiHz >= 20000.0f ? 0.0f : f / hi;
+                        const float a2 = a * a, a4 = a2 * a2, b2 = b * b, b4 = b2 * b2;
+                        g = 1.0f / std::sqrt ((1.0f + a4) * (1.0f + b4));
                     }
                     else
                         g = f >= lo && f <= hi ? 1.0f : 0.0f;
@@ -791,18 +724,13 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
         }
         for (int k = 0; k < kBins; ++k)
         {
-            const float f = static_cast<float> (k * binHz);
+            const float f = static_cast<float> ((k + 0.5) * binHz);
             float g;
             if (p.bandSmooth)
             {
-                if (f <= 0.0f)
-                    g = 0.0f;
-                else
-                {
-                    const float a = lo / f, b = f / hi;
-                    const float a2 = a * a, a4 = a2 * a2, b2 = b * b, b4 = b2 * b2;
-                    g = 1.0f / std::sqrt ((1.0f + a4) * (1.0f + b4));
-                }
+                const float a = lo / f, b = p.freqHiHz >= 20000.0f ? 0.0f : f / hi;
+                const float a2 = a * a, a4 = a2 * a2, b2 = b * b, b4 = b2 * b2;
+                g = 1.0f / std::sqrt ((1.0f + a4) * (1.0f + b4));
             }
             else
                 g = f >= lo && f <= hi ? 1.0f : 0.0f;
@@ -835,64 +763,60 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
     std::fill (of_, of_ + kBins, 0.0f);
     std::fill (oth_, oth_ + kBins, 0.0f);
     {
-        // the regions around the peaks of the spectrum move as a whole (every bin by the offset of its peak), so that the shape of a partial's main lobe is kept
-        // (Laroche / Dolson); the frequencies of the bins are scaled by the same ratio
-        int peaks[kBins / 2];
-        int numPeaks = 0;
-        float top = 0.0f;
-        if (fast)
-        {
-            top = kernels::maxBins (mag_, kBins, neon);
-            numPeaks = kernels::findPeaks (mag_, kBins, top, peaks, kBins / 2, kernels::findPeaksVector());
-        }
-        else
-        {
-            for (int k = 0; k < kBins; ++k)
-                top = std::max (top, mag_[k]);
-            for (int k = 1; k < kBins - 1 && numPeaks < kBins / 2; ++k)
-                if (mag_[k] > mag_[k - 1] && mag_[k] >= mag_[k + 1] && mag_[k] > 1.0e-5f * top)
-                    peaks[numPeaks++] = k;
-        }
-        const float* played = freq_;   // the frequencies the bins play: of the partials, or a little beside them
-        const auto place = [&] (int k, int offset)
-        {
-            const int j = k + offset;
-            if (j >= 1 && j < kBins && mag_[k] > om_[j])
-            {
-                om_[j] = mag_[k];
-                of_[j] = played[k] * static_cast<float> (r) + shiftRad;
-                oth_[j] = theta_[k] + kernels::regionTurn (offset);
-            }
-        };
-        constexpr double binsPerRadian = kFftSize / static_cast<double> (kTwoPi);
+        // Phase Lock: the regions around the peaks of the spectrum move as a whole (every bin by the offset of its peak), so that the shape of a partial's main lobe is kept
+        // (Laroche / Dolson); the frequencies of the bins are scaled by the same ratio. Without it the output bins read the spectrum back (kernels::readBack).
         if (shifted && ! p.phaseLock)
         {
-            std::memcpy (tf_, freq_, sizeof (float) * kBins);
-            played = tf_;
-            const SpreadTable& table = SpreadTable::instance();
-            const float errorScale = static_cast<float> (std::min (1.0, r) / (r * binsPerRadian));   // (the frequencies are scaled by r below)
-            for (int i = 0; i < numPeaks; ++i)
-            {
-                const int centre = peaks[i];
-                const int from = i == 0 ? 1 : (peaks[i - 1] + centre + 1) / 2, to = i + 1 == numPeaks ? kBins - 1 : (centre + peaks[i + 1]) / 2;
-                const double target = kernels::peakTarget (centre, freq_[centre], r, shiftBins, binsPerRadian);
-                const float beside = static_cast<float> (static_cast<double> (freq_[centre]) * binsPerRadian) - static_cast<float> (centre);
-                spreadPartial (table, mag_, tf_, std::max (from, centre - 3), std::min (to, centre + 3), static_cast<float> (centre) + (std::fabs (beside) <= 0.5f ? beside : 0.0f),
-                               static_cast<float> (target - std::floor (target + 0.5)), errorScale);
-            }
+            float places[kBins / 2];
+            const int numPartials = kernels::partials (mag_, kBins, places);
+            kernels::readBack (mag_, freq_, theta_, om_, of_, oth_, places, numPartials, static_cast<float> (r), static_cast<float> (shiftBins), kBins, phases, fast && neon);
         }
-        if (fast)
-            kernels::placeAll (mag_, played, theta_, om_, of_, oth_, peaks, numPeaks, r, shiftBins, shiftRad, kBins, neon, binsPerRadian, freq_);
+        else if (! p.phaseLock)   // at the pitch of the host every bin plays as it is
+        {
+            std::copy (mag_, mag_ + kBins, om_);
+            std::copy (freq_, freq_ + kBins, of_);
+            std::copy (theta_, theta_ + kBins, oth_);
+        }
         else
-            for (int i = 0; i < numPeaks; ++i)
+        {
+            int peaks[kBins / 2];
+            int numPeaks = 0;
+            float top = 0.0f;
+            if (fast)
             {
-                const int centre = peaks[i];
-                const int from = i == 0 ? 1 : (peaks[i - 1] + centre + 1) / 2;
-                const int to = i + 1 == numPeaks ? kBins - 1 : (centre + peaks[i + 1]) / 2;
-                const int offset = static_cast<int> (std::lround (kernels::peakTarget (centre, freq_[centre], r, shiftBins, binsPerRadian))) - centre;
-                for (int k = from; k <= to; ++k)
-                    place (k, offset);
+                top = kernels::maxBins (mag_, kBins, neon);
+                numPeaks = kernels::findPeaks (mag_, kBins, top, peaks, kBins / 2, kernels::findPeaksVector());
             }
+            else
+            {
+                for (int k = 0; k < kBins; ++k)
+                    top = std::max (top, mag_[k]);
+                for (int k = 1; k < kBins - 1 && numPeaks < kBins / 2; ++k)
+                    if (mag_[k] > mag_[k - 1] && mag_[k] >= mag_[k + 1] && mag_[k] > 1.0e-5f * top)
+                        peaks[numPeaks++] = k;
+            }
+            constexpr double binsPerRadian = kFftSize / static_cast<double> (kTwoPi);
+            if (fast)
+                kernels::placeAll (mag_, freq_, theta_, om_, of_, oth_, peaks, numPeaks, r, shiftBins, shiftRad, kBins, neon, binsPerRadian);
+            else
+                for (int i = 0; i < numPeaks; ++i)
+                {
+                    const int centre = peaks[i];
+                    const int from = i == 0 ? 1 : (peaks[i - 1] + centre + 1) / 2;
+                    const int to = i + 1 == numPeaks ? kBins - 1 : (centre + peaks[i + 1]) / 2;
+                    const int offset = static_cast<int> (std::lround (kernels::peakTarget (centre, freq_[centre], r, shiftBins, binsPerRadian))) - centre;
+                    for (int k = from; k <= to; ++k)
+                    {
+                        const int j = k + offset;
+                        if (j >= 1 && j < kBins && mag_[k] > om_[j])
+                        {
+                            om_[j] = mag_[k];
+                            of_[j] = freq_[k] * static_cast<float> (r) + shiftRad;
+                            oth_[j] = theta_[k] + kernels::regionTurn (offset);
+                        }
+                    }
+                }
+        }
     }
     // At the pitch of the sample a moving head plays the partials as they are; a frozen one lets their bins drift slowly towards their own centres.
     if (! shifted && ! p.phaseLock && (p.manual || p.scanSpeed == 0.0f))
@@ -900,7 +824,7 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
         constexpr float binStep = kTwoPi / static_cast<float> (kFftSize), reach = 3.0f * binStep;
         for (int j = 0; j < kBins; ++j)
         {
-            const float d = static_cast<float> (j) * binStep - of_[j];
+            const float d = (static_cast<float> (j) + 0.5f) * binStep - of_[j];
             of_[j] += d < reach && d > -reach ? kFrozenPull * d : 0.0f;
         }
     }
@@ -953,21 +877,18 @@ static void lockToPeaks (float* phase, const float* oth, const uint16_t* peaks, 
 
 template <class ApplyEntry>
 static void prepareChannelFrame (const SpectralParams& p, const Analysis& an, int ch, double frame, double hostRate,
-    Scratch& scratch, float* smear, float* lastPhase, int64_t* lastAt, bool backwards, bool fast, ApplyEntry&& applyEntryFn) noexcept
+    Scratch& scratch, float* smear, float* lastPhase, int64_t* lastAt, bool backwards, bool fast, bool phases, ApplyEntry&& applyEntryFn) noexcept
 {
     float twist = 0.0f;
-    shapeFrame (p, an, std::min (ch, an.channels() - 1), frame, hostRate, scratch, smear, twist, fast, lastPhase, lastAt, backwards);
+    shapeFrame (p, an, std::min (ch, an.channels() - 1), frame, hostRate, scratch, smear, twist, fast, phases, lastPhase, lastAt, backwards);
     applyEntryFn();
     if (twist != 0.0f)   // the phase twist turns every phase by this part of a cycle per frame
         for (int j = 0; j < kBins; ++j)
             scratch.of[j] += twist * kTwoPi / kHop;
 }
 
-static void finishChannelFrame (float* re, float* im, float* synthPhase, float* of, bool enter, bool fast, bool neon) noexcept
+static void finishChannelFrame (float* synthPhase, float* of, bool enter, bool fast, bool neon) noexcept
 {
-    re[0] = 0.0f;               // bin 0 is silent, and the Nyquist bin is real
-    im[0] = 0.0f;
-    im[kBins - 1] = 0.0f;
     if (! enter)
         return;
     if (fast)   // the next frame has the phases of this one once more (measured)
@@ -987,7 +908,7 @@ void SpectralVoice::renderChannel (const SpectralParams& p, int ch, double frame
     Channel& c = channel_[ch];
     Scratch& scratch = *p.scratch;
     float* const re_ = scratch.re; float* const im_ = scratch.im; float* const om_ = scratch.om; float* const of_ = scratch.of; float* const oth_ = scratch.oth;
-    prepareChannelFrame (p, an, ch, frame, hostRate_, scratch, c.smear, c.lastPhase, &c.lastAt, backwards_, false,
+    prepareChannelFrame (p, an, ch, frame, hostRate_, scratch, c.smear, c.lastPhase, &c.lastAt, backwards_, false, ! phaseInit_[ch] || entry_ == Entry::enter,
         [&] () noexcept { applyEntry (p, ch, om_); });
 
     // phases: advance by the frequency of the partial; the first frame and the one with which a transient enters (Transients) take the phases of the analysis; Phase Lock ties the bins around a peak to it
@@ -1015,19 +936,23 @@ void SpectralVoice::renderChannel (const SpectralParams& p, int ch, double frame
     for (int j = 0; j < kBins; ++j)
     {
         const float angle = c.synthPhase[j];
-        const float magnitude = j == 0 ? 0.0f : om_[j];
+        const float magnitude = om_[j];
         re_[j] = magnitude * std::cos (angle);
-        im_[j] = j == kBins - 1 ? 0.0f : magnitude * std::sin (angle);
+        im_[j] = magnitude * std::sin (angle);
     }
-    finishChannelFrame (re_, im_, c.synthPhase, of_, entry_ == Entry::enter, false, false);
-    for (int j = 1; j < kFftSize / 2; ++j)
+    finishChannelFrame (c.synthPhase, of_, entry_ == Entry::enter, false, false);
+    for (int j = 0; j < kFftSize / 2; ++j)
     {
-        re_[kFftSize - j] = re_[j];
-        im_[kFftSize - j] = -im_[j];
+        re_[kFftSize - 1 - j] = re_[j];
+        im_[kFftSize - 1 - j] = -im_[j];
     }
     Fft::instance().inverse (re_, im_);
-    for (int n = past; n < kFftSize; ++n)
-        c.ring[(ola_ + n - past) & (kFftSize - 1)] += re_[n] * hannAt (n) * hannAt (n) * kOutputScale;
+    for (int n = past; n < kFftSize; ++n)   // the bins lie at k + 1/2
+    {
+        const double half = kPi * n / kFftSize;
+        const float x = static_cast<float> (re_[n] * std::cos (half) - im_[n] * std::sin (half));
+        c.ring[(ola_ + n - past) & (kFftSize - 1)] += x * kernels::outputWindow()[n] * kOutputScale;
+    }
 }
 
 /** advancePhases () followed by the phase lock, for the bins that the lock does not overwrite only. The lock's peaks depend on the magnitudes only: with them found first, only the phases
@@ -1063,7 +988,7 @@ void SpectralVoice::renderChannelFast (const SpectralParams& p, int ch, double f
     Scratch& scratch = *p.scratch;
     float* const re_ = scratch.re; float* const im_ = scratch.im; float* const om_ = scratch.om; float* const of_ = scratch.of; float* const oth_ = scratch.oth;
     const bool neon = kernels::haveNeon();
-    prepareChannelFrame (p, an, ch, frame, hostRate_, scratch, c.smear, c.lastPhase, &c.lastAt, backwards_, true,
+    prepareChannelFrame (p, an, ch, frame, hostRate_, scratch, c.smear, c.lastPhase, &c.lastAt, backwards_, true, ! phaseInit_[ch] || entry_ == Entry::enter,
         [&] () noexcept { applyEntry (p, ch, om_); });
 
     // phases: advance by the frequency of the partial; the first frame and the one with which a transient enters (Transients) take the phases of the analysis; Phase Lock ties the bins around a peak to it
@@ -1088,14 +1013,14 @@ void SpectralVoice::renderChannelFast (const SpectralParams& p, int ch, double f
         lockToPeaks (c.synthPhase, oth_, peaks, numPeaks, neon);
     }
 
-    // the bins of the frame: magnitude * (cos, sin) of the phase (bin 0 silent, the Nyquist bin real), then the transform of the real signal and the overlap add
+    // the bins of the frame: magnitude * (cos, sin) of the phase, then the transform of the real signal and the overlap add
     if (fusedAdvance)
         kernels::advanceToSpectrum (c.synthPhase, of_, om_, re_, im_, kBins, neon);
     else
     {
         kernels::spectrumFromAngles (c.synthPhase, om_, re_, im_, kBins, neon);
     }
-    finishChannelFrame (re_, im_, c.synthPhase, of_, entry_ == Entry::enter, true, neon);
+    finishChannelFrame (c.synthPhase, of_, entry_ == Entry::enter, true, neon);
     kernels::RealIfft::instance().inverse (re_, im_, scratch.zr, scratch.zi, neon);
     kernels::overlapAdd (c.ring, (ola_ - past) & (kFftSize - 1), scratch.zr, scratch.zi, kOutputScale, neon, past);
 }
@@ -1245,7 +1170,7 @@ void computeMagnitudeSpectrum (const Analysis& an, const SpectralParams& p, doub
     float smear[kBins] = {};
     float twist = 0.0f;
     frame = std::max (0.0, std::min (static_cast<double> (an.numFrames() - 1), frame));
-    shapeFrame (p, an, 0, frame, p.hostRate > 0.0 ? p.hostRate : 48000.0, scratch, smear, twist, false, nullptr, nullptr, false);
+    shapeFrame (p, an, 0, frame, p.hostRate > 0.0 ? p.hostRate : 48000.0, scratch, smear, twist, false, false, nullptr, nullptr, false);
     std::copy (scratch.om, scratch.om + kBins, om);
 }
 } // namespace spectral

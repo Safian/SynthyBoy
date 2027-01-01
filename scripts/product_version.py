@@ -22,7 +22,9 @@ def parse_version(version_text: str) -> int:
 
 
 def load(repo_root: Optional[Path] = None) -> Tuple[str, int]:
-    """Load the product version from mpc-package/version.xml (the single source; its <version> is major.minor.patch).
+    """Load the product version from mpc-package/version.xml (the single source).
+
+    Its <version> is major.minor.patch.0, the four-part form of the MPC community; the product version is the first three parts.
 
     Returns:
         tuple: (version_text, vst2_int)
@@ -31,9 +33,9 @@ def load(repo_root: Optional[Path] = None) -> Tuple[str, int]:
     """
     root = Path(repo_root) if repo_root is not None else ROOT
     text = (root / "mpc-package" / "version.xml").read_text(encoding="utf-8")
-    m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\s*</version>", text)
+    m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\.0\s*</version>", text)
     if not m:
-        raise ValueError("mpc-package/version.xml has no <version>major.minor.patch</version>")
+        raise ValueError("mpc-package/version.xml has no <version>major.minor.patch.0</version>")
     version_text = m.group(1)
     return version_text, parse_version(version_text)
 
@@ -41,7 +43,7 @@ def load(repo_root: Optional[Path] = None) -> Tuple[str, int]:
 def at_revision(revision: str) -> str:
     """The version text of mpc-package/version.xml at a source revision of this repository; the checkout's own when git does not know the revision."""
     shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:mpc-package/version.xml"], capture_output=True, text=True)
-    m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\s*</version>", shown.stdout) if shown.returncode == 0 else None
+    m = re.search(r"<version>\s*(\d+\.\d+\.\d+)(?:\.\d+)?\s*</version>", shown.stdout) if shown.returncode == 0 else None
     return m.group(1) if m else load()[0]
 
 

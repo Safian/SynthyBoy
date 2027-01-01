@@ -41,7 +41,7 @@ done
 if [ "$allow_dirty" = 0 ] && [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
     echo "release-candidate.sh: the tree has uncommitted changes or untracked files (commit or remove them, or pass --allow-dirty)" >&2; exit 2
 fi
-version=$(sed -n 's:.*<version>\([0-9][0-9.]*\)</version>.*:\1:p' mpc-package/version.xml | head -n 1)
+version=$(sed -n 's:.*<version>\([0-9][0-9.]*\)\.0</version>.*:\1:p' mpc-package/version.xml | head -n 1)
 [ -n "$version" ] || { echo "release-candidate.sh: no <version> in mpc-package/version.xml" >&2; exit 2; }
 commit=$(git rev-parse --short=8 HEAD)
 if [ -z "$out" ]; then

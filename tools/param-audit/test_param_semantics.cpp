@@ -1134,17 +1134,17 @@ TEST (quality_no_smoothing_changes_how_a_jump_lands)
 
 TEST (reverb_force_enable_exempts_the_reverb_from_the_low_tier_budget)
 {
-    // reverb.force_enable (core/engine/fx/fx_budget.h): the low tier bypasses a Reverb that goes over its FX budget (here: three Choruses before it), unless the key is on; on the
+    // reverb.force_enable (core/engine/fx/fx_budget.h): the low tier bypasses a Reverb that goes over its FX budget (here: six Choruses before it), unless the key is on; on the
     // high tier the key changes nothing
     const auto sc = scriptByName ("long");
     auto levelTail = [&] (Tier tier, float force, float reverb)
     {
         Rig r (kSr, tier);
         Ovs patch;
-        for (int s = 1; s <= 3; ++s)
+        for (int s = 1; s <= 6; ++s)
             patch = cat (patch, fxSlot (s, static_cast<int> (kFxTypeChorus)));
-        patch = cat (patch, fxSlot (4, static_cast<int> (kFxTypeReverb), { { "reverb.mix", 100.0f }, { "reverb.decay", 100.0f } }));
-        r.begin (cat (patch, { { "fxi04.on", reverb }, { "reverb.force_enable", force } }));
+        patch = cat (patch, fxSlot (7, static_cast<int> (kFxTypeReverb), { { "reverb.mix", 100.0f }, { "reverb.decay", 100.0f } }));
+        r.begin (cat (patch, { { "fxi07.on", reverb }, { "reverb.force_enable", force } }));
         return rmsDbOf (r.render (sc).l, at (1.0), at (1.9));
     };
     const double lowOff = levelTail (Tier::low, 0.0f, 1.0f), lowForced = levelTail (Tier::low, 1.0f, 1.0f), noReverb = levelTail (Tier::low, 0.0f, 0.0f);

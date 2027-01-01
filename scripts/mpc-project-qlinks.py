@@ -12,7 +12,7 @@
 # Usage: mpc-project-qlinks.py PROJECT.xpj --clear OUT.xpj [--program NAME] [--force]    exit 0: done; 2: usage / unreadable / same file / output exists
 # Usage: mpc-project-qlinks.py PROJECT.xpj --load PRESET.xpl OUT.xpj     exit 0: done; 2: unreadable or no track with the preset's plugin
 # The --clear mode writes a copy of the project in which stored Q-Link maps are emptied so the host takes the skin's Q-Links.json again for those tracks.
-# The --load mode writes a copy in which every instance of the preset's plugin holds the state of the preset: a test project keeps the state of the build it was saved with.
+# The --load mode writes a copy in which every instance of the preset's plugin holds the state, the name and the list position of the preset (the number its file name starts with): a test project keeps the state of the build it was saved with.
 import gzip
 import json
 import os
@@ -76,6 +76,11 @@ def load_preset(project_path, preset_path, out_path):
     plugin = re.search(r'<PLUGIN name="([^"]+)"', preset)[1]
     state = re.search(r"<state>(.*?)</state>", preset, re.S)[1].strip()
     name = re.search(r"<preset>(.*?)</preset>", preset, re.S)[1]
+    number = re.match(r"(\d+)-", os.path.basename(preset_path))
+    if not number:
+        print("%s: the file name does not start with its position in the preset list" % preset_path, file=sys.stderr)
+        return 2
+    position = int(number[1])
     with open(project_path, "rb") as f:
         raw = f.read()
     packed = raw[:2] == b"\x1f\x8b"
@@ -92,6 +97,8 @@ def load_preset(project_path, preset_path, out_path):
                 o["state"] = state
                 if "presetName" in o:
                     o["presetName"] = name
+                    o["programNumber"] = position   # the PRESET field shows the name of the file at this position, not presetName
+                    o["presetEdited"] = False
                 count += 1
             for v in o.values():
                 walk(v)

@@ -14,6 +14,7 @@ See the [project scope](README.md) and [architecture](docs/ARCHITECTURE.md). MPC
 - Keep licence headers on source files. Omit local paths, device addresses and ticket IDs from public files.
 - A mechanical change over many files is one scripted replacement (`git grep -l` plus `perl`/`sed`/`python`); put the script in the commit message.
 - Update the comment and the matching doc page in the same commit as a behaviour change.
+- Never write over an installed plugin while the MPC application runs (`unzip`, copy, `scp`): it crashes the application. Install SynthyBoy only with `scripts/k61-install.sh` or `scripts/xl-install.sh`. Every brief for a device task repeats this rule.
 
 ## Development questions
 - Use repository sources. For development questions, ask the expert (`mpc-expert start "<keywords>" --prepare`).

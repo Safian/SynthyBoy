@@ -517,8 +517,8 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
             const double fLo = f * invHalfStep;
             const double fHi = f * halfStep;
 
-            const int kLo = std::max (1, static_cast<int> (fLo * invHostBinHz));
-            const int kHi = std::min (spectral::kBins - 1, static_cast<int> (std::ceil (fHi * invHostBinHz)));
+            const int kLo = static_cast<int> (fLo * invHostBinHz);
+            const int kHi = std::min (spectral::kBins - 1, static_cast<int> (fHi * invHostBinHz));
 
             float mag = 0.0f;
             for (int k = kLo; k <= kHi; ++k)
@@ -526,7 +526,7 @@ OscCycle::Result OscCycle::renderDisplay (const ParamValues& values, const Reque
 
             if (kLo > kHi || mag == 0.0f)
             {
-                const double bin = fc * invHostBinHz;
+                const double bin = std::max (0.0, fc * invHostBinHz - 0.5);   // the bins lie at k + 1/2
                 const int k = std::clamp (static_cast<int> (bin), 0, spectral::kBins - 2);
                 const float u = static_cast<float> (bin - k);
                 mag = (1.0f - u) * m.specBins[static_cast<size_t> (k)] + u * m.specBins[static_cast<size_t> (k + 1)];

@@ -1,4 +1,4 @@
-{"index_version":1,"count":70,"listing_hash":"2e40efb474c00051","presets":[
+{"index_version":1,"count":70,"listing_hash":"43e9b095b9719cbf","presets":[
 {"path":"Arp/liquid.sbpreset","name":"Liquid","category":"Arp","group":"Arp","size":2756,"hash":"e3999bc692f79760","format_version":1,"state_version":1},
 {"path":"Arp/mist_drift.sbpreset","name":"Mist Drift","category":"Arp","group":"Arp","size":2681,"hash":"5b542e2fa955319d","format_version":1,"state_version":1},
 {"path":"Arp/rave_stab.sbpreset","name":"Rave Stab","category":"Arp","group":"Arp","size":3266,"hash":"764e0ad74fc8ed4b","format_version":1,"state_version":1},
@@ -13,7 +13,7 @@
 {"path":"Lead/zipper_teeth.sbpreset","name":"Zipper Teeth","category":"Lead","group":"Lead","size":3289,"hash":"39b180d11fe67983","format_version":1,"state_version":1},
 {"path":"Midbass/acid_puddle.sbpreset","name":"Acid Puddle","category":"Midbass","group":"Midbass","size":3220,"hash":"1dbcc5b339942fc7","format_version":1,"state_version":1},
 {"path":"Midbass/angry_goose.sbpreset","name":"Angry Goose","category":"Midbass","group":"Midbass","size":3921,"hash":"dc3c86b3187787d8","format_version":1,"state_version":1},
-{"path":"Midbass/dentist_says_ahh.sbpreset","name":"Dentist Says Ahh","category":"Midbass","group":"Midbass","size":6408,"hash":"14cafac80a49d021","format_version":1,"state_version":1},
+{"path":"Midbass/dentist_says_ahh.sbpreset","name":"Dentist Says Ahh","category":"Midbass","group":"Midbass","size":6407,"hash":"3cc9ff76c3dda202","format_version":1,"state_version":1},
 {"path":"Midbass/evacuate_now.sbpreset","name":"Evacuate Now","category":"Midbass","group":"Midbass","size":4188,"hash":"6ccbeb208b28833b","format_version":1,"state_version":1},
 {"path":"Midbass/ghost_tanker.sbpreset","name":"Ghost Tanker","category":"Midbass","group":"Midbass","size":3913,"hash":"1c309a0b2c3b48e0","format_version":1,"state_version":1},
 {"path":"Midbass/jumpup_roller.sbpreset","name":"Jump Up Roller","category":"Midbass","group":"Midbass","size":3546,"hash":"04415fef60766895","format_version":1,"state_version":1},
@@ -57,8 +57,8 @@
 {"path":"Sub/night_bus.sbpreset","name":"Night Bus","category":"Sub","group":"Sub","size":2259,"hash":"7ab54cff35c58edd","format_version":1,"state_version":1},
 {"path":"Sub/whale_breath.sbpreset","name":"Whale Breath","category":"Sub","group":"Sub","size":3788,"hash":"afd77fbc213c5f3a","format_version":1,"state_version":1},
 {"path":"Wobble/broken_elevator.sbpreset","name":"Broken Elevator","category":"Wobble","group":"Wobble","size":3771,"hash":"ca1d66ea3fc7332a","format_version":1,"state_version":1},
-{"path":"Wobble/cybershark.sbpreset","name":"CyberShark","category":"Wobble","group":"Wobble","size":7158,"hash":"9863ec79df87aa4d","format_version":1,"state_version":1},
-{"path":"Wobble/cybershark_frenzy.sbpreset","name":"CyberShark Frenzy","category":"Wobble","group":"Wobble","size":7306,"hash":"a8f46ae7647a2753","format_version":1,"state_version":1},
+{"path":"Wobble/cybershark.sbpreset","name":"CyberShark","category":"Wobble","group":"Wobble","size":7158,"hash":"3675674ad66f7268","format_version":1,"state_version":1},
+{"path":"Wobble/cybershark_frenzy.sbpreset","name":"CyberShark Frenzy","category":"Wobble","group":"Wobble","size":7305,"hash":"580d575ab3570f57","format_version":1,"state_version":1},
 {"path":"Wobble/elephant_walk.sbpreset","name":"Elephant Walk","category":"Wobble","group":"Wobble","size":2577,"hash":"4b7f35802a56507b","format_version":1,"state_version":1},
 {"path":"Wobble/swamp_boss.sbpreset","name":"Swamp Boss","category":"Wobble","group":"Wobble","size":3650,"hash":"544d2546a4d47889","format_version":1,"state_version":1},
 {"path":"Wobble/sweaty_basement.sbpreset","name":"Sweaty Basement","category":"Wobble","group":"Wobble","size":3415,"hash":"eba3ce74e1d49798","format_version":1,"state_version":1},

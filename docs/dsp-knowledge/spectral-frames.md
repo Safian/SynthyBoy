@@ -4,17 +4,23 @@ Code: [spectral.cpp](../../core/spectral/src/spectral.cpp), [spectral.h](../../c
 
 ## Frames
 
-- Every frame is cut from the sample at the exact place of the play head (`Analysis::read`), at the rate of the file, and analysed when it is needed. Frames are 4096 samples with a hop of 1024 output samples, a Hann window in the analysis and the square of it in the output. A file of another rate than the host is therefore shifted (by file rate / host rate) even at its own key, and beats like any other shifted sound.
+- Every frame is cut from the sample at the exact place of the play head (`Analysis::read`), at the rate of the file, and analysed when it is needed. Frames are 4096 samples with a hop of 1024 output samples, with the window 0.5 (1 - 1.4387 cos + 0.508 cos 2 - 0.0677 cos 3) in the analysis and a Hann window in the output, evened out so that the product of the two sums up to a constant (`kernels::analysisWindow`, `outputWindow`). The product was read from frames of the reference; the split between the two from how neighbouring partials act on each other. A file of another rate than the host is therefore shifted (by file rate / host rate) even at its own key, and beats like any other shifted sound.
+- **The bins lie at k + 1/2** ([m-1333](../measurements/README.md#m-1333)): the transform is the one of a frame turned by half a bin, so the lowest bin stands at half a bin (5.9 Hz at 48 kHz) and no bin at 0 Hz or at half the rate. Every rule below that names the place of a bin counts from there: partials, frequency shift, warps, band, drawn filter, display. It costs one complex transform of 2048 (`RealIfft`, `analyse`).
+- Low and High at the end of their range (20 Hz, 20 kHz) cut nothing: the two lowest bins play. A cut at 20 Hz took up to 2.6 dB from or gave it to low notes.
 - The frequency of a bin comes from its phases now and 1024 file samples before, whatever the speed of the scan. When the head moves by exactly that much (100 %, the rate of the host), the phases of the last frame are reused.
 - **Direction and loop** ([m-1238](../measurements/README.md#m-1238)): a negative scan starts at End and is the reversed sample: the window lies behind the head, its samples are read last to first, and the 1024 samples "before" are later in the file. The same holds while a loop runs back.
   - The loop takes the head at the end it moves towards. Reverse turns there once and runs back from then on; Ping-pong turns at both ends.
   - Start and End do not limit a loop that is reached. A head that starts past the loop, or whose region ends in front of it, plays to the end of the region and stops.
 - A frame begins at the play head. `kPreFrames` = 3 more frames lie before the first one; only Transients reads them.
-- Pitch: a peak region moves by the rounded displacement of its measured partial, and the phase advances by the scaled instantaneous frequency.
+- **Pitch without Phase Lock** (`kernels::partials`, `readBack`): every output bin k reads the spectrum back at `x = k - S(k)`, read from steady tones and single frames of the reference.
+  - Partials: runs of bins whose power is above the mean of the powers around them (weights 0.75^distance to both sides). The place is the centre of the powers of the run, no phase is needed.
+  - `S` is place (r - 1) plus the frequency shift at the output place of each partial, and eases from one partial to the next (3u^2 - 2u^3).
+  - Magnitude: the two bins around x share in power by their distance, times the slope of x. The slope keeps the power where the partials move together or apart; without it noise is 6 dB too quiet two octaves down.
+  - Phase: a bin advances by the angle of the sum of the two bins, each turned by its own advance over the hop and by a quarter turn per bin of displacement. Shifted partials beat slowly because of this sum, no further rule is needed. The first frame takes the angle of the sum itself, about the middle of the frame.
+  - Without a shift every bin plays as it is.
+- Pitch with Phase Lock: a peak region moves by the rounded displacement of its measured partial, and the phase advances by the scaled instantaneous frequency.
 - A region moved by an odd number of bins takes half a turn more than its analysis phase (`kernels::regionTurn`): the window is centred in the frame, so a partial keeps its phase at the middle of the frame at every move. An octave down, single voices then correlate with the reference at the note start at every detune; without it the sign flips with the parity of the move, and unison voices cancel.
 - At ratio 1 (key and rate of the file) a moving head plays steady partials without any beating, at every speed.
-- Shifted partials beat slowly without Phase Lock (`SpreadTable`). Read from the lines of 80 steady tones (12 s, keys 55 and 64, all places of the partial between two bins): what counts is the part q of the displacement over a whole number of bins (-0.5 .. 0.5). At q = 0 the partial stands still, at 0.5 every bin runs 0.21 bins off per bin of distance from the partial, in between the errors are uneven (the table). Below ratio 1 they shrink with the ratio. The strengths of the bins always add up to the level of the still partial, so a note starts at full level and beats afterwards.
-- `kMaxGain` = 1.7 limits how far a bin beside the partial is raised to reach its measured strength. Without a limit noise gets 4 to 18 dB too loud; 1.7 has the smallest level and band errors over 32 factory samples (mean -0.3 dB, bands 1.4 dB).
 - Known difference: a sweep of 2000 Hz per second is 3.4 dB louder than the reference at exactly 50 % scan speed. At 49, 50.5, 60, 75 and 100 % the difference is 0.8 dB at most.
 - A frozen frame at the pitch of the sample drifts slower: every bin is pulled by 0.0225 of its distance towards its own centre (`kFrozenPull`; 3.3 s from peak to peak).
 - Phase Lock keeps a region together: one steady line per partial. Ours stands at the scaled frequency; the reference lies up to 2 Hz beside it on a shifted tone ([m-1248](../measurements/README.md#m-1248), steady tones [m-1250](../measurements/README.md#m-1250)). The published peak shift ([sources](sources.md#phase-vocoder-pitch-shift)) turns a region by the frequency shift times the hop and has no such error; what the reference adds depends on the fraction of the displacement, on the ratio and on the place in the file together, and is not known as a formula.
@@ -23,7 +29,7 @@ Code: [spectral.cpp](../../core/spectral/src/spectral.cpp), [spectral.h](../../c
 
 ## Note start
 
-- The first frame begins with the note, so without Transients the sound fades in with the window: about -70 dB after 7 ms, -30 dB after 17 ms, -12 dB after 27 ms, full level after 40 ms (the shape that shows the square of the Hann window in the output).
+- The first frame begins with the note, so without Transients the sound fades in with the window: about -75 dB after 7 ms, -34 dB after 17 ms, -12 dB after 27 ms, full level after 40 ms.
 - Transients: at the note start the three frames before the first one are made too, from the sample before the play head. They lie at the speed of the sample, not of the scan, so the attack is the one of the sample.
 
 ## Transients inside the sound
@@ -45,7 +51,7 @@ Code: [spectral.cpp](../../core/spectral/src/spectral.cpp), [spectral.h](../../c
 - The analysis takes no memory of its own: it reads the decoded sample.
 - The voices of a chord and of the unison make their frames up to 7 blocks of 128 samples early, each at its own point of the hop, so that the work spreads over the blocks. This does not change the sound of steady settings.
 - At tier low the first frame may be made up to 3 blocks late (`Quality::spectralStart`): the samples left out lie where the window is below 1 %, and with Transients the voice starts up to 9 ms (at 44.1 kHz) later instead.
-- The device cost of the 4096 frame has not been measured yet.
+- Cost of a frame on a Mac: [m-1334](../measurements/README.md#m-1334). The device cost of the 4096 frame has not been measured yet.
 - **Prefetch:** the voice uses demand loads. An explicit next-frame prefetch did not help [on the devices](../measurements/README.md#m-147) or [on Mac](../measurements/README.md#m-115).
 
 ## External spectra of the Mask / Vocode warps
@@ -62,12 +68,6 @@ Code: [spectral.cpp](../../core/spectral/src/spectral.cpp), [spectral.h](../../c
 
 A Spectral oscillator plays at most seven unison voices ([m-1283](../measurements/README.md#m-1283)).
 
-Level and side / mid ratio, ours against the reference (Detune 25 %, keys 48, 55, 60 and 67, stereo or mono file, Mac):
+Against the reference (seven samples, keys 41 to 72, one, three and seven voices, Mac): level within 0.35 dB and ratio within 0.45 dB for brass, synths, pluck and bow ([m-1333](../measurements/README.md#m-1333)); noise [m-1330](../measurements/README.md#m-1330).
 
-| Sample | 3 voices | 7 voices |
-| --- | --- | --- |
-| Short kick | level -0.4 to -1.3 dB, ratio within 1.2 dB | level -0.2 to -1.4 dB, ratio within 2.2 dB |
-| Voice | level within 0.6 dB, ratio within 0.5 dB | level within 0.7 dB, ratio within 0.9 dB |
-| Bowed, sustained | level within 0.9 dB, ratio within 0.3 dB | level within 0.8 dB, ratio within 0.8 dB |
-
-Open: one single shifted voice already differs from the reference by up to 1.5 dB in a note (the kick an octave down drifts against the reference by about 1 Hz after the start), so the differences left are in the pitch shift of a voice, not in the unison levels. Tried and worse or no better over eight samples and seven keys: phases accumulated per analysis bin, the parity term outside the accumulated phase, and a region shifted by one frequency difference (Laroche / Dolson).
+Open: the phases of a voice with vibrato run away from those of the reference within a few frames when it is shifted by more than a few semitones, so its beats fall at other moments: up to 1.0 dB in the level of a note of 2 s. A kick 19 semitones down is 0.6 dB too loud.

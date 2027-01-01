@@ -33,18 +33,24 @@ float shapeFn (int type, float x, float amount)
 }
 
 
-const float* extHannWindow() noexcept
+/** The Hann window of the external spectra, turned by half a bin (w e^(-i pi n / N)): their bins lie at k + 1/2, as the ones of the frames. */
+struct ExtWindow
 {
-    static const struct Table
+    float re[spectral::kFftSize], im[spectral::kFftSize];
+    ExtWindow() noexcept
     {
-        float w[spectral::kFftSize];
-        Table() noexcept
+        for (int i = 0; i < spectral::kFftSize; ++i)
         {
-            for (int i = 0; i < spectral::kFftSize; ++i)
-                w[i] = 0.5f - 0.5f * std::cos (kTwoPif * static_cast<float> (i) / static_cast<float> (spectral::kFftSize));
+            const float turn = kTwoPif * static_cast<float> (i) / static_cast<float> (spectral::kFftSize), w = 0.5f - 0.5f * std::cos (turn);
+            re[i] = w * std::cos (0.5f * turn);
+            im[i] = -w * std::sin (0.5f * turn);
         }
-    } table;
-    return table.w;
+    }
+};
+const ExtWindow& extWindow() noexcept
+{
+    static const ExtWindow table;
+    return table;
 }
 
 
@@ -82,7 +88,7 @@ inline void mixLane (float* d, const float* a, float g0, float g1, int t0, int n
 void LibOsc::computeExternalSpectrum (int e) noexcept
 {
     extStale[e] = false;
-    const float* hann = extHannWindow();
+    const ExtWindow& window = extWindow();
     const int kept = extSamples[e];
     const int pos0 = (ringPos - kept) & (spectral::kFftSize - 1);
     float re[spectral::kFftSize], im[spectral::kFftSize];
@@ -90,13 +96,14 @@ void LibOsc::computeExternalSpectrum (int e) noexcept
     const float* keep = ring.data() + 3 * spectral::kFftSize + e * kExtKeep;
     for (int i = 0; i < kept; ++i)
     {
-        re[i] = keep[i] * hann[i];
-        im[i] = 0.0f;
+        re[i] = keep[i] * window.re[i];
+        im[i] = keep[i] * window.im[i];
     }
     for (int i = kept; i < spectral::kFftSize; ++i)
     {
-        re[i] = r[(pos0 + i) & (spectral::kFftSize - 1)] * hann[i];
-        im[i] = 0.0f;
+        const float x = r[(pos0 + i) & (spectral::kFftSize - 1)];
+        re[i] = x * window.re[i];
+        im[i] = x * window.im[i];
     }
     spectral::Fft::instance().forward (re, im);
     float* mag = extMag.data() + e * spectral::kBins;

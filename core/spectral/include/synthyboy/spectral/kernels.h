@@ -32,21 +32,26 @@ constexpr bool findPeaksVector() noexcept { return false; }
 constexpr bool findPeaksVector() noexcept { return SB_SPECTRAL_NEON != 0; }
 #endif
 
-/** Builds the tables of the inverse transform (RealIfft) and of the overlap add (the window), which are otherwise built at their first use: call it from prepare, outside the audio thread. */
+/** The window of the analysis (kFftSize values, mean 0.5) and the one of the output: a Hann window, evened out so that the product of the two sums up to 1.25 at every sample of a quarter overlap
+    (both measured, docs/dsp-knowledge/spectral-frames.md). */
+const float* analysisWindow() noexcept;
+const float* outputWindow() noexcept;
+
+/** Builds the tables of the inverse transform (RealIfft) and of the windows, which are otherwise built at their first use: call it from prepare, outside the audio thread. */
 void warmTables() noexcept;
 /** How many of the tables of this file have been built (tests: a note must not build one). */
 int tablesBuilt() noexcept;
 
-/** The inverse transform of the spectrum of a real signal: the bins 0 .. kFftSize / 2 (xr, xi: kBins values each; xi[0] and xi[kFftSize / 2] must be 0) to the kFftSize real samples
-    x[n] = sum_k X[k] e^(+2 pi i k n / kFftSize) over the full Hermitian spectrum (NOT divided by kFftSize: overlapAdd () applies that factor, which is a power of two and so exact), returned as the kFftSize / 2 complex values z[m] = x[2 m] + i x[2 m + 1] (zr, zi).
-    One complex transform of half the length instead of the full one that Fft::inverse () runs on the mirrored arrays: about 2.5 times less work; the result differs from Fft::inverse ()
-    by rounding (a few 1e-7 of the largest sample). `neon` selects the vector form (ignored without NEON); both forms give the same bits. xr, xi, zr, zi must not overlap. */
+/** The transform of a real frame with its bins at k + 1/2 (k = 0 .. kFftSize / 2 - 1; the arrays have kBins values, the last one is silent and not read): there is no bin at 0 Hz nor at half the rate.
+    The inverse gives the kFftSize real samples x[n] = 2 Re sum_k X[k] e^(+2 pi i (k + 1/2) n / kFftSize) (NOT divided by kFftSize: overlapAdd () applies that factor, which is a power of two
+    and so exact): the first half of the frame in zr, the second in zi. One complex transform of half the length in both directions. `neon` selects the vector form (ignored without NEON);
+    both forms of the inverse give the same bits. xr, xi, zr, zi must not overlap. */
 class RealIfft
 {
 public:
     static const RealIfft& instance() noexcept;
     void inverse (const float* xr, const float* xi, float* zr, float* zi, bool neon) const noexcept;
-    /** The forward transform X[k] = sum_n x[n] w[n] e^(-2 pi i k n / kFftSize) of kFftSize real samples as magnitude and phase (-pi .. pi) of the bins 0 .. kFftSize / 2 (kBins values each).
+    /** The forward transform X[k] = sum_n x[n] w[n] e^(-2 pi i (k + 1/2) n / kFftSize) of kFftSize real samples as magnitude and phase (-pi .. pi), kBins values each (the last one 0).
         `mag` may be nullptr. zr, zi: work arrays of kFftSize / 2 values. The phase is within 1e-6 of std::atan2 (the arc tangent is a polynomial). */
     void analyse (const float* x, const float* window, float* mag, float* phase, float* zr, float* zi, bool neon) const noexcept;
 
@@ -57,7 +62,7 @@ private:
     uint16_t rev_[kM];
     uint16_t swapI_[kM / 2], swapJ_[kM / 2];   // the index pairs of the bit reversal, i < j
     int numSwaps_ = 0;
-    float packC_[kM], packS_[kM];       // e^(+2 pi i k / kFftSize), k = 0 .. kM - 1
+    float halfC_[kM], halfS_[kM];       // e^(+i pi n / kFftSize), n = 0 .. kM - 1: the half bin
     float stageC_[kM], stageS_[kM];     // e^(+2 pi i k / (2 h)) for k < h at offset h - 1, h = 1, 2, 4 .. kM / 2
 };
 
@@ -67,7 +72,7 @@ void sincosPoly (float a, float& s, float& c) noexcept;
 /** s[k], c[k] = sin, cos of a[k], k < n. `neon`: four at a time (n need not be a multiple of 4), the same bits as sincosPoly. */
 void sincosBlock (const float* a, float* s, float* c, int n, bool neon) noexcept;
 
-/** The frequency (radians per sample) of every bin of an analysis from its phases now and kHop samples before: the one nearest to the centre of the bin. */
+/** The frequency (radians per sample) of every bin of an analysis from its phases now and kHop samples before: the one nearest to the centre of the bin, k + 1/2. */
 void binFrequencies (const float* phase, const float* before, float* freq, int n, bool neon) noexcept;
 /** What the voice has always done to a bin phase that left +-100 radians: wrapPi (fmodf (x, 2 pi)), bit for bit, without the library's slow fmodf (the remainder in double precision, where
     n * 2 pi is exact for any phase the voice can reach; the result is the exact remainder fmodf returns). */
@@ -84,8 +89,8 @@ float wrapPhaseFloat (float x) noexcept;
 /** phase[k] = wrapped (phase[k] + step[k] * kHop) where the sum is beyond +-100, else the sum: the phase update of the voice. Wrapped by wrapPhaseFloat () (`neon`: four at a time, the same bits). */
 void advancePhases (float* phase, const float* step, int n, bool neon) noexcept;
 
-/** ring[(at + n) & (kFftSize - 1)] += x[n] * w[n] * scale for n < kFftSize, where x[2 m] = zr[m], x[2 m + 1] = zi[m] and w is the Hann window times 1 / kFftSize (exact): the
-    overlap add of a frame of the voice (the product is the voice's old (x / kFftSize * hann) * scale with the exact power of two moved into the table). `at` is a multiple of 8 (the vector form stores eight samples from ring + ((at + n) & (kFftSize - 1)) without a wrap inside the eight; the voice passes multiples of kHop). The order of the products is the voice's: (x * w) * scale. `first` (a multiple of 8, default 0): the sum starts at n = first, the samples before it are left out (a frame whose first part lies in the past). */
+/** ring[(at + n) & (kFftSize - 1)] += x[n] * w[n] * scale for n < kFftSize, where x is zr followed by zi and w is outputWindow () times 1 / kFftSize (exact): the
+    overlap add of a frame of the voice (the product is (x / kFftSize * window) * scale with the exact power of two moved into the table). `at` is a multiple of 4 (the vector form stores four samples without a wrap inside them; the voice passes multiples of kHop). The order of the products is the voice's: (x * w) * scale. `first` (a multiple of 4, default 0): the sum starts at n = first, the samples before it are left out (a frame whose first part lies in the past). */
 /** out[i] = isfinite (x) ? max (-16, min (16, x)) : 0 for x = in[i] * gain, i < n: the output stage of the voice. `neon`: four at a time, the same operations in every lane (a non finite value is masked to 0
     as the scalar test does): the same bits for every sample whose operand and product are normal numbers (NEON on 32 bit ARM flushes subnormals, as the other vector forms do). */
 void gainClamp (float* out, const float* in, float gain, int n, bool neon) noexcept;
@@ -115,17 +120,24 @@ void placeRegion (const float* mag, const float* freq, const float* theta, float
     peak bin cannot reliably locate this partial (for example after a warp). */
 inline double peakTarget (int centre, float frequency, double r, double shiftBins, double binsPerRadian) noexcept
 {
-    const double bin = static_cast<double> (centre);
+    const double bin = static_cast<double> (centre) + 0.5;
     const double fractional = static_cast<double> (frequency) * binsPerRadian - bin;
-    const double target = bin * r + shiftBins;
+    const double target = bin * r + shiftBins - 0.5;
     return fractional >= -0.5 && fractional <= 0.5 ? target + fractional * (r - 1.0) : target;
 }
 
 /** The placing of every peak region of a frame (the loop of shapeFrame () over the peaks): region i runs from the middle between the previous peak and this one to the middle between this one and
-    the next (the first from bin 1, the last to bin n - 1) and moves by lround (peakTarget) - peak bins (placeRegion ()). Zero binsPerRadian uses integer peak centres.
-    `partials`: the frequencies that the peaks are read from, when `freq` holds others (nullptr: `freq`). */
+    the next (the first from bin 1, the last to bin n - 1) and moves by lround (peakTarget) - peak bins (placeRegion ()). Zero binsPerRadian uses integer peak centres. */
 void placeAll (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, const int* peaks, int numPeaks, double r, double shiftBins, float shiftRad, int n,
-               bool neon, double binsPerRadian = 0.0, const float* partials = nullptr) noexcept;
+               bool neon, double binsPerRadian = 0.0) noexcept;
+
+/** The pitch shift without Phase Lock (measured, docs/dsp-knowledge/spectral-frames.md). partials () finds the partials of a magnitude spectrum: the runs of bins whose power is above the mean of the
+    powers around them (weights 0.75^distance). Writes the place of each in bins (the centre of its powers, bin k at k + 1/2; room for kBins / 2), in order, and returns their number. */
+int partials (const float* mag, int n, float* place) noexcept;
+/** Every output bin k reads the spectrum at x = k - S (k): S is the displacement place * (r - 1) + shiftBins at the output place of a partial and eases from one partial to the next. The bins i and
+    i + 1 around x share in it by their distance: om = the root of the mean power (times the slope of x, which keeps the power where partials move together or apart), of = the turn of the sum of the
+    two bins over a hop, where each one also turns by its own displacement k - i; oth = the phase of their sum (`phases`, else 0). `neon`: the arithmetic four bins at a time, the same within rounding. */
+void readBack (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, const float* place, int numPartials, float r, float shiftBins, int n, bool phases, bool neon) noexcept;
 } // namespace kernels
 } // namespace spectral
 } // namespace synthyboy

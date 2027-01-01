@@ -19,8 +19,8 @@
 # Environment: MPC_SDK (default: .hw-local/mpc-knowledge/docs-official/mpc-sdk above the main checkout), MPC_BUILDS (default: .hw-local/mpc-builds there; scripts/workspace_path.py),
 # and what build-mpc.sh and install-mpc-package.sh read (MPC_BUILD_IMAGE, MPC_DOCKER, SYNTHYBOY_SKIP_SKIN_VALIDATION).
 #
-# Order: build (into a staging folder next to the archive) -> move to the archive and add a README line -> install. The installer keeps no backup of the
-# package it replaces: the archive is that backup, so a package worth keeping is never lost by a later run. An existing archive folder is never overwritten.
+# Order: build (into a staging folder next to the archive) -> move to the archive and add a README line -> install. The installer keeps only the
+# installation it replaced, on the device: the archive is the lasting backup, so a package worth keeping is never lost by a later run. An existing archive folder is never overwritten.
 # Exit codes: 0 done, 2 usage, 1 build, archive or install failed.
 
 set -euo pipefail

@@ -4,7 +4,7 @@ See the [release stage and project compatibility](VERSIONS.md) for user expectat
 
 ## Product versioning
 
-`mpc-package/version.xml` defines `major.minor.patch` for CMake, `scripts/product_version.py`, MPC packaging and the built manifest (the same three-part version as the Open MPC catalog). VST2 reports `major * 1000 + minor * 100 + patch * 10`. [State](ARCHITECTURE.md#42-state-and-preset-format) and [packs](CONTENT-PACKS.md) have independent versions.
+`mpc-package/version.xml` defines the product version `major.minor.patch` for CMake, `scripts/product_version.py`, MPC packaging and the built manifest. The file itself spells it `major.minor.patch.0`, as the `version.xml` of Akai's SDK and of Open MPC plugins does; everywhere else (`plugin.json`, `mpc-plugin.json`, tags, the catalog) it has three parts. VST2 reports `major * 1000 + minor * 100 + patch * 10`. [State](ARCHITECTURE.md#42-state-and-preset-format) and [packs](CONTENT-PACKS.md) have independent versions.
 
 Version lines: the main line (`develop`) carries the version that follows the last tag (`vMAJOR.MINOR.PATCH`). A side branch has the same version as the tag it left. A device build or a stamped screen photo names its source through the git revision printed with the version, not through the version number.
 
@@ -85,7 +85,7 @@ The packager performs strict verification of the plugin folder before creating t
 
 On any verification failure, the script aborts with a descriptive error message and exit code 1.
 
-Each native ZIP holds one top-level `Safian - VST - SynthyBoy/` folder including `INSTALL.txt` and `LICENSE`. Entries are sorted with fixed timestamps and no macOS metadata. Each ZIP has a `.sha256` sidecar.
+Each native ZIP holds one top-level `Safian - VST - SynthyBoy/` folder including `INSTALL.txt`, `LICENSE` and `mpc-plugin.json` (catalog ID, version and architecture; the [Open MPC Plugin Manager](https://github.com/open-mpc/plugin-manager) offers an update to a hand-installed copy only when it can read its version there). Entries are sorted with fixed timestamps and no macOS metadata. Each ZIP has a `.sha256` sidecar.
 
 The included `INSTALL.txt` gives the [installation procedure](usermanual/INSTALL.md), release source URL and license.
 

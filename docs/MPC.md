@@ -9,7 +9,7 @@ Use [project policy](../AGENTS.md#build-and-check) for build and deployment requ
 | Key 61 | `scripts/build-and-install.sh k61` | `--arch arm32`, ARMv7 hard-float with NEON |
 | XL | `scripts/build-and-install.sh xl` | `--arch arm64`, AArch64 |
 
-[build-and-install.sh](../scripts/build-and-install.sh) archives one architecture under `MPC_BUILDS` (default `.hw-local/mpc-builds` above the checkout) and runs `k61-install.sh` or `xl-install.sh`. Use `--no-install` for a build alone. The installer keeps no backup. Archives never overwrite an existing folder. Their README records branch, commit, architecture, date and module MD5.
+[build-and-install.sh](../scripts/build-and-install.sh) archives one architecture under `MPC_BUILDS` (default `.hw-local/mpc-builds` above the checkout) and runs `k61-install.sh` or `xl-install.sh`. Use `--no-install` for a build alone. The [installer](../scripts/install-mpc-package.sh) stops the MPC application before it changes a file of the plugin and puts the installation that was there before back when the application does not stay up. This check covers the start of the application, not the loading of the plugin in a project. The replaced installation is kept as `.synthyboy-previous` beside `VST2 Plugins`. `k61-install.sh --restore` or `xl-install.sh --restore` swaps it with the installed one and keeps the current user content. Archives never overwrite an existing folder. Their README records branch, commit, architecture, date and module MD5.
 
 - `--merge` integrates other worktrees and develop first. `--name NAME` replaces the default `<branch>-<commit>[-dirty-<time>]-<arch>[-release]` archive name.
 - `--release` disables developer diagnostics. `--jobs N` defaults to the host CPU count. Forward package options after `--`.
@@ -71,7 +71,7 @@ quit
 The output folder is named `Safian - VST - SynthyBoy` and contains:
 
 - `plugin.json` — the MPC manifest with `file32` (`VST/synthyboy-arm32.so`) and `file64` (`VST/synthyboy-arm64.so`); a key is written only for a binary that exists.
-- `version.xml` — three-part product version and skin `uiversion`. See [product versioning](RELEASE.md#product-versioning).
+- `version.xml` — product version in four parts (`major.minor.patch.0`) and skin `uiversion`. See [product versioning](RELEASE.md#product-versioning).
 - `VST/synthyboy-arm32.so` — the stripped 32-bit ARMv7 shared object that exports only `VSTPluginMain`.
 - `VST/synthyboy-arm64.so` — the stripped 64-bit AArch64 shared object that exports only `VSTPluginMain`.
 - `VST/synthyboy-overlay-gpu-arm32` / `VST/synthyboy-overlay-gpu-arm64` — stripped helper for each built architecture. The plugin starts it directly, so the manifest omits it.

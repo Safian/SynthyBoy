@@ -50,7 +50,18 @@ systemctl() {
         return 1
     fi
 }
-sleep() { :; }
+sleep() {
+    if [ "${CRASH_NEW:-0}" = 1 ] && [ "$1" = 5 ] && [ ! -e "$SSH_STUB_ROOT/crashed" ]; then
+        touch "$SSH_STUB_ROOT/crashed"
+        echo crash >> "$SSH_STUB_ROOT/service.log"
+    fi
+}
+pidof() {
+    [ -z "${NEVER_STOPS:-}" ] || { echo 1; return; }
+    [ -f "$SSH_STUB_ROOT/service.log" ] || { echo 1; return; }
+    [ "$(tail -n 1 "$SSH_STUB_ROOT/service.log")" = start ] || return 1
+    grep -c . "$SSH_STUB_ROOT/service.log"
+}
 stat() {
     [ "$#" = 4 ] && [ "$1" = -f ] && [ "$2" = -c ] &&
         [ "$3" = '%b %a %c %d' ] && [ -d "$4" ] || return 2
@@ -95,6 +106,13 @@ class TestMpcDeveloperInstall(unittest.TestCase):
             [str(SCRIPTS / f"{device}-install.sh"), str(self.package), *args],
             env=env, capture_output=True, text=True, timeout=60,
         )
+
+    def run_restore(self, device):
+        package, self.package = self.package, "--restore"
+        try:
+            return self.run_installer(device)
+        finally:
+            self.package = package
 
     def target(self, device):
         return self.root / device / "VST2 Plugins" / "Safian - VST - SynthyBoy"
@@ -274,10 +292,55 @@ class TestMpcDeveloperInstall(unittest.TestCase):
         result = self.run_installer("xl", FAIL_FIRST_START="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("installed; app started", result.stdout)
-        self.assertEqual(self.events(), ["stop", "start", "start"])
+        self.assertEqual(self.events(), ["stop", "start", "stop", "start"])
         self.assert_files(target, installed)
         self.assertFalse((target / "Plugin Skins").exists())
         self.assertFalse((target.parent / ".synthyboy-install").exists())
+
+    def kept(self, device):
+        return self.root / device / ".synthyboy-previous"
+
+    def test_replaced_installation_is_kept_and_restore_swaps_it_back(self):
+        files = self.make_package("arm32")
+        target = self.target("key61")
+        old = {"VST/synthyboy-arm32.so": b"old binary", "Content/SynthyBoy/mine.wav": b"before"}
+        for name, contents in old.items():
+            self.write(target, name, contents)
+        result = self.run_installer("k61")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_files(self.kept("key61"), old)
+        self.write(target, "Content/SynthyBoy/mine.wav", b"added since")
+        result = self.run_restore("k61")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("restored; app started", result.stdout)
+        self.assert_files(target, {"VST/synthyboy-arm32.so": b"old binary", "Content/SynthyBoy/mine.wav": b"added since"})
+        self.assert_files(self.kept("key61"), {"VST/synthyboy-arm32.so": files["VST/synthyboy-arm32.so"]})
+
+    def test_restore_without_a_kept_installation_leaves_the_app_running(self):
+        result = self.run_restore("xl")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No kept installation", result.stderr)
+        self.assertFalse((self.root / "service.log").exists())
+
+    def test_app_that_does_not_stay_up_gets_the_previous_package_back(self):
+        self.make_package("arm64")
+        target = self.target("xl")
+        self.write(target, "VST/synthyboy-arm64.so", b"current")
+        result = self.run_installer("xl", CRASH_NEW="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("did not stay up", result.stderr)
+        self.assertEqual(self.events(), ["stop", "start", "crash", "stop", "start"])
+        self.assert_files(target, {"VST/synthyboy-arm64.so": b"current"})
+        self.assertFalse(self.kept("xl").exists())
+
+    def test_app_that_does_not_stop_changes_nothing(self):
+        self.make_package("arm64")
+        target = self.target("xl")
+        self.write(target, "VST/synthyboy-arm64.so", b"current")
+        result = self.run_installer("xl", NEVER_STOPS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("did not stop", result.stderr)
+        self.assert_files(target, {"VST/synthyboy-arm64.so": b"current"})
 
 
 if __name__ == "__main__":

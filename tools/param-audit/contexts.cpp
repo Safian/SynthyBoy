@@ -561,13 +561,13 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         return out;
     }
 
-    // reverb.force_enable acts only where the FX budget of the low tier (auditTier) bypasses the reverb: three Choruses of the pool before it use the budget up
+    // reverb.force_enable acts only where the FX budget of the low tier (auditTier) bypasses the reverb: six Choruses of the pool before it go over the budget
     if (k == "reverb.force_enable")
     {
         Ovs ov;
-        for (int s = 1; s <= 3; ++s)
+        for (int s = 1; s <= 6; ++s)
             ov = cat (ov, fxSlot (s, static_cast<int> (kFxTypeChorus)));
-        add ("budget-low-tier", cat (ov, fxSlot (4, static_cast<int> (kFxTypeReverb), { { "reverb.mix", 100.0f }, { "reverb.decay", 100.0f } })), "long");
+        add ("budget-low-tier", cat (ov, fxSlot (7, static_cast<int> (kFxTypeReverb), { { "reverb.mix", 100.0f }, { "reverb.decay", 100.0f } })), "long");
         return out;
     }
 

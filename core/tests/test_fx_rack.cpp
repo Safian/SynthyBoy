@@ -384,7 +384,7 @@ TEST (fx_every_added_area_has_an_audible_probe)
         { "fx_instances", { { "fxi01.p02", 1.0f } }, "fxi01.on", 0, 1, 60, Tier::high, false, true },
         { "fx_phaser_depth2", { { "phaser.on", 1 }, { "phaser.mix", 100 }, { "phaser.feedback", 0 }, { "phaser.depth", 0 } }, "phaser.depth2", 0, 100, 60, Tier::high, false, false },
         { "fx_reverb_algos", { { "reverb.on", 1 }, { "reverb.mix", 60 }, { "reverb.decay", 50 } }, "reverb.type", 0, 2, 60, Tier::high, false, false },
-        { "reverb_force", { { "reverb.on", 1 }, { "reverb.mix", 60 } }, "reverb.force_enable", 0, 1, 60, Tier::low, false, false },
+        { "reverb_force", { { "reverb.on", 1 }, { "reverb.type", 2 }, { "reverb.mix", 60 } }, "reverb.force_enable", 0, 1, 60, Tier::low, false, false },
         { "fx_compressor_limit", { { "compressor.on", 1 }, { "compressor.threshold", 70 } }, "compressor.ratio", 4, 64, 60, Tier::high, false, false },
         { "fx_distortion_extras", { { "distortion.on", 1 }, { "distortion.filter_order", 1 }, { "distortion.filter_cutoff", 400 }, { "distortion.drive", 12 } }, "distortion.filter_keytrack", 0, 100, 84, Tier::high, false, false },
         { "fx_convolve", { { "convolve.on", 1 }, { "convolve.mix", 80 } }, "convolve.ir", 0, 1, 60, Tier::high, true, false },
@@ -418,8 +418,8 @@ TEST (fx_every_added_area_has_an_audible_probe)
             sawPatch (*e);
             if (p.slot)
                 setSlot (*e, 1, kFxTypeDistortion, 0, 1023, false);
-            if (std::strcmp (p.bit, "reverb_force") == 0)   // tier low bypasses the Reverb only over its FX budget: three Choruses before it take the budget (test_fx_budget.cpp)
-                for (int i = 0; i < 3; ++i)
+            if (std::strcmp (p.bit, "reverb_force") == 0)   // tier low bypasses the Reverb only over its FX budget: four Choruses before it leave no room for the Vintage type (test_fx_budget.cpp)
+                for (int i = 0; i < 4; ++i)
                     setSlot (*e, i + 1, kFxTypeChorus, 0, 100 + 10 * i);
             for (const Set& c : p.common)
                 set (*e, c.key, c.v);

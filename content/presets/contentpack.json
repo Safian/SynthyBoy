@@ -81,8 +81,8 @@
     },
     {
       "path": "Midbass/dentist_says_ahh.sbpreset",
-      "sha256": "3b79e6d09567dde21b72769d343ad9252539128d66c4a53542e8563829477dc6",
-      "size": 6408
+      "sha256": "fe5ddae7d7a8d18f6795c81b2cccb475f8951b932d67761c0522ec627446f8de",
+      "size": 6407
     },
     {
       "path": "Midbass/evacuate_now.sbpreset",
@@ -301,13 +301,13 @@
     },
     {
       "path": "Wobble/cybershark.sbpreset",
-      "sha256": "842fe807de81ae737e9a8ccd57c252a1ef4f638c9860a9f2ad6d4df3af660da6",
+      "sha256": "44a86d059109fbcd5c6e1608fa6825032f17c9df8b9e844bdd773102a28e2bca",
       "size": 7158
     },
     {
       "path": "Wobble/cybershark_frenzy.sbpreset",
-      "sha256": "23afbdd157feaa5bf1e4bcc189f18e5e44b53a48f6ac00aa10a100a44c925586",
-      "size": 7306
+      "sha256": "8b4e5ab076f3722dff94d5f786a0ead54c27a791a4dc2b0c402983e2faab2661",
+      "size": 7305
     },
     {
       "path": "Wobble/elephant_walk.sbpreset",
@@ -361,7 +361,7 @@
     },
     {
       "path": "index.json",
-      "sha256": "7d79e9aa070a12e9d059282e814fabd6bbc126746988dd8b32fa59acc6490371",
+      "sha256": "24e566d6e4e7f0788b81970b299478d7a6d8bdc8e49291929ff76b245c54d2d1",
       "size": 12129
     }
   ]

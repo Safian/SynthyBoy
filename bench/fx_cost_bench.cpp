@@ -1,16 +1,17 @@
-// SynthyBoy - bench: the cost of one effect object on its own (task T01): Reverb (six algorithms), Convolve (five impulse lengths) and
-// Hyper / Dimension (unison 1 .. 7, Dimension off and on), run directly with no engine around them on a fixed stereo program in 32-sample chunks (the way FxModule::process calls
+// SynthyBoy - bench: the cost of one effect object on its own (task T01): Reverb (six algorithms), Convolve (five impulse lengths),
+// Hyper / Dimension (unison 1 .. 7, Dimension off and on) and Bode (blur off and on), run directly with no engine around them on a fixed stereo program in 32-sample chunks (the way FxModule::process calls
 // the effects; Convolve in blocks of 128), 44.1 kHz, thread CPU time per chunk.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-//   synthyboy_fx_cost_bench [--seconds S] [--repeat R] [--core N] [--csv FILE] [--quick] [--only reverb|convolve|hyper]
+//   synthyboy_fx_cost_bench [--seconds S] [--repeat R] [--core N] [--csv FILE] [--quick] [--only reverb|convolve|hyper|bode]
 //
 // One line per measurement on stdout:
 //   FXCOST reverb type=<0..5> sr=44100 ns_per_sample=<median> p99_chunk_ns=<..> pct_of_128_block=<ns_per_sample * 128 / 2902494 * 100>
 //   FXCOST convolve ir_frames=<3969|30870|63945|262144|524288> sr=44100 ns_per_sample=<..> p99_block_ns=<..> pct_of_128_block=<..> bytes=<..|n/a> build_ms=<time of loadIr>
-//   FXCOST hyper unison=<1..7> dim=<0|1> ns_per_sample=<..>
-// and FXCOST-DONE lines=<n> last; the exit code is 1 if n is not the expected number (25 for all three groups).
+//   FXCOST hyper unison=<1..7> dim=<0|1> ns_per_sample=<..> pct_of_128_block=<..>
+//   FXCOST bode blur=<0|1> ns_per_sample=<..> pct_of_128_block=<..>
+// and FXCOST-DONE lines=<n> last; the exit code is 1 if n is not the expected number (27 for all four groups).
 // ns_per_sample is the median over the repetitions of the median chunk time per sample, the p99 columns are the best (smallest) 99th percentile over the repetitions.
 // --quick: 0.2 s per line, one repetition. --core N: pin the thread to core N (Linux).
 
@@ -31,6 +32,7 @@
  #include <sched.h>
 #endif
 
+#include "../core/fx-extra-b/bode.h"
 #include "../core/fx-extra-b/convolve.h"
 #include "fx/fx_reverb.h"
 #include "synthyboy/fx/hyper_dimension.h"
@@ -233,8 +235,27 @@ void runHyper (const Program& prog, const Options& o, Output& out)
             hyper.setParams (p);
             hyper.reset();
             const Measure m = measure (prog, o, 32, [&hyper] (float* l, float* r, int n) { hyper.process (l, r, n); });
-            out.line (fmt ("FXCOST hyper unison=%d dim=%d ns_per_sample=%.2f", unison, dim, m.nsPerSample), fmt ("hyper,unison%d_dim%d,%.2f,%.0f,,,", unison, dim, m.nsPerSample, m.p99ChunkNs));
+            const double pct = m.nsPerSample * 128.0 / kBlockNs * 100.0;
+            out.line (fmt ("FXCOST hyper unison=%d dim=%d ns_per_sample=%.2f pct_of_128_block=%.4f", unison, dim, m.nsPerSample, pct),
+                      fmt ("hyper,unison%d_dim%d,%.2f,%.0f,%.4f,,", unison, dim, m.nsPerSample, m.p99ChunkNs, pct));
         }
+}
+
+void runBode (const Program& prog, const Options& o, Output& out)
+{
+    for (int blur = 0; blur <= 1; ++blur)
+    {
+        synthyboy::fx::Bode bode;
+        bode.prepare (kSr, 32);
+        bode.params.mix = 1.0f;
+        bode.params.shift = 0.1f;
+        bode.params.feedback = 0.5f;
+        bode.params.blur = blur != 0 ? 0.5f : 0.0f;
+        bode.reset();
+        const Measure m = measure (prog, o, 32, [&bode] (float* l, float* r, int n) { bode.process (l, r, n); });
+        const double pct = m.nsPerSample * 128.0 / kBlockNs * 100.0;
+        out.line (fmt ("FXCOST bode blur=%d ns_per_sample=%.2f pct_of_128_block=%.4f", blur, m.nsPerSample, pct), fmt ("bode,blur%d,%.2f,%.0f,%.4f,,", blur, m.nsPerSample, m.p99ChunkNs, pct));
+    }
 }
 } // namespace
 
@@ -253,13 +274,13 @@ int main (int argc, char** argv)
         else if (a == "--quick") o.quick = true;
         else
         {
-            std::fprintf (stderr, "usage: synthyboy_fx_cost_bench [--seconds S] [--repeat R] [--core N] [--csv FILE] [--quick] [--only reverb|convolve|hyper]\n");
+            std::fprintf (stderr, "usage: synthyboy_fx_cost_bench [--seconds S] [--repeat R] [--core N] [--csv FILE] [--quick] [--only reverb|convolve|hyper|bode]\n");
             return 2;
         }
     }
-    if (!o.only.empty() && o.only != "reverb" && o.only != "convolve" && o.only != "hyper")
+    if (!o.only.empty() && o.only != "reverb" && o.only != "convolve" && o.only != "hyper" && o.only != "bode")
     {
-        std::fprintf (stderr, "--only takes reverb, convolve or hyper\n");
+        std::fprintf (stderr, "--only takes reverb, convolve, hyper or bode\n");
         return 2;
     }
 #if defined(__linux__)
@@ -295,6 +316,11 @@ int main (int argc, char** argv)
     {
         runHyper (prog, o, out);
         expected += 14;
+    }
+    if (o.only.empty() || o.only == "bode")
+    {
+        runBode (prog, o, out);
+        expected += 2;
     }
     std::printf ("FXCOST-DONE lines=%d\n", out.lines);
     if (out.csv != nullptr)

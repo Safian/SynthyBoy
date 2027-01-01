@@ -24,7 +24,7 @@ class TestProductVersion(unittest.TestCase):
 
     def test_load_repo_root(self):
         version_text, vst2_int = product_version.load(ROOT)
-        self.assertIn(f"<version>{version_text}</version>", (ROOT / "mpc-package" / "version.xml").read_text(encoding="utf-8"))
+        self.assertIn(f"<version>{version_text}.0</version>", (ROOT / "mpc-package" / "version.xml").read_text(encoding="utf-8"))
         self.assertEqual(vst2_int, product_version.parse_version(version_text))
 
     def test_load_custom_version_xml(self):
@@ -32,7 +32,7 @@ class TestProductVersion(unittest.TestCase):
             tmp_root = Path(tmp_dir)
             (tmp_root / "mpc-package").mkdir()
             (tmp_root / "mpc-package" / "version.xml").write_text(
-                "<plugincontent><version>1.2.3</version></plugincontent>",
+                "<plugincontent><version>1.2.3.0</version></plugincontent>",
                 encoding="utf-8",
             )
             version_text, vst2_int = product_version.load(tmp_root)

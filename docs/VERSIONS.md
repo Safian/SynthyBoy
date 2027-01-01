@@ -12,6 +12,12 @@
 
 SynthyBoy is in public beta. Small corrections are still possible before the 1.0 parameter freeze. To participate, see [Contributing](../CONTRIBUTING.md).
 
+### New in 0.9.3
+
+- **Spectral**: voices that play higher or lower than their sample are closer to the reference in level and width, also several octaves down. LOW and HIGH at the end of their range no longer cut anything. A Spectral sound can change by a few tenths of a dB, more on very low notes.
+- **MPC Key 61 effects**: Reverb, Hyper and Bode count with their measured cost, so longer effect chains play in full. Dentist Says Ahh, CyberShark and CyberShark Frenzy play all their effects.
+- **Updates**: a copy installed by hand from the release ZIP now gets update offers in the Open MPC Plugin Manager.
+
 ### New in 0.9.2
 
 - **Touch on the Key 61**: a touch right after loading or after a page change is no longer lost.

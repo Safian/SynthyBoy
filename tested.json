@@ -58,5 +58,17 @@
     "device": "MPC XL (Gen2)",
     "firmware": "3.11.0.12",
     "date": "2027-01-01"
+  },
+  {
+    "version": "0.9.3",
+    "device": "MPC Key 61",
+    "firmware": "3.11.0.12",
+    "date": "2027-01-01"
+  },
+  {
+    "version": "0.9.3",
+    "device": "MPC XL (Gen2)",
+    "firmware": "3.11.0.12",
+    "date": "2027-01-01"
   }
 ]

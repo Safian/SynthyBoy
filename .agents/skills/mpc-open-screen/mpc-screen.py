@@ -391,11 +391,26 @@ done
         view = view_from_markers(frame)
         if view:
             return view, "awake", None, frame
+        reference, box = HOST_HEADER
+        match = self._reference_match(frame, reference, box, limit=8.0, standby_factors=(self.profile.get("standby_factor", 0.5),))
+        if match:
+            return "main, other menu", match, None, frame
+        point = self._track_edit_icon(frame)
+        if point:
+            return "app menu", "awake", point, frame
         if self.profile.get("standby_editor_wake") and all(
                 self._reference_match(frame, reference, box, limit=limit)
                 for reference, box, limit in XL_PLAY_STANDBY_SIGNATURES):
             return "play1", "standby", None, frame
         return None, None, None, frame
+
+    def _track_edit_icon(self, frame):
+        """The point of the TRACK EDIT icon on the host's grid menu, whose icons the user can move; None on any other screen."""
+        for y in APP_MENU_LABELS_Y:
+            for x in APP_MENU_X:
+                if self._reference_match(frame, "host-track-edit-label.png", (x - 48, y - 9, x + 48, y + 9), limit=8.0):
+                    return x, y - APP_MENU_ICON_ABOVE
+        return None
 
     def startup_screen(self):
         """Identify a host screen from one frame. Dialogs take precedence over their backdrop."""
@@ -593,6 +608,11 @@ def read_footer(image, profile):
     return cells
 
 
+HOST_HEADER = ("host-header-ref.png", (30, 20, 190, 50))     # the grid icon and the PROJECT caption at the top left of the host's screens, whatever stands in the left menu
+HOST_GRID_ICON = (60, 52)                # opens the grid menu
+APP_MENU_X = (415, 641, 867, 1093)       # the grid menu: the centres of its columns and of its labels
+APP_MENU_LABELS_Y = (216, 352, 488, 624)
+APP_MENU_ICON_ABOVE = 56                 # from the label to the middle of its icon
 MISSING_SAMPLES_RESOLVE = (745, 770)     # RESOLVE at the bottom of the "SAMPLE NOT FOUND" dialog (both devices)
 XL_PLAY_STANDBY_SIGNATURES = (
     ("xl-play-standby-footer.png", (0, 735, 220, 800), 2.0),
@@ -686,6 +706,7 @@ def open_project_editor(dev, sleep, clock):
         "main": profile["host_menu"],
         "instruments": profile["edit_button"],
         "sounds": profile["edit_button"],
+        "main, other menu": HOST_GRID_ICON,      # the left menu was rearranged: TRACK EDIT of the grid menu opens the editor of the track's plugin
     }
     deadline = clock() + HOST_LOAD_WAIT_S
     attempted = set()
@@ -696,20 +717,20 @@ def open_project_editor(dev, sleep, clock):
         _, view = dev.status()
         if view in KEY_OF:
             return view
-        screen, appearance, project = dev.startup_screen()
+        screen, appearance, found = dev.startup_screen()     # found: the Sbtest tile of the selector, the TRACK EDIT icon of the grid menu
         if screen in KEY_OF:
             return screen
         now = clock()
         if now >= deadline:
             break
-        if screen == "project selector" and appearance == "standby" and project is None and not woken:
+        if screen == "project selector" and appearance == "standby" and found is None and not woken:
             # The screen saver blurs the tiles, so the Sbtest label is not readable: wake the confirmed selector once and read it again.
             print("mpc-screen: waking the project selector", flush=True)
             dev.tap(*SELECTOR_WAKE)
             woken = True
             sleep(1.5)
             continue
-        point = project if screen == "project selector" else points.get(screen)
+        point = found if screen in ("project selector", "app menu") else points.get(screen)
         if retry and (screen, point) != retry[:2]:
             retry = None
         if screen is not None:

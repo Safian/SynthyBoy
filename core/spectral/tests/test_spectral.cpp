@@ -195,8 +195,14 @@ TEST (spectral_the_analysis_kernels_agree_with_the_full_transform)
         window[static_cast<size_t> (n)] = static_cast<float> (0.5 - 0.5 * std::cos (2.0 * kPi * n / kFftSize));
     std::vector<float> re (kFftSize), im (kFftSize, 0.0f), zr (kFftSize / 2), zi (kFftSize / 2);
     for (int n = 0; n < kFftSize; ++n)
-        re[static_cast<size_t> (n)] = x[static_cast<size_t> (n)] * window[static_cast<size_t> (n)];
+    {
+        // the bins lie at k + 1/2: the frame is turned by half a bin first
+        const double v = x[static_cast<size_t> (n)] * window[static_cast<size_t> (n)], half = kPi * n / kFftSize;
+        re[static_cast<size_t> (n)] = static_cast<float> (v * std::cos (half));
+        im[static_cast<size_t> (n)] = static_cast<float> (-v * std::sin (half));
+    }
     Fft::instance().forward (re.data(), im.data());
+    re[kBins - 1] = im[kBins - 1] = 0.0f;
     for (bool neon : { false, true })
     {
         std::vector<float> m (kBins), ph (kBins);
@@ -211,7 +217,7 @@ TEST (spectral_the_analysis_kernels_agree_with_the_full_transform)
         std::vector<float> f (kBins);
         kernels::binFrequencies (ph.data(), ph.data(), f.data(), kBins, neon);   // the same phases a hop before: every bin on the nearest frequency with a whole number of turns
         for (size_t k = 0; k < static_cast<size_t> (kBins); ++k)
-            CHECK (std::fabs (std::remainder (f[k] * kHop / (2.0 * kPi), 1.0)) < 2.0e-3);
+            CHECK (std::fabs (std::remainder (f[k] * kHop / (2.0 * kPi), 1.0)) < 2.0e-3 && std::fabs (f[k] * kFftSize / (2.0 * kPi) - (static_cast<double> (k) + 0.5)) < 2.01);
     }
 }
 
@@ -240,8 +246,8 @@ TEST (spectral_a_slow_scan_plays_every_frame_from_its_own_place)
     const auto plain = play (false), waited = play (true);
     for (int frame = 82; frame <= 90; ++frame)
     {
-        const double at = 24000.0 - 256.0 * frame, window = 0.5 - 0.5 * std::cos (2.0 * kPi * at / kFftSize);
-        CHECK_NEAR (clickOf (plain, frame) / clickOf (plain, 86), window * window * window, 0.06);
+        const auto window = [] (int i) { const int at = 24048 - 256 * i; return static_cast<double> (kernels::analysisWindow()[at]) * kernels::outputWindow()[at]; };   // (the energy of the click lies 48 samples behind its start)
+        CHECK_NEAR (clickOf (plain, frame) / clickOf (plain, 86), window (frame) / window (86), 0.03);
     }
     // Transients: nothing before the click is near the middle, then once a little louder
     for (int frame = 76; frame < 85; ++frame)
@@ -683,27 +689,25 @@ TEST (spectral_real_inverse_transform_matches_the_full_transform_and_the_vector_
         {
             const float scale = round % 3 == 0 ? 1.0f : (round % 3 == 1 ? 1.0f / (1.0f + static_cast<float> (k)) : (k % 37 == 0 ? 50.0f : 0.001f));
             xr[static_cast<size_t> (k)] = rng.bi() * scale;
-            xi[static_cast<size_t> (k)] = k == 0 || k == kBins - 1 ? 0.0f : rng.bi() * scale;
+            xi[static_cast<size_t> (k)] = rng.bi() * scale;
         }
-        // the full transform of the mirrored spectrum
+        // the full transform of the mirrored spectrum, whose bins lie at k + 1/2
         std::vector<float> re (kFftSize), im (kFftSize);
-        for (int k = 0; k < kBins; ++k)
+        for (int j = 0; j < kFftSize / 2; ++j)
         {
-            re[static_cast<size_t> (k)] = xr[static_cast<size_t> (k)];
-            im[static_cast<size_t> (k)] = xi[static_cast<size_t> (k)];
-        }
-        for (int j = 1; j < kFftSize / 2; ++j)
-        {
-            re[static_cast<size_t> (kFftSize - j)] = re[static_cast<size_t> (j)];
-            im[static_cast<size_t> (kFftSize - j)] = -im[static_cast<size_t> (j)];
+            re[static_cast<size_t> (j)] = re[static_cast<size_t> (kFftSize - 1 - j)] = xr[static_cast<size_t> (j)];
+            im[static_cast<size_t> (j)] = xi[static_cast<size_t> (j)];
+            im[static_cast<size_t> (kFftSize - 1 - j)] = -xi[static_cast<size_t> (j)];
         }
         Fft::instance().inverse (re.data(), im.data());
+        for (int n = 0; n < kFftSize; ++n)
+            re[static_cast<size_t> (n)] = static_cast<float> (re[static_cast<size_t> (n)] * std::cos (kPi * n / kFftSize) - im[static_cast<size_t> (n)] * std::sin (kPi * n / kFftSize));
         std::vector<float> zr (kFftSize / 2), zi (kFftSize / 2), nr (kFftSize / 2), ni (kFftSize / 2);
         RealIfft::instance().inverse (xr.data(), xi.data(), zr.data(), zi.data(), false);
         double peak = 0.0, worst = 0.0;
         for (int n = 0; n < kFftSize; ++n)
         {
-            const float mine = (n % 2 == 0 ? zr[static_cast<size_t> (n / 2)] : zi[static_cast<size_t> (n / 2)]) * (1.0f / kFftSize);
+            const float mine = (n < kFftSize / 2 ? zr[static_cast<size_t> (n)] : zi[static_cast<size_t> (n - kFftSize / 2)]) * (1.0f / kFftSize);
             peak = std::max (peak, static_cast<double> (std::fabs (re[static_cast<size_t> (n)])));
             worst = std::max (worst, static_cast<double> (std::fabs (mine - re[static_cast<size_t> (n)])));
         }
@@ -916,6 +920,44 @@ TEST (spectral_block_kernels_agree_with_the_reference_voice_to_rounding)
 
 // The per bin loops of the frame shaping: the vector forms give the bits of the scalar forms (peaks of random spectra with ties and flat parts, the max, the lerp, the products and the placing
 // of regions with every offset).
+TEST (spectral_read_back_keeps_the_power_at_every_ratio_and_the_vector_form_matches_the_scalar_form)
+{
+    using namespace synthyboy::spectral::kernels;
+    KRng rng (22);
+    for (const float r : { 0.26f, 0.5f, 0.97f, 1.6f, 2.0f })
+    {
+        std::vector<float> m (kBins), f (kBins), th (kBins);
+        for (int k = 0; k < kBins; ++k)
+        {
+            m[static_cast<size_t> (k)] = k > 20 && k < 900 ? std::fabs (rng.bi() + rng.bi()) : 0.0f;
+            f[static_cast<size_t> (k)] = static_cast<float> (2.0 * kPi / kFftSize) * (static_cast<float> (k) + 0.5f * rng.bi());
+            th[static_cast<size_t> (k)] = 3.0f * rng.bi();
+        }
+        float place[kBins / 2];
+        const int n = partials (m.data(), kBins, place);
+        CHECK (n > 50 && n < 440);
+        for (int i = 1; i < n; ++i)
+            CHECK (place[i] > place[i - 1] + 1.0f);
+        std::vector<float> om[2], of[2], oth[2];
+        for (size_t v = 0; v < 2; ++v)
+        {
+            om[v].resize (kBins); of[v].resize (kBins); oth[v].resize (kBins);
+            readBack (m.data(), f.data(), th.data(), om[v].data(), of[v].data(), oth[v].data(), place, n, r, 3.25f, kBins, true, v == 1);
+        }
+        double in = 0.0, out = 0.0, worst = 0.0;
+        for (size_t k = 0; k < static_cast<size_t> (kBins); ++k)
+        {
+            in += static_cast<double> (m[k]) * m[k];
+            out += static_cast<double> (om[0][k]) * om[0][k];
+            worst = std::max (worst, static_cast<double> (std::fabs (om[1][k] - om[0][k])));
+            CHECK (std::fabs (std::remainder (static_cast<double> (oth[1][k]) - oth[0][k], 2.0 * kPi)) < 1.0e-2 || om[0][k] < 1.0e-2f);
+            CHECK (std::fabs (std::remainder ((of[1][k] - of[0][k]) * static_cast<double> (kHop), 2.0 * kPi)) < 1.0e-2 || om[0][k] < 1.0e-2f);
+        }
+        CHECK (worst < 3.0e-6);
+        CHECK_NEAR (10.0 * std::log10 (out / in), 0.0, 0.6);
+    }
+}
+
 TEST (spectral_per_bin_kernels_vector_forms_match_the_scalar_forms)
 {
     using namespace synthyboy::spectral::kernels;
@@ -989,7 +1031,7 @@ TEST (spectral_place_all_equals_the_reference_loop)
             const int centre = peaks[i];
             const int from = i == 0 ? 1 : (peaks[i - 1] + centre + 1) / 2;
             const int to = i + 1 == numPeaks ? kBins - 1 : (centre + peaks[i + 1]) / 2;
-            const int offset = static_cast<int> (std::lround (static_cast<double> (centre) * r + shiftBins)) - centre;
+            const int offset = static_cast<int> (std::lround ((static_cast<double> (centre) + 0.5) * r + shiftBins - 0.5)) - centre;
             for (int k = from; k <= to; ++k)
             {
                 const int j = k + offset;

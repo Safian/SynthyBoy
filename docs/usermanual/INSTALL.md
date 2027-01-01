@@ -11,7 +11,7 @@ Use MPC OS 3.10.1 or later. Select the matching package for your MPC.
 | MPC Key 61 | `armv7` | `/sdcard/VST2 Plugins/` |
 | MPC XL | `aarch64` | `/nvme/VST2 Plugins/` |
 
-Version 0.9.2 was tested on both devices with MPC OS 3.11.0.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
+Version 0.9.3 was tested on both devices with MPC OS 3.11.0.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
 
 ## Where to copy the package
 
@@ -39,6 +39,8 @@ Version 0.9.2 was tested on both devices with MPC OS 3.11.0.12. Other models in 
 For [user wavetables](factory-content.md) and [custom LFO shapes](en/lfos.md#the-drawn-shape-editor), the browser searches these roots in order: SD card (`/sdcard`), plugin `Content/`, then attached volumes under `/media/`. A shared category or shape name uses the first match. **SAVE AS** writes a shape to the first root already containing `SynthyBoy/LFO Shapes/`, or creates that folder in the first available root.
 
 ## Updating to a new version
+
+The Open MPC Plugin Manager offers an update only when the plugin folder holds `mpc-plugin.json`. If yours does not, replace the folder once by hand with the steps below.
 
 1. Close the project and unload SynthyBoy. Overwriting a loaded shared library can crash the MPC application, and replacing skin files while it runs can leave stale cached images.
 2. Back up `Content/SynthyBoy/` in the plugin folder, if it is there: on a device without an SD card it holds your own wavetables and saved LFO shapes. Copy it back after replacing the folder. The scripted Open MPC installer keeps it. Custom files stored elsewhere on the drive are separate from the package.

@@ -32,12 +32,12 @@ If it does not answer: `ping`, then read the new address in the MPC (Settings ->
 The `-mpc-sdk.zip` is universal (arm32 and arm64 `.so`). Download the current one from https://github.com/open-mpc/plugin-manager/releases, then:
 ```sh
 unzip -o -q Plugin-Manager-G2-*-mpc-sdk.zip -d pm
-cd pm && COPYFILE_DISABLE=1 tar cf - "OpenMPC - VST - Plugin Manager" | ssh -o BatchMode=yes "$host" 'cd "/sdcard/VST2 Plugins" && tar xf -'
+cd pm && COPYFILE_DISABLE=1 tar cf - "OpenMPC - VST - Plugin Manager" | ssh -o BatchMode=yes "$host" 'f=$(mktemp /sdcard/.pm-XXXXXX) && cat > "$f" || exit 1; systemctl stop acvs && ! pidof MPC >/dev/null && tar xf "$f" -C "/sdcard/VST2 Plugins"; s=$?; systemctl start acvs || s=1; rm -f "$f"; exit $s'
 ```
-Use `tar | ssh`: the device has BusyBox and scp/rsync may be missing. XL: `/nvme/VST2 Plugins`.
+This restarts the MPC application: save the project first. Use `tar | ssh`: the device has BusyBox and scp/rsync may be missing. XL: `/nvme` instead of `/sdcard`.
 
 ## Install the SynthyBoy package
-Use the [device build and install guide](../../../docs/MPC.md#build). For an existing package, pass its `Safian - VST - SynthyBoy` folder to `scripts/k61-install.sh` or `scripts/xl-install.sh`. These restart the app. Save work first and compare the installed module’s MD5. To copy folders of a device to this computer and compare every file, use `scripts/device-backup.sh k61|xl OUT_DIR PATH...` (it only reads on the device).
+Use the [device build and install guide](../../../docs/MPC.md#build). For an existing package, pass its `Safian - VST - SynthyBoy` folder to `scripts/k61-install.sh` or `scripts/xl-install.sh`. These restart the app, check that it stays up and keep the replaced installation (`--restore` swaps it back). Save work first and compare the installed module’s MD5. To copy folders of a device to this computer and compare every file, use `scripts/device-backup.sh k61|xl OUT_DIR PATH...` (it only reads on the device).
 
 ## After copying
 - After manual copying restart the MPC application or device to discover the new plugin.
@@ -46,4 +46,5 @@ Use the [device build and install guide](../../../docs/MPC.md#build). For an exi
 
 ## Rules
 - Only your own devices on a network you control.
+- Never write over an installed plugin while the MPC application runs: stop it first (`systemctl stop acvs`).
 - Touch only the folder of the plugin you install under `VST2 Plugins/`; do not delete other plugins.

@@ -202,18 +202,20 @@ TEST (fx_budget_compressor_mode_decides_the_room_for_the_last_eq)
     Stack st (qualityForTier (Tier::low));
     auto& e = *st.e;
     setSlot (e, 0, tUtility, 100);
-    setSlot (e, 1, tReverb, 101);
+    setSlot (e, 1, tReverb, 101, { { "reverb.type", 2 } });
     setSlot (e, 2, tDistortion, 102, { { "distortion.type", 0 }, { "distortion.filter_order", 1 } });
     setSlot (e, 3, tDelay, 103, { { "delay.style", 1 }, { "delay.hq", 1 } });
     setSlot (e, 5, tEq, 105);
-    // Utility 150 + Reverb 2000 + Distortion with the filter 339 + Delay hq 406 = 2895, the EQ 213: only the three band compressor pushes it out
+    setSlot (e, 6, tChorus, 98);
+    setSlot (e, 7, tCompressor, 99, { { "compressor.multiband", 0 }, { "compressor.ratio", 4 } });
+    // Chorus 601 + one band compressor 258 + Utility 150 + Vintage reverb 1155 + Distortion with the filter 339 + Delay hq 406 = 2909, the EQ 213: only the three band compressor pushes it out
     struct Mode { float multiband, ratio; int cost; };
     for (const Mode m : { Mode { 0, 4, kCompOneBand }, Mode { 0, 64, kCompLimit }, Mode { 1, 4, kCompBands }, Mode { 0, 4, kCompOneBand } })
     {
         setSlot (e, 4, tCompressor, 104, { { "compressor.multiband", m.multiband }, { "compressor.ratio", m.ratio } });
         run (e, 1);
         const auto status = statusOf (e);
-        const int requested = 2895 + m.cost + kEqMid2;
+        const int requested = 2909 + m.cost + kEqMid2;
         CHECK_EQ (status.budgetCenti, 3500);
         CHECK_EQ (status.requestedCenti, requested);
         CHECK_EQ (status.admittedCenti, requested <= 3500 ? requested : requested - kEqMid2);
@@ -389,7 +391,7 @@ TEST (fx_budget_the_over_budget_instances_are_really_bypassed)
 
 TEST (fx_budget_reverb_admitted_under_budget_and_exempt_only_when_forced)
 {
-    // Reverb alone (20%) fits inside the 35% tier-low budget.
+    // Reverb alone fits inside the 35% tier-low budget.
     {
         Stack st (lowQuality (35));
         set (*st.e, "reverb.on", 1.0f);
@@ -397,12 +399,13 @@ TEST (fx_budget_reverb_admitted_under_budget_and_exempt_only_when_forced)
         run (*st.e, 50);
         CHECK_EQ (statusOf (*st.e).overSlots, 0u);
     }
-    // After 3 Choruses (18.03%) in Main, Reverb (20%) pushes the chain to 38.03% > 35% and is marked over budget.
+    // After 4 Choruses (24.04%) in Main, the Vintage reverb (11.55%) pushes the chain to 35.59% > 35% and is marked over budget.
     {
         Stack st (lowQuality (35));
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 4; ++i)
             setSlot (*st.e, i, tChorus, 100 + 10 * i);
         set (*st.e, "reverb.on", 1.0f);
+        set (*st.e, "reverb.type", 2.0f);
         chord (*st.e);
         run (*st.e, 50);
         const FxBudgetStatus s = statusOf (*st.e);
@@ -411,13 +414,34 @@ TEST (fx_budget_reverb_admitted_under_budget_and_exempt_only_when_forced)
     // With reverb.force_enable (FORCE ON), Reverb is exempt from the 35% budget.
     {
         Stack st (lowQuality (35));
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 4; ++i)
             setSlot (*st.e, i, tChorus, 100 + 10 * i);
         set (*st.e, "reverb.on", 1.0f);
+        set (*st.e, "reverb.type", 2.0f);
         set (*st.e, "reverb.force_enable", 1.0f);
         chord (*st.e);
         run (*st.e, 50);
         const FxBudgetStatus s = statusOf (*st.e);
         CHECK ((s.overSlots & (1u << (kFxTypeReverb - 1))) == 0u);
     }
+}
+
+TEST (fx_budget_reverb_hyper_bode_and_convolve_cost_what_they_need)
+{
+    // Hall, Hyper with four voices, Bode and Convolve without an impulse fit together; each setting has its own cost
+    Stack st (lowQuality (35));
+    setSlot (*st.e, 0, tReverb, 100, { { "reverb.type", 1 } });
+    setSlot (*st.e, 1, tHyper, 110, { { "hyperdim.unison", 4 } });
+    setSlot (*st.e, 2, tBode, 120);
+    setSlot (*st.e, 3, tConvolve, 130);
+    chord (*st.e);
+    run (*st.e, 50);
+    CHECK_EQ (statusOf (*st.e).requestedCenti, 391 + 432 + 1175 + 83);
+    CHECK_EQ (statusOf (*st.e).overSlots, 0u);
+    setSlot (*st.e, 0, tReverb, 100, { { "reverb.type", 2 } });
+    setSlot (*st.e, 1, tHyper, 110, { { "hyperdim.unison", 7 } });
+    setSlot (*st.e, 3, tConvolve, 130, { { "convolve.ir", 1 } });
+    run (*st.e, 50);
+    CHECK_EQ (statusOf (*st.e).requestedCenti, 1155 + 587 + 1175 + 2000);
+    CHECK_EQ (statusOf (*st.e).overSlots, 1u << 3);
 }

@@ -18,7 +18,8 @@
 #   - SynthyBoy-MPC-<version>-armv7.zip (for 32-bit MPCs: Key 61, Live, One, X, etc.)
 #   - SynthyBoy-MPC-<version>-aarch64.zip (for 64-bit MPCs: XL, Live III)
 # Each archive contains exactly one top-level plugin folder holding the matching
-# architecture binary, required display helper, skins, presets, INSTALL.txt, and LICENSE.
+# architecture binary, required display helper, skins, presets, INSTALL.txt, LICENSE, and mpc-plugin.json (the catalog
+# identity and version the Open MPC Plugin Manager needs to offer an update to a copy installed by hand).
 # Produces reproducible output (no macOS metadata, sorted entries, fixed timestamps).
 # Also prints path, size, and sha256 for each archive, and writes <zip>.sha256.
 
@@ -36,6 +37,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CATALOG_ID = "synthyboy"
 FIXED_DATE = (1980, 1, 1, 0, 0, 0)
 
 EM_ARM = 40
@@ -385,6 +387,10 @@ def package_single_arch_zip(
     install_content = generate_install_text(folder_name=folder_name, source_url=source_url, arch=target_arch)
     install_bytes = install_content.encode("utf-8")
 
+    # The Plugin Manager reads the installed version only from this file; without it the version is unknown and no update is offered.
+    catalog_manifest = {"schema": 1, "id": CATALOG_ID, "version": version, "arch": target_arch}
+    catalog_bytes = json.dumps(catalog_manifest, indent=2).encode("utf-8") + b"\n"
+
     entries = []
 
     # Collect files from plugin_dir, excluding macOS metadata files, excluded binaries, and root duplicates
@@ -410,6 +416,7 @@ def package_single_arch_zip(
             entries.append((arcname, full, mode))
 
     entries.append((f"{folder_name}/plugin.json", manifest_bytes, 0o644))
+    entries.append((f"{folder_name}/mpc-plugin.json", catalog_bytes, 0o644))
     entries.append((f"{folder_name}/INSTALL.txt", install_bytes, 0o644))
     entries.append((f"{folder_name}/LICENSE", license_bytes, 0o644))
 
@@ -504,7 +511,7 @@ def package_mpc(
     if not version:
         version_xml = plugin_dir / "version.xml"
         if version_xml.is_file():
-            m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\s*</version>", version_xml.read_text(encoding="utf-8"))
+            m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\.0\s*</version>", version_xml.read_text(encoding="utf-8"))
             if m:
                 version = m.group(1)
     if not version:

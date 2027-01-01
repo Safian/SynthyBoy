@@ -24,7 +24,7 @@ The rack builds [Convolve impulses](../../core/fx-extra-b/README.md) on the help
 
 ## Calibration
 
-Key 61 calibration uses core 3 at 1608 MHz, low tier, Acid Saw Reso with eight notes and 16 identical Main instances. Cost is `(median - base) / 16` per configuration, retaining higher final-run figures. `fx_budget.cpp` stores hundredths of a percent. Unlisted settings use the cost measured at their defaults, except the distortion types 14 .. 18 and the filter models 24, 27 and 28: their figures in `fx_budget.cpp` are estimates from the measured rows.
+Key 61 calibration uses core 3 at 1608 MHz, low tier, Acid Saw Reso with eight notes and 16 identical Main instances. Cost is `(median - base) / 16` per configuration, retaining higher final-run figures. Reverb, Hyper / Dimension, Bode and Convolve run alone in `bench/fx_cost_bench.cpp`. Measure them again after a change of their code: the costs of the Mac do not carry over (Bode went from 1.65 to 7.25 % with its present filters, [m-085](../measurements/README.md#m-085)). `fx_budget.cpp` stores hundredths of a percent. Unlisted settings use the cost measured at their defaults, except the distortion types 14 .. 18 and the filter models 24, 27 and 28: their figures in `fx_budget.cpp` are estimates from the measured rows.
 
 | Module | Config | Measured / Policy |
 |---|---|---|
@@ -39,7 +39,11 @@ Key 61 calibration uses core 3 at 1608 MHz, low tier, Acid Saw Reso with eight n
 | EQ | second mid band on (off uses the same figure) | [m-040](../measurements/README.md#m-040) |
 | FX filter | model 0 .. 28 (24, 27, 28 estimated) | [m-041](../measurements/README.md#m-041) |
 | Utility | mono bass on (off uses the same figure) | [m-042](../measurements/README.md#m-042) |
-| Reverb, Hyper / Dimension, Bode, Convolve | conservative reservation across configurations; device probes cover specific settings ([m-085](../measurements/README.md#m-085); Reverb [m-068](../measurements/README.md#m-068), Convolve [m-069](../measurements/README.md#m-069)) | 20.00 % placeholder (twice the dearest measured) |
+| Reverb | by type | the effect alone ([m-1331](../measurements/README.md#m-1331)) and 0.72 % for the place in the rack ([m-1332](../measurements/README.md#m-1332)), plus 25 % reserve |
+| Hyper / Dimension | by unison, Dimension on | the same |
+| Bode | Blur on | the same |
+| Convolve | no impulse (bypassed) | the same |
+| Convolve | any impulse | 20.00 %, twice its median: it works in bursts, one block in a hundred takes 34 % ([m-1331](../measurements/README.md#m-1331)) |
 | Splitters | L/H, M/S ; L/M/H | 1.50% and 3.00% reservations respectively |
 
 ## Measurement scope

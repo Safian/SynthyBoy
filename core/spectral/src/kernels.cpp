@@ -65,8 +65,8 @@ RealIfft::RealIfft()
             swapJ_[numSwaps_] = static_cast<uint16_t> (r);
             ++numSwaps_;
         }
-        packC_[i] = static_cast<float> (std::cos (2.0 * kPi * i / kFftSize));
-        packS_[i] = static_cast<float> (std::sin (2.0 * kPi * i / kFftSize));
+        halfC_[i] = static_cast<float> (std::cos (kPi * i / kFftSize));
+        halfS_[i] = static_cast<float> (std::sin (kPi * i / kFftSize));
     }
     for (int h = 1; h < kM; h <<= 1)
         for (int k = 0; k < h; ++k)
@@ -217,35 +217,49 @@ void RealIfft::transform (float* re, float* im, bool neon) const noexcept
 
 void RealIfft::inverse (const float* xr, const float* xi, float* zr, float* zi, bool neon) const noexcept
 {
-    // Z[k] = A[k] + i B[k], A = X[k] + conj (X[M - k]), B = (X[k] - conj (X[M - k])) e^(+2 pi i k / N): the even and odd samples folded into one complex spectrum of half the length
-    int k = 0;
+    // Every second bin of the full spectrum is enough, the others are their mirror images: Y[j] = X[2 j], and X[2 j] = conj (X[kFftSize - 1 - 2 j]) in the upper half.
+    // With y = the transform of Y: x[n] = 2 Re (e^(i pi n / N) y[n]), x[n + M] = -2 Im (e^(i pi n / N) y[n]).
+    constexpr int kHalf = kM / 2;
+    int j = 0;
 #if SB_SPECTRAL_NEON
     if (neon)
-        for (; k < kM; k += 4)
+        for (; j < kHalf; j += 4)
         {
             const auto rev = [] (float32x4_t v) { v = vrev64q_f32 (v); return vcombine_f32 (vget_high_f32 (v), vget_low_f32 (v)); };
-            const float32x4_t kr = vld1q_f32 (xr + k), ki = vld1q_f32 (xi + k);
-            const float32x4_t mr = rev (vld1q_f32 (xr + (kM - k - 3))), mi = rev (vld1q_f32 (xi + (kM - k - 3)));
-            const float32x4_t ar = vaddq_f32 (kr, mr), ai = vsubq_f32 (ki, mi);
-            const float32x4_t dr = vsubq_f32 (kr, mr), di = vaddq_f32 (ki, mi);
-            const float32x4_t c = vld1q_f32 (packC_ + k), s = vld1q_f32 (packS_ + k);
-            const float32x4_t br = neon::msub (vmulq_f32 (dr, c), di, s);
-            const float32x4_t bi = neon::madd (vmulq_f32 (dr, s), di, c);
-            vst1q_f32 (zr + k, vsubq_f32 (ar, bi));
-            vst1q_f32 (zi + k, vaddq_f32 (ai, br));
+            const float32x4x2_t r = vld2q_f32 (xr + 2 * j), m = vld2q_f32 (xi + 2 * j);
+            vst1q_f32 (zr + j, r.val[0]);
+            vst1q_f32 (zi + j, m.val[0]);
+            vst1q_f32 (zr + (kM - 4 - j), rev (r.val[1]));
+            vst1q_f32 (zi + (kM - 4 - j), vnegq_f32 (rev (m.val[1])));
         }
 #endif
-    for (; k < kM; ++k)
+    for (; j < kHalf; ++j)
     {
-        const int m = kM - k;
-        const float ar = xr[k] + xr[m], ai = xi[k] - xi[m];
-        const float dr = xr[k] - xr[m], di = xi[k] + xi[m];
-        const float br = dr * packC_[k] - di * packS_[k];
-        const float bi = dr * packS_[k] + di * packC_[k];
-        zr[k] = ar - bi;
-        zi[k] = ai + br;
+        zr[j] = xr[2 * j];
+        zi[j] = xi[2 * j];
+        zr[kM - 1 - j] = xr[2 * j + 1];
+        zi[kM - 1 - j] = -xi[2 * j + 1];
     }
     transform (zr, zi, neon);
+    int n = 0;
+#if SB_SPECTRAL_NEON
+    if (neon)
+    {
+        const float32x4_t two = vdupq_n_f32 (2.0f), minusTwo = vdupq_n_f32 (-2.0f);
+        for (; n < kM; n += 4)
+        {
+            const float32x4_t yr = vld1q_f32 (zr + n), yi = vld1q_f32 (zi + n), c = vld1q_f32 (halfC_ + n), s = vld1q_f32 (halfS_ + n);
+            vst1q_f32 (zr + n, vmulq_f32 (two, neon::msub (vmulq_f32 (yr, c), yi, s)));
+            vst1q_f32 (zi + n, vmulq_f32 (minusTwo, neon::madd (vmulq_f32 (yr, s), yi, c)));
+        }
+    }
+#endif
+    for (; n < kM; ++n)
+    {
+        const float yr = zr[n], yi = zi[n];
+        zr[n] = 2.0f * (yr * halfC_[n] - yi * halfS_[n]);
+        zi[n] = -2.0f * (yr * halfS_[n] + yi * halfC_[n]);
+    }
 }
 
 // ---- the analysis of a frame -----------------------------------------------------------------------------------------------------------
@@ -295,78 +309,83 @@ inline float32x4_t squareRoot (float32x4_t a) noexcept
     return vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (vmulq_f32 (a, r)), vcgtq_f32 (a, vdupq_n_f32 (1.0e-30f))));   // (the estimate of 0 is infinite)
  #endif
 }
+/** The angle of re + i im, -pi .. pi (polarOf ()). */
+inline float32x4_t angleOf (float32x4_t re, float32x4_t im) noexcept
+{
+    const float32x4_t tiny = vdupq_n_f32 (1.0e-30f), zero = vdupq_n_f32 (0.0f);
+    const float32x4_t ar = vabsq_f32 (re), ai = vabsq_f32 (im), hi = vmaxq_f32 (ar, ai);
+    const float32x4_t q = vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (divide (vminq_f32 (ar, ai), vmaxq_f32 (hi, tiny))), vcgtq_f32 (hi, tiny))), z = vmulq_f32 (q, q);
+    float32x4_t p = vdupq_n_f32 (kAtan[7]);
+    for (int i = 6; i >= 0; --i)
+        p = neon::madd (vdupq_n_f32 (kAtan[i]), p, z);
+    p = vmulq_f32 (p, q);
+    p = vbslq_f32 (vcgtq_f32 (ai, ar), vsubq_f32 (vdupq_n_f32 (kHalfPiF), p), p);
+    p = vbslq_f32 (vcltq_f32 (re, zero), vsubq_f32 (vdupq_n_f32 (kPiF), p), p);
+    return vbslq_f32 (vcltq_f32 (im, zero), vnegq_f32 (p), p);
+}
 #endif
 } // namespace
 
 void RealIfft::analyse (const float* x, const float* window, float* mag, float* phase, float* zr, float* zi, bool neon) const noexcept
 {
-    // The samples are real, so the transform with e^(+..) is the conjugate of the wanted one: the even and odd samples go through one complex transform of half the length.
-    int m = 0;
+    // The two halves of the frame go through one complex transform of half the length, turned by half a bin: with T = the transform (e^(+..)) of (a + i b) e^(i pi n / N), a = x[n], b = x[n + M],
+    // X[2 j] = conj (T[j]) and X[N - 1 - 2 j] = T[j]: the even bins are its first half, the odd ones its second half backwards.
+    constexpr int kHalf = kM / 2;
+    int n = 0;
 #if SB_SPECTRAL_NEON
     if (neon)
-        for (; m < kM; m += 4)
+        for (; n < kM; n += 4)
         {
-            const float32x4x2_t v = vld2q_f32 (x + 2 * m), w = vld2q_f32 (window + 2 * m);
-            vst1q_f32 (zr + m, vmulq_f32 (v.val[0], w.val[0]));
-            vst1q_f32 (zi + m, vmulq_f32 (v.val[1], w.val[1]));
+            const float32x4_t a = vmulq_f32 (vld1q_f32 (x + n), vld1q_f32 (window + n)), b = vmulq_f32 (vld1q_f32 (x + kM + n), vld1q_f32 (window + kM + n));
+            const float32x4_t c = vld1q_f32 (halfC_ + n), s = vld1q_f32 (halfS_ + n);
+            vst1q_f32 (zr + n, neon::msub (vmulq_f32 (a, c), b, s));
+            vst1q_f32 (zi + n, neon::madd (vmulq_f32 (a, s), b, c));
         }
-#else
-    (void) neon;
 #endif
-    for (; m < kM; ++m)
+    for (; n < kM; ++n)
     {
-        zr[m] = x[2 * m] * window[2 * m];
-        zi[m] = x[2 * m + 1] * window[2 * m + 1];
+        const float a = x[n] * window[n], b = x[n + kM] * window[n + kM];
+        zr[n] = a * halfC_[n] - b * halfS_[n];
+        zi[n] = a * halfS_[n] + b * halfC_[n];
     }
     transform (zr, zi, neon);
-    // Z[k] = E[k] + i O[k]: E = (Z[k] + conj (Z[M - k])) / 2, O = (Z[k] - conj (Z[M - k])) / 2i, X[k] = conj (E + e^(+2 pi i k / N) O)
-    const auto bin = [&] (int k, int n) noexcept
-    {
-        const float er = 0.5f * (zr[k] + zr[n]), ei = 0.5f * (zi[k] - zi[n]);
-        const float qr = 0.5f * (zi[k] + zi[n]), qi = -0.5f * (zr[k] - zr[n]);
-        const float re = er + (qr * packC_[k] - qi * packS_[k]), im = -(ei + (qr * packS_[k] + qi * packC_[k]));
-        polarOf (re, im, mag != nullptr ? mag + k : nullptr, phase[k]);
-    };
-    polarOf (zr[0] + zi[0], 0.0f, mag, phase[0]);
-    polarOf (zr[0] - zi[0], 0.0f, mag != nullptr ? mag + kM : nullptr, phase[kM]);
-    int k = 1;
+    int j = 0;
 #if SB_SPECTRAL_NEON
     if (neon)
     {
-        const float32x4_t half = vdupq_n_f32 (0.5f), tiny = vdupq_n_f32 (1.0e-30f), halfPi = vdupq_n_f32 (kHalfPiF), pi = vdupq_n_f32 (kPiF), zero = vdupq_n_f32 (0.0f);
         const auto rev = [] (float32x4_t v) { v = vrev64q_f32 (v); return vcombine_f32 (vget_high_f32 (v), vget_low_f32 (v)); };
-        for (; k + 4 <= kM; k += 4)
+        for (; j < kHalf; j += 4)
         {
-            const float32x4_t kr = vld1q_f32 (zr + k), ki = vld1q_f32 (zi + k), nr = rev (vld1q_f32 (zr + (kM - k - 3))), ni = rev (vld1q_f32 (zi + (kM - k - 3)));
-            const float32x4_t c = vld1q_f32 (packC_ + k), s = vld1q_f32 (packS_ + k);
-            const float32x4_t er = vmulq_f32 (half, vaddq_f32 (kr, nr)), ei = vmulq_f32 (half, vsubq_f32 (ki, ni));
-            const float32x4_t qr = vmulq_f32 (half, vaddq_f32 (ki, ni)), qi = vnegq_f32 (vmulq_f32 (half, vsubq_f32 (kr, nr)));
-            const float32x4_t re = vaddq_f32 (er, neon::msub (vmulq_f32 (qr, c), qi, s));
-            const float32x4_t im = vnegq_f32 (vaddq_f32 (ei, neon::madd (vmulq_f32 (qr, s), qi, c)));
-            const float32x4_t ar = vabsq_f32 (re), ai = vabsq_f32 (im), hi = vmaxq_f32 (ar, ai);
-            const uint32x4_t some = vcgtq_f32 (hi, tiny);
-            const float32x4_t a = vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (divide (vminq_f32 (ar, ai), vmaxq_f32 (hi, tiny))), some)), z = vmulq_f32 (a, a);
-            float32x4_t p = vdupq_n_f32 (kAtan[7]);
-            for (int i = 6; i >= 0; --i)
-                p = neon::madd (vdupq_n_f32 (kAtan[i]), p, z);
-            p = vmulq_f32 (p, a);
-            p = vbslq_f32 (vcgtq_f32 (ai, ar), vsubq_f32 (halfPi, p), p);
-            p = vbslq_f32 (vcltq_f32 (re, zero), vsubq_f32 (pi, p), p);
-            vst1q_f32 (phase + k, vbslq_f32 (vcltq_f32 (im, zero), vnegq_f32 (p), p));
+            const float32x4_t er = vld1q_f32 (zr + j), ei = vnegq_f32 (vld1q_f32 (zi + j)), qr = rev (vld1q_f32 (zr + (kM - 4 - j))), qi = rev (vld1q_f32 (zi + (kM - 4 - j)));
+            float32x4x2_t p;
+            p.val[0] = angleOf (er, ei);
+            p.val[1] = angleOf (qr, qi);
+            vst2q_f32 (phase + 2 * j, p);
             if (mag != nullptr)
-                vst1q_f32 (mag + k, squareRoot (neon::madd (vmulq_f32 (re, re), im, im)));
+            {
+                float32x4x2_t m;
+                m.val[0] = squareRoot (neon::madd (vmulq_f32 (er, er), ei, ei));
+                m.val[1] = squareRoot (neon::madd (vmulq_f32 (qr, qr), qi, qi));
+                vst2q_f32 (mag + 2 * j, m);
+            }
         }
     }
 #endif
-    for (; k < kM; ++k)
-        bin (k, kM - k);
+    for (; j < kHalf; ++j)
+    {
+        polarOf (zr[j], -zi[j], mag != nullptr ? mag + 2 * j : nullptr, phase[2 * j]);
+        polarOf (zr[kM - 1 - j], zi[kM - 1 - j], mag != nullptr ? mag + 2 * j + 1 : nullptr, phase[2 * j + 1]);
+    }
+    phase[kM] = 0.0f;
+    if (mag != nullptr)
+        mag[kM] = 0.0f;
 }
 
 void binFrequencies (const float* phase, const float* before, float* freq, int n, bool neon) noexcept
 {
-    // A bin turns by a quarter of its number per hop, so its nominal turn is one of four values.
+    // A bin turns by a quarter of its place (k + 1/2) per hop, so its nominal turn is one of four values.
     constexpr float kTurn = 2.0f * kPiF, kPerTurn = 1.0f / kTurn, kBinStep = kTurn / static_cast<float> (kFftSize), kInvHop = 1.0f / static_cast<float> (kHop);
-    static constexpr float kQuarter[4] = { 0.0f, 0.25f * kTurn, 0.5f * kTurn, 0.75f * kTurn };
+    static constexpr float kQuarter[4] = { 0.125f * kTurn, 0.375f * kTurn, 0.625f * kTurn, 0.875f * kTurn };
     int k = 0;
 #if SB_SPECTRAL_NEON
     if (neon)
@@ -374,7 +393,7 @@ void binFrequencies (const float* phase, const float* before, float* freq, int n
         const float32x4_t quarter = vld1q_f32 (kQuarter), turn = vdupq_n_f32 (kTurn), perTurn = vdupq_n_f32 (kPerTurn), binStep = vdupq_n_f32 (kBinStep), invHop = vdupq_n_f32 (kInvHop);
         const float32x4_t half = vdupq_n_f32 (0.5f), four = vdupq_n_f32 (4.0f);
         const uint32x4_t signBit = vdupq_n_u32 (0x80000000u);
-        static constexpr float kFirst[4] = { 0.0f, 1.0f, 2.0f, 3.0f };
+        static constexpr float kFirst[4] = { 0.5f, 1.5f, 2.5f, 3.5f };
         float32x4_t number = vld1q_f32 (kFirst);
         for (; k + 4 <= n; k += 4)
         {
@@ -391,7 +410,7 @@ void binFrequencies (const float* phase, const float* before, float* freq, int n
     {
         const float d = phase[k] - before[k] - kQuarter[k & 3], turns = d * kPerTurn;
         const float whole = static_cast<float> (static_cast<int> (turns + std::copysign (0.5f, turns)));
-        freq[k] = static_cast<float> (k) * kBinStep + (d - whole * kTurn) * kInvHop;
+        freq[k] = (static_cast<float> (k) + 0.5f) * kBinStep + (d - whole * kTurn) * kInvHop;
     }
 }
 
@@ -688,24 +707,35 @@ void advanceToSpectrum (float* phase, const float* step, const float* mag, float
 
 namespace
 {
-const float* windowTable() noexcept
+struct Windows
 {
-    static const struct Table
+    float analysis[kFftSize], output[kFftSize], scaled[kFftSize];   // scaled: output times the exact power of two 1 / kFftSize
+    Windows()
     {
-        float w[kFftSize];
-        Table()
+        gTablesBuilt.fetch_add (1);
+        double sum[kHop] = {};
+        for (int i = 0; i < kFftSize; ++i)
         {
-            gTablesBuilt.fetch_add (1);
-            for (int i = 0; i < kFftSize; ++i)
-            {
-                const float hann = static_cast<float> (0.5 - 0.5 * std::cos (2.0 * kPi * i / kFftSize));   // the output window is the square of it
-                w[i] = hann * hann * (1.0f / kFftSize); // the exact power of two
-            }
+            const double t = 2.0 * kPi * i / kFftSize;
+            analysis[i] = static_cast<float> (0.5 * (1.0 - 1.4387 * std::cos (t) + 0.508 * std::cos (2.0 * t) - 0.0677 * std::cos (3.0 * t)));
+            sum[i % kHop] += analysis[i] * (0.5 - 0.5 * std::cos (t));
         }
-    } table;
-    return table.w;
+        for (int i = 0; i < kFftSize; ++i)
+        {
+            output[i] = static_cast<float> (1.25 * (0.5 - 0.5 * std::cos (2.0 * kPi * i / kFftSize)) / sum[i % kHop]);
+            scaled[i] = output[i] * (1.0f / kFftSize);
+        }
+    }
+};
+const Windows& windows() noexcept
+{
+    static const Windows table;
+    return table;
 }
 } // namespace
+
+const float* analysisWindow() noexcept { return windows().analysis; }
+const float* outputWindow() noexcept { return windows().output; }
 
 void gainClamp (float* out, const float* in, float gain, int n, bool neon) noexcept
 {
@@ -742,34 +772,29 @@ void gainClamp (float* out, const float* in, float gain, int n, bool neon) noexc
 void warmTables() noexcept
 {
     RealIfft::instance();
-    windowTable();
+    windows();
 }
 
 void overlapAdd (float* ring, int at, const float* zr, const float* zi, float scale, bool neon, int first) noexcept
 {
-    const float* w = windowTable();
+    const float* w = windows().scaled;
     int n = first;
 #if SB_SPECTRAL_NEON
-    if (neon && (at & 7) == 0 && (first & 1) == 0)
+    if (neon && (at & 3) == 0 && (first & 3) == 0)
     {
         const float32x4_t vs = vdupq_n_f32 (scale);
-        for (; n + 8 <= kFftSize; n += 8)
+        for (; n + 4 <= kFftSize; n += 4)
         {
-            const float32x4x2_t x = vzipq_f32 (vld1q_f32 (zr + (n >> 1)), vld1q_f32 (zi + (n >> 1)));
-            const int p = (at + n) & (kFftSize - 1);
-            vst1q_f32 (ring + p, neon::madd (vld1q_f32 (ring + p), vmulq_f32 (x.val[0], vld1q_f32 (w + n)), vs));
-            vst1q_f32 (ring + p + 4, neon::madd (vld1q_f32 (ring + p + 4), vmulq_f32 (x.val[1], vld1q_f32 (w + n + 4)), vs));
+            const float32x4_t x = vld1q_f32 (n < kFftSize / 2 ? zr + n : zi + (n - kFftSize / 2));
+            float* const to = ring + ((at + n) & (kFftSize - 1));
+            vst1q_f32 (to, neon::madd (vld1q_f32 (to), vmulq_f32 (x, vld1q_f32 (w + n)), vs));
         }
     }
 #else
     (void) neon;
 #endif
-    for (; n + 2 <= kFftSize; n += 2)
-    {
-        const int p = (at + n) & (kFftSize - 1);
-        ring[p] += zr[n / 2] * w[n] * scale;
-        ring[(p + 1) & (kFftSize - 1)] += zi[n / 2] * w[n + 1] * scale;
-    }
+    for (; n < kFftSize; ++n)
+        ring[(at + n) & (kFftSize - 1)] += (n < kFftSize / 2 ? zr[n] : zi[n - kFftSize / 2]) * w[n] * scale;
 }
 
 // ---- the per bin loops of shapeFrame () ---------------------------------------------------------------------------------------------------
@@ -978,17 +1003,15 @@ void placeRegion (const float* mag, const float* freq, const float* theta, float
 }
 
 void placeAll (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, const int* peaks, int numPeaks, double r, double shiftBins, float shiftRad, int n,
-               bool neon, double binsPerRadian, const float* partials) noexcept
+               bool neon, double binsPerRadian) noexcept
 {
-    if (partials == nullptr)
-        partials = freq;
     const float rf = static_cast<float> (r);
     for (int i = 0; i < numPeaks; ++i)
     {
         const int centre = peaks[i];
         const int from = i == 0 ? 1 : (peaks[i - 1] + centre + 1) / 2;
         const int to = i + 1 == numPeaks ? n - 1 : (centre + peaks[i + 1]) / 2;
-        const double target = peakTarget (centre, partials[centre], r, shiftBins, binsPerRadian);
+        const double target = peakTarget (centre, freq[centre], r, shiftBins, binsPerRadian);
         // lround (target) without the library call for the usual target >= 0: the truncation and the exact remainder (half rounds up, as lround rounds half away from zero)
         int rounded;
         if (target >= 0.0 && target < 2147483647.0)
@@ -1014,6 +1037,123 @@ void placeAll (const float* mag, const float* freq, const float* theta, float* o
                 }
             }
     }
+}
+
+// ---- the pitch shift without Phase Lock ------------------------------------------------------------------------------------------------
+
+int partials (const float* mag, int n, float* place) noexcept
+{
+    constexpr float kKeep = 0.75f;                                              // the cover of a bin falls by this factor of the power per bin, on both sides
+    constexpr float kMean = (1.0f - kKeep) / (1.0f + kKeep), kFloor = 1.0e-30f; // (the floor keeps the silence behind a sound out of the subnormals)
+    float cover[kBins];
+    float run = 0.0f;
+    for (int k = 0; k < n; ++k)
+    {
+        cover[k] = run;                                                         // the bins below k
+        run = (run + mag[k] * mag[k]) * kKeep + kFloor;
+    }
+    run = 0.0f;
+    int count = 0;
+    float sum = 0.0f, moment = 0.0f;
+    for (int k = n - 1; k >= 0; --k)
+    {
+        const float power = mag[k] * mag[k];
+        const bool above = power > kMean * (cover[k] + power + run);
+        run = (run + power) * kKeep + kFloor;
+        if (above)
+        {
+            sum += power;
+            moment += power * static_cast<float> (k);
+        }
+        if (sum > 0.0f && (! above || k == 0))
+        {
+            if (count < kBins / 2)
+                place[count++] = moment / sum + 0.5f;
+            sum = moment = 0.0f;
+        }
+    }
+    std::reverse (place, place + count);
+    return count;
+}
+
+void readBack (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, const float* place, int numPartials, float r, float shiftBins, int n, bool phases, bool neon) noexcept
+{
+    constexpr float binStep = 2.0f * kPiF / static_cast<float> (kFftSize), perHop = 1.0f / static_cast<float> (kHop);
+    constexpr int kBlock = 64;
+    float w0[kBlock], w1[kBlock], turn[kBlock], lead[kBlock];   // the shares of the two bins, and the turn of the second one against the first: over a hop, and about the middle of the frame
+    int start = 0, used = 0;                                    // the block holds the output bins start .. start + used - 1, whose om holds the power, of the step and oth the phase of the first bin
+    // the values `to` turn on by `scale` times the angle of the sum of the two bins
+    const auto addAngle = [&] (const float* angle, float* to, float scale)
+    {
+        int j = 0;
+#if SB_SPECTRAL_NEON
+        if (neon)
+            for (; j + 4 <= used; j += 4)
+            {
+                float32x4_t a = vld1q_f32 (angle + j), s, c;
+                sincosN<1> (&a, &s, &c);
+                const float32x4_t v1 = vld1q_f32 (w1 + j);
+                vst1q_f32 (to + j, neon::madd (vld1q_f32 (to + j), angleOf (neon::madd (vld1q_f32 (w0 + j), v1, c), vmulq_f32 (v1, s)), vdupq_n_f32 (scale)));
+            }
+#endif
+        for (; j < used; ++j)
+        {
+            float s, c, p;
+            sincosPoly (angle[j], s, c);
+            polarOf (w0[j] + w1[j] * c, w1[j] * s, nullptr, p);
+            to[j] += p * scale;
+        }
+    };
+    const auto flush = [&]
+    {
+        addAngle (turn, of + start, perHop);
+        if (phases)
+            addAngle (lead, oth + start, 1.0f);
+        int j = 0;
+        float* const o = om + start;
+#if SB_SPECTRAL_NEON
+        if (neon)
+            for (; j + 4 <= used; j += 4)
+                vst1q_f32 (o + j, squareRoot (vld1q_f32 (o + j)));
+#endif
+        for (; j < used; ++j)
+            o[j] = std::sqrt (o[j]);
+        start += used;
+        used = 0;
+    };
+    const auto displacement = [&] (int i) { return place[i] * (r - 1.0f) + shiftBins; };
+    for (int part = 0, k = 0; part <= numPartials && k < n; ++part)
+    {
+        // the output bins up to the partial `part` (the last round: all that are left)
+        const int after = std::min (numPartials - 1, part), before = std::max (0, part - 1);
+        const float s0 = numPartials > 0 ? displacement (before) : shiftBins, s1 = numPartials > 0 ? displacement (after) : shiftBins;
+        const float from = numPartials > 0 ? place[before] + s0 : 0.0f, to = part < numPartials ? place[part] + s1 : static_cast<float> (n);
+        const int end = to >= static_cast<float> (n) ? n : std::max (k, static_cast<int> (std::ceil (to - 0.5f)));
+        const float rise = s1 - s0, inverse = part > 0 && part < numPartials && to > from ? 1.0f / (to - from) : 0.0f;
+        for (; k < end; ++k)
+        {
+            const float u = (static_cast<float> (k) + 0.5f - from) * inverse;
+            const float x = static_cast<float> (k) - (s0 + rise * u * u * (3.0f - 2.0f * u));
+            const float slope = 1.0f - rise * inverse * 6.0f * u * (1.0f - u);
+            if (x >= 0.0f && x < static_cast<float> (n - 1) && slope > 0.0f)
+            {
+                const int i = static_cast<int> (x);
+                const float a = x - static_cast<float> (i), m0 = mag[i], m1 = mag[i + 1];
+                w0[used] = (1.0f - a) * m0;
+                w1[used] = a * m1;
+                turn[used] = (freq[i + 1] - freq[i] - binStep) * static_cast<float> (kHop);
+                om[k] = slope * (w0[used] * m0 + w1[used] * m1);
+                of[k] = freq[i] + static_cast<float> (k - i) * binStep;
+                lead[used] = theta[i + 1] - theta[i] + kPiF;   // (neighbouring bins of a sound in the middle of the frame differ by half a turn)
+                oth[k] = phases ? theta[i] + regionTurn (k - i) : 0.0f;
+            }
+            else
+                w0[used] = w1[used] = turn[used] = lead[used] = om[k] = of[k] = oth[k] = 0.0f;
+            if (++used == kBlock)
+                flush();
+        }
+    }
+    flush();
 }
 } // namespace kernels
 } // namespace spectral
