@@ -18,7 +18,7 @@ inline float modSlewAlpha (float dt, float ms) noexcept
 
 // Exponents fitted to the source modulation knob at its integer-percent steps.
 // Both input curves use this transfer. Compile it once whenever the slot changes.
-inline float classicMatrixExponent (float knob) noexcept
+inline float slotCurveExponent (float knob) noexcept
 {
     static constexpr float exponents[] = {
         -53.530f, -30.363f, -23.822f, -22.107f, -20.776f, -19.688f, -17.970f, -17.267f, -16.637f, -15.547f,

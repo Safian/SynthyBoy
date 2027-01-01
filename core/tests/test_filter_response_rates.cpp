@@ -94,7 +94,7 @@ TEST (filter_response_analog_24_db_curves_agree_across_sample_rates)
     CHECK (hasSignal (c48));
     CHECK (hasSignal (c96));
 
-    // The filters are digital (a bilinear transform at the native rate, filters/classic_filters.h svfSetup: g = tan (pi fc / sr)); the same filter therefore has a slightly
+    // The filters are digital (a bilinear transform at the native rate, filters/core_filters.h svfSetup: g = tan (pi fc / sr)); the same filter therefore has a slightly
     // different response at different rates: a frequency f at rate sr acts like the warped frequency tan (pi f / sr) / tan (pi fc / sr). That is what the engine does and
     // what the display must show. Measured: 1.13 dB at 4.97 kHz between 44.1 and 96 kHz (24 dB, cutoff 1 kHz). So:
     //  1. the raw spread is bounded by what the warp predicts (1.3 dB, with margin) and is NOT zero (a zero would mean the display ignores the rate);

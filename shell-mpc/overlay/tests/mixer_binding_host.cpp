@@ -73,6 +73,9 @@ void testQ()
         noPanOrSend = noPanOrSend && k.find (".pan") == std::string::npos && k.find ("send") == std::string::npos;
     }
     check (noPanOrSend, "Mixer: no PAN and no bus send is a Q target (touch only)");
+    r.inst.set ("osc2.destination", 4.0f);
+    r.refresh();
+    check (keyOf (r.inst.q[10]) == "direct.level", "Mixer: DIRECT is on Q 11 while a source is routed to Direct Out");
 }
 
 void testPowerChangesQTargets()

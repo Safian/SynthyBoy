@@ -29,6 +29,7 @@ namespace
 {
 constexpr int kTableSize = 1024;
 constexpr double kPi = 3.14159265358979323846;
+constexpr double kTurnsBeforeTheNote = 0.95;
 constexpr double kRandomPositionReach = 0.135;   // the share of the file a grain moves by at most (measured: 0.263 s of 2 s, 1.08 s of 8 s)
 constexpr double kGaussEnd = 4.0, kSincEnd = 5.1, kExpEnd = 12.0;   // the argument at the end of a table
 
@@ -174,6 +175,9 @@ struct LoopXFadePlan
 {
     double lg0 = 0.0, lg1 = 0.0, loopLen = 0.0;
     bool wrap = false;
+    bool fwdReflect = false, revReflect = false;   // a grain that runs forward / backward turns round at its marker instead of wrapping
+    // a fade-in after a wrap lies at the marker the turning grains turn at: they read it the same on the way there, so the turn is continuous
+    bool mirrorFwd = false, mirrorRev = false;     // backward grains take the forward fade / forward grains the backward one
     LoopXFade fwdMode = LoopXFade::none, revMode = LoopXFade::none;
     double fwdXf = 0.0, revXf = 0.0;
 };
@@ -186,6 +190,9 @@ inline LoopXFadePlan computeLoopXfade (const GrainParams& p, double fileFrames, 
     lp.lg1 = std::max (p.loopLo, p.loopHi) * fileFrames;
     lp.loopLen = lp.lg1 - lp.lg0;
     lp.wrap = looping && p.loopGrains && lp.loopLen > 8.0;
+    // Ping-pong turns a grain at both markers, Reverse turns a forward grain at the end, the other loops turn a backward grain at the start
+    lp.fwdReflect = p.loopMode == LoopMode::pingPong || p.loopMode == LoopMode::reverse;
+    lp.revReflect = p.loopMode != LoopMode::reverse;
     const double xfade = lp.wrap ? std::min (0.5, static_cast<double> (clamp01 (p.loopCrossfade))) * lp.loopLen : 0.0;
     if (lp.wrap && xfade > 1.0)
     {
@@ -232,8 +239,48 @@ inline LoopXFadePlan computeLoopXfade (const GrainParams& p, double fileFrames, 
             lp.revMode = LoopXFade::afterWrap;
             lp.revXf = std::min (xfade, lp.lg0);
         }
+        lp.mirrorFwd = lp.revReflect && ! lp.fwdReflect && lp.fwdMode == LoopXFade::afterWrap;
+        lp.mirrorRev = lp.fwdReflect && ! lp.revReflect && lp.revMode == LoopXFade::afterWrap;
+        // no jump, nothing to fade
+        if (lp.fwdReflect)
+            lp.fwdMode = LoopXFade::none;
+        if (lp.revReflect)
+            lp.revMode = LoopXFade::none;
     }
     return lp;
+}
+
+/** Keeps the read position `q` of a looped grain inside its markers, for the sample about to be read. A grain wraps or turns only at the marker it runs towards (one that starts in front of the loop plays
+    the file up to it). `dir`: the direction of the grain without its rate modulation, `step`: with it. True: the grain turns round (the caller negates its step); `q` is then the mirrored place. */
+inline bool foldAtMarker (const LoopXFadePlan& lp, double dir, double step, double& q) noexcept
+{
+    if (q >= lp.lg1 && step >= 0.0)
+    {
+        if (lp.fwdReflect && dir > 0.0)
+        {
+            q = lp.lg1 - std::fmod (q - lp.lg1, lp.loopLen);
+            return true;
+        }
+        q -= lp.loopLen;
+        if (q >= lp.lg1)   // O(1) for a tiny loop
+            q = lp.lg0 + std::fmod (q - lp.lg0, lp.loopLen);
+    }
+    else if (q < lp.lg0 && step <= 0.0)
+    {
+        if (lp.revReflect && dir < 0.0)
+        {
+            q = lp.lg0 + std::fmod (lp.lg0 - q, lp.loopLen);
+            return true;
+        }
+        q += lp.loopLen;
+        if (q < lp.lg0)
+        {
+            q = lp.lg1 - std::fmod (lp.lg0 - q, lp.loopLen);
+            if (q >= lp.lg1)
+                q = lp.lg0;
+        }
+    }
+    return false;
 }
 
 /** The loop crossfade of one read at `pos` of a grain that runs in `direction` (1 forward, -1 backward): the weights of its own read and of a second one a loop length away. */
@@ -251,6 +298,8 @@ struct LoopFade
 inline LoopFade loopFadeAt (const LoopXFadePlan& lp, int direction, double pos) noexcept
 {
     LoopFade f;
+    if (direction < 0 ? lp.mirrorFwd : (direction > 0 && lp.mirrorRev))
+        direction = -direction;
     const LoopXFade mode = direction > 0 ? lp.fwdMode : (direction < 0 ? lp.revMode : LoopXFade::none);
     if (mode == LoopXFade::none)
         return f;
@@ -470,6 +519,22 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     g.pos = fraction * fileFrames + 1.0 + g.inc * g.age;   // the reference reads one sample ahead
     if (age > 0 && ! backwards && ! loopGrains && g.pos >= fileFrames)
         return;   // a grain of the cloud before the note that has read past the end of the file: it does not take a place among the grains that may sound
+    // Ping-pong: a forward grain from before the note that is already past the loop end turns round only if it started in the last 5 % of the file, else it wraps (measured)
+    if (age > 0 && loopGrains && p.loopMode == LoopMode::pingPong && ! backwards)
+    {
+        const LoopXFadePlan lp = computeLoopXfade (p, fileFrames, looping);
+        if (lp.wrap && g.pos >= lp.lg1)
+        {
+            const double over = std::fmod (g.pos - lp.lg1, lp.loopLen);
+            if (headFraction > kTurnsBeforeTheNote && over >= 4.0)   // (a whole number of loops past the end is at the start, running forward)
+            {
+                g.pos = lp.lg1 - over;
+                g.inc = -g.inc;
+            }
+            else
+                g.pos = lp.lg0 + over;
+        }
+    }
     const float panRand = random01();
     const float level = p.gain * (1.0f - p.randGain * random01());
     // The more grains sound at the same time, in all the clouds of the unison together, the lower each of them is. A single cloud whose grains never overlap plays them as they are.
@@ -603,10 +668,7 @@ void GranularVoice::advanceHead (const GrainParams&, const HeadStep& h) noexcept
 bool GranularVoice::renderGrainsReference (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept
 {
     const LoopXFadePlan lp = computeLoopXfade (p, static_cast<double> (sample_->numFrames), isLooping (p));
-    const double lg0 = lp.lg0, lg1 = lp.lg1, loopLen = lp.loopLen;
     const bool wrap = lp.wrap;
-    const LoopXFade fwdMode = lp.fwdMode, revMode = lp.revMode;
-    const double fwdXf = lp.fwdXf, revXf = lp.revXf;
 
     bool any = false;
     for (int gi = 0; gi < count; ++gi)
@@ -620,11 +682,12 @@ bool GranularVoice::renderGrainsReference (Grain* grains, int count, const Grain
         const int sw = p.shapeFn != nullptr ? 1 : 0;
         // a grain between two mip levels plays twice, each level at its share
         const int passes = stepMod == nullptr && g.mipUpper > 0.0f ? 2 : 1;
-        const double startPos = g.pos;
+        const double startPos = g.pos, startInc = g.inc;
         const int startAge = g.age;
         for (int pass = 0; pass < passes; ++pass)
         {
         g.pos = startPos;
+        g.inc = startInc;
         g.age = startAge;
         g.active = true;
         const float share = passes == 1 ? 1.0f : (pass == 0 ? 1.0f - g.mipUpper : g.mipUpper);
@@ -645,11 +708,10 @@ bool GranularVoice::renderGrainsReference (Grain* grains, int count, const Grain
                 step += static_cast<double> (stepMod[i]);
                 rate = std::fabs (step);
             }
-            if (wrap)
+            if (wrap && foldAtMarker (lp, g.inc, step, g.pos))
             {
-                // a grain wraps only at the marker it runs towards: one that starts in front of the loop plays the file up to it
-                while (step >= 0.0 && g.pos >= lg1) g.pos -= loopLen;
-                while (step <= 0.0 && g.pos < lg0) g.pos += loopLen;
+                g.inc = -g.inc;
+                step = stepMod != nullptr ? g.inc + static_cast<double> (stepMod[i]) : g.inc;
             }
             const double shift = p.shift != nullptr ? p.shift[i] : 0.0;
             const int mip = stepMod != nullptr ? mipFor (*sample_, rate) : g.mip + pass;
@@ -887,7 +949,7 @@ void plainRun (const GrainRead& read, double pos, double step, const GrainWindow
 bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept
 {
     const LoopXFadePlan lp = computeLoopXfade (p, static_cast<double> (sample_->numFrames), isLooping (p));
-    const double lg0 = lp.lg0, lg1 = lp.lg1, loopLen = lp.loopLen;
+    const double lg0 = lp.lg0, lg1 = lp.lg1;
     const bool wrap = lp.wrap;
     const LoopXFade fwdMode = lp.fwdMode, revMode = lp.revMode;
     const double fwdXf = lp.fwdXf, revXf = lp.revXf;
@@ -922,11 +984,12 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
 
         // a grain between two mip levels plays twice, each level at its share
         const int passes = stepMod == nullptr && g.mipUpper > 0.0f ? 2 : 1;
-        const double startPos = g.pos;
+        const double startPos = g.pos, startInc = g.inc;
         const int startAge = g.age;
         for (int pass = 0; pass < passes; ++pass)
         {
         g.pos = startPos;
+        g.inc = startInc;
         g.age = startAge;
         g.active = true;
         const float share = passes == 1 ? 1.0f : (pass == 0 ? 1.0f - g.mipUpper : g.mipUpper);
@@ -936,7 +999,7 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
         const GrainWindow& win = g.window;
 
         // the read: one mip level for the whole block unless the rate modulation changes the rate per sample
-        const double step0 = g.inc;
+        double step0 = g.inc;
         const double rate0 = std::fabs (step0);
         GrainRead read;
         int curMip = -1;
@@ -978,6 +1041,8 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
             if (wrap)   // the run reaches neither the marker the grain runs towards nor a crossfade
                 inside = inside && (step0 >= 0.0 ? hi < lg1 - (fwdMode == LoopXFade::beforeWrap ? fwdXf : 0.0) && (fwdMode != LoopXFade::afterWrap || lo >= lg0 + fwdXf)
                                                  : lo >= lg0 + (revMode == LoopXFade::beforeWrap ? revXf : 0.0) && (revMode != LoopXFade::afterWrap || hi < lg1 - revXf));
+            if (wrap)
+                inside = inside && (! lp.mirrorFwd || lo >= lg0 + lp.fwdXf) && (! lp.mirrorRev || hi < lg1 - lp.revXf);
             const double step = step0 * read.invScale;
             if (inside && std::fabs (step) <= kRunMaxStep)
             {
@@ -998,28 +1063,6 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
             }
         }
 #endif
-
-        // Single-subtract fast path (bit-identical for normal steps) + O(1) fmod fallback (prevents audio-thread hang on tiny loopLen).
-        const auto wrapped = [&] (double q, double step) noexcept
-        {
-            if (q >= lg1 && step >= 0.0)
-            {
-                q -= loopLen;
-                if (q >= lg1)
-                    q = lg0 + std::fmod (q - lg0, loopLen);
-            }
-            else if (q < lg0 && step <= 0.0)
-            {
-                q += loopLen;
-                if (q < lg0)
-                {
-                    q = lg1 - std::fmod (lg0 - q, loopLen);
-                    if (q >= lg1)
-                        q = lg0;
-                }
-            }
-            return q;
-        };
 
 #if SB_GRAIN_NEON
         // Four samples of a grain that the kernel above does not take (rate modulation, phase distortion, pointwise warp, loop wrap or crossfade): the operations of the loop below,
@@ -1058,8 +1101,8 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
                     direction = way;
                 else if (xfadeActive && way != direction)
                     return false;
-                if (wrap)
-                    q = wrapped (q, step);
+                if (wrap && foldAtMarker (lp, step0, step, q))
+                    return false;   // the grain turns round: sample by sample
                 at[k] = q;
                 q += step;
             }
@@ -1072,7 +1115,8 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
             float a[4], b[4];
             uint32_t fading[4] = { 0, 0, 0, 0 };
             bool fade = false;
-            const bool mayFade = (direction > 0 ? fwdMode : (direction < 0 ? revMode : LoopXFade::none)) != LoopXFade::none;
+            const bool mayFade = (direction > 0 ? fwdMode : (direction < 0 ? revMode : LoopXFade::none)) != LoopXFade::none
+                || (direction < 0 ? lp.mirrorFwd : (direction > 0 && lp.mirrorRev));
             bool before = false;
             for (int k = 0; k < 4; ++k)
             {
@@ -1157,8 +1201,11 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
                     read.set (smp, curMip);
                 }
             }
-            if (wrap)
-                gPos = wrapped (gPos, step);
+            if (wrap && foldAtMarker (lp, step0, step, gPos))
+            {
+                step0 = -step0;
+                step = stepMod != nullptr ? step0 + static_cast<double> (stepMod[i]) : step0;
+            }
             const double shift = p.shift != nullptr ? p.shift[i] : 0.0;
             float sl, sr;
             read.read (shift + gPos, sl, sr);
@@ -1187,6 +1234,7 @@ bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p
             ++i;
         }
         g.pos = gPos;
+        g.inc = step0;
         g.age = gAge;
         if (gAge >= g.length)
             g.active = false;

@@ -128,7 +128,7 @@ void Bode::prepare (double sampleRate, int)
         m_pair[c].prepare (m_sampleRate);
         m_blur[c].prepare (m_sampleRate);
     }
-    classicDryDelay = std::clamp (static_cast<int> (std::lround (bode_classic::kDryDelay * m_sampleRate / 48000.0)), 1, 63);
+    dryDelayFrames = std::clamp (static_cast<int> (std::lround (bode_allpass::kDryDelay * m_sampleRate / 48000.0)), 1, 63);
     reset();
 }
 
@@ -217,7 +217,7 @@ void Bode::process (float* l, float* r, int n) noexcept
         float inL = sanitize (l[i]), inR = sanitize (r[i]);
 
         // the dry signal waits for the all-pass pair
-        const auto at = static_cast<size_t> (m_dryPos), from = static_cast<size_t> ((m_dryPos - classicDryDelay) & 63);
+        const auto at = static_cast<size_t> (m_dryPos), from = static_cast<size_t> ((m_dryPos - dryDelayFrames) & 63);
         m_dryL[at] = inL;
         m_dryR[at] = inR;
         const float dryL = m_dryL[from], dryR = m_dryR[from];

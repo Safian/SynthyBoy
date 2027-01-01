@@ -3,11 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "synthyboy/filters/filter_types.h"
+#include "synthyboy/filters/loop_filter.h"
 #include "synthyboy/filters/stage_filter.h"
 #include "test_runner.h"
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <set>
 #include <string>
 #include <tuple>
@@ -82,7 +84,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_and_no_two_styles_are_t
     }
     CHECK_EQ (extraModelStyleCount (7), 0);
     CHECK_EQ (extraModelStyleCount (29), 0);
-    // the query of the UI: the styles a model really has (classic models 0 .. 7, then the classic wavetable synth table)
+    // the query of the UI: the styles a model really has (core models 0 .. 7, then the collection table)
     const int kExpected[8] = { 6, 6, 6, 6, 2, 3, 6, 2 };
     for (int model = 0; model < kFirstExtraModel; ++model)
         CHECK_EQ (filterModelStyleCount (model), kExpected[model]);
@@ -137,7 +139,7 @@ TEST (extra_filters_model_style_table_reaches_every_type_and_no_two_styles_are_t
         CHECK (std::string (filterModelStyleName (model, cnt)).empty());
     }
 
-    // Classic model style names verification
+    // Core model style names verification
     CHECK_EQ (std::string (filterModelStyleName (0, 0)), "Style A (12 dB)");
     CHECK_EQ (std::string (filterModelStyleName (0, 5)), "Style F (shelf)");
     CHECK_EQ (std::string (filterModelStyleName (4, 0)), "Style A (12 dB)");
@@ -230,6 +232,69 @@ TEST (a_loud_signal_holds_the_resonance_of_the_wsp_filter)
     const float quiet = rmsOf (FilterType::NewWsp, 300.0f, 0.8f, 300.0f, 0.01f) / 0.01f, loud = rmsOf (FilterType::NewWsp, 300.0f, 0.8f, 300.0f, 3.0f) / 3.0f;
     CHECK (quiet > 2.0f);
     CHECK (loud < 0.6f * quiet);
+}
+
+TEST (the_wsp_filter_gives_a_loud_signal_a_second_harmonic)
+{
+    const auto second = [] (float level)
+    {
+        StageFilter f;
+        f.prepare (48000.0);
+        StageFilterParams p;
+        p.cutoffHz[0] = p.cutoffHz[1] = 1000.0f;
+        p.resonance = 0.3f;
+        f.set (static_cast<int> (FilterType::NewWsp), p, 0);
+        std::complex<double> h[2];
+        for (int n = 0; n < 19200; n += 32)
+        {
+            float in[32], outL[32], outR[32];
+            for (int i = 0; i < 32; ++i)
+                in[i] = level * static_cast<float> (std::sin (2.0 * 3.14159265358979 * 400.0 * (n + i) / 48000.0));
+            f.process (in, in, outL, outR, 32);
+            for (int i = 0; n >= 9600 && i < 32; ++i)
+                for (int k = 0; k < 2; ++k)
+                    h[k] += static_cast<double> (outL[i]) * std::polar (1.0, -2.0 * 3.14159265358979 * 400.0 * (k + 1) * (n + i) / 48000.0);
+        }
+        return std::abs (h[1]) / std::abs (h[0]);
+    };
+    CHECK (second (4.0f) > 0.01);
+    CHECK (second (0.01f) < 0.001);
+}
+
+TEST (an_effect_filter_keeps_its_type_at_the_top_of_the_cutoff)
+{
+    // at the rate of the host the highest cutoff lies just below half the rate
+    const auto level = [] (FilterType type, int stages, float hz)
+    {
+        StageFilterParams p;
+        p.cutoffHz[0] = p.cutoffHz[1] = kStageCutoffMaxHz;
+        StageFilter f;
+        LoopFilter l;
+        std::vector<float> line (65536);
+        FilterVariant v;
+        v.stages = stages;
+        f.prepare (48000.0, false);
+        l.prepare (48000.0, false);
+        l.attach (line.data(), line.size());
+        if (stages > 0) l.set (static_cast<int> (type), v, p, 0);
+        else f.set (static_cast<int> (type), p, 0);
+        std::complex<double> h;
+        for (int n = 0; n < 19200; n += 32)
+        {
+            float in[32], outL[32], outR[32];
+            for (int i = 0; i < 32; ++i)
+                in[i] = 0.01f * static_cast<float> (std::sin (2.0 * 3.14159265358979 * static_cast<double> (hz) * (n + i) / 48000.0));
+            if (stages > 0) l.process (in, in, outL, outR, 32);
+            else f.process (in, in, outL, outR, 32);
+            for (int i = 0; n >= 9600 && i < 32; ++i)
+                h += static_cast<double> (outL[i]) * std::polar (1.0, -2.0 * 3.14159265358979 * static_cast<double> (hz) * (n + i) / 48000.0);
+        }
+        return std::abs (h) * 2.0 / 9600.0 / 0.01;
+    };
+    CHECK (level (FilterType::High12, 0, 500.0f) < 1.0e-3);   // a high pass leaves no lows
+    CHECK (level (FilterType::High24, 0, 500.0f) < 1.0e-5);
+    CHECK_NEAR (level (FilterType::PhsL, 2, 500.0f), 1.0, 0.01);   // the phaser is not silent
+    CHECK_NEAR (level (FilterType::PhsL, 8, 500.0f), 1.0, 0.05);
 }
 
 TEST (the_acid_ladder_cuts_hard_behind_its_drive)

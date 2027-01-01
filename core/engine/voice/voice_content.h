@@ -25,6 +25,8 @@ struct PointMod
     int source = 0;      // choice value of the modulation source (0 = none)
     float amount = 0.0f; // -1 .. 1
     float offset = 0.0f; // added to amount * source
+    int aux = 0;         // a second source that scales the movement (0 = none)
+    float center = 0.0f; // with aux: offset + amount * aux * (source - center)
 };
 
 struct CompiledPoint
@@ -36,6 +38,7 @@ struct CompiledPoint
 struct CompiledShape
 {
     bool present = false, anyMod = false;
+    bool path = false, pathClosed = false, pathY = false;   // a path (ContentLfoShape::path): `points` are its corners, pathY reads the y coordinate
     float envelopeEndPhase = 1.0f;
     int num = 0;
     std::array<CompiledPoint, shapes::ShapeData::kMaxPoints> points {};
@@ -49,7 +52,7 @@ struct CompiledModCurve
     std::array<float, 2048> table {};
 };
 
-/** The table of an imported curve of a modulation slot (or of the velocity / note source); fewer than two points leave `d` absent. */
+/** The table of a drawn curve of a modulation slot (or of the velocity / note source); fewer than two points leave `d` absent. */
 inline void compileModCurve (const std::vector<ContentPoint>& pts, CompiledModCurve& d)
 {
     if (pts.size() < 2)
@@ -105,7 +108,7 @@ inline void compileVelocityCurve (const std::vector<ContentPoint>& pts, Compiled
 
 /** The velocity after the curve of the preset; without one it is the straight line, whose table reads velocity / 128 and full velocity at the end.
     Zone selection, SFZ gain and oscillator velocity modulation read the same quantized curve output. */
-inline float classicVelocity (float velocity, const CompiledVelocityCurve* curve) noexcept
+inline float velocityThroughCurve (float velocity, const CompiledVelocityCurve* curve) noexcept
 {
     if (curve != nullptr && curve->present)
         return static_cast<float> (curve->table[static_cast<size_t> (std::clamp (static_cast<int> (velocity * 127.0f + 0.5f), 0, 127))]) * (1.0f / 127.0f);
@@ -161,6 +164,7 @@ struct CompiledClip
 struct VoiceContent
 {
     std::array<CompiledShape, 10> lfo {};
+    std::array<CompiledShape, 10> lfoY {};   // the Y output of a path LFO, absent for every other shape
     std::array<CompiledModCurve, 64> modCurve {};
     std::array<std::unique_ptr<CompiledModCurve>, 64> auxCurve {};
     CompiledVelocityCurve velocityCurve;
@@ -187,7 +191,13 @@ public:
         {
             if (s.lfo < 1 || s.lfo > 10 || s.points.size() < 2)
                 continue;
-            compileLfoShape (s, o->lfo[static_cast<size_t> (s.lfo - 1)]);
+            const auto l = static_cast<size_t> (s.lfo - 1);
+            compileLfoShape (s, o->lfo[l]);
+            if (o->lfo[l].path)
+            {
+                o->lfoY[l] = o->lfo[l];
+                o->lfoY[l].pathY = true;
+            }
         }
         for (const auto& m : c.modCurves)
             if (m.slot >= 1 && m.slot <= 64)
@@ -241,10 +251,13 @@ public:
         d = CompiledShape();
         d.present = true;
         d.envelopeEndPhase = s.envelopeEndPhase;
-        d.num = static_cast<int> (std::min<size_t> (s.points.size(), shapes::ShapeData::kMaxPoints));
+        d.path = ! s.path.empty();
+        d.pathClosed = s.pathClosed;
+        const std::vector<ContentPoint>& source = d.path ? s.path : s.points;
+        d.num = static_cast<int> (std::min<size_t> (source.size(), shapes::ShapeData::kMaxPoints));
         for (int i = 0; i < d.num; ++i)
         {
-            const ContentPoint& p = s.points[static_cast<size_t> (i)];
+            const ContentPoint& p = source[static_cast<size_t> (i)];
             CompiledPoint& q = d.points[static_cast<size_t> (i)];
             q.point.x = p.x;
             q.point.y = p.y;
@@ -258,7 +271,8 @@ public:
         d.fixed.numPoints = static_cast<size_t> (d.num);
         for (int i = 0; i < d.num; ++i)
             d.fixed.points[static_cast<size_t> (i)] = d.points[static_cast<size_t> (i)].point;
-        d.fixed.sanitize();
+        if (! d.path)
+            d.fixed.sanitize();
     }
 
     /** Audio thread only. The relaxed load checks for work. The exchange acquires the
@@ -285,6 +299,14 @@ private:
                 m.offset = r.offset;
                 break;
             }
+        if (m.source != 0 && ! r.aux.empty())
+            for (size_t i = 0; i < modSourceCount(); ++i)
+                if (r.aux == modSourceTable()[i].key)
+                {
+                    m.aux = static_cast<int> (i + 1);
+                    m.center = std::clamp (r.center, 0.0f, 1.0f);
+                    break;
+                }
         return m;
     }
 

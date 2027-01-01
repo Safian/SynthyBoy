@@ -66,7 +66,7 @@ For an external target the same auxiliary controls operate at control rate; STER
 
 ### Removing a route
 
-Tap **DELETE** twice in the slot editor. **BACK** cancels confirmation. Choosing NONE for the source or destination also frees the slot. Use **OFF** to keep the route and its slot for later. Deleting the route also clears its settings, imported curves and saved external destination.
+Tap **DELETE** twice in the slot editor. **BACK** cancels confirmation. Choosing NONE for the source or destination also frees the slot. Use **OFF** to keep the route and its slot for later. Deleting the route also clears its settings, stored curves and saved external destination.
 
 On **TARGETS** or **Control Modulations**, tap **×** on the route you want to remove. For example, if LFO 1 and Env 1 both drive Osc A LEVEL, removing the LFO row leaves Env 1 assigned. After removing the last source, use **ADD SOURCE** (top right) to choose another or **BACK** to return.
 

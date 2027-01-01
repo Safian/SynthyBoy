@@ -1,6 +1,6 @@
 # Frequency shifter (Bode)
 
-`core/fx-extra-b/bode.cpp`, `bode.h`, all-pass pair in `bode_classic.h`. One path. Measured at 48 kHz.
+`core/fx-extra-b/bode.cpp`, `bode.h`, all-pass pair in `bode_allpass.h`. One path. Measured at 48 kHz.
 
 Order: input + feedback -> blur -> all-pass pair -> carrier -> two bands. The left input makes the band shifted down, the right input the one shifted up.
 

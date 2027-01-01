@@ -1,9 +1,9 @@
-// SynthyBoy - measured reconstruction kernel and halfband output for imported oscillators.
+// SynthyBoy - measured reconstruction kernel and halfband output of the oscillator sample reads.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-namespace synthyboy::classicread
+namespace synthyboy::sampleread
 {
 // Symmetric reconstruction response in virtual-table sample intervals, 32 knots per
 // interval, zero beyond eight samples on each side. Fitted to our periodic impulse
@@ -98,4 +98,4 @@ inline float halfbandSample (float first, float midpoint, float* state) noexcept
     return out;
 }
 
-} // namespace synthyboy::classicread
+} // namespace synthyboy::sampleread

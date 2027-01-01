@@ -1,4 +1,4 @@
-// SynthyBoy - wavetable-edit: WAV audio export (16-bit, 32-bit float, single-cycle, classic wavetable synth clm chunk).
+// SynthyBoy - wavetable-edit: WAV audio export (16-bit, 32-bit float, single-cycle, clm chunk).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -67,8 +67,8 @@ bool exportWav(const Wavetable& wt, const ExportOptions& options, std::vector<ui
     outBytes.resize(wavheader::kRiffFmtBytes);
     wavheader::putRiffFmt(outBytes.data(), 0, numChannels, sampleRate, bitsPerSample);
 
-    // classic wavetable synth compatibility 'clm ' chunk; the first digit 0: the frames are the table, nothing between them (synthyboy/wavetable_file.h)
-    // Note: classic wavetable synth manual (pages 285-286) documents "extra header information" without publishing
+    // The 'clm ' chunk; the first digit 0: the frames are the table, nothing between them (synthyboy/wavetable_file.h)
+    // Note: the reference manual (pages 285-286) documents "extra header information" without publishing
     // the binary specification of the 'clm ' chunk. We write the widely supported "<!>2048" text chunk.
     if (options.writeClmChunk && !isSingleCycle)
     {

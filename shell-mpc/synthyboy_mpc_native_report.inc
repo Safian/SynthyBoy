@@ -930,6 +930,9 @@
                         else if (requestProxyNames (kReasonQGroup))
                             pageSwitchNamesPending = true;
                     });
+#if MPCKIT_DEV_LOG
+        logHostReads();
+#endif
         ++proxyFlushTick;
         flushProxyNames (e);
         programEpochPoll();
@@ -948,6 +951,7 @@
         proxyReasons = 0;
         pageSwitchNamesPending = false;
         fxQNamesDue = false;
+        hostTexts.valid = false;   // the host reads the names of the new state by itself: what it holds is not what we sent last
     }
     /** The end of the display tick (after every poll that raises a request): the program epoch ends when the overlay has bound the Q group of the loaded state and one whole tick after it
         has seen that, because the polls before qPoll of this tick may have run before the overlay published what it bound. An instance the overlay does not show (another slot, nothing on screen, no overlay)
@@ -980,23 +984,43 @@
         MPCKIT_LOG ("perf", info, "audioMasterUpdateDisplay reason=%s sinceProgram=%lldms dt=%lldms", reasonNames (reasons).c_str(), progAt >= 0 ? t0 - progAt : -1LL, dt);
     }
 
-    static constexpr int kReasonProgramName = 1, kReasonMacroNames = 2, kReasonQGroup = 4, kReasonNativeControl = 8;
+    static constexpr int kReasonProgramName = 1, kReasonMacroNames = 2, kReasonQGroup = 4, kReasonNativeControl = 8, kReasonShownText = 16;
     static std::string reasonNames (int reasons)
     {
-        static const char* const names[4] = { "programName", "macroNames", "qGroup", "nativeControl" };
+        static const char* const names[5] = { "programName", "macroNames", "qGroup", "nativeControl", "shownText" };
         std::string out;
-        for (int b = 0; b < 4; ++b)
+        for (int b = 0; b < 5; ++b)
             if (reasons & (1 << b))
                 out += (out.empty() ? "" : "+") + std::string (names[b]);
         return out;
     }
     int proxyReasons = 0;   // display thread only: the reasons of the pending refresh (developer log)
+#if MPCKIT_DEV_LOG
+    // How long the host reads the parameter list after a refresh: it serves no touch in that time.
+    std::atomic<int> hostReads { 0 };
+    std::atomic<long long> hostReadFirstMs { 0 }, hostReadLastMs { 0 };
+    void noteHostRead() noexcept
+    {
+        const long long now = steadyMs();
+        if (hostReads.fetch_add (1, std::memory_order_relaxed) == 0)
+            hostReadFirstMs.store (now, std::memory_order_relaxed);
+        hostReadLastMs.store (now, std::memory_order_relaxed);
+    }
+    void logHostReads()
+    {
+        if (hostReads.load (std::memory_order_relaxed) < 100 || steadyMs() - hostReadLastMs.load (std::memory_order_relaxed) < 150)
+            return;
+        const int calls = hostReads.exchange (0, std::memory_order_relaxed);
+        MPCKIT_LOG ("perf", info, "hostRead calls=%d span=%lldms ended=%lldms ago", calls,
+                    hostReadLastMs.load (std::memory_order_relaxed) - hostReadFirstMs.load (std::memory_order_relaxed), steadyMs() - hostReadLastMs.load (std::memory_order_relaxed));
+    }
+#endif
 
     // Allow one primary-frame update before asking the MPC to rebuild parameter menus,
     // and coalesce rapid page/control bursts onto the trailing-edge settle window.
-    bool requestNativeControlNames()
+    bool requestNativeControlNames (int reason = kReasonNativeControl)
     {
-        if (! requestProxyNames (kReasonNativeControl))
+        if (! requestProxyNames (reason))
             return false;
         pageSwitchNamesPending = true;
         return true;
@@ -1018,6 +1042,29 @@
         return true;
     }
 
+    HostTexts readHostTexts();
+    VstIntPtr hostName (int host, char (&text)[synthyboy_mpc::kParamStrBytes]);
+
+    /** The pending refresh is to be sent now. A refresh makes the host read its whole parameter list again and it serves no touch in that time (m-1323). One that would bring nothing new is dropped. A name the
+        skin draws is brought at once, and so are the Q-Link names on a device that shows them all the time. Everything else shows only while a Q-Link turns: it waits for that, or for a rested touch screen. */
+    bool hostTextsDue()
+    {
+        const HostTexts now = readHostTexts();
+        const bool turning = qNameWanted.exchange (false, std::memory_order_acq_rel);
+        if (! hostTexts.valid || now.drawn != hostTexts.drawn)
+            return true;
+        const bool qNames = now.qNames != hostTexts.qNames;
+        if (! qNames && now.others == hostTexts.others)
+        {
+            MPCKIT_LOG ("perf", info, "refreshSuppressed reason=%s same names", reasonNames (proxyReasons).c_str());
+            pageSwitchNamesPending = false;
+            proxyNamesRequestedAt = -1;
+            proxyReasons = 0;
+            return false;
+        }
+        return (qNames && (synthyboy_mpc::ui::QGroup::wideDevice() || turning)) || steadyMs() - std::max (overlayLastTouchMs(), proxyNamesRequestedAt) >= touchRestMs;
+    }
+
     void flushProxyNames (AEffect* e)
     {
         if (proxyNamesRequestedAt < 0)
@@ -1026,9 +1073,12 @@
         // before), never by a timer. A program change does not get here (program epoch).
         if (pageSwitchNamesPending && proxyFlushTick <= proxyNamesRequestTick + 1)
             return;
+        if ((proxyReasons & ~(kReasonQGroup | kReasonNativeControl | kReasonMacroNames)) == 0 && ! hostTextsDue())
+            return;
         pageSwitchNamesPending = false;
         proxyNamesRequestedAt = -1;
         const int reasons = std::exchange (proxyReasons, 0);
+        hostTexts = readHostTexts();
         qNotifyGroup (e, reasons);
     }
 

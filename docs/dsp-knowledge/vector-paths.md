@@ -22,7 +22,7 @@ NEON lanes aim to reproduce scalar operations in order with separate multiplicat
 | `dsp/peak.h` peakAbs, peakAbsPair, stereoPeaks | `peakAbsScalar` etc. | `test_peak` (both ARM, qemu) | covered |
 | `dsp/master_stage.h` | `stageReference` | `test_master_stage` (both ARM, qemu) | covered |
 | `include/synthyboy/output_stage.h`, `shell-mpc/output_peak.h` | `scalarOnly` loop | `shell-mpc/tests/output_stage_lanes_host.cpp` through `shell-mpc/tests/run_output_stage_test.sh` (not in ctest) | covered (script) on AArch64; on ARMv7 only with `FPSCR.FZ` set: the test has no flush-to-zero case of its own there and its default-mode cases fail on 32 bit ARM by design (NEON flush) |
-| `osc/classic_wt_output.h` readOctaveRun, halfbandRun | `readOctaveTable`, `halfbandSample` | `test_single_carrier` (built with `SB_TEST_NEON=1`) | covered within a tolerance: the read kernel is a table of 128 phases with a line between them |
+| `osc/table_read.h` readOctaveRun, halfbandRun | `readOctaveTable`, `halfbandSample` | `test_single_carrier` (built with `SB_TEST_NEON=1`) | covered within a tolerance: the read kernel is a table of 128 phases with a line between them |
 | `osc/wt_osc.h` dot32 / dot32Run (decimators) | explicit partial sums | none | covered |
 | `osc/wt_osc.h` pre19Run / post64Run (the two stages of the exact 4x decimator transposed, AArch64 only) | `pre19` / `post64` (the sequential sums per output; `setDecimatorRuns (false)` in the oscillator) | none | covered on the Mac (`SB_TEST_NEON`, `-ffp-contract=off`) |
 | `osc/wt_osc.h` renderPlain (steady, general) | `renderPlainReference`, the scalar tail | `test_wt_osc_opt` | covered |
@@ -32,7 +32,7 @@ NEON lanes aim to reproduce scalar operations in order with separate multiplicat
 | `osc/lib_osc.cpp` mixLane | scalar loop | `test_mix_lanes`, `test_simd_lanes` | covered |
 | `voice/voice.cpp` firstScaled, firstAdd, mixLane lambda, `simd::` calls | the scalar branch of each | none direct (only end to end) | **uncovered directly** (functions in an anonymous namespace / lambdas) |
 | `synth_engine.cpp` `simd::mulRamp` | `mulRampScalar` | `test_voice_count_gain` | covered |
-| `voice/classic_filters.h` svfPairLoopDigitalNeon, formant lanes | `svfPairLoopScalar`, `scalarLoops` | `test_warp_lanes` | covered |
+| `voice/core_filters.h` svfPairLoopDigitalNeon, formant lanes | `svfPairLoopScalar`, `scalarLoops` | `test_warp_lanes` | covered |
 | `filters-extra/src/filter_lanes.h` NeonLanes, `voice/filter_unit.h` | ScalarLanes, `scalarOnly` | `test_filter_unit_lanes` (both ARM) | covered |
 | `fx/fx_effects.h` Chorus readGroup | the `#else` scalar branch (compile time) | none direct | **uncovered directly** |
 | `sample-osc/src/sample_voice.cpp` interpN, plain read, loop crossfade | `setVectorKernels (false)` | `test_sample_vector_kernels` (both ARM) | covered |

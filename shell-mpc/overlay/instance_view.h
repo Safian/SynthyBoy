@@ -75,7 +75,7 @@ public:
     }
     /** A slot whose old content is still being reset cannot be reused until publication. */
     virtual bool modSlotResetPending (int) const { return false; }
-    /** Explicit route reset removes both external metadata and any imported source/AUX curve. */
+    /** Explicit route reset removes both external metadata and any stored source/AUX curve. */
     virtual void resetModSlotContent (int slot)
     {
         synthyboy::ContentExternalTarget empty;

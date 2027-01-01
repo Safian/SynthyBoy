@@ -12,6 +12,17 @@
 
 SynthyBoy is in public beta. Small corrections are still possible before the 1.0 parameter freeze. To participate, see [Contributing](../CONTRIBUTING.md).
 
+### New in 0.9.2
+
+- **Touch on the Key 61**: a touch right after loading or after a page change is no longer lost.
+- **Noise and Mixer**: Noise has a key range (LOW, HIGH), and the Mixer a level for the Direct Out.
+- **Filters**: the Phase filters are no longer silent at the top cutoff as an effect, and the high passes no longer let bass through there. The FX Filter reaches 22 kHz. The saturation of the filters and the tuning of Combs, Comb 2 and Dist.Comb follow the measured reference more closely.
+- **CPU**: an oscillator, the Combs filter and a moving Reverb filter need less, with the same sound.
+- **Grains**: looped grains turn round at the loop markers.
+- **Spectral**: unison voices no longer cancel each other, so the sound is fuller and wider.
+- **Clip player**: the Static mode repeats while the key is held.
+- **Modulation**: a path LFO also moves by its Y output, and there are more random LFOs and retrigger inputs. They serve imported sounds and have no page of their own.
+
 ### New in 0.9.1
 
 - **Page changes**: Noise, Filter, NOTE / VELO, RND and the first visit of every page open whole, without the controls of the page before.

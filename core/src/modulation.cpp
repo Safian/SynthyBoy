@@ -44,7 +44,30 @@ constexpr ModSourceInfo kSources[kNumModSources] = {
     { "macro13", "Macro 13", false },
     { "macro14", "Macro 14", false },
     { "macro15", "Macro 15", false },
-    { "macro16", "Macro 16", false }
+    { "macro16", "Macro 16", false },
+    // the Y output of a path LFO (any other shape reads its bottom value), and the random LFOs beyond the fourth
+    { "lfo1_y", "LFO 1 Y", true, true },
+    { "lfo2_y", "LFO 2 Y", true, true },
+    { "lfo3_y", "LFO 3 Y", true, true },
+    { "lfo4_y", "LFO 4 Y", true, true },
+    { "lfo5_y", "LFO 5 Y", true, true },
+    { "lfo6_y", "LFO 6 Y", true, true },
+    { "lfo7_y", "LFO 7 Y", true, true },
+    { "lfo8_y", "LFO 8 Y", true, true },
+    { "lfo9_y", "LFO 9 Y", true, true },
+    { "lfo10_y", "LFO 10 Y", true, true },
+    { "rlfo5", "Random LFO 5", true },
+    { "rlfo6", "Random LFO 6", true },
+    { "rlfo7", "Random LFO 7", true },
+    { "rlfo8", "Random LFO 8", true },
+    { "rlfo9", "Random LFO 9", true },
+    { "rlfo10", "Random LFO 10", true },
+    { "rlfo5_y", "Random LFO 5 Y", true },
+    { "rlfo6_y", "Random LFO 6 Y", true },
+    { "rlfo7_y", "Random LFO 7 Y", true },
+    { "rlfo8_y", "Random LFO 8 Y", true },
+    { "rlfo9_y", "Random LFO 9 Y", true },
+    { "rlfo10_y", "Random LFO 10 Y", true }
 };
 
 int findIndexByKey (const char* key) noexcept

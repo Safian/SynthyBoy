@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: classic wavetable synth FX 'Convolve' implementation.
+// SynthyBoy - core/fx-extra-b: FX 'Convolve' implementation.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -421,7 +421,7 @@ int Convolve::shapeIr (std::vector<float>& irL, std::vector<float>& irR) const
     // 5. Minimum Phase conversion (phi MIN)
     if (params.minimumPhase)
     {
-        // Preserve the short modern response. Pad long responses and classic IRs for the cepstrum.
+        // Preserve the short modern response. Pad long responses and long IRs for the cepstrum.
         int minFftSize = 256;
         const int required = 2 * targetFrames;
         while (minFftSize < required)

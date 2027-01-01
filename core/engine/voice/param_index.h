@@ -19,7 +19,7 @@ struct OscIdx
     int warpType, warpAmount, warpPhase, warpSpread, warp2Type, warp2Amount, warp2Phase, warp2Spread;
     int keyLow, keyHigh, velLow, velHigh, type;
     int fixedPitch, transposeSnap, phaseMemory, keyFold, keyWarp;     // the options of the oscillator options page
-    int octaveMod;                                                                // the destination that moves the transpose by whole octaves (steppedMove ())
+    int octaveMod, semitoneMod;                                                                // the destination that moves the transpose by whole octaves / semitones (steppedMove ())
     int pitchMode;                                                                // the pitch mode choice of the oscillator (1: Ratio)
     int filterBlend, bus1Send, bus2Send;
     int lowestOnly;
@@ -94,7 +94,8 @@ struct ParamIndex
     FilterIdx filter[2];
     EnvIdx env[6];
     LfoIdx lfo[10];
-    RlfoIdx rlfo[4];
+    RlfoIdx rlfo[10];
+    int retrig[31];   // in the order of RetrigTarget, consecutive in the table
     int macro[kNumMacros];
     int filterRouting;
     MasterIdx master;

@@ -77,7 +77,7 @@ void LoopFilter::frequencyCoefs (float hz, float* c) const noexcept
     if (delay_)
         c[cDelay] = rate_ / f;
     if (sections_ > 0)
-        c[cAllpass] = 1.0f - std::tan (kPi * f / rate_);
+        c[cAllpass] = 1.0f - std::min (std::tan (kPi * std::min (f / rate_, 0.49f)), 0.5f * kPi);   // the end the reference gives it: from a tangent of 2 on the all pass grows by itself (only reached at the rate of the host)
     if (low_)
         c[cLow] = step (f * lowRatio_);
     if (high_)

@@ -1,4 +1,4 @@
-// SynthyBoy - gain response of the imported master level.
+// SynthyBoy - gain response of the master level.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -8,11 +8,11 @@
 
 namespace synthyboy::synth
 {
-constexpr double kClassicMasterTrimDb = 2.98;
+constexpr double kMasterTrimDb = 2.98;
 
 /** The linear gain follows a one-pole recurrence once per host sample at 44.1, 48 and 96 kHz. Single-precision steps
     determine the last sample of the ramp. */
-class ClassicMasterGain
+class MasterGainSmoother
 {
 public:
     void reset() noexcept
@@ -48,7 +48,7 @@ public:
 private:
     // Scale derived from the float spacing of settled-approach steps at different target levels.
     static constexpr float stateScale = 1.170759f;
-    const float gainPerUnit = dbToGain (static_cast<float> (kClassicMasterTrimDb)) / stateScale;
+    const float gainPerUnit = dbToGain (static_cast<float> (kMasterTrimDb)) / stateScale;
     const float unitsPerGain = 1.0f / gainPerUnit;
     float current = 0.25f * stateScale, target = current, gainTarget = current * gainPerUnit;
 };

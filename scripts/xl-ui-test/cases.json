@@ -614,11 +614,15 @@
     "view": "master",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
+      {"op": "drag", "control": "master/Master Glide Time", "dy": -60},
+      {"op": "expect", "target": "master.portamento.time", "change": "only", "from": "baseline"},
+      {"op": "snapshot", "name": "gliding"},
       {"op": "tap", "control": "master/Master Glide Always"},
-      {"op": "expect", "target": "master.portamento.always", "change": "only", "from": "baseline"}
+      {"op": "expect", "target": "master.portamento.always", "change": "only", "from": "gliding"}
     ],
     "restore": [
       {"op": "tap", "control": "master/Master Glide Always", "if_changed": {"from": "baseline", "target": "master.portamento.always"}},
+      {"op": "drag", "control": "master/Master Glide Time", "dy": 90, "if_changed": {"from": "baseline", "target": "master.portamento.time"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -627,11 +631,15 @@
     "view": "master",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
+      {"op": "drag", "control": "master/Master Glide Time", "dy": -60},
+      {"op": "expect", "target": "master.portamento.time", "change": "only", "from": "baseline"},
+      {"op": "snapshot", "name": "gliding"},
       {"op": "tap", "control": "master/Master Glide Scaled"},
-      {"op": "expect", "target": "master.portamento.scaled", "change": "only", "from": "baseline"}
+      {"op": "expect", "target": "master.portamento.scaled", "change": "only", "from": "gliding"}
     ],
     "restore": [
       {"op": "tap", "control": "master/Master Glide Scaled", "if_changed": {"from": "baseline", "target": "master.portamento.scaled"}},
+      {"op": "drag", "control": "master/Master Glide Time", "dy": 90, "if_changed": {"from": "baseline", "target": "master.portamento.time"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -676,13 +684,16 @@
       {"op": "snapshot", "name": "baseline"},
       {"op": "tap", "control": "tuning/Tuning MPE On/button", "if_value": {"target": "master.mpe.on", "value": 0}},
       {"op": "expect", "target": "master.mpe.on", "value": 1},
-      {"op": "snapshot", "name": "mpe_enabled"},
+      {"op": "tap", "control": "tuning/Tuning MPE Y Modwheel/button", "if_value": {"target": "master.mpe.y_modwheel", "value": 0}},
+      {"op": "expect", "target": "master.mpe.y_modwheel", "value": 1},
+      {"op": "snapshot", "name": "ready"},
       {"op": "tap", "control": "tuning/Tuning MPE Y Bipolar/button"},
-      {"op": "expect", "target": "master.mpe.y_bipolar", "change": "only", "from": "mpe_enabled"}
+      {"op": "expect", "target": "master.mpe.y_bipolar", "change": "only", "from": "ready"}
     ],
     "restore": [
       {"op": "tap", "control": "tuning/Tuning MPE Y Bipolar/button", "if_changed": {"from": "baseline", "target": "master.mpe.y_bipolar"}},
-      {"op": "tap", "control": "tuning/Tuning MPE On/button", "if_changed": {"target": "master.mpe.on", "from": "baseline"}},
+      {"op": "tap", "control": "tuning/Tuning MPE Y Modwheel/button", "if_changed": {"from": "baseline", "target": "master.mpe.y_modwheel"}},
+      {"op": "tap", "control": "tuning/Tuning MPE On/button", "if_changed": {"from": "baseline", "target": "master.mpe.on"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -704,11 +715,19 @@
     "view": "voice",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
+      {"op": "navigate", "view": "oscb"},
+      {"op": "tap", "control": "oscb/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power/button", "if_value": {"target": "osc2.on", "value": 0}},
+      {"op": "expect", "target": "osc2.on", "value": 1},
+      {"op": "navigate", "view": "voice"},
+      {"op": "snapshot", "name": "ready"},
       {"op": "tap", "control": "voice/Voice OSC B/button"},
-      {"op": "expect", "target": "voicectl.osc.b", "change": "only", "from": "baseline"}
+      {"op": "expect", "target": "voicectl.osc.b", "change": "only", "from": "ready"}
     ],
     "restore": [
       {"op": "tap", "control": "voice/Voice OSC B/button", "if_changed": {"from": "baseline", "target": "voicectl.osc.b"}},
+      {"op": "navigate", "view": "oscb"},
+      {"op": "tap", "control": "oscb/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power/button", "if_changed": {"from": "baseline", "target": "osc2.on"}},
+      {"op": "navigate", "view": "voice"},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -717,11 +736,19 @@
     "view": "voice",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
+      {"op": "navigate", "view": "oscc"},
+      {"op": "tap", "control": "oscc/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power/button", "if_value": {"target": "osc3.on", "value": 0}},
+      {"op": "expect", "target": "osc3.on", "value": 1},
+      {"op": "navigate", "view": "voice"},
+      {"op": "snapshot", "name": "ready"},
       {"op": "tap", "control": "voice/Voice OSC C/button"},
-      {"op": "expect", "target": "voicectl.osc.c", "change": "only", "from": "baseline"}
+      {"op": "expect", "target": "voicectl.osc.c", "change": "only", "from": "ready"}
     ],
     "restore": [
       {"op": "tap", "control": "voice/Voice OSC C/button", "if_changed": {"from": "baseline", "target": "voicectl.osc.c"}},
+      {"op": "navigate", "view": "oscc"},
+      {"op": "tap", "control": "oscc/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power/button", "if_changed": {"from": "baseline", "target": "osc3.on"}},
+      {"op": "navigate", "view": "voice"},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -730,11 +757,19 @@
     "view": "voice",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
+      {"op": "navigate", "view": "oscd"},
+      {"op": "tap", "control": "oscd/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power/button", "if_value": {"target": "osc4.on", "value": 0}},
+      {"op": "expect", "target": "osc4.on", "value": 1},
+      {"op": "navigate", "view": "voice"},
+      {"op": "snapshot", "name": "ready"},
       {"op": "tap", "control": "voice/Voice OSC D/button"},
-      {"op": "expect", "target": "voicectl.osc.d", "change": "only", "from": "baseline"}
+      {"op": "expect", "target": "voicectl.osc.d", "change": "only", "from": "ready"}
     ],
     "restore": [
       {"op": "tap", "control": "voice/Voice OSC D/button", "if_changed": {"from": "baseline", "target": "voicectl.osc.d"}},
+      {"op": "navigate", "view": "oscd"},
+      {"op": "tap", "control": "oscd/Screen/Osc Native Surface/Osc Native Settings/Osc ABC Header/Power/button", "if_changed": {"from": "baseline", "target": "osc4.on"}},
+      {"op": "navigate", "view": "voice"},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -743,11 +778,19 @@
     "view": "voice",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
+      {"op": "navigate", "view": "oscnoise"},
+      {"op": "tap", "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power/button", "if_value": {"target": "noise.on", "value": 0}},
+      {"op": "expect", "target": "noise.on", "value": 1},
+      {"op": "navigate", "view": "voice"},
+      {"op": "snapshot", "name": "ready"},
       {"op": "tap", "control": "voice/Voice NOISE/button"},
-      {"op": "expect", "target": "voicectl.osc.noise", "change": "only", "from": "baseline"}
+      {"op": "expect", "target": "voicectl.osc.noise", "change": "only", "from": "ready"}
     ],
     "restore": [
       {"op": "tap", "control": "voice/Voice NOISE/button", "if_changed": {"from": "baseline", "target": "voicectl.osc.noise"}},
+      {"op": "navigate", "view": "oscnoise"},
+      {"op": "tap", "control": "oscnoise/Screen/Osc Noise Surface/Osc Noise Settings/Noise Header/Power/button", "if_changed": {"from": "baseline", "target": "noise.on"}},
+      {"op": "navigate", "view": "voice"},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },

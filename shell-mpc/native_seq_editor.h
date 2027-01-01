@@ -41,7 +41,7 @@ enum Command { kNoCommand, kClear, kCopyPage, kRandomNotes, kUndoEdit, kCommands
 constexpr int kPages = synthyboy::kMaxSequencerSteps / kButtons;
 constexpr int kSemitones = 127;        // the widest NOTE of the step sequencer (content_state.h)
 constexpr int kPlaces = synthyboy::seq::kMaxHeld;   // the places over and under the lowest key that the NOTE of the arpeggiator reaches
-constexpr int kLengthPercent = 1600;   // what the dial reaches; an imported pattern may hold longer notes
+constexpr int kLengthPercent = 1600;   // what the dial reaches; a loaded pattern may hold longer notes
 
 struct State
 {

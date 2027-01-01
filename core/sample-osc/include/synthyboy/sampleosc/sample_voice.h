@@ -87,13 +87,13 @@ public:
     void releaseLoop() noexcept;
 
     /** Renders numFrames with file frames that a frequency modulation adds to the step of each output frame, and an optional external readhead displacement (frames); both may be null. */
-    // classicGain2x, when supplied, has two zone-envelope amplitudes per output frame.
-    void processModulated (float* outLeft, float* outRight, int numFrames, const float* stepMod, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
+    // gain2x, when supplied, has two zone-envelope amplitudes per output frame.
+    void processModulated (float* outLeft, float* outRight, int numFrames, const float* stepMod, const double* extPdFrames = nullptr, const float* gain2x = nullptr) noexcept;
 
     /** Sets the read head to a fraction (0..1) of the playback region right now (uni start / start phase of the host oscillator). */
     void seekFraction (double fraction) noexcept;
 
-    /** Self phase-distortion feedback displacement in sample buffer frames (classic kSelfPD warp). */
+    /** Self phase-distortion feedback displacement in sample buffer frames (kSelfPD warp). */
     void setSelfPdFrames (double frames) noexcept { selfPdFrames_ = frames; }
     /** A frequency modulation stops the read head instead of running it backwards. */
     void setModulationStops (bool stops) noexcept { modulationStops_ = stops; }
@@ -118,8 +118,8 @@ public:
     // --- Status queries ---
     bool isActive() const noexcept { return active_; }
     double getPlayheadPosition() const noexcept { return playhead_; }
-    /** The imported reconstruction filter still has audible or measurable state after the zone gain reaches zero. */
-    bool hasClassicOutputTail() const noexcept;
+    /** The reconstruction filter still has audible or measurable state after the zone gain reaches zero. */
+    bool hasHalfbandTail() const noexcept;
 
     /** The read head as a fraction (0 .. 1) of the file; -1 when the voice has no sample or does not play (the read-out of the display). */
     float playheadFraction() const noexcept { return active_ && sample_ != nullptr && sample_->numFrames > 1 ? static_cast<float> (std::min (1.0, std::max (0.0, playhead_ / static_cast<double> (sample_->numFrames)))) : -1.0f; }
@@ -139,13 +139,13 @@ private:
     void loopBounds (double numFrames, double boundLo, double boundHi, double& start, double& end) const noexcept;
     void updatePitchRatio() noexcept;
     void renderFrame (float& outL, float& outR) noexcept;
-    void renderFrame (float& outL, float& outR, double stepAdd, double extPd = 0.0, const float* classicGain2x = nullptr) noexcept;
+    void renderFrame (float& outL, float& outR, double stepAdd, double extPd = 0.0, const float* gain2x = nullptr) noexcept;
     void readFrame (float& outL, float& outR, double stepAdd, double extPd) noexcept;
-    void renderClassicBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames, const float* classicGain2x) noexcept;
-    void decimateClassic (float& outL, float& outR, float l0, float r0, float l1, float r1, const float* gains) noexcept;
-    float classicHistory_[2][12] {};
+    void renderDoubleReadBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames, const float* gain2x) noexcept;
+    void decimateDoubleRead (float& outL, float& outR, float l0, float r0, float l1, float r1, const float* gains) noexcept;
+    float halfbandHistory_[2][12] {};
     /** The block kernel: `numFrames` samples written (add == false; outRight may be null) or added to the buffers (add == true), the same bits as numFrames calls of renderFrame. */
-    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames = nullptr, const float* classicGain2x = nullptr) noexcept;
+    void renderBlock (float* outLeft, float* outRight, int numFrames, const float* stepMod, bool add, const double* extPdFrames = nullptr, const float* gain2x = nullptr) noexcept;
     template <QualityTier Tier, bool Add>
     void renderBlockT (float* outLeft, float* outRight, int numFrames, const float* stepMod, const double* extPdFrames) noexcept;
 
@@ -186,7 +186,7 @@ private:
     double modulationOffset_ = 0.0;   // where a frequency modulation has moved the head of a voice without a loop: only the unmodulated head ends the voice
     double modulatedStep (double added) const noexcept
     {
-        const double step = pitchRatio_ * speed_ + (params_.classicRead ? 0.5 * added : added);   // the classic read makes two steps per output frame
+        const double step = pitchRatio_ * speed_ + (params_.doubleRead ? 0.5 * added : added);   // the double read makes two steps per output frame
         return modulationStops_ && step < 0.0 ? 0.0 : step;
     }
     double selfPdReadHead (double boundLo, double boundHi, double extPd = 0.0) const noexcept

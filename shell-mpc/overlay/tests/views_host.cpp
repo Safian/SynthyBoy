@@ -248,7 +248,7 @@ int main()
         check (saved.modCurves.size() == 1 && saved.modCurves.front().slot == 64
                && saved.externalTarget (0) && *saved.externalTarget (0) == external
                && synthyboy::validateContent (saved),
-               "Mod save projection removes both imported curves only from reused slot and retains external target");
+               "Mod save projection removes both stored curves only from reused slot and retains external target");
         inst.bridge.acknowledgeEdits (deletion, 7);
         check (inst.bridge.pendingEdits (7).size() == 1 && inst.externalTarget (0) == external,
                "Mod completing an older display edit cannot discard a newer assignment");
@@ -261,11 +261,11 @@ int main()
         inst.bridge.acknowledgeEdits (remove, 7);
         check (!inst.externalTargetPresent (0) && uibind::freeSlot (inst) == 0 && inst.bridge.pendingEdits (7).empty()
                && saved.modCurves.size() == 1 && saved.modCurves.front().slot == 64,
-               "Mod committed deletion cannot resurrect external metadata or imported curves");
+               "Mod committed deletion cannot resurrect external metadata or stored curves");
         DeferredInstance orphan;
         orphan.contentState = initial;
         check (uibind::allocateModSlot (orphan) == 1 && orphan.modSlotResetPending (0),
-               "Mod allocation skips an incomplete imported slot until its attached curve is cleared");
+               "Mod allocation skips an incomplete loaded slot until its attached curve is cleared");
         inst.setExternalTarget (external, 7);
         inst.generation = 8;
         auto newState = std::make_shared<synthyboy::StateContent>();
@@ -835,7 +835,11 @@ int main()
             shape.lfo = 2;
             shape.points = { { 0.0f, 0.5f }, { 1.0f, 0.5f } };
             for (auto& point : shape.points)
-                point.modY = { true, sourceName, 0.25f };
+            {
+                point.modY.present = true;
+                point.modY.source = sourceName;
+                point.modY.amount = 0.25f;
+            }
             inst.setContent (content);
             synthyboy::LiveValues live;
             for (float bipolar : { -1.0f, 0.0f, 1.0f })

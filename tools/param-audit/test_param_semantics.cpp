@@ -12,7 +12,7 @@
 #include <functional>
 
 #include "audit.h"
-#include "osc/classic_unison_law.h"
+#include "osc/unison_law.h"
 #include "synthyboy/env_curve.h"
 #include "test_runner.h"
 #include "synthyboy/fx_types.h"
@@ -215,7 +215,7 @@ TEST (level_master_volume_is_one_db_per_db)
 
 TEST (level_pan_law_follows_the_measured_table)
 {
-    // osc1.pan -100 .. +100: the side the pan moves toward rises to 1.6557 of its centre level, the other falls to 0 (core/engine/osc/classic_unison_law.h, measured table): in the total
+    // osc1.pan -100 .. +100: the side the pan moves toward rises to 1.6557 of its centre level, the other falls to 0 (core/engine/osc/unison_law.h, measured table): in the total
     // power that is 0 dB at the centre and +1.37 dB at both ends, within 0.1 dB
     const auto xs = range (-100.0f, 100.0f, 65);
     std::vector<double> sumPower, balance;
@@ -240,7 +240,7 @@ TEST (level_pan_law_follows_the_measured_table)
         dev.push_back (v - ref);
     checkCurve ("osc1.pan (total power against the centre)", xs, dev, [] (float p)
                 {
-                    const double l = synth::classicunison::panLeft (0.01f * p), rr = synth::classicunison::panRight (0.01f * p);
+                    const double l = synth::unisonlaw::panLeft (0.01f * p), rr = synth::unisonlaw::panRight (0.01f * p);
                     return 10.0 * std::log10 (0.5 * (l * l + rr * rr));
                 }, 0.1, "dB");
     // the full left position puts the whole power into the left: right at least 40 dB lower; and the sign convention: negative = left

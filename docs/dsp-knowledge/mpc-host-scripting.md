@@ -9,7 +9,7 @@ Sources of the host facts below: the strings of the XL host executable (MPC OS 3
 - The host embeds a **sol2 Lua scripting API** (Lua 5.4.7 in MPC 3.11; search path `/usr/local/share/lua/5.4/?.lua`, sol2 type-name strings, `ScriptRunner::Impl::RunScriptNow(juce::File)` and `DriveAdded` run on a `ThreadPool`). All scripts share one global interpreter on MPC's main UI thread; declare helpers `local`.
 - **MPC OS 3.11 user script installation (Scripting Interface 1.0):** unsigned `.ini` + `.lua` pairs live in `<User internal storage>/MPC Documents/Devices/<Folder>/` (no rootfs edits, no `LD_PRELOAD`, no `checksum` line) and run when **Preferences > Enhancements > Enable Enhancements** and **Unverified Controller Scripts** are on. Matching built-in MPC MIDI ports on `input=` with no `output=` line loads the script on startup without external hardware.
 - **MPC 3.11 Lua API surface relevant to UI and integration:**
-  - `mpc.ui`: `ShowTUIFeedback(primary, secondary)`; `mpc.ui.popups`: `ShowInfoPopup`, `GetButtons`, `PushButton`, `CloseCurrentPopup`.
+  - `mpc.ui`: `ShowTUIFeedback(primary, secondary)` (`secondary` is a text at the right edge; `""` shows the primary alone); `mpc.ui.popups`: `ShowInfoPopup`, `GetButtons`, `PushButton`, `CloseCurrentPopup`.
   - `mpc.engineMode`: `CurrentMode`, `CurrentPopup` (`"No Popup"` when clear), `RequestModeChange(name)` (modes and popups).
   - `mpc.tui`: `MouseDown(x, y)`, `MouseUp(x, y)`, `MouseDrag(x, y)` in upright UI coordinates.
   - `mpc.controlSurface`: `fKey1`–`fKey6`, `dataDial`, `cursor*`, `enter`, `qlinks[index]` (`TargetName`, `ValueString`, `Touch`, `Twist`, `SetPosition`, `GetPosition`, `SetValue`, `GetValue`), `pads` (`CurrentBank`, `Colour`). No API reads or sets the Q-Link mode.

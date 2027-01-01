@@ -23,7 +23,7 @@ void putPlain (float* plain, const char* key, float v)
 }
 } // namespace
 
-TEST (fx_imported_undriven_l6_matches_the_measured_impulse_onset)
+TEST (fx_undriven_l6_matches_the_measured_impulse_onset)
 {
     using namespace synthyboy::synth;
     ModuleValues values (6);
@@ -46,7 +46,7 @@ TEST (fx_imported_undriven_l6_matches_the_measured_impulse_onset)
 }
 
 // Ladder Mg FX filter (model 26 style 0): linear drive gain (+24.01 dB at drive 100) and (1 + k) resonance passband compensation.
-TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
+TEST (fx_ladder_mg_linear_drive_and_resonance_passband)
 {
     using namespace synthyboy::synth;
     const auto renderRmsDb = [] (float driveVal, float resPct, float cutoffHz, float freqHz)
@@ -85,7 +85,7 @@ TEST (fx_imported_ladder_mg_linear_drive_and_resonance_passband)
 }
 
 // Mg Low 6 FX filter (model 9 style 0): at Reso 40 percent (cutoff 2915 Hz, Drive 3.5 dB, 100 Hz sine) the source passband loses 3.04 dB (+1.10 dB at Reso 0, -1.94 dB at Reso 40).
-TEST (fx_imported_mg_low6_passband_follows_the_source_under_resonance)
+TEST (fx_mg_low6_passband_follows_the_source_under_resonance)
 {
     using namespace synthyboy::synth;
     const auto passbandDb = [] (float resPct)
@@ -116,7 +116,7 @@ TEST (fx_imported_mg_low6_passband_follows_the_source_under_resonance)
 }
 
 // The source passband of its 12 / 18 / 24 dB High and Low filters falls by 1 / (1 + 0.04 R) with the resonance.
-TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
+TEST (fx_high24_passband_follows_the_source_under_resonance)
 {
     using namespace synthyboy::synth;
     int model = -1, style = -1;
@@ -152,7 +152,7 @@ TEST (fx_imported_high24_passband_follows_the_source_under_resonance)
 }
 
 // The clamps of docs/dsp-knowledge/distortion.md in units of the full scale 0.8306, z = half of the input: Hard Clip q = (1 + 4 u^3) z clipped at 1, Stomp Box q = (1 + 7 u) z clipped at 0.808.
-TEST (fx_imported_hard_clip_is_the_measured_clamp)
+TEST (fx_hard_clip_is_the_measured_clamp)
 {
     using namespace synthyboy::synth;
     for (const float u : { 0.0f, 0.5f, 1.0f })
@@ -214,7 +214,7 @@ TEST (fx_pool_order_rack_bypass_and_crossfade)
         sawPatch (*x);
         sawPatch (*y);
         setSlot (*x, 2, kFxTypeDistortion, 1);
-        // the note starts after two seconds: the master volume smoother sits behind the latency delay and must have settled (dsp/classic_master_gain.h)
+        // the note starts after two seconds: the master volume smoother sits behind the latency delay and must have settled (dsp/master_gain_smoother.h)
         const std::vector<Event> late = { sbtest::noteOn (static_cast<int> (2 * kSr), 60) };
         const auto reference = sbtest::render (*y, late, static_cast<int> (2.5 * kSr), 256);
         const auto r = sbtest::render (*x, late, static_cast<int> (2.5 * kSr), 256);
@@ -343,7 +343,7 @@ TEST (fx_latency_sums_and_compensation_across_the_buses)
 {
     const auto plain = latencyOf ({});
     CHECK_EQ (plain.reported, 0);
-    const int L = 11; // the all-pass pair of Bode delays its dry path by 11 frames (fx-extra-b/bode_classic.h, kDryDelay); the own chain runs at the host rate
+    const int L = 11; // the all-pass pair of Bode delays its dry path by 11 frames (fx-extra-b/bode_allpass.h, kDryDelay); the own chain runs at the host rate
     const int Lim = static_cast<int> (kSr * (0.00099 + 0.000005 * 90.1)); // limiter look-ahead: 0.99 ms + 0.005 x Attack (default 90.1 ms)
     struct Case { const char* name; KV cfg; std::vector<std::pair<int, int>> slots; int reported; int shift; };
     const std::vector<Case> cases = {
@@ -921,12 +921,12 @@ TEST (fx_asleep_readout_follows_the_silent_rack_rule_at_every_tier)
     }
 }
 
-TEST (fx_classic_utility_order_hpf24_and_width500)
+TEST (fx_utility_order_hpf24_and_width500)
 {
     // Pre-polarity balance + PolarityR + 500% Width.
-    synth::ClassicUtility cu;
+    synth::StereoUtility cu;
     cu.prepare (kSr);
-    synth::ClassicUtility::Params p;
+    synth::StereoUtility::Params p;
     p.pan = 0.5f; // attenuate L by 0.5, keep R at 1.0 before polarity and width
     p.invertR = true;
     p.width = 5.0f;
@@ -940,7 +940,7 @@ TEST (fx_classic_utility_order_hpf24_and_width500)
 
     // 24 dB/oct 2-stage Butterworth HPF (2 cascaded Q=1/sqrt(2) biquads -> 1/17 = -24.61 dB at fc/2).
     cu.reset();
-    synth::ClassicUtility::Params hp;
+    synth::StereoUtility::Params hp;
     hp.hpfEnabled = true;
     hp.hpfFreq = 400.0f;
     cu.set (hp);
@@ -957,15 +957,15 @@ TEST (fx_classic_utility_order_hpf24_and_width500)
     CHECK_NEAR (outDb, -24.61, 0.3);
 }
 
-TEST (fx_classic_utility_mono_bass_leaves_the_mid_alone_and_high_passes_the_side)
+TEST (fx_utility_mono_bass_leaves_the_mid_alone_and_high_passes_the_side)
 {
     // The source Utility with LF Mono (86 Hz): the identical-input stage of the h-bass rack reads spectrum / envelope / side-mid 0.003 / 0.001 / 0.001 dB with the side signal high-passed by two
     // cascaded Butterworth biquads and the mid signal untouched; a split of the mid into low and high band (a phase rotation of 360 degrees around the crossover) read 0.15 / 0.36 dB and a source
     // phase of 5 to 15 degrees where that split gave 98 degrees at 155 Hz.
     auto run = [] (float lSign, float rSign, float hz) {
-        synth::ClassicUtility cu;
+        synth::StereoUtility cu;
         cu.prepare (kSr);
-        synth::ClassicUtility::Params p;
+        synth::StereoUtility::Params p;
         p.monoBassEnabled = true;
         p.monoBassFreq = 85.8658829f;
         cu.set (p);
@@ -995,7 +995,7 @@ TEST (fx_classic_utility_mono_bass_leaves_the_mid_alone_and_high_passes_the_side
 
 // The High 12 FX filter is an analogue second order high pass: on noise captures of the source (Freq knob 0.35, Wet 100) the fit of g s^2 / (s^2 + s / Q + 1) gives the corner 129.9 Hz at
 // every resonance and (resonance percent, passband dB, Q) = (0, 0.00, 0.502), (10, -2.94, 1.152), (25, -6.04, 1.723), (50, -9.57, 3.172), (75, -12.06, 7.251) at 0.05 to 0.13 dB rms.
-TEST (fx_imported_high12_follows_the_measured_passband_gain_and_q)
+TEST (fx_high12_follows_the_measured_passband_gain_and_q)
 {
     using namespace synthyboy::synth;
     int model = -1, style = -1;
@@ -1015,7 +1015,7 @@ TEST (fx_imported_high12_follows_the_measured_passband_gain_and_q)
         ModuleValues values (6);
         values["fxfilter.model"] = static_cast<float> (model);
         values["fxfilter.style"] = static_cast<float> (style);
-        values["fxfilter.cutoff"] = filters::kStageCutoffMinHz * std::exp2 (synth::kClassicFilterCutoffSpan * 0.35f / 12.0f); // knob 0.35
+        values["fxfilter.cutoff"] = filters::kStageCutoffMinHz * std::exp2 (synth::kFilterCutoffSpan * 0.35f / 12.0f); // knob 0.35
         values["fxfilter.resonance"] = resonancePercent;
         values["fxfilter.mix"] = 100.0f;
         auto module = makeFxModule (5);
@@ -1053,7 +1053,7 @@ TEST (fx_imported_high12_follows_the_measured_passband_gain_and_q)
 
 // The Level knob is the source knob with the gain (2 v)^2 and a route adds to the knob (the parameter's own law): measured on an isolated FX filter with a route of amount a x macro 100 percent
 // onto the Level (+7.05 dB at +0.25, +12.04 at +0.5, -12.2 at -0.25, silence at -0.5, +0.63 at the knob offset 0.01838 of the lead filter).
-TEST (fx_imported_level_route_adds_to_the_source_knob)
+TEST (fx_level_route_adds_to_the_source_knob)
 {
     const ParamInfo* level = effectRow ("fxfilter.level");
     CHECK (level != nullptr);
@@ -1073,7 +1073,7 @@ TEST (fx_imported_level_route_adds_to_the_source_knob)
 
 // The routes onto the cutoff destinations, measured on isolated units with noise against a grid of static source captures (the route equals the static capture of base x 2^(octaves x depth)):
 // the EQ cutoffs on pre/post captures, the Chorus Filt 4372 / 372 Hz from 2318 Hz at depth +0.1 / -0.3, the Delay band 408 / 122 Hz from 223 Hz at depth +-0.1. The knob ranges carry these laws.
-TEST (fx_imported_cutoff_routes_follow_the_measured_laws)
+TEST (fx_cutoff_routes_follow_the_measured_laws)
 {
     const auto routed = [] (const char* key, float hz, float delta)
     {

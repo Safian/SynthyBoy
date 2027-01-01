@@ -124,6 +124,8 @@ public:
         its own arguments ignored (there is one overlay thread and one plane). A page set that fails mpckit::validatePages is refused (the reason is in the play log). The objects must outlive the overlay. */
     /** The slot whose instance the visible page shows (-1: nothing is shown, or no controller yet). Any thread. */
     int shownSlot() const noexcept { return controller_ ? controller_->activeSlot() : -1; }
+    /** The time (steady clock, ms) of the latest touch, 0: none yet. Any thread. */
+    long long lastTouchMs() const noexcept { return controller_ ? controller_->lastTouchMs() : 0; }
     int attach (mpckit::IInstance* view, const mpckit::IPageSet* pages, mpckit::IPageFactory* factory, const mpckit::Branding* branding = nullptr)
     {
         std::lock_guard g (lifeMu_);

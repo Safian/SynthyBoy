@@ -6,11 +6,11 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "../dsp/classic_sample_read.h"
+#include "../dsp/sample_read.h"
 #include "../dsp/simd.h"
 #include "../dsp/util.h"
 
-namespace synthyboy::synth::classicwt
+namespace synthyboy::synth::tableread
 {
 
 // The host-rate noise taps use the isolated step fit.
@@ -39,10 +39,10 @@ inline constexpr float kWavetableTapsBand[] = {
     0.507400698f, 0.607518446f, 0.127775821f, 0.012993555f, 0.002075089f, -0.005660356f,
 };
 
-using classicread::kReadKernel;
-using classicread::kHalfbandState;
-using classicread::halfbandNow;
-using classicread::halfbandSample;
+using sampleread::kReadKernel;
+using sampleread::kHalfbandState;
+using sampleread::halfbandNow;
+using sampleread::halfbandSample;
 
 // Reference A4 measured from the phase slope of held notes at two sample rates.
 inline constexpr double kReferenceA4 = 440.003102476;
@@ -110,31 +110,68 @@ inline void readOctaveRun (const float* packed, unsigned size, const uint32_t* t
     int bits = 0;
     while ((1u << bits) < size)
         ++bits;
+#if SB_NEON
+    // the places first, four at a time, by way of memory: a move from a vector to an integer register waits for the whole vector pipeline
+    constexpr int kPiece = 32;
+    uint32_t cell[kPiece + 4], row[kPiece + 4];
+    float part[kPiece + 4];
+    const int32x4_t up = vdupq_n_s32 (bits), down = vdupq_n_s32 (bits - 32);
+    for (int from = 0; from < count; from += kPiece)
+    {
+        const int n = std::min (count - from, kPiece);
+        uint32_t last[4] = {};
+        for (int i = 0; i < n; i += 4)
+        {
+            const uint32_t* at = turn + from + i;
+            if (n - i < 4)
+            {
+                std::copy_n (at, n - i, last);
+                at = last;
+            }
+            const uint32x4_t t = vld1q_u32 (at), frac = vshlq_u32 (t, up);
+            vst1q_u32 (cell + i, vshlq_u32 (t, down));   // (a shift by -32 gives 0)
+            vst1q_u32 (row + i, vshrq_n_u32 (frac, 25));
+            vst1q_f32 (part + i, vmulq_n_f32 (vcvtq_f32_s32 (vreinterpretq_s32_u32 (vandq_u32 (frac, vdupq_n_u32 (0x1ffffffu)))), 1.0f / 33554432.0f));
+        }
+        // the sum at both phases, then the line between them
+        const auto sums = [&] (int i) noexcept
+        {
+            const float* const x = packed + cell[i];
+            const float* const a = kReadKernelRows.row[row[i]];
+            float32x4_t v = vld1q_f32 (x), s0 = vmulq_f32 (v, vld1q_f32 (a)), s1 = vmulq_f32 (v, vld1q_f32 (a + 16));
+            for (int g = 4; g < 16; g += 4)
+            {
+                v = vld1q_f32 (x + g);
+                s0 = neon::madd (s0, v, vld1q_f32 (a + g));
+                s1 = neon::madd (s1, v, vld1q_f32 (a + 16 + g));
+            }
+            return vpadd_f32 (vadd_f32 (vget_low_f32 (s0), vget_high_f32 (s0)), vadd_f32 (vget_low_f32 (s1), vget_high_f32 (s1)));
+        };
+        int i = 0;
+        for (; i + 1 < n; i += 2)
+        {
+            const float32x2x2_t both = vtrn_f32 (sums (i), sums (i + 1));
+            vst1_f32 (out + from + i, neon::madd (both.val[0], vsub_f32 (both.val[1], both.val[0]), vld1_f32 (part + i)));
+        }
+        if (i < n)
+        {
+            const float32x2_t both = sums (i), first = vdup_lane_f32 (both, 0);
+            vst1_lane_f32 (out + from + i, neon::maddN (first, vsub_f32 (both, first), part[i]), 1);
+        }
+    }
+#else
     for (int i = 0; i < count; ++i)
     {
         const float* const x = packed + (bits > 0 ? turn[i] >> (32 - bits) : 0u);
         const uint32_t frac = turn[i] << bits;
         const float* const a = kReadKernelRows.row[frac >> 25];
         const float u = static_cast<float> (static_cast<int32_t> (frac & 0x1ffffffu)) * (1.0f / 33554432.0f);
-#if SB_NEON
-        // the sum at both phases, then the line between them
-        float32x4_t s0 = vmulq_f32 (vld1q_f32 (x), vld1q_f32 (a)), s1 = vmulq_f32 (vld1q_f32 (x), vld1q_f32 (a + 16));
-        for (int g = 4; g < 16; g += 4)
-        {
-            const float32x4_t v = vld1q_f32 (x + g);
-            s0 = neon::madd (s0, v, vld1q_f32 (a + g));
-            s1 = neon::madd (s1, v, vld1q_f32 (a + 16 + g));
-        }
-        const float32x2_t both = vpadd_f32 (vadd_f32 (vget_low_f32 (s0), vget_high_f32 (s0)), vadd_f32 (vget_low_f32 (s1), vget_high_f32 (s1)));
-        const float32x2_t from = vdup_lane_f32 (both, 0);
-        vst1_lane_f32 (out + i, neon::maddN (from, vsub_f32 (both, from), u), 1);
-#else
         float sum = 0.0f;
         for (int k = 0; k < 16; ++k)
             sum += x[k] * (a[k] + (a[k + 16] - a[k]) * u);
         out[i] = sum;
-#endif
     }
+#endif
 }
 
 /** halfbandSample () for n host samples (first and midpoint of each, times `amp` when given), into `first`. The five stages of both chains lie side by side and work on five successive samples at a
@@ -142,7 +179,7 @@ inline void readOctaveRun (const float* packed, unsigned size, const uint32_t* t
 inline void halfbandRun (float* first, const float* midpoint, const float* amp, int n, float* state) noexcept
 {
 #if SB_NEON
-    using classicread::kPlainHalfband;
+    using sampleread::kPlainHalfband;
     const float32x4_t ca = vld1q_f32 (kPlainHalfband[0]), cb = vld1q_f32 (kPlainHalfband[1]);
     const float lastC[2] = { kPlainHalfband[0][4], kPlainHalfband[1][4] }, lastS[2] = { state[4], state[9] };
     const float32x2_t cl = vld1_f32 (lastC);
@@ -212,7 +249,7 @@ struct HostRateOutput
 };
 inline void hostRateOutput (float* left, float* right, int n, bool later, HostRateOutput& s) noexcept
 {
-    using classicread::kPlainHalfband;
+    using sampleread::kPlainHalfband;
 #if SB_NEON
     float32x2_t stage[5], late0 = vld1_f32 (s.late[0]), late1 = vld1_f32 (s.late[1]), late2 = vld1_f32 (s.late[2]);
     for (int i = 0; i < 5; ++i)
@@ -313,4 +350,4 @@ struct OversampledOutput
     }
 };
 
-} // namespace synthyboy::synth::classicwt
+} // namespace synthyboy::synth::tableread

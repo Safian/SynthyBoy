@@ -457,6 +457,10 @@ private:
                 return readFloat (m.amount, d);
             if (std::strcmp (key, "offset") == 0)
                 return readFloat (m.offset, d);
+            if (std::strcmp (key, "aux") == 0)
+                return readText (m.aux, kMaxContentStringBytes, d);
+            if (std::strcmp (key, "center") == 0)
+                return readFloat (m.center, d);
             handled = false;
             return true;
         });
@@ -623,6 +627,8 @@ private:
                             return true;
                         }
                         if (std::strcmp (k, "points") == 0) return readPoints (l.points, static_cast<size_t> (kMaxLfoShapePoints), vd, true);
+                        if (std::strcmp (k, "path") == 0) return readPoints (l.path, static_cast<size_t> (kMaxLfoShapePoints), vd, true);
+                        if (std::strcmp (k, "path_closed") == 0) return readBool (l.pathClosed, vd);
                         h = false;
                         return true;
                     });
@@ -1076,6 +1082,15 @@ void putMod (std::string& s, const char* key, const ContentModRef& m)
         putKey (s, "offset");
         putJsonFloat (s, m.offset);
     }
+    if (! m.aux.empty())
+    {
+        s += ',';
+        putKey (s, "aux");
+        putJsonString (s, m.aux);
+        s += ',';
+        putKey (s, "center");
+        putJsonFloat (s, m.center);
+    }
     s += '}';
 }
 
@@ -1226,6 +1241,14 @@ void putContent (std::string& s, const StateContent& c)
             s += ',';
             putKey (s, "points");
             putPoints (s, l.points);
+            if (! l.path.empty())
+            {
+                s += ',';
+                if (l.pathClosed)
+                    s += "\"path_closed\":true,";
+                putKey (s, "path");
+                putPoints (s, l.path);
+            }
             s += '}';
         }
         s += ']';

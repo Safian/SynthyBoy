@@ -56,9 +56,9 @@ inline float lfoRateHz (int sync, float rateHz, int note, double bpm, float conc
     return static_cast<float> (std::max (bpm, 0.0) / 60.0) * notes::perBeat<float> (std::min (note, notes::kLfo.count - 1));
 }
 
-/** Imported rate modulation: Free Hz adds normalized modulation along the fourth-root dial (pos^4 * 100 Hz);
+/** Rate modulation: Free Hz adds normalized modulation along the fourth-root dial (pos^4 * 100 Hz);
     BeatSync shifts along the 42-step division table across tempo, dotted and triplet entries. */
-inline float lfoRateHzClassic (int sync, float rateHz, int note, float baseRateHz, float modNorm,
+inline float lfoRateHzModulated (int sync, float rateHz, int note, float baseRateHz, float modNorm,
                                double bpm, float concertA, float keyNote, float keyTranspose, float keyTuneCents) noexcept
 {
     if (modNorm == 0.0f)
@@ -217,22 +217,22 @@ struct LfoCore
     }
 };
 
-/** The Y output of an imported Lorenz LFO is 0.04 (z - 27.5) of the third coordinate, bipolar (the unipolar readout is 0.02 z - 0.05). */
+/** The Y output of a Lorenz LFO is 0.04 (z - 27.5) of the third coordinate, bipolar (the unipolar readout is 0.02 z - 0.05). */
 inline constexpr float kLorenzYScale = 0.04f;
 inline constexpr float kLorenzYCentre = 27.5f;
-/** Where a free running Lorenz LFO of the imported mode stands when a voice reads it: every note starts the attractor from its start state and the first reading is this many system time units
+/** Where a free running Lorenz LFO stands when a voice reads it: every note starts the attractor from its start state and the first reading is this many system time units
     into the run (the same distance as the held clock before the first note). */
 inline constexpr float kFreeLorenzStart = 0.1875f;
-/** The Rossler LFO of the imported mode: the system dx = -y - z, dy = x + 0.15 y, dz = 0.2 + z (x - 10) from the start state (0, 1, 1.05) runs 5.82 system time units per cycle of the rate;
+/** The Rossler LFO: the system dx = -y - z, dy = x + 0.15 y, dz = 0.2 + z (x - 10) from the start state (0, 1, 1.05) runs 5.82 system time units per cycle of the rate;
     X = -0.1014 + 0.05792 x and Y = 0.0386 + 0.05792 y (bipolar); a free running one stands 0.582 units into the run at the first note (the 0.08 s head start of the render is capped there). */
 inline constexpr float kRosslerA = 0.15f, kRosslerB = 0.2f, kRosslerC = 10.0f;
 inline constexpr float kRosslerUnitsPerCycle = 5.82f;
 inline constexpr float kRosslerScale = 0.05792f, kRosslerXOffset = -0.1014f, kRosslerYOffset = 0.0386f;
 inline constexpr float kFreeRosslerStart = 0.582f;
 inline constexpr float kLorenzUnitsPerCycle = 2.0f;
-/** The 0.08 s head start of a free running imported attractor LFO at the start of a render. */
+/** The 0.08 s head start of a free running attractor LFO at the start of a render. */
 inline constexpr float kFreeLfoHeadSeconds = 0.08f;
-/** The distance into the run (system units) a free running imported attractor LFO (style 3 Lorenz, 4 Rossler) stands at a note, and its head start at a rate (Hz) at the start of a render. */
+/** The distance into the run (system units) a free running attractor LFO (style 3 Lorenz, 4 Rossler) stands at a note, and its head start at a rate (Hz) at the start of a render. */
 inline constexpr float freeAttractorStart (int style) noexcept { return style == 4 ? kFreeRosslerStart : kFreeLorenzStart; }
 inline constexpr float freeAttractorHead (int style, float rate) noexcept { return kFreeLfoHeadSeconds * rate * (style == 4 ? kRosslerUnitsPerCycle : kLorenzUnitsPerCycle); }
 /** The start of a note of a free running attractor LFO: as far into the run as the global clock has come (the first note of a render), at most the measured cap. */
@@ -270,7 +270,7 @@ public:
     /** Free-run: the steps fall on a clock that stands at `at` (0 .. 1); the values stay this LFO's own. The attractors have no such clock. */
     void startAt (float at) noexcept { phase = at; }
 
-    /** The imported sample and hold glides to each new value over this fraction of the step (cosine ease): 0 holds. */
+    /** The sample and hold glides to each new value over this fraction of the step (cosine ease): 0 holds. */
     void setSmooth (float fraction) noexcept { smooth = fraction; }
 
     /** The Y output (-1 .. 1) of the last advance: the z coordinate of the Lorenz LFO, -1 for every other style. */
@@ -281,7 +281,7 @@ public:
 
     /** The free running Lorenz LFO: its clock starts `units` system time units ahead of the start state (the time of the render before the first note) and, while `hold` is above 0,
         never runs further than `hold` units from the start state (the clock before the first note). */
-    void classicClock (float units, float hold) noexcept
+    void setAttractorClock (float units, float hold) noexcept
     {
         headUnits = units;
         holdAt = hold;

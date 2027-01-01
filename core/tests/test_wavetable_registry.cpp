@@ -101,8 +101,8 @@ bool tablesBitIdentical (const Wavetable& a, const Wavetable& b)
     for (float ratio = 1.0f; ratio <= Wavetable::kHarmonics; ratio += 0.5f)
     {
         const int nominal = Wavetable::levelFor (ratio);
-        const int level = a.classicLevel (nominal, ratio);
-        if (level != b.classicLevel (nominal, ratio) || a.classicLevelBlend (level, ratio) != b.classicLevelBlend (level, ratio))
+        const int level = a.fittedLevel (nominal, ratio);
+        if (level != b.fittedLevel (nominal, ratio) || a.fittedLevelBlend (level, ratio) != b.fittedLevelBlend (level, ratio))
             return false;
     }
     for (int k = 0; k < a.numKeys(); ++k)

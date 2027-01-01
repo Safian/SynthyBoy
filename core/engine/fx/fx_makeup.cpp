@@ -320,7 +320,7 @@ float flangerPower (float mixPct, const BandGains& wet, const ProgramDesc& d) no
 
 BandGains hyperBandGains (int unison, float hyperMixPct, float dimMixPct) noexcept
 {
-    // ClassicHyper (fx_hyper.h): dry (1 - w) + 0.45 w, `unison` delayed voices through a second order high pass at 240 Hz, unrelated to the dry signal and to each other
+    // StereoHyper (fx_hyper.h): dry (1 - w) + 0.45 w, `unison` delayed voices through a second order high pass at 240 Hz, unrelated to the dry signal and to each other
     // (w = sin^2 of the Mix knob; 1.5: between noise, 1.2, and held chords, 1.9, whose loudest 100 ms ride on the beating of the voices); the Dimension adds two unrelated taps of the mid to each side, their squared gains sum to 0.4765^2
     static const std::array<float, kMeterBands> voicePower = [] {
         std::array<float, kMeterBands> p {};

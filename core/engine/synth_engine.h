@@ -1,4 +1,4 @@
-// SynthyBoy - engine: the classic wavetable synth-class engine behind IEngine, original code (docs/ARCHITECTURE.md 3).
+// SynthyBoy - engine: the wavetable synth engine behind IEngine, original code (docs/ARCHITECTURE.md 3).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -12,7 +12,7 @@
 #include <mutex>
 #include <vector>
 
-#include "dsp/classic_master_gain.h"
+#include "dsp/master_gain_smoother.h"
 #include "dsp/helper_thread.h"
 #include "dsp/util.h"
 #include "matrix/mod_matrix.h"
@@ -218,6 +218,8 @@ private:
     void extClipStopAll (int filterKey = -1, int filterChannel = -1, double at = 0.0) noexcept;   // at: the song time the notes end at, past: now
     void extClipTriggerForKey (const Event& e) noexcept;
     void extOffsetSchedule (double windowStartSample) noexcept;
+    void extStaticSchedule (int heldIndex, double passStartSample) noexcept;
+    void extStartNote (int note, int channel, int sourceKey, float velocity, double offSample, bool gated, bool stepped = false) noexcept;
     int nextSequencerFrames (int pos, int maxFrames) const noexcept;
     void playSequencers() noexcept;
     void stopChannelSequencers (int channel) noexcept;
@@ -489,15 +491,18 @@ private:
     bool sustainDown[numChannels] = {};
     float bendSemis[numChannels] = {}, modWheel[numChannels] = {}, aftertouch[numChannels] = {};
     float cc1ModWheel[numChannels] = {};
-    float lfoPhase[10] = {}, rlfoValue[4] = {}, rlfoValueY[4] = { -1.0f, -1.0f, -1.0f, -1.0f }, rlfoUnits[4] = {};   // rlfoUnits: system units the global imported attractor clock has run
+    float lfoPhase[10] = {}, rlfoValue[10] = {}, rlfoValueY[10] = { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, rlfoUnits[10] = {};   // rlfoUnits: system units the global attractor clock has run
     float lfoRateMod[10] = {};   // the modulation of the rate of the shared LFO clocks in the rate dial units (updateClockRateMod)
-    float lfoClockMod[10][2] = {}, rlfoClockMod[4][3] = {};   // valid with clockModulated: the control sums on key transpose and key tune; of a random LFO on rate, key transpose and key tune
+    float lfoClockMod[10][2] = {}, rlfoClockMod[10][3] = {};   // valid with clockModulated: the control sums on key transpose and key tune; of a random LFO on rate, key transpose and key tune
     bool clockModulated = false;
-    RandomLfo rlfo[4];
-    double rlfoCycles[4] = {};        // the cycles the clock of each random LFO has run (Free-run: the steps of every voice fall on it)
+    RandomLfo rlfo[10];
+    double rlfoCycles[10] = {};        // the cycles the clock of each random LFO has run (Free-run: the steps of every voice fall on it)
     void readRandomLfo (int r, float cycles) noexcept;   // advances the shared random LFO and publishes its values
-    float sharedLfoValue (int l, const float* src) noexcept;   // 0 .. 1: the shared clock of LFO l through its shape, as a voice computes it
+    float sharedLfoValue (int l, const float* src, bool yOutput = false) noexcept;   // 0 .. 1: the shared clock of LFO l through its shape, as a voice computes it
+    bool rlfoRuns (int r) const noexcept;   // the random LFOs 5 .. 10 run only while a slot or a point reads one
     float wheelOf (int channel) const noexcept;                // the wheel of one channel -1 .. 1: its bend over the range that made it
+    /** The sources that have a value without a voice (sharedSourceMask ()), into the table `src`; `random`: the random LFOs too. */
+    void putSharedSources (float* src, int activeVoices, bool random) const noexcept;
     float wheelSource() const noexcept;                        // the pitch wheel source 0 .. 1: the bend over the range that made it
     SlotState globalSlotState[kNumModSlots] = {};   // slew and delay of the routes with a global destination
     float globalModAge = 0.0f;                      // seconds since the newest note, for their delay
@@ -510,7 +515,7 @@ private:
 
     // Audio only. Clip and arpeggiator clocks.
     // the arpeggiator / step sequencer (audio thread only, no heap allocation)
-    struct SeqHeldKey { int key = 0, channel = 0; float velocity = 0.0f; uint32_t order = 0; };
+    struct SeqHeldKey { int key = 0, channel = 0; float velocity = 0.0f; uint32_t order = 0; double nextPass = 0.0; };   // nextPass: when the Static clip of a held key repeats, 0 = it does not
     struct SeqActiveNote { int key = 0, channel = 0, sourceKey = -1; int32_t noteId = -1; double offSample = 0.0; bool gated = true; bool active = false; bool stepped = false; };
     seq::Config seqConfig;
     float seqModulation[seq::kNumModulated] = {};   // what the matrix adds to seq::modulatedParams()
@@ -555,7 +560,7 @@ private:
     bool arpRunning = false;
     uint32_t seqRngState = 0x9E3779B9u;
 
-    // imported extended ContentClip runtime state (audio thread only)
+    // extended ContentClip runtime state (audio thread only)
     SeqHeldKey extHeld[64] = {};
     int numExtHeld = 0;
     SeqSlots<SeqActiveNote, 128> extActiveNotes;
@@ -609,7 +614,7 @@ private:
     int vcgRampStart = 0, vcgRampLen = kControlPeriod;
     int busDest[2] = {}, mainBypass = 0;
     float masterMuteGain = 1.0f;                           // audio thread: the gain of the master mute, ramped over one control chunk
-    ClassicMasterGain classicMasterGain;
+    MasterGainSmoother masterGainSmoother;
     float routeCos = 1.0f, routeSin = 0.0f;
 
     // Audio only. Meter accumulation and display history.

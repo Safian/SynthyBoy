@@ -1,4 +1,4 @@
-// SynthyBoy - core/multisample: the multisample oscillator (classic wavetable synth manual p.58 - 67): an SFZ parser, the instrument (zones and their
+// SynthyBoy - core/multisample: the multisample oscillator (reference manual p.58 - 67): an SFZ parser, the instrument (zones and their
 // decoded samples), the choice of the zones for a note and a layer voice with the SFZ / override envelope.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -49,7 +49,7 @@ struct Region
     bool hasEnvelope = false;                 // the SFZ gave at least one ampeg_ opcode
     bool hasRelease = false;                  // the SFZ explicitly gave ampeg_release (vs relying on voice fallback release)
     float velTrack = 100.0f;                  // amp_veltrack, percent
-    bool velTrackGiven = false;               // the SFZ gave amp_veltrack (the imported mode applies it as a power of the velocity, see LayerVoice::noteOn)
+    bool velTrackGiven = false;               // the SFZ gave amp_veltrack (the oscillator applies it as a power of the velocity, see LayerVoice::noteOn)
     float keyTrackDb = 0.0f;                  // amp_keytrack, dB per key from the key centre
     std::vector<std::pair<int, float>> velCurve; // amp_velcurve_N = gain
     int group = 0, offBy = 0, offMode = 0;    // choke groups; offMode 0 fast, 1 normal

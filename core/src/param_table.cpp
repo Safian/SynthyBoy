@@ -104,7 +104,7 @@ constexpr const char* const kBusDestinations[] = { "Main", "Direct", "Other bus"
 constexpr const char* const kBusRacks[] = { "Main", "Bus 1", "Bus 2" };
 constexpr const char* const kRacks[] = { "Main", "Bus 1", "Bus 2", "Splitter L/H low", "Splitter L/H high", "Splitter L/M/H low",
                                          "Splitter L/M/H mid", "Splitter L/M/H high", "Splitter M/S mid", "Splitter M/S side" };
-constexpr const char* const kRemapSlots[] = { "Curve 1", "Curve 2", "Curve 3", "Curve 4" }; // (not classic wavetable synth's warp modes Remap 1-4)
+constexpr const char* const kRemapSlots[] = { "Curve 1", "Curve 2", "Curve 3", "Curve 4" }; // (not the reference's warp modes Remap 1-4)
 constexpr const char* const kPitchModes[] = { "Semitones", "Ratio" };
 constexpr const char* const kUnisonModes[] = { "Linear", "Super", "Exp", "Inv", "Random" };
 constexpr const char* const kUnisonStackRepeats[] = { "1x", "2x", "3x" };
@@ -126,9 +126,6 @@ constexpr const char* const kGrainLengthModes[] = { "Free", "BPM Sync", "Percent
 
 constexpr const char* const kSpawnPatterns[] = { "Together", "Even", "Exp", "Random" };
 constexpr const char* const kVoiceCtlLfoScaleModes[] = { "Free", "Snap" };
-
-// the cutoff knob of a voice filter spans 135 semitones from two semitones above note 0
-constexpr float kVoiceCutoffMin = 8.1758f, kVoiceCutoffMax = 22094.6f;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // repeated groups
@@ -381,6 +378,9 @@ constexpr float kVoiceCutoffMin = 8.1758f, kVoiceCutoffMax = 22094.6f;
 
 #define SB_MACRO(N) SB_PCT ("macro." #N, "Macro " #N, "Macros", 0.0f, kMod)
 
+// a retrigger input: the source it names starts again each time the value reaches 100 %
+#define SB_RETRIG(KEY, NAME) SB_PCT ("retrig." KEY, NAME " Retrigger Input", "Retrigger", 0.0f, kMod)
+
 // one slot of the effect pool: fxiNN.pKK is the normalised value of row K of the schema of the slot's type (synthyboy/fx_types.h)
 #define SB_FXI_P(N, K) cont ("fxi" #N ".p" #K, "FX Slot " #N " P" #K, "FX / Slot " #N, 0.0f, 1.0f, 0.0f, Unit::none, kMod, 3)
 #define SB_FXI(N) \
@@ -584,6 +584,44 @@ constexpr ParamInfo kRaw[] = {
     pick ("seq.vel_ramp", "Arp / Seq Velocity Ramp", "Arp / Seq", kSeqVelRamps, 0),
     cont ("seq.vel_time", "Arp / Seq Velocity Time", "Arp / Seq", 0.0f, 32000.0f, 1000.0f, Unit::ms, kAuto, 1, 0.2f),
     whole ("seq.vel_target", "Arp / Seq Velocity Target", "Arp / Seq", 0.0f, 127.0f, 1.0f, Unit::none, kMod),
+    // the random LFOs beyond the fourth and the retrigger inputs (the order of synth::RetrigTarget)
+    SB_RANDOM (5), SB_RANDOM (6), SB_RANDOM (7), SB_RANDOM (8), SB_RANDOM (9), SB_RANDOM (10),
+    SB_RETRIG ("osc1", "Osc A"),
+    SB_RETRIG ("osc2", "Osc B"),
+    SB_RETRIG ("osc3", "Osc C"),
+    SB_RETRIG ("osc4", "Osc D"),
+    SB_RETRIG ("noise", "Noise"),
+    SB_RETRIG ("env1", "Env 1"),
+    SB_RETRIG ("env2", "Env 2"),
+    SB_RETRIG ("env3", "Env 3"),
+    SB_RETRIG ("env4", "Env 4"),
+    SB_RETRIG ("env5", "Env 5"),
+    SB_RETRIG ("env6", "Env 6"),
+    SB_RETRIG ("lfo1", "LFO 1"),
+    SB_RETRIG ("lfo2", "LFO 2"),
+    SB_RETRIG ("lfo3", "LFO 3"),
+    SB_RETRIG ("lfo4", "LFO 4"),
+    SB_RETRIG ("lfo5", "LFO 5"),
+    SB_RETRIG ("lfo6", "LFO 6"),
+    SB_RETRIG ("lfo7", "LFO 7"),
+    SB_RETRIG ("lfo8", "LFO 8"),
+    SB_RETRIG ("lfo9", "LFO 9"),
+    SB_RETRIG ("lfo10", "LFO 10"),
+    SB_RETRIG ("rlfo1", "Random LFO 1"),
+    SB_RETRIG ("rlfo2", "Random LFO 2"),
+    SB_RETRIG ("rlfo3", "Random LFO 3"),
+    SB_RETRIG ("rlfo4", "Random LFO 4"),
+    SB_RETRIG ("rlfo5", "Random LFO 5"),
+    SB_RETRIG ("rlfo6", "Random LFO 6"),
+    SB_RETRIG ("rlfo7", "Random LFO 7"),
+    SB_RETRIG ("rlfo8", "Random LFO 8"),
+    SB_RETRIG ("rlfo9", "Random LFO 9"),
+    SB_RETRIG ("rlfo10", "Random LFO 10"),
+    // the modulation of the transpose in whole semitones (movedTranspose, engine/voice/voice.cpp)
+    cont ("osc1.semitone_mod", "Osc 1 Semitone Modulation", "Osc 1", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
+    cont ("osc2.semitone_mod", "Osc 2 Semitone Modulation", "Osc 2", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
+    cont ("osc3.semitone_mod", "Osc 3 Semitone Modulation", "Osc 3", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
+    cont ("osc4.semitone_mod", "Osc 4 Semitone Modulation", "Osc 4", -5.0f, 5.0f, 0.0f, Unit::none, kMod, 0),
 };
 
 constexpr size_t kCount = sizeof (kRaw) / sizeof (kRaw[0]);

@@ -58,10 +58,10 @@ The input is the table sample in full scale (`1.0091 T`), `x`.
 - **Time:** the modulator is read at the time of the carrier, in front of its own output filter, at twice the host rate (`WtOsc::render`, `mono`). Read behind that filter it is several samples
   late, which changes the upper harmonics of AM and PD by decibels.
 - The first sample after a call is made for the reader too (`mono[2 n]`): the last step of FM needs it.
-- **The other types** ([m-1241](../measurements/README.md#m-1241)): Sample, Granular and Spectral go through the same output filter in time and phase (`classicwt::hostRateOutput`, one all-pass chain and two samples, three for Spectral), so layers add up alike. Multisample has no delay. The sub oscillator goes through it too; its Triangle and Rounded Rect are lopsided ([m-1242](../measurements/README.md#m-1242), `subTriangleCycle`, `roundedRectCycle`). Granular reads one sample of the file ahead.
+- **The other types** ([m-1241](../measurements/README.md#m-1241)): Sample, Granular and Spectral go through the same output filter in time and phase (`tableread::hostRateOutput`, one all-pass chain and two samples, three for Spectral), so layers add up alike. Multisample has no delay. The sub oscillator goes through it too; its Triangle and Rounded Rect are lopsided ([m-1242](../measurements/README.md#m-1242), `subTriangleCycle`, `roundedRectCycle`). Granular reads one sample of the file ahead.
 - **The Sub as a modulator** ([m-1261](../measurements/README.md#m-1261)): the shape with its own gain (`sourceShapeGain`, voice.cpp), in front of LEVEL, the sine 0.23 dB below unit peak, and with its mean: Saw, Triangle and Rounded Rect lie a little below zero, the Pulse far off it ([m-1260](../measurements/README.md#m-1260)). The mean is not heard, but it moves the phase of FM and PD.
 - **Pitch groups:** an exact band oscillator builds one cycle for every group of near voices (within 10 % in frequency, at most four), each with the harmonics its highest voice allows. A stack keeps the upper harmonics of its low voices.
-- **The Sub is tuned like the other oscillators** (`classicwt::kReferenceA4`).
+- **The Sub is tuned like the other oscillators** (`tableread::kReferenceA4`).
 - **The Sub is read like the wavetables** (`OscTick::exactBand`), so its saw, square and pulse reach as high as theirs.
 - **One table read for all:** every [exact-band](antialiasing.md#exact-band-playback) oscillator with a warp or read as a modulator uses the octave tables and the 16 point read of the plain carrier (`OctaveRead`, wt_osc.h): the cycle ends at the largest power of two of harmonics below 20 kHz. Sync divides that limit by its speed; the other warps keep it and Pulse has none ([m-1295](../measurements/README.md#m-1295)).
 - **Order:** a modulator is rendered before its reader (`Voice::orderSources`). A warp of amount 0 reads nothing. When oscillators read each other in a circle the voice renders sample by
@@ -73,7 +73,7 @@ The input is the table sample in full scale (`1.0091 T`), `x`.
 A warped oscillator runs at twice the host rate at every tier and applies its curve to the sample as it is: no averaging (ADAA) and no
 correction of steps and corners (BLEP, BLAMP). This is how the reference sounds: its aliases have the level this form gives, and four times the rate with averaging and step correction lies 5 to 30 dB
 below them ([m-1243](../measurements/README.md#m-1243)). Do not add a cleaner path: deep PD, the folds and high notes then differ audibly.
-All lanes are summed with their gains, and the half band pair of the plain oscillator makes the host sample (`classicwt::OversampledOutput`), within 0.1 dB up to 20 kHz and in time with the reference to 0.05 samples.
+All lanes are summed with their gains, and the half band pair of the plain oscillator makes the host sample (`tableread::OversampledOutput`), within 0.1 dB up to 20 kHz and in time with the reference to 0.05 samples.
 
 ## Checked
 Levels of all warps at 30 / 60 / 100 % at notes 36 and 84: within 0.1 dB at note 36, except Quantize at 100 % (+0.3). Harmonics below 5 kHz within 0.3 dB, except the folds, Sine Shaper and PD Self

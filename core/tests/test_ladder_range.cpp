@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <vector>
 
-#include "voice/classic_filters.h"
+#include "voice/core_filters.h"
 #include "test_runner.h"
 
 using namespace synthyboy::synth;
@@ -17,9 +17,9 @@ namespace
 /** RMS in dB of a C4 saw (amplitude 0.5) through the Ladder at the given cutoff; false in `finite` if a sample is not finite or beyond 16. */
 double ladderRmsDb (double sr, float cutoffHz, float res, bool& finite)
 {
-    ClassicFilter f;
+    CoreFilter f;
     f.prepare (sr);
-    ClassicParams p;
+    CoreFilterParams p;
     p.model = 2;
     p.style = 0;
     p.cutoffHz = cutoffHz;

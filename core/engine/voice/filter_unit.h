@@ -1,4 +1,4 @@
-// SynthyBoy - engine: a stereo voice filter: the eight classic models and the types of core/filters-extra.
+// SynthyBoy - engine: a stereo voice filter: the eight core models and the types of core/filters-extra.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -10,7 +10,7 @@
 #include <vector>
 #include "../dsp/util.h"
 #include "../dsp/simd.h"
-#include "classic_filters.h"
+#include "core_filters.h"
 #include "synthyboy/filters/loop_filter.h"
 #include "synthyboy/filters/space_filter.h"
 #include "synthyboy/filters/stage_filter.h"
@@ -25,16 +25,16 @@ struct FilterSettings
     float cutoffHz = 12000.0f, resonance = 0.2f, blend = 0.0f, mix = 1.0f, var = 0.5f;
     float driveKnob = 0.0f;                // 0 .. 1, the knob (the types of filters::StageFilter)
     bool clean = false;
-    bool noSmoothing = false;             // quality.no_smoothing: the classic wavetable synth models' cutoff / resonance smoothing is skipped
-    bool fast = false;                    // tier low: cheaper tanh in the classic models
-    bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a classic wavetable synth model run one after the other also where a pair kernel exists
+    bool noSmoothing = false;             // quality.no_smoothing: the collection models' cutoff / resonance smoothing is skipped
+    bool fast = false;                    // tier low: cheaper tanh in the core models
+    bool scalarOnly = false;              // measurements (setSavingsOff): the two sides of a model run one after the other also where a pair kernel exists
     float cutoffHzR = -1.0f, level = 1.0f, driveDb = 0.0f, combOffset = 42.0f, formantX = 0.5f, formantY = 0.5f, formantRes = 0.85f, formantSpread = 0.0f, formantTranspose = 0.0f;
 };
 
 class FilterUnit
 {
 public:
-    void prepare (double sampleRate, bool allocClassicComb = true, bool allocModels = true, bool allocDelays = true, bool doubleRate = true)
+    void prepare (double sampleRate, bool allocCoreComb = true, bool allocModels = true, bool allocDelays = true, bool doubleRate = true)
     {
         doubleRate_ = doubleRate;
         lineOf = nullptr;
@@ -42,8 +42,8 @@ public:
         if (allocModels)
             models = makeModels (sampleRate, doubleRate);
         delays = allocDelays ? makeDelays() : std::vector<float>();
-        cl[0].prepare (sampleRate, allocClassicComb);
-        cl[1].prepare (sampleRate, allocClassicComb);
+        cl[0].prepare (sampleRate, allocCoreComb);
+        cl[1].prepare (sampleRate, allocCoreComb);
     }
 
     /** The state of the filters at the double rate and of the branches that wait for them. Only the models from filters::kFirstExtraModel on need it, so a voice gets it with the first of them. */
@@ -70,7 +70,7 @@ public:
             models = std::move (m);
     }
 
-    static bool modelUsesClassicComb (int model) noexcept { return model == 6; }
+    static bool modelUsesCoreComb (int model) noexcept { return model == 6; }
     static bool modelStyleUsesDelays (int model, int style) noexcept
     {
         if (! modelUsesModels (model))
@@ -79,7 +79,7 @@ public:
         return filters::LoopFilter::needsDelay (type) || filters::SpaceFilter::needsDelay (type);
     }
 
-    bool hasClassicComb() const noexcept { return cl[0].hasComb() && cl[1].hasComb(); }
+    bool hasCoreComb() const noexcept { return cl[0].hasComb() && cl[1].hasComb(); }
     bool hasDelays() const noexcept { return ! delays.empty(); }
     /** The delay lines of both sides (LoopFilter and SpaceFilter share them). */
     static std::vector<float> makeDelays() { return std::vector<float> (filters::SpaceFilter::kMemoryFloats, 0.0f); }
@@ -89,12 +89,12 @@ public:
             delays = std::move (d);
     }
 
-    void ensureClassicComb()
+    void ensureCoreComb()
     {
         cl[0].ensureComb();
         cl[1].ensureComb();
     }
-    void adoptClassicComb (int ch, std::vector<float>&& buf) noexcept
+    void adoptCoreComb (int ch, std::vector<float>&& buf) noexcept
     {
         if (ch >= 0 && ch < 2)
             cl[ch].adoptCombStorage (std::move (buf));
@@ -154,23 +154,23 @@ public:
             curPR.cutoffHz = s.cutoffHzR;
         // what process () asks of the parameter sets, decided once here (the comparison is 13 fields; it was made 6 to 8 times per voice, filter and control tick)
         sameStartLR = sameEndLR; // the previous set's two channels: prevP = the old curP, prevPR = the old curPR
-        sameEndLR = ClassicFilter::sameParams (curP, curPR);
-        steadyL = ClassicFilter::sameParams (prevP, curP);
-        steadyR = sameEndLR && sameStartLR ? steadyL : ClassicFilter::sameParams (prevPR, curPR); // (equal sets on both sides: the same answer for both channels)
-        classic = s.model < filters::kFirstExtraModel;
+        sameEndLR = CoreFilter::sameParams (curP, curPR);
+        steadyL = CoreFilter::sameParams (prevP, curP);
+        steadyR = sameEndLR && sameStartLR ? steadyL : CoreFilter::sameParams (prevPR, curPR); // (equal sets on both sides: the same answer for both channels)
+        coreModel = s.model < filters::kFirstExtraModel;
         scalarOnly = s.scalarOnly;
         cl[0].scalarLoops = cl[1].scalarLoops = s.scalarOnly;
         prevMix = curMix;
         curMix = clamp01 (s.mix);
         prevClean = curClean;
-        const bool fullClean = s.clean && s.model != 5 && s.model != 6; // no clean mode for classic Formant and Comb
+        const bool fullClean = s.clean && s.model != 5 && s.model != 6; // no clean mode for the core Formant and Comb
         curClean = fullClean ? 1.0f : 0.0f;
         const bool wasStaged = staged;
         staged = false;
         const bool wasLooped = looped;
         const bool wasSpaced = spaced;
         looped = spaced = false;
-        if (classic || !models)   // (without them the filter is silent until its resources arrive)
+        if (coreModel || !models)   // (without them the filter is silent until its resources arrive)
             return;
         const int stageType = filters::extraFilterTypeOf (s.model, s.style);
         staged = filters::StageFilter::covers (stageType);
@@ -229,7 +229,7 @@ public:
     }
 
     /** Filters a stereo block. Some of the collection's types can run away at extreme settings (resonance and drive at the maximum on loud input): a
-        runaway (not finite, or beyond 1000) resets the filter and plays silence for that block. The classic models clip at +-16. */
+        runaway (not finite, or beyond 1000) resets the filter and plays silence for that block. The core models clip at +-16. */
     void process (const float* inL, const float* inR, float* outL, float* outR, int n, int t0 = 0) noexcept
     {
         processImpl (inL, inR, outL, outR, n, t0, nullptr, nullptr);
@@ -262,7 +262,7 @@ private:
             }
             return;
         }
-        if (classic)
+        if (coreModel)
         {
             // clean mode: the model sees its input at -24 dB and the +24 dB follow it (the drive saturates less), ramped across the block
             const float invP = 1.0f / static_cast<float> (kControlPeriod);
@@ -297,11 +297,11 @@ private:
             }
             if (cutL != nullptr && cutR != nullptr)
             {
-                // a cutoff of its own for every sample; what else moves goes in the steps of 8 samples of ClassicFilter::PieceRamp
-                const auto at = [] (const ClassicParams& from, const ClassicParams& to, float cutoff, int pos) noexcept
+                // a cutoff of its own for every sample; what else moves goes in the steps of 8 samples of CoreFilter::PieceRamp
+                const auto at = [] (const CoreFilterParams& from, const CoreFilterParams& to, float cutoff, int pos) noexcept
                 {
                     const float t = static_cast<float> ((pos / 8) * 8 + 8) / static_cast<float> (kControlPeriod);
-                    ClassicParams p = to;
+                    CoreFilterParams p = to;
                     p.cutoffHz = cutoff;
                     p.res = lerp (from.res, to.res, t);
                     p.driveDb = lerp (from.driveDb, to.driveDb, t);
@@ -314,23 +314,23 @@ private:
                     cl[1].block (srcR + k, outR + k, 1, at (prevPR, curPR, cutR[k], t0 + k));
                 }
             }
-            else if (!(steadyL && steadyR && prevP.cutoffHz >= 1.0f && prevPR.cutoffHz >= 1.0f && ClassicFilter::processPairSteady (cl[0], cl[1], srcL, outL, srcR, outR, n, curP, curPR)))
+            else if (!(steadyL && steadyR && prevP.cutoffHz >= 1.0f && prevPR.cutoffHz >= 1.0f && CoreFilter::processPairSteady (cl[0], cl[1], srcL, outL, srcR, outR, n, curP, curPR)))
             {
                 const bool sameLR = sameStartLR && sameEndLR;
-                if (sameLR && ClassicFilter::processRampPair (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, t0))
+                if (sameLR && CoreFilter::processRampPair (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, t0))
                 {
                     // done: the two channels ran in one loop with one setup
                 }
 #if SB_NEON
                 else if (!sameLR && !scalarOnly && curP.model == 7 && curPR.model == 7 && !steadyL && !steadyR)
                 {
-                    ClassicFilter::phaserRampPair<false> (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, prevPR, curPR, t0);
+                    CoreFilter::phaserRampPair<false> (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, prevPR, curPR, t0);
                 }
 #endif
                 else if (sameLR && !scalarOnly)
                 {
                     // both channels with the same parameters: one setup per piece for the two (scalarOnly keeps the separate passes below, for the measurements and the tests)
-                    ClassicFilter::processTwin (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, t0, steadyL);
+                    CoreFilter::processTwin (cl[0], cl[1], srcL, outL, srcR, outR, n, prevP, curP, t0, steadyL);
                 }
                 else
                 {
@@ -371,10 +371,10 @@ private:
 
     bool doubleRate_ = true;
     std::vector<float> delays;
-    ClassicFilter cl[2];
+    CoreFilter cl[2];
     std::unique_ptr<Models> models;
     float* lineOf = nullptr;   // the delay memory the loop and the space filter were given
-    ClassicParams prevP, curP, prevPR, curPR;
+    CoreFilterParams prevP, curP, prevPR, curPR;
     /** dbToGain of the clean mode's gains, remembered for the last argument: the clean setting is 0 or 1, so the argument is the same for every sample of a block that has no switch in it
         (lerp (x, x, t) is x exactly) and the pow runs once for the block instead of once per sample. The same value for the same argument: the output does not change. */
     struct GainMemo
@@ -391,7 +391,7 @@ private:
         }
     };
     GainMemo cleanIn, cleanOut;
-    bool classic = false, scalarOnly = false, staged = false, looped = false, spaced = false;
+    bool coreModel = false, scalarOnly = false, staged = false, looped = false, spaced = false;
     bool sameStartLR = true, sameEndLR = true, steadyL = true, steadyR = true; // sameParams of (prevP, prevPR), (curP, curPR), (prevP, curP), (prevPR, curPR): set () decides them once
     float prevMix = 1.0f, curMix = 1.0f, prevClean = 0.0f, curClean = 0.0f;
 };

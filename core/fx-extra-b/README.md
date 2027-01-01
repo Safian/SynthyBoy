@@ -5,7 +5,7 @@ Real-time frequency shifting and partitioned impulse-response processing.
 ## Modules
 
 ### 1. Bode Frequency Shifter (`synthyboy::fx::Bode`)
-Single-sideband frequency shifter: an all-pass pair ([bode_classic.h](bode_classic.h)), two bands, a feedback loop with delay and an all-pass blur. The latency is the 11 samples (at 48 kHz) of the pair; the dry part waits for it. What every parameter means and the measured laws: [bode.md](../../docs/dsp-knowledge/bode.md). `retrig()` restarts the carrier.
+Single-sideband frequency shifter: an all-pass pair ([bode_allpass.h](bode_allpass.h)), two bands, a feedback loop with delay and an all-pass blur. The latency is the 11 samples (at 48 kHz) of the pair; the dry part waits for it. What every parameter means and the measured laws: [bode.md](../../docs/dsp-knowledge/bode.md). `retrig()` restarts the carrier.
 
 ### 2. Convolve Convolution Reverb (`synthyboy::fx::Convolve`)
 Zero-latency non-uniform partitioned FFT convolution reverb: a direct FIR head and [FFT tail stages](conv_plan.h). The parameters are documented in [convolve.h](convolve.h), the impulse shaping and the knob laws in [convolve.md](../../docs/dsp-knowledge/convolve.md).

@@ -49,14 +49,24 @@ The levels: [m-1289](../measurements/README.md#m-1289).
 
 ## Start of a note
 
-- Jump Start (on by default): the cloud sounds as if it had run before the note. A grain of age `a` started where the head was then, |scan speed| x `a` earlier in either direction of the scan, wrapping before the start of the file; a forward grain that has read past the end of the file is not started, unless Loop Grains folds it into the loop. Random lengths count grains up to the longest length. Without it the first grain starts at age 0.
+- Jump Start (on by default): the cloud sounds as if it had run before the note. A grain of age `a` started where the head was then, |scan speed| x `a` earlier in either direction of the scan, wrapping before the start of the file; a forward grain that has read past the end of the file is not started, unless Loop Grains folds it into the loop (see Loops). Random lengths count grains up to the longest length. Without it the first grain starts at age 0.
 - [m-1203](../measurements/README.md#m-1203). Test: `granular_jump_start_continues_a_running_cloud`.
 
 ## Loops
 
 - `loopGrains` and its loop crossfade are active only while a loop mode is active (`loopMode != none`, and not `tailed` after `releaseLoop`).
-- A looped grain wraps only at the marker it runs towards (forward at the end, backward at the start): a forward grain that starts in front of the loop plays the file up to it. Forward loops are within 0.05 dB of the reference over three samples.
-- Open: Loop Grains in Ping-pong mode is up to 2 dB off in single 250 ms stretches.
+- A looped grain acts only at the marker it runs towards (a forward grain that starts in front of the loop plays the file up to it; a backward one that starts in front of it turns there at once):
+
+  | Loop | forward grain at the end | backward grain at the start |
+  | --- | --- | --- |
+  | Forward, Tailed | wraps | turns |
+  | Reverse | turns | wraps |
+  | Ping-pong | turns | turns |
+
+  A turned grain is mirrored at the marker and runs on the other way. Where the crossfade is a fade-in after a wrap (no room on the other side), a grain on its way to that marker takes it too, so that a turn there has no jump (`foldAtMarker`).
+- Ping-pong, Jump Start: a forward grain from before the note that is already past the loop end turns only if it started in the last 5 % of the file, else it wraps. Read from single grains of the reference on files of 2, 4 and 8 s at 100 % scan; at scan rates near 0 it turns longer than that.
+- Level against the reference, three samples, 250 ms windows, four notes: Forward, Reverse and Ping-pong within 0.2 dB without a crossfade, except the first window of Ping-pong (up to 0.7 dB). With random direction (many grains averaged) within 0.4 dB. With a crossfade of half the loop up to 2.6 dB.
+- Tests: `granular_loop_grains_turn_at_the_markers`, `granular_loop_grains_crossfade_boundary`.
 - Reverse loop mode starts at `lo` (or `hi` when `scanSpeed < 0`), scans forward into the loop until hitting the loop end, then latches and loops backwards inside `[l0, l1]`.
 - Tests: `granular_reverse_mode_scans_forward_to_loop_end_then_loops_backwards`, `granular_loop_grains_is_gated_on_active_loop_mode`, `granular_forward_loop_first_500ms_jump_start_and_loop_grains`.
 

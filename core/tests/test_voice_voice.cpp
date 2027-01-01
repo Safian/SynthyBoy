@@ -1120,7 +1120,7 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
     }
     for (int f = 0; f < 2; ++f)
     {
-        CHECK (!v.hasFilterClassicComb (f));
+        CHECK (!v.hasFilterCoreComb (f));
         CHECK (!v.hasFilterDelays (f));
         CHECK (!v.hasFilterModels (f));
     }
@@ -1132,7 +1132,7 @@ TEST (voice_t044_voice_footprint_and_lazy_allocations)
     CHECK (v.hasLibType (0, kOscTypeSample));
     CHECK (!v.hasLibType (0, kOscTypeSpectral));
     v.ensureFilterResources (0, true, false, false);
-    CHECK (v.hasFilterClassicComb (0));
+    CHECK (v.hasFilterCoreComb (0));
     CHECK (!v.hasFilterDelays (0));
     CHECK (!v.hasFilterModels (0));
     v.ensureFilterResources (0, false, false, true);

@@ -745,6 +745,57 @@ void SynthEngine::extOffsetSchedule (double windowStartSample) noexcept
     extOffsetNextWindow = windowStartSample + loop * secPerBeat * sr;
 }
 
+void SynthEngine::extStartNote (int note, int channel, int sourceKey, float velocity, double offSample, bool gated, bool stepped) noexcept
+{
+    for (auto& slot : extActiveNotes.slots)
+    {
+        if (slot.active)
+            continue;
+        Event on;
+        on.type = Event::NoteOn;
+        on.channel = static_cast<int16_t> (channel);
+        on.key = static_cast<int16_t> (note);
+        on.value = std::clamp (velocity, 1.0f / 127.0f, 1.0f);
+        on.noteId = extNextNoteId++;
+        noteOn (on);
+        extActiveNotes.activate (slot, { note, channel, sourceKey, on.noteId, offSample, gated, true, stepped });
+        return;
+    }
+}
+
+/** One pass of the Static mode clip of a held key from `passStartSample`: the notes that begin before the region end, each at its beat and at its full length (also past the end).
+    The clip repeats after the region length for as long as the key is held. */
+void SynthEngine::extStaticSchedule (int heldIndex, double passStartSample) noexcept
+{
+    SeqHeldKey& held = extHeld[heldIndex];
+    const synth::CompiledClip& cl = globals.lfoContent->clip;
+    const double songTime = songSwing (base.data(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    const double samplesPerBeat = std::max (8000.0, globals.sampleRate) * 60.0 / std::max (20.0, globals.bpm);
+    const double loop = std::max (0.25, cl.regionEndBeats);
+    const int shift = (held.key - cl.root) + cl.transpose;
+    held.nextPass = passStartSample + loop * samplesPerBeat;
+    for (const auto& cn : cl.notes)
+    {
+        if (static_cast<double> (cn.beat) >= loop - 1.0e-6) continue;
+        const int key = std::clamp (cn.note + shift, 0, 127);
+        const double onSample = passStartSample + static_cast<double> (cn.beat) * samplesPerBeat;
+        const double dur = std::max (16.0, static_cast<double> (cn.length) * samplesPerBeat);
+        if (onSample - songTime <= 1.0)
+        {
+            extStartNote (key, held.channel, held.key, cn.velocity, songTime + dur, cl.noteGate);
+            continue;
+        }
+        for (auto& pn : extPending.slots)
+        {
+            if (! pn.active)
+            {
+                extPending.activate (pn, { key, held.channel, held.key, cn.velocity, onSample, dur, cl.noteGate, true });
+                break;
+            }
+        }
+    }
+}
+
 void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
 {
     const double songTime = songSwing (base.data(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
@@ -761,28 +812,11 @@ void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
     const bool stepped = (cl.playbackMode == static_cast<int> (ContentClipPlayback::pendulum)
                        || cl.playbackMode == static_cast<int> (ContentClipPlayback::random)
                        || cl.playbackMode == static_cast<int> (ContentClipPlayback::loop));
+    if (! poly)
+        for (int i = 0; i < numExtHeld; ++i)
+            extHeld[i].nextPass = 0.0;
     if (! poly && ! isOffset && cl.noteGate)
         extClipStopAll (-1, -1, launch);
-
-    const auto startClipNote = [&] (const ContentClipNote& cn, int pitchOverride, double durSamples, bool steppedNote = false)
-    {
-        const int key = std::clamp (pitchOverride, 0, 127);
-        for (auto& slot : extActiveNotes.slots)
-        {
-            if (! slot.active)
-            {
-                Event on;
-                on.type = Event::NoteOn;
-                on.channel = e.channel;
-                on.key = static_cast<int16_t> (key);
-                on.value = std::clamp (cn.velocity, 1.0f / 127.0f, 1.0f);
-                on.noteId = extNextNoteId++;
-                noteOn (on);
-                extActiveNotes.activate (slot, { key, e.channel, e.key, on.noteId, songTime + durSamples, cl.noteGate, true, steppedNote });
-                break;
-            }
-        }
-    };
 
     if (stepped)
     {
@@ -793,7 +827,7 @@ void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
         extStepRunning = true;
         const double stepSamples = std::max (16.0, cl.beatSync ? (cl.stepBeats * secPerBeat * sr) : (sr / std::max (0.1, cl.freeHz)));
         const ContentClipNote& cn = cl.notes[0];
-        startClipNote (cn, cn.note + shift, std::max (16.0, stepSamples * 0.9), true);
+        extStartNote (std::clamp (cn.note + shift, 0, 127), e.channel, e.key, cn.velocity, songTime + std::max (16.0, stepSamples * 0.9), cl.noteGate, true);
         extNextStepSample = songTime + stepSamples;
         return;
     }
@@ -808,17 +842,22 @@ void SynthEngine::extClipTriggerForKey (const Event& e) noexcept
         return;
     }
 
-    // Static or OneShot (Mono or Poly): schedule all notes by beat offset
+    if (cl.playbackMode == static_cast<int> (ContentClipPlayback::staticMode))
+    {
+        for (int i = 0; i < numExtHeld; ++i)
+            if (extHeld[i].key == e.key && extHeld[i].channel == e.channel)
+                extStaticSchedule (i, launch);
+        return;
+    }
+
+    // OneShot (Mono or Poly): every note once, at its beat
     for (const auto& cn : cl.notes)
     {
         const double onOff = (launch - songTime) + static_cast<double> (cn.beat) * secPerBeat * sr;
-        // Static: a note that lasts to the end of the clip rings until its key is released
-        const bool rings = cl.noteGate && cl.playbackMode == static_cast<int> (ContentClipPlayback::staticMode)
-                           && static_cast<double> (cn.beat) + static_cast<double> (cn.length) >= cl.regionEndBeats - 1e-6;
-        const double dur = rings ? 1e30 : std::max (16.0, static_cast<double> (cn.length) * secPerBeat * sr);
+        const double dur = std::max (16.0, static_cast<double> (cn.length) * secPerBeat * sr);
         if (onOff <= 1.0)
         {
-            startClipNote (cn, cn.note + shift, dur);
+            extStartNote (std::clamp (cn.note + shift, 0, 127), e.channel, e.key, cn.velocity, songTime + dur, cl.noteGate);
         }
         else
         {
@@ -860,6 +899,10 @@ void SynthEngine::extClipKeyOff (const Event& e) noexcept
     }
     const double release = clipGridNextSample();
     const bool top = found == numExtHeld - 1;
+    // a pass that begins before the release on the launch grid still plays up to it
+    if (extHeld[found].nextPass > 0.0 && extHeld[found].nextPass < release - 1.0e-6 && extClipActive() && globals.lfoContent->clip.noteGate
+        && globals.lfoContent->clip.playbackMode == static_cast<int> (ContentClipPlayback::staticMode))
+        extStaticSchedule (found, extHeld[found].nextPass);
     for (int i = found; i + 1 < numExtHeld; ++i)
         extHeld[i] = extHeld[i + 1];
     --numExtHeld;
@@ -917,6 +960,9 @@ int SynthEngine::nextSequencerFrames (int pos, int maxFrames) const noexcept
     }
     if (extOffsetRunning && extOffsetNextWindow > songNow)
         minSample = std::min (minSample, extOffsetNextWindow);
+    for (int i = 0; i < numExtHeld; ++i)
+        if (extHeld[i].nextPass > songNow)
+            minSample = std::min (minSample, extHeld[i].nextPass);
     double next = 1e30;
     if (minSample < 1e29)
         next = song.sounding (minSample);
@@ -974,6 +1020,11 @@ void SynthEngine::playSequencers() noexcept
     }
     if (extOffsetRunning && numExtHeld > 0 && extClipActive() && extOffsetNextWindow <= songTime + 1e-6)
         extOffsetSchedule (extOffsetNextWindow);
+    if (numExtHeld > 0 && extClipActive() && globals.lfoContent->clip.playbackMode == static_cast<int> (ContentClipPlayback::staticMode)
+        && globals.lfoContent->clip.spanMode != static_cast<int> (ContentClipSpan::offset))
+        for (int i = 0; i < numExtHeld; ++i)
+            if (extHeld[i].nextPass > 0.0 && extHeld[i].nextPass <= songTime + 1e-6)
+                extStaticSchedule (i, extHeld[i].nextPass);
     extPending.trim();
     for (int i = 0; i < extPending.limit; ++i)
     {

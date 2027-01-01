@@ -285,7 +285,7 @@ class Device:
         if not self._ensure_tool("/tmp/drmgrab", self.profile.get("drmgrab")):
             raise ValueError("screen capture helper unavailable")
         self._ensure_tool("/tmp/pgrab", self.profile.get("pgrab"))
-        # the DRM card number changes after a reboot: the first card whose host grab works; the plane id comes from the plugin's status file
+        # the DRM card number changes after a reboot: the first card whose host grab works; the plane id comes from the plugin's status file; a release build writes none: the plane of the Key 61, then of the XL
         capture = self._run_remote("""S=%s; rm -f /tmp/h.raw /tmp/p.raw
 planes="$(sed -n 's/^display_overlay_plane: *\\([0-9][0-9]*\\).*/\\1/p' $S 2>/dev/null) $(sed -n 's/^display_overlay_candidates: *//p' $S 2>/dev/null) %s"
 card=; for c in /dev/dri/card*; do /tmp/drmgrab $c >/tmp/h.raw 2>/dev/null && [ -s /tmp/h.raw ] && { card=$c; break; }; done
@@ -295,7 +295,7 @@ n=0; while [ $n -lt 8 ]; do
   for p in $planes; do /tmp/pgrab $card $p >/tmp/p.raw 2>/dev/null && [ -s /tmp/p.raw ] && break 2; done
   rm -f /tmp/p.raw; n=$((n+1)); [ $n -lt 8 ] && sleep 0.3
 done
-[ -s /tmp/p.raw ] && /tmp/drmgrab $card >/tmp/h.raw 2>/dev/null; true""" % (STATUS, "38" if allow_fallback else ""))
+[ -s /tmp/p.raw ] && /tmp/drmgrab $card >/tmp/h.raw 2>/dev/null; true""" % (STATUS, "38 46" if allow_fallback else ""))
         if capture.returncode:
             raise ValueError(capture.stderr.strip() or f"screen capture exited with {capture.returncode}")
         host = _maybe_gunzip(self._ssh("gzip -1 -c /tmp/h.raw 2>/dev/null || cat /tmp/h.raw 2>/dev/null", text=False))

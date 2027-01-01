@@ -90,7 +90,7 @@ uint32_t SynthEngine::computeVoiceResourceMask() const noexcept
     {
         const int model = filterModelParamIdx[f] >= 0 ? static_cast<int> (params[static_cast<size_t> (filterModelParamIdx[f])].load (std::memory_order_relaxed) + 0.5f) : 0;
         const int style = filterStyleParamIdx[f] >= 0 ? static_cast<int> (params[static_cast<size_t> (filterStyleParamIdx[f])].load (std::memory_order_relaxed) + 0.5f) : 0;
-        if (FilterUnit::modelUsesClassicComb (model))
+        if (FilterUnit::modelUsesCoreComb (model))
             mask |= voiceResFiltCombBit (f);
         if (FilterUnit::modelUsesModels (model))
             mask |= voiceResFiltModelsBit (f);
@@ -199,8 +199,8 @@ SynthEngine::PendingVoiceBatch* SynthEngine::buildVoiceResourceBatch (uint32_t m
             auto& slots = batch->filter[f];
             if (!slots.comb.empty())
             {
-                slots.comb[vi].left = ClassicFilter::makeCombStorage (sampleRate);
-                slots.comb[vi].right = ClassicFilter::makeCombStorage (sampleRate);
+                slots.comb[vi].left = CoreFilter::makeCombStorage (sampleRate);
+                slots.comb[vi].right = CoreFilter::makeCombStorage (sampleRate);
             }
             if (!slots.models.empty())
                 slots.models[vi] = FilterUnit::makeModels (sampleRate);
@@ -236,7 +236,7 @@ void SynthEngine::adoptVoiceBatch (PendingVoiceBatch& batch) noexcept
         {
             auto& slots = batch.filter[f];
             if (!slots.comb.empty())
-                v.adoptFilterClassicComb (f, std::move (slots.comb[vi].left), std::move (slots.comb[vi].right));
+                v.adoptFilterCoreComb (f, std::move (slots.comb[vi].left), std::move (slots.comb[vi].right));
             if (!slots.models.empty())
                 v.adoptFilterModels (f, std::move (slots.models[vi]));
             if (!slots.delay.empty())

@@ -47,7 +47,7 @@ A tab in the header takes the place of its page, so BACK always leads to the osc
 
 Noise views 1 and 2 share the ENVELOPE group, KEY TRACK, SEM, FIN, BLEND and one off veil gated by the Noise power. While it is off, BLEND is a readout under the veil: the bank publishes its value without a target. Only the sound-specific controls and headers change. The A–D power veil belongs to the oscillator screen only.
 
-Noise uses the same grid with a 956 px window. The ENVELOPE group (`oscNoiseEnvButtons`) selects OFF or ENV 1–4. `noise.env` controls amplitude on Effects and Direct Out. Through a filter, the filter's ENV 1 switch decides. Both kinds have the RANDOM switch (Active Text, 132 × 56); Sample mode adds START and the loop-mode radio (`oscNoiseLoopButtons`: ONE-SHOT, FORWARD, PING PONG). START is dimmed while RANDOM is on.
+Noise uses the same grid with a 956 px window. The ENVELOPE group (`oscNoiseEnvButtons`) selects OFF or ENV 1–4. `noise.env` controls amplitude on Effects and Direct Out. Through a filter, the filter's ENV 1 switch decides. KEY RANGE in the right column, on the line of the bottom captions, holds LOW and HIGH (`noise.map.key_low`, `key_high`; the TUNE number fields, note names); they have no Q-Link. Both kinds have the RANDOM switch (Active Text, 132 × 56); Sample mode adds START and the loop-mode radio (`oscNoiseLoopButtons`: ONE-SHOT, FORWARD, PING PONG). START is dimmed while RANDOM is on.
 
 `kOscSettingsView` identifies the A–D layouts 3–8 (Sub = 8) and keeps its value on the Noise tab; `kOscNoiseView` identifies the Noise layouts 1–2 from `noise.type` alone. The view index is 1–5 for A–D and Noise, the layer source ID 0–4. `kOscPower` gates disabled variants.
 
@@ -58,7 +58,7 @@ The Granular VOICES field uses the same integer list as Unison. In the Noise hea
 | Part | Osc A .. D | Noise |
 |---|---|---|
 | Header | `oscHeaderAbc` (`oscHeaderSource`, `oscHeaderSetup`, `filterSelectorRoute_150x40`) | `Noise Header` (`oscHeaderNoise`: `KIND` radio + `oscHeaderSound` in `HdrSound`) and `Noise Sample Header` (`oscHeaderNoiseSample`: `KIND` radio + `oscHeaderSample` in `HdrSource`, opening the shared content browser for `kNoiseSampleOsc` and showing the loaded sample name / `"NO SAMPLE"`) |
-| Settings / groups | `oscNativeAbcSettings`: position, buttons, UNISON or GRAIN, WARP or RANDOM; views `3 .. 8` | `noise.*`: KIND (two radio buttons in both headers), SOUND (`noise.sample`, preserved across `KIND` switches), SEM, FIN, KEY TRACK, ENVELOPE with BLEND and, for generated noise, TONE with COLOR (`noise.filter`), STEREO and RANDOM; for a sample PLAYBACK with COLOR (its playback rate), START, RANDOM and the LOOP radio (one-shot, forward, ping-pong) |
+| Settings / groups | `oscNativeAbcSettings`: position, buttons, UNISON or GRAIN, WARP or RANDOM; views `3 .. 8` | `noise.*`: KIND (two radio buttons in both headers), SOUND (`noise.sample`, preserved across `KIND` switches), SEM, FIN, KEY TRACK, KEY RANGE (LOW, HIGH), ENVELOPE with BLEND and, for generated noise, TONE with COLOR (`noise.filter`), STEREO and RANDOM; for a sample PLAYBACK with COLOR (its playback rate), START, RANDOM and the LOOP radio (one-shot, forward, ping-pong) |
 | Tune area | `oscNativeTune`: OCT, SEM, FIN, CRS and TRACK | SEM and FIN (`oscNativeTuneField_144`), KEY TRACK |
 | Missing Page / Message bounds | 10 62 716 48 / 10 252 716 40 (inside the display) | 10 62 952 48 / 10 252 952 40 |
 | BLEND | in UNISON (not on Sub and Granular) | `noise_blend` in ENVELOPE for both kinds |

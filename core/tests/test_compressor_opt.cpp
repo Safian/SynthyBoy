@@ -51,7 +51,7 @@ using synthyboy::CompressorKnobs;
 using synthyboy::kCompressorLimitRatio;
 
 // Look-ahead 0.99 ms + 0.005 x Attack (docs/dsp-knowledge/compressor.md, Limiter).
-TEST (classic_single_band_limiter_impulse_delay_tracks_the_attack)
+TEST (single_band_limiter_impulse_delay_tracks_the_attack)
 {
     struct Measurement { double rate; float attackMs; int delay; };
     for (const Measurement m : { Measurement { 44100, 9.44043f, 45 }, { 48000, 9.44043f, 49 },
@@ -72,7 +72,7 @@ TEST (classic_single_band_limiter_impulse_delay_tracks_the_attack)
     }
 }
 
-TEST (imported_compressor_low_band_bypasses_the_upper_crossover)
+TEST (compressor_low_band_bypasses_the_upper_crossover)
 {
     constexpr double sr = 48000.0;
     Compressor base, raised;

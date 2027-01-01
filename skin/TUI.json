@@ -27354,7 +27354,7 @@
        "componentData": {
         "version": 1,
         "name": "Mixer Native MAIN Strip level",
-        "type": "mixerSliderLEVEL470LabelStyle",
+        "type": "mixerSliderLEVEL374LabelStyle",
         "data": {
          "version": 1,
          "handleName": "Data"
@@ -27379,7 +27379,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1157 144 91 470",
+        "bounds": "1157 144 91 374",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 70"
         ]
@@ -27395,8 +27395,8 @@
          "version": 3,
          "direction": "Up",
          "invert": false,
-         "inactiveImage": "mixer_meter_464_idle.png",
-         "peakImage": "mixer_meter_464_peak.png",
+         "inactiveImage": "mixer_meter_368_idle.png",
+         "peakImage": "mixer_meter_368_peak.png",
          "rmsImage": "",
          "peakHandle": "PeakL",
          "rmsHandle": "",
@@ -27424,7 +27424,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1250 150 10 464",
+        "bounds": "1250 150 10 368",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 70"
         ]
@@ -27481,8 +27481,8 @@
          "version": 3,
          "direction": "Up",
          "invert": false,
-         "inactiveImage": "mixer_meter_464_idle.png",
-         "peakImage": "mixer_meter_464_peak.png",
+         "inactiveImage": "mixer_meter_368_idle.png",
+         "peakImage": "mixer_meter_368_peak.png",
          "rmsImage": "",
          "peakHandle": "PeakR",
          "rmsHandle": "",
@@ -27510,7 +27510,7 @@
         "showWhenDataModelInvalid": "Hide",
         "whenVisible": "Always",
         "boundsType": "Absolute",
-        "bounds": "1262 150 10 464",
+        "bounds": "1262 150 10 368",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 70"
         ]
@@ -27554,6 +27554,84 @@
         "bounds": "1262 144 10 4",
         "additionalInvalidatingHandles": [
          "RangedEnabling/0/18/33/Parameter 70"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Mixer Native MAIN Strip direct",
+        "type": "mixerValue",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1258"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[DIRECT]/Parameter 1258"
+         },
+         {
+          "key": "QBank",
+          "value": "Parameter 62"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "Yes",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1157 524 115 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/18/33/Parameter 70",
+         "IndexedEnabling/0/2/Parameter 1259"
+        ]
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "Mixer Native MAIN Strip direct without effect",
+        "type": "mixerValueInactive",
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": [
+         {
+          "key": "Data",
+          "value": "Parameter 1258"
+         },
+         {
+          "key": "Caption",
+          "value": "WithName[DIRECT]/Parameter 1258"
+         }
+        ]
+       },
+       "bounds": {
+        "version": 2,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Hide",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "1157 524 115 56",
+        "additionalInvalidatingHandles": [
+         "RangedEnabling/0/18/33/Parameter 70",
+         "IndexedEnabling/1/2/Parameter 1259"
         ]
        }
       },

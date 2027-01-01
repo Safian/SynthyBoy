@@ -549,7 +549,7 @@ TEST (process_oversized_mono_block_neither_allocates_nor_frees)
     std::printf ("MONO-OVERSIZED-CHECKSUM %016llx\n", static_cast<unsigned long long> (h));
 }
 
-// A classic-transfer route from an audio source (an oscillator, a filter output) to a filter cutoff runs at audio rate and keeps its
+// A route from an audio source (an oscillator, a filter output) to a filter cutoff runs at audio rate and keeps its
 // slots in a per-voice state. That state must exist before process(): the first note of such a patch must not allocate.
 TEST (process_does_not_allocate_with_an_audio_source_on_filter_cutoff)
 {
@@ -562,7 +562,6 @@ TEST (process_does_not_allocate_with_an_audio_source_on_filter_cutoff)
 
         const int cutoff[2] = { findParamIndex (hashKey ("filter1.cutoff")), findParamIndex (hashKey ("filter2.cutoff")) };
         CHECK (cutoff[0] >= 0 && cutoff[1] >= 0);
-        engine->setParam (hashKey ("matrix.classic_transfer"), 1.0f);
         engine->setParam (hashKey ("filter1.on"), 1.0f);
         engine->setParam (hashKey ("filter2.on"), 1.0f);
         const float sources[2] = { static_cast<float> (synth::kSrcOscA), static_cast<float> (synth::kSrcFilter1) };

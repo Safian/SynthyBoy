@@ -58,7 +58,7 @@ public:
         int curType = 0;
         FxModule* running = nullptr;  // cur while the slot runs (on, type matches), else nullptr
         FxModule* from = nullptr;     // crossfade: the outgoing module (nullptr = dry), only meaningful while fading
-        // Disabled imported Soft Saturation and Downsample slots still delay their dry signal. Keep its input history across on/off transitions.
+        // Disabled Soft Saturation and Downsample slots still delay their dry signal. Keep its input history across on/off transitions.
         bool delayedDry = false;
         bool dryStarted = false;
         int dryPos = 0;
@@ -119,7 +119,7 @@ public:
     bool anyPending() const noexcept
     {
         for (const Slot& s : slots)
-            if (s.pending.load (std::memory_order_acquire) != nullptr)
+            if (s.pending.load (std::memory_order_relaxed) != nullptr)   // (the take-over itself acquires; a barrier per slot costs more than the rest of a quiet chain)
                 return true;
         return false;
     }
@@ -214,7 +214,7 @@ private:
     bool asleepNow = false;         // asleep ()
     bool busDeferred = false;
     int quietRun = 0, holdSamples = 0;   // samples of silence in and out so far, and how many are needed
-    /** The imported rack clock (FxModule::rackAwakeSamples): for the item at each place of the main rack, how long the units behind it have had signal above kRackRestLevel, from the blocks before. */
+    /** The rack clock (FxModule::rackAwakeSamples): for the item at each place of the main rack, how long the units behind it have had signal above kRackRestLevel, from the blocks before. */
     int lastAboveRest (const float* l, const float* r, int n) const noexcept;
     int awakeBehind[kMaxRackItems] = {};
     void idleRack (int rack, int n, int depth) noexcept;

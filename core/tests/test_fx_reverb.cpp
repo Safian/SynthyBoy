@@ -4,7 +4,7 @@
 
 #include "test_fx_common.h"
 
-TEST (imported_delay_and_reverb_mix_preserve_the_dry_and_wet_controls)
+TEST (delay_and_reverb_mix_preserve_the_dry_and_wet_controls)
 {
     // wet sin^2 (mix pi / 2), dry 1 - sin^4: at 50 % three quarters dry and half the fully wet signal
     for (const float mix : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
@@ -111,7 +111,7 @@ TEST (fx_convolve_impulse_from_the_store_and_the_two_laws)
 }
 
 // The Convolve Wet law on the knob: wet gain sin^2 (pi w / 200), dry 1 - sin^4.
-TEST (fx_convolve_classic_mix_evaluates_the_source_wet_law_on_the_modulated_knob)
+TEST (fx_convolve_mix_evaluates_the_source_wet_law_on_the_modulated_knob)
 {
     std::vector<float> ir (static_cast<size_t> (0.4 * kSr), 0.0f);
     sbtest::Rng rng (11);
@@ -317,7 +317,7 @@ TEST (fx_reverb_arena_topology_switch_leaves_no_stale_bleed)
     }
 }
 
-TEST (fx_imported_reverb_hall_and_plate_width_er_and_decay)
+TEST (fx_reverb_hall_and_plate_width_er_and_decay)
 {
     synth::Reverb rv;
     rv.prepare (kSr);
@@ -348,7 +348,7 @@ TEST (fx_imported_reverb_hall_and_plate_width_er_and_decay)
     CHECK (ratio > 0.70 && ratio < 1.25);
 }
 
-TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
+TEST (fx_reverb_hall_shelves_cuts_size_and_decay)
 {
     auto bandRmsDb = [] (const std::vector<float>& buf, int i0, int i1, double fLo, double fHi) -> double
     {
@@ -396,7 +396,7 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
         return l;
     };
 
-    // Imported Hall: 3 series Schroeder allpasses per channel in a Figure-8 loop produce -g^3 (~-0.14 at Pad shelves)
+    // Hall: 3 series Schroeder allpasses per channel in a Figure-8 loop produce -g^3 (~-0.14 at Pad shelves)
     // at sample 1, followed by discrete sparse echoes around [90.7, 114.3, 143.9] ms on L at Size 54.7% with silent gaps between.
     const auto base = runImpulse (0.0f, 0.0f, 0.45f, 0.547f);
     CHECK (std::fabs (base[1]) > 0.20f && std::fabs (base[1]) < 0.30f);
@@ -439,9 +439,9 @@ TEST (fx_imported_reverb_hall_shelves_cuts_size_and_decay)
     CHECK (std::fabs (rms10 - rms80) < 7.0);
 }
 
-// Imported Hall modulation: the three allpass delays per channel sweep as a 0.5 Hz sine with 18.75 samples amplitude at Width 20 % (48 kHz, independent of Size),
+// Hall modulation: the three allpass delays per channel sweep as a 0.5 Hz sine with 18.75 samples amplitude at Width 20 % (48 kHz, independent of Size),
 // the right channel opposite to the left; static delays sit 0.9 samples below nominal (first tap, Size 0: 652.88 samples). Eight clicks 0.25 s apart cover one period.
-TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
+TEST (fx_hall_sweep_follows_the_source_rate_and_depth)
 {
     auto run = [] (float width, bool left, std::vector<double>& moments)
     {
@@ -519,10 +519,10 @@ TEST (fx_imported_hall_sweep_follows_the_source_rate_and_depth)
         CHECK (std::fabs ((swept[k] - meanW) + (swept[k + 4] - meanW)) < 3.0);
 }
 
-// Imported Hall delay glide: the delays of a fresh Hall sit at the default size and glide to the target size while the stage is active; clicks through the source Hall (Size 30.6, Width 0, Wet 100)
+// Hall delay glide: the delays of a fresh Hall sit at the default size and glide to the target size while the stage is active; clicks through the source Hall (Size 30.6, Width 0, Wet 100)
 // show the first allpass tap of a first click 14.7 ms behind the settled one (54.1 against 39.4 ms), the second click 0.5 s later at the settled place within 0.1 ms, and the first click wherever
 // in the silence before it falls (0.02 .. 0.6 s) with the same response: the delays hold while the stage is silent.
-TEST (fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_active)
+TEST (fx_hall_delays_glide_from_the_default_size_while_the_stage_is_active)
 {
     auto firstTapMs = [] (bool settle, int clickAtSample, int earlierClickAt)
     {
@@ -567,7 +567,7 @@ TEST (fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_act
 
 // Hall fall time: the loop gain is exp (-k 2^(5 Size - 10 Decay)) and the lengths are x 2^(5 Size) (docs/dsp-knowledge/reverb.md), so the loss per second does not depend on Size
 // and halves with every +0.1 of Decay. The time is that of a 2.2 s noise burst's tail to fall 30 dB.
-TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
+TEST (fx_hall_fall_time_follows_the_size_and_delay_terms)
 {
     auto fallSeconds = [] (float size, float decay, float drop, float freqB = 0.35f, float freq = 0.0f)
     {
@@ -620,7 +620,7 @@ TEST (fx_imported_hall_fall_time_follows_the_size_and_delay_terms)
 // The Hall loop loses more at high frequencies than at low ones by a law that does not move with Delay: at Size 35 the decay rate of a band over the
 // 100 .. 200 Hz band is +3.4 dB per second at 2.4 kHz, +5.7 at 4.8 kHz, +8.1 at 9.6 kHz and +10.8 at 16 kHz in the source.
 // The band decay rate is the slope of the band energy in dB between 0.5 s and 1.5 s after a 2.2 s noise burst.
-TEST (fx_imported_hall_loop_loss_follows_the_band_decay_rates_of_the_source)
+TEST (fx_hall_loop_loss_follows_the_band_decay_rates_of_the_source)
 {
     const auto bandRates = [] (float decay)
     {

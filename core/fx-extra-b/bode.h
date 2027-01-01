@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "bode_classic.h"
+#include "bode_allpass.h"
 
 namespace synthyboy::fx
 {
@@ -124,7 +124,7 @@ public:
     }
 
     /** Constant latency of the all-pass pair in frames. */
-    int latency() const noexcept { return classicDryDelay; }
+    int latency() const noexcept { return dryDelayFrames; }
 
 private:
     double m_sampleRate = 48000.0;
@@ -132,10 +132,10 @@ private:
     std::vector<float> m_delay;   // the feedback, mono
     int m_delayWritePos = 0;
     BodeBlur m_blur[2];
-    bode_classic::Channel m_pair[2];
+    bode_allpass::Channel m_pair[2];
     std::array<float, 64> m_dryL {}, m_dryR {};
     int m_dryPos = 0;
-    int classicDryDelay = 11;
+    int dryDelayFrames = 11;
     double m_carrierPhase = 0.0;
     struct SmoothState
     {

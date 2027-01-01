@@ -1,11 +1,11 @@
-// SynthyBoy - the measured classic unison law: gain per voice count, centre and outer gains on the blend axis, own and other channel gains of the spread.
+// SynthyBoy - the measured unison law: gain per voice count, centre and outer gains on the blend axis, own and other channel gains of the spread.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 #include <algorithm>
 #include <cmath>
 
-namespace synthyboy::synth::classicunison
+namespace synthyboy::synth::unisonlaw
 {
 inline constexpr float kG[17] = { 1.0f, 1.0f, 0.3200f, 0.4384f, 0.4260f, 0.4139f, 0.4021f, 0.3907f, 0.3796f, 0.3689f, 0.3584f, 0.3482f, 0.3384f, 0.3288f, 0.3194f, 0.3104f, 0.3016f };
 inline constexpr float kCentre[11] = { 1.0000f, 0.9945f, 0.9778f, 0.9501f, 0.9112f, 0.8613f, 0.8003f, 0.7281f, 0.6449f, 0.5506f, 0.4451f };
@@ -48,7 +48,7 @@ struct UnisonGains
     float ac, ad, sa, sb;
 };
 
-/** Centre/outer amplitudes (ac, ad) and own/other channel spread weights (sa, sb) of the classic unison law at U voices. */
+/** Centre/outer amplitudes (ac, ad) and own/other channel spread weights (sa, sb) of the unison law at U voices. */
 inline UnisonGains voiceGains (int U, float blend, float spread, bool multisample) noexcept
 {
     U = std::clamp (U, 1, 16);
@@ -90,4 +90,4 @@ inline float capGain (int wanted, int capped, float blend, float spread, bool mu
         return 1.0f;
     return std::sqrt (voicePower (wanted, blend, spread, multisample) / std::max (voicePower (capped, blend, spread, multisample), 1.0e-12f));
 }
-} // namespace synthyboy::synth::classicunison
+} // namespace synthyboy::synth::unisonlaw

@@ -595,7 +595,7 @@ std::unique_ptr<Wavetable> WavetableRegistry::Impl::tryReadCache (const std::str
                 return removeAndFail();
             wt->specState.store (Wavetable::kSourceSpectrum, std::memory_order_release);
         }
-        wt->measureClassicLevels();
+        wt->measureLevelTops();
         cachefile::touch (path);
         cacheHits.fetch_add (1u, std::memory_order_relaxed);
         return wt;

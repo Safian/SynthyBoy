@@ -15,7 +15,7 @@
 #include "dsp/fastmath.h"
 #include "synthyboy/filters/filter_types.h"
 #include "synthyboy/filters/filter_types.h"
-#include "voice/classic_filters.h"
+#include "voice/core_filters.h"
 #include "voice/filter_unit.h"
 #include "test_runner.h"
 #include "fp_flush_mode.h"
@@ -49,9 +49,9 @@ void fillInput (sbtest::Rng& rng, std::vector<float>& v, float amp, bool special
     }
 }
 
-ClassicParams makeParams (int model, int style, bool fast, float cutoff, float res, float driveDb, float blendRaw)
+CoreFilterParams makeParams (int model, int style, bool fast, float cutoff, float res, float driveDb, float blendRaw)
 {
-    ClassicParams p;
+    CoreFilterParams p;
     p.model = model;
     p.style = style;
     p.cutoffHz = cutoff;
@@ -87,15 +87,15 @@ TEST (filter_savings_twin_channels_are_bit_identical_to_separate_passes)
             for (int fastI = 0; fastI < 2; ++fastI)
                 for (int motion = 0; motion < 3; ++motion)
                 {
-                    ClassicFilter ra, rb, ta, tb;
-                    for (ClassicFilter* f : { &ra, &rb, &ta, &tb })
+                    CoreFilter ra, rb, ta, tb;
+                    for (CoreFilter* f : { &ra, &rb, &ta, &tb })
                         f->prepare (44100.0);
                     sbtest::Rng rng (0x7714ull + static_cast<uint64_t> (model * 1000 + style * 100 + fastI * 10 + motion));
-                    ClassicParams prev = makeParams (model, style, fastI != 0, 900.0f, 0.4f, 6.0f, 0.7f);
+                    CoreFilterParams prev = makeParams (model, style, fastI != 0, 900.0f, 0.4f, 6.0f, 0.7f);
                     const int cuts[3][3] = { { 32, 0, 0 }, { 5, 27, 0 }, { 8, 8, 16 } };
                     for (int tick = 0; tick < 60; ++tick)
                     {
-                        ClassicParams cur = prev;
+                        CoreFilterParams cur = prev;
                         if (motion >= 1)
                             cur.cutoffHz = std::clamp (prev.cutoffHz * (0.8f + 0.5f * static_cast<float> (rng.uniform())), 60.0f, 18000.0f);
                         if (motion >= 2)
@@ -117,7 +117,7 @@ TEST (filter_savings_twin_channels_are_bit_identical_to_separate_passes)
                             ra.process (inA.data(), oRA.data(), n, prev, cur, t0);
                             rb.adoptRamp (ra);
                             rb.process (inB.data(), oRB.data(), n, prev, cur, t0);
-                            ClassicFilter::processTwin (ta, tb, inA.data(), oTA.data(), inB.data(), oTB.data(), n, prev, cur, t0, ClassicFilter::sameParams (prev, cur));
+                            CoreFilter::processTwin (ta, tb, inA.data(), oTA.data(), inB.data(), oTB.data(), n, prev, cur, t0, CoreFilter::sameParams (prev, cur));
                             CHECK (sameBits (oRA, oTA));
                             CHECK (sameBits (oRB, oTB));
                             compared += 2 * n;
@@ -148,7 +148,7 @@ FilterSettings settingsFor (int model, int style, bool fast, float cutoff, float
 }
 } // namespace
 
-/** The same at the level of the voice's FilterUnit: the classic models 0 .. 7 with the pan 0 (equal cutoffs, the twin pass) and a pan (different cutoffs), against the unit with
+/** The same at the level of the voice's FilterUnit: the core models 0 .. 7 with the pan 0 (equal cutoffs, the twin pass) and a pan (different cutoffs), against the unit with
     `scalarOnly` (which keeps the separate passes). */
 TEST (filter_savings_filter_unit_twin_matches_the_scalar_only_passes)
 {
@@ -215,7 +215,7 @@ double nonFundamentalShare (const std::vector<float>& v, int from, int n)
 } // namespace
 
 /** CLEAN of the voice filter (docs/usermanual/en/filters.md; core/engine/voice/filter_unit.h: the model sees its input 24 dB lower and the output is raised by the same 24 dB, so the
-    drive saturates less): in the linear region it changes nothing but float rounding, with a loud input it leaves fewer harmonics, and MIX 0 is the dry input. The classic models
+    drive saturates less): in the linear region it changes nothing but float rounding, with a loud input it leaves fewer harmonics, and MIX 0 is the dry input. The core models
     that saturate a 0.8 sine at 18 dB of drive (Analog, Dirty, Ladder, Digital, Diode) and one model of the collection (8). */
 TEST (filter_unit_clean_keeps_the_small_signal_level_and_saturates_less)
 {
@@ -243,7 +243,7 @@ TEST (filter_unit_clean_keeps_the_small_signal_level_and_saturates_less)
                          loudOn, static_cast<double> (worst), static_cast<double> (peak));
             CHECK (loudOff > 0.01);
             CHECK (loudOn < loudOff);
-            // MIX 0 of the classic models: the dry input, bit for bit (in + (out - in) * 0 with a finite, limited out). The collection types mix inside the filter,
+            // MIX 0 of the core models: the dry input, bit for bit (in + (out - in) * 0 with a finite, limited out). The collection types mix inside the filter,
             // where the dry part of most of them has passed the drive stage.
             if (model >= synthyboy::filters::kFirstExtraModel)
                 continue;
@@ -273,7 +273,7 @@ bool isNanBits (uint32_t u)
 }
 
 // the float definitions the integer compares stand for (the forms named in core/engine/dsp/util.h flushDenormal, dsp/fastmath.h tanh: the Pade 7/6 form of tanh clamped where it
-// reaches 1 at |x| = 4.972, and classic_filters.h hardtanh: linear up to the knee 0.66, tanh above): the integer forms must give their bits for every input
+// reaches 1 at |x| = 4.972, and core_filters.h hardtanh: linear up to the knee 0.66, tanh above): the integer forms must give their bits for every input
 float floatFlushDenormal (float v)
 {
     return std::fabs (v) < 1.0e-18f ? 0.0f : v;
@@ -287,7 +287,7 @@ float floatFastTanh (float x)
     const float x2 = x * x;
     return x * (135135.0f + x2 * (17325.0f + x2 * (378.0f + x2))) / (135135.0f + x2 * (62370.0f + x2 * (3150.0f + 28.0f * x2)));
 }
-float floatHardtanh (const ClassicFilter& f, float v)
+float floatHardtanh (const CoreFilter& f, float v)
 {
     const float a = std::fabs (v);
     return a <= 0.66f ? v : std::copysign (0.66f + 0.34f * f.th ((a - 0.66f) / 0.34f), v);
@@ -303,7 +303,7 @@ struct SweepResult
 SweepResult sweep (uint64_t from, uint64_t to, bool hardtanhExact, uint64_t stride = 1)
 {
     SweepResult r;
-    ClassicFilter fast, exact;
+    CoreFilter fast, exact;
     fast.fastMath = true;
     exact.fastMath = false;
     for (uint64_t u = from; u < to; u += stride)
@@ -418,26 +418,26 @@ namespace synthyboy
 {
 namespace synth
 {
-/** Test access to the private setup and loop of the state variable models (friend of ClassicFilter). */
-struct ClassicFilterTestAccess
+/** Test access to the private setup and loop of the state variable models (friend of CoreFilter). */
+struct CoreFilterTestAccess
 {
-    static ClassicFilter::SvfSetup setup (const ClassicFilter& f, const ClassicParams& p) { return f.svfSetupFor (p); }
-    static ClassicFilter::LadderSetup ladderSetup (const ClassicFilter& f, const ClassicParams& p) { return f.ladderSetupFor (p); }
-    static ClassicFilter::DiodeSetup diodeSetup (const ClassicFilter& f, const ClassicParams& p)
+    static CoreFilter::SvfSetup setup (const CoreFilter& f, const CoreFilterParams& p) { return f.svfSetupFor (p); }
+    static CoreFilter::LadderSetup ladderSetup (const CoreFilter& f, const CoreFilterParams& p) { return f.ladderSetupFor (p); }
+    static CoreFilter::DiodeSetup diodeSetup (const CoreFilter& f, const CoreFilterParams& p)
     {
-        return ClassicFilter::diodeDerive (f.diodeBase (std::clamp (p.cutoffHz, 8.0f, static_cast<float> (f.sr) * 0.45f), clamp01 (p.res), p.driveDb == 0.0f ? 1.0f : std::pow (10.0f, p.driveDb * 0.05f), p));
+        return CoreFilter::diodeDerive (f.diodeBase (std::clamp (p.cutoffHz, 8.0f, static_cast<float> (f.sr) * 0.45f), clamp01 (p.res), p.driveDb == 0.0f ? 1.0f : std::pow (10.0f, p.driveDb * 0.05f), p));
     }
-    static void run (ClassicFilter& f, const ClassicFilter::SvfSetup& z, const float* in, float* out, int n, int model, bool reciprocal)
+    static void run (CoreFilter& f, const CoreFilter::SvfSetup& z, const float* in, float* out, int n, int model, bool reciprocal)
     {
         f.fastMath = reciprocal;
         f.svfRun (z, in, out, n, model, model == 3, reciprocal);
     }
-    static void runLadder (ClassicFilter& f, const ClassicFilter::LadderSetup& z, const float* in, float* out, int n, bool reciprocal)
+    static void runLadder (CoreFilter& f, const CoreFilter::LadderSetup& z, const float* in, float* out, int n, bool reciprocal)
     {
         f.fastMath = false;
         f.ladderRun (z, in, out, n, reciprocal);
     }
-    static void runDiode (ClassicFilter& f, const ClassicFilter::DiodeSetup& z, const float* in, float* out, int n, bool reciprocal)
+    static void runDiode (CoreFilter& f, const CoreFilter::DiodeSetup& z, const float* in, float* out, int n, bool reciprocal)
     {
         f.fastMath = false;
         f.diodeRun (z, in, out, n, reciprocal);
@@ -464,11 +464,11 @@ TEST (filter_savings_svf_reciprocal_stays_within_the_stated_bound)
                 {
                     if (model == 0 && res > 0.85f)
                         continue; // the Analog model oscillates by itself from about 86 percent on: two runs that round differently drift apart in phase, which is not the error of the reciprocal
-                    ClassicFilter exact, quick;
+                    CoreFilter exact, quick;
                     exact.prepare (44100.0);
                     quick.prepare (44100.0);
-                    const ClassicParams p = makeParams (model, style, false, cutoff, res, 0.0f, 0.4f);
-                    const ClassicFilter::SvfSetup z = ClassicFilterTestAccess::setup (exact, p);
+                    const CoreFilterParams p = makeParams (model, style, false, cutoff, res, 0.0f, 0.4f);
+                    const CoreFilter::SvfSetup z = CoreFilterTestAccess::setup (exact, p);
                     sbtest::Rng rng (0x5f0ull + static_cast<uint64_t> (model * 100000 + style * 10000 + static_cast<int> (cutoff) + static_cast<int> (res * 10)));
                     double errSq = 0.0, refSq = 0.0, inSq = 0.0;
                     float maxAbs = 0.0f, peak = 0.0f;
@@ -476,8 +476,8 @@ TEST (filter_savings_svf_reciprocal_stays_within_the_stated_bound)
                     {
                         std::vector<float> in (32), a (32), b (32);
                         fillInput (rng, in, 0.05f, false);
-                        ClassicFilterTestAccess::run (exact, z, in.data(), a.data(), 32, model, false);
-                        ClassicFilterTestAccess::run (quick, z, in.data(), b.data(), 32, model, true);
+                        CoreFilterTestAccess::run (exact, z, in.data(), a.data(), 32, model, false);
+                        CoreFilterTestAccess::run (quick, z, in.data(), b.data(), 32, model, true);
                         for (size_t i = 0; i < 32; ++i)
                         {
                             const double d = static_cast<double> (a[i]) - static_cast<double> (b[i]);
@@ -517,11 +517,11 @@ TEST (filter_savings_ladder_and_diode_reciprocals_stay_within_bound)
         for (float cutoff : cutoffs)
             for (float res : resonances)
             {
-                ClassicFilter exact, recip, pairA, pairB, seqA, seqB;
-                for (ClassicFilter* f : { &exact, &recip, &pairA, &pairB, &seqA, &seqB })
+                CoreFilter exact, recip, pairA, pairB, seqA, seqB;
+                for (CoreFilter* f : { &exact, &recip, &pairA, &pairB, &seqA, &seqB })
                     f->prepare (44100.0);
-                const ClassicParams p = makeParams (2, style, false, cutoff, res, 0.0f, 0.4f);
-                const ClassicFilter::LadderSetup z = ClassicFilterTestAccess::ladderSetup (exact, p);
+                const CoreFilterParams p = makeParams (2, style, false, cutoff, res, 0.0f, 0.4f);
+                const CoreFilter::LadderSetup z = CoreFilterTestAccess::ladderSetup (exact, p);
                 sbtest::Rng rng (0x1ad0ull + static_cast<uint64_t> (style * 1000 + static_cast<int> (cutoff) + static_cast<int> (res * 10)));
                 double errSq = 0.0, inSq = 0.0;
                 for (int block = 0; block < 64; ++block)
@@ -529,8 +529,8 @@ TEST (filter_savings_ladder_and_diode_reciprocals_stay_within_bound)
                     std::vector<float> in (32), inB (32), a (32), b (32), pa (32), pb (32), sa (32), sb (32);
                     fillInput (rng, in, 0.05f, false);
                     fillInput (rng, inB, 0.05f, false);
-                    ClassicFilterTestAccess::runLadder (exact, z, in.data(), a.data(), 32, false);
-                    ClassicFilterTestAccess::runLadder (recip, z, in.data(), b.data(), 32, true);
+                    CoreFilterTestAccess::runLadder (exact, z, in.data(), a.data(), 32, false);
+                    CoreFilterTestAccess::runLadder (recip, z, in.data(), b.data(), 32, true);
                     for (size_t i = 0; i < 32; ++i)
                     {
                         const double d = static_cast<double> (a[i]) - static_cast<double> (b[i]);
@@ -538,7 +538,7 @@ TEST (filter_savings_ladder_and_diode_reciprocals_stay_within_bound)
                         inSq += static_cast<double> (in[i]) * static_cast<double> (in[i]);
                         ladWorstAbs = std::max (ladWorstAbs, std::fabs (d));
                     }
-                    const bool did = ClassicFilter::processPairSteady (pairA, pairB, in.data(), pa.data(), inB.data(), pb.data(), 32, p, p);
+                    const bool did = CoreFilter::processPairSteady (pairA, pairB, in.data(), pa.data(), inB.data(), pb.data(), 32, p, p);
                     CHECK (did);
                     seqA.block (in.data(), sa.data(), 32, p);
                     seqB.block (inB.data(), sb.data(), 32, p);
@@ -559,19 +559,19 @@ TEST (filter_savings_ladder_and_diode_reciprocals_stay_within_bound)
             {
                 if (res > 0.9f)
                     continue; // the ladder oscillates by itself there: two runs that round differently drift apart in phase
-                ClassicFilter exact, recip;
+                CoreFilter exact, recip;
                 exact.prepare (44100.0);
                 recip.prepare (44100.0);
-                const ClassicParams p = makeParams (4, style, false, cutoff, res, 0.0f, 0.4f);
-                const ClassicFilter::DiodeSetup z = ClassicFilterTestAccess::diodeSetup (exact, p);
+                const CoreFilterParams p = makeParams (4, style, false, cutoff, res, 0.0f, 0.4f);
+                const CoreFilter::DiodeSetup z = CoreFilterTestAccess::diodeSetup (exact, p);
                 sbtest::Rng rng (0xd10de2ull + static_cast<uint64_t> (style * 1000 + static_cast<int> (cutoff) + static_cast<int> (res * 10)));
                 double errSq = 0.0, inSq = 0.0;
                 for (int block = 0; block < 64; ++block)
                 {
                     std::vector<float> in (32), a (32), b (32);
                     fillInput (rng, in, 0.05f, false);
-                    ClassicFilterTestAccess::runDiode (exact, z, in.data(), a.data(), 32, false);
-                    ClassicFilterTestAccess::runDiode (recip, z, in.data(), b.data(), 32, true);
+                    CoreFilterTestAccess::runDiode (exact, z, in.data(), a.data(), 32, false);
+                    CoreFilterTestAccess::runDiode (recip, z, in.data(), b.data(), 32, true);
                     for (size_t i = 0; i < 32; ++i)
                     {
                         const double d = static_cast<double> (a[i]) - static_cast<double> (b[i]);
@@ -596,19 +596,19 @@ TEST (filter_savings_svf_pair_loop_equals_the_single_channel_loop)
         for (int style = 0; style < 5; ++style)
             for (int fastI = 0; fastI < 2; ++fastI)
             {
-                ClassicFilter pa, pb, sa, sb;
-                for (ClassicFilter* f : { &pa, &pb, &sa, &sb })
+                CoreFilter pa, pb, sa, sb;
+                for (CoreFilter* f : { &pa, &pb, &sa, &sb })
                     f->prepare (44100.0);
                 sbtest::Rng rng (0x9a1full + static_cast<uint64_t> (model * 100 + style * 10 + fastI));
-                const ClassicParams p = makeParams (model, style, fastI != 0, 700.0f, 0.5f, 4.0f, 0.8f);
-                const ClassicParams q = makeParams (model, style, fastI != 0, 2600.0f, 0.8f, 4.0f, 0.8f);
+                const CoreFilterParams p = makeParams (model, style, fastI != 0, 700.0f, 0.5f, 4.0f, 0.8f);
+                const CoreFilterParams q = makeParams (model, style, fastI != 0, 2600.0f, 0.8f, 4.0f, 0.8f);
                 for (int block = 0; block < 60; ++block)
                 {
-                    const ClassicParams& use = block % 2 == 0 ? p : q;
+                    const CoreFilterParams& use = block % 2 == 0 ? p : q;
                     std::vector<float> inA (32), inB (32), a1 (32), a2 (32), b1 (32), b2 (32);
                     fillInput (rng, inA, 0.5f, block % 11 == 0);
                     fillInput (rng, inB, 0.5f, block % 11 == 0);
-                    const bool did = ClassicFilter::processPairSteady (pa, pb, inA.data(), a1.data(), inB.data(), a2.data(), 32, use, use);
+                    const bool did = CoreFilter::processPairSteady (pa, pb, inA.data(), a1.data(), inB.data(), a2.data(), 32, use, use);
                     sa.block (inA.data(), b1.data(), 32, use);
                     sb.block (inB.data(), b2.data(), 32, use);
                     if (did)
@@ -626,7 +626,7 @@ TEST (filter_savings_svf_pair_loop_equals_the_single_channel_loop)
             }
 }
 
-// ---- Item 5: the classic wavetable synth filters' tangents and powers shared between the two sides of a stereo pair ----
+// ---- Item 5: the filters' tangents and powers shared between the two sides of a stereo pair ----
 
 // ---- Item 2: the Diode ramp at tier low (not bit identical: the 0.5 dB criterion) ----
 
@@ -674,7 +674,7 @@ struct RampResult
     cutoff in semitones and the resonance +-0.02 per period, 2 the drive +-0.5 dB per period, 3 style 1 with the blend moving +-0.04 (of 0 .. 2) per period. */
 RampResult rampAgainstExact (const DiodeCase& c, int style, float step, int what)
 {
-    ClassicFilter exact, ramp;
+    CoreFilter exact, ramp;
     exact.prepare (44100.0);
     ramp.prepare (44100.0);
     const int periods = 128;
@@ -683,7 +683,7 @@ RampResult rampAgainstExact (const DiodeCase& c, int style, float step, int what
     {
         const int phase = m % 16;
         const float tri = static_cast<float> (phase < 8 ? phase : 16 - phase) - 4.0f; // -4 .. +4 steps around the base
-        ClassicParams p = makeParams (4, style, true, c.cutoffHz, c.res, c.driveDb, 0.0f);
+        CoreFilterParams p = makeParams (4, style, true, c.cutoffHz, c.res, c.driveDb, 0.0f);
         if (what == 0 || what == 1)
             p.cutoffHz = c.cutoffHz * std::pow (2.0f, step * tri / 12.0f);
         if (what == 1)
@@ -699,14 +699,14 @@ RampResult rampAgainstExact (const DiodeCase& c, int style, float step, int what
     };
     for (int m = 0; m < periods; ++m)
     {
-        const ClassicParams a = paramsAt (m - 1), b = paramsAt (m);
+        const CoreFilterParams a = paramsAt (m - 1), b = paramsAt (m);
         std::vector<float> in (32, 0.0f), oE (32), oR (32);
         if (m == 0)
             in[0] = 1.0e-3f;
         for (int i = 0; i < 32; i += 8)
         {
             const float t = static_cast<float> (i + 8) / static_cast<float> (kControlPeriod);
-            exact.block (in.data() + i, oE.data() + i, 8, ClassicFilter::pieceParams (a, b, t));
+            exact.block (in.data() + i, oE.data() + i, 8, CoreFilter::pieceParams (a, b, t));
         }
         ramp.process (in.data(), oR.data(), 32, a, b, 0);
         for (float v : oE)

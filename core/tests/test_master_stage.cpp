@@ -11,7 +11,7 @@
 #include <limits>
 #include <vector>
 
-#include "dsp/classic_master_gain.h"
+#include "dsp/master_gain_smoother.h"
 #include "dsp/master_stage.h"
 #include "test_runner.h"
 
@@ -261,10 +261,10 @@ TEST (master_stage_clip_flag_reports_safety_limit)
 }
 
 
-TEST (classic_master_starts_at_a_quarter_and_snaps_at_the_measured_frame_after_reset)
+TEST (master_starts_at_a_quarter_and_snaps_at_the_measured_frame_after_reset)
 {
-    const float full = dbToGain (static_cast<float> (kClassicMasterTrimDb));
-    ClassicMasterGain gain;
+    const float full = dbToGain (static_cast<float> (kMasterTrimDb));
+    MasterGainSmoother gain;
     struct Capture { float target, at5127; int snap; };
     // Stereo constant-amplitude ratios in fresh instances. Indices include every host sample before capture.
     for (const Capture c : { Capture { 0.125f, 0.16982922f, 20348 }, Capture { 1.0f, 0.73102349f, 29326 } })

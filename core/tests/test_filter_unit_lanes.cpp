@@ -1,5 +1,5 @@
 // SynthyBoy - engine tests: the voice filter (FilterUnit) with its vector forms gives the samples of its scalar loops (FilterSettings::scalarOnly, the
-// --scalar-filters switch of the bench): the pair kernels of the classic wavetable synth filters and the NEON runaway test and limit, for every classic wavetable synth model and style.
+// --scalar-filters switch of the bench): the pair kernels of the collection filters and the NEON runaway test and limit, for every collection model and style.
 // Compiled with the library's sources, the NEON forms on (also on Apple's arm64) and without fused multiply-add (core/tests/CMakeLists.txt).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -30,7 +30,7 @@ struct HRng
 
 TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_extra_model)
 {
-    // every classic wavetable synth model and style; random settings (the two sides apart or not, clean mode, mix, tier low or not), cutoffs that move every block, and inputs with
+    // every collection model and style; random settings (the two sides apart or not, clean mode, mix, tier low or not), cutoffs that move every block, and inputs with
     // loud bursts (runaways), silence, subnormals, tiny values, NaN and infinities
     const int blocks = 200;
     long long bad = 0, total = 0, runaways = 0;
@@ -97,7 +97,7 @@ TEST (filter_unit_with_its_vector_forms_equals_its_scalar_loops_for_every_extra_
     CHECK (runaways > 0);
 }
 
-TEST (a_cutoff_per_sample_keeps_the_mix_and_the_clean_mode_of_the_classic_models)
+TEST (a_cutoff_per_sample_keeps_the_mix_and_the_clean_mode_of_the_core_models)
 {
     // a steady cutoff given sample by sample is the steady cutoff: dry at mix 0, the same filter at half the mix and in the clean mode
     for (int model : { 0, 1, 2, 3, 4 })

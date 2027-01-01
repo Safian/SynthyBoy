@@ -27,6 +27,6 @@ They run voice filters at twice the sample rate below 64 kHz and the filter effe
 - **Var:** the label in the table names it. A type with a null label has no Var control.
 - **Mix:** the wet part.
 
-Models 0 to 7 are the classic filters of [`ClassicFilter`](../engine/voice/classic_filters.h), outside this library.
+Models 0 to 7 are the core filters of [`CoreFilter`](../engine/voice/core_filters.h), outside this library.
 
 No type allocates memory while it renders. The delay lines use memory that the caller attaches.

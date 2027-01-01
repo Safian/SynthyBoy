@@ -320,7 +320,7 @@ void SynthEngine::writeReadout() noexcept
             v = globals.macro[id - kSrcMacro1];
         else if (id >= kSrcMacro5 && id < kSrcMacro5 + 4)
             v = globals.macro[4 + id - kSrcMacro5];
-        else if (id >= kSrcMacro9 && id < kNumSourceIds)
+        else if (id >= kSrcMacro9 && id < kSrcMacro9 + kNumMacros - 8)
             v = globals.macro[8 + id - kSrcMacro9];
         else if (id == kSrcPitchWheel)
             v = 0.5f;

@@ -36,11 +36,11 @@ void buildMorphCycle (const Wavetable& wt, float framePos, bool interpolate, int
                       MorphScratch& scratch, bool fast = false, bool scalarTransform = false, bool referenceBuild = false) noexcept;
 /** The marker of `MorphCache::Key::type` for a cycle made by buildBandCycle (). */
 constexpr int kBandCycleType = -1;
-constexpr int kClassicOctaveCycleType = -2;
+constexpr int kOctaveCycleType = -2;
 
 /** Builds one band limited cycle (the layout of buildMorphCycle: out[-1] .. out[kCycle + 2]) of the table at `framePos` with exactly the harmonics 1 .. `maxHarmonic` kept at their stored level
     (no taper, no mip level: the level 0 cycles of the two neighbouring keys are mixed by the key weight, transformed, cut at `maxHarmonic` and transformed back; DC is kept). The cycle an
-    imported plain wavetable reads (`OscTick::exactBand`). Real time safe: the work arrays are the scratch. */
+    plain wavetable reads (`OscTick::exactBand`). Real time safe: the work arrays are the scratch. */
 void buildBandCycle (const Wavetable& wt, float framePos, int maxHarmonic, float* out, MorphScratch& scratch) noexcept;
 class MorphCache;
 /** The same cut at `top` harmonics (a power of two up to kHarmonics), sampled at its own size: 2 * top samples into `out`. The highest harmonic is at the Nyquist frequency of these samples and keeps

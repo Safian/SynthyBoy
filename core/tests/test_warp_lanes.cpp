@@ -302,7 +302,7 @@ TEST (four_warped_samples_at_once_equal_four_scalar_samples)
 }
 
 // ---- the Digital filter model's pair loop: the NEON form against the scalar loop --------------------------------------------------------------------------------
-#include "voice/classic_filters.h"
+#include "voice/core_filters.h"
 
 TEST (digital_filter_pair_loop_in_lanes_equals_the_scalar_loop)
 {
@@ -311,8 +311,8 @@ TEST (digital_filter_pair_loop_in_lanes_equals_the_scalar_loop)
     long long bad = 0, total = 0;
     for (int run = 0; run < 400; ++run)
     {
-        ClassicFilter refA, refB, laneA, laneB;
-        for (ClassicFilter* f : { &refA, &refB, &laneA, &laneB })
+        CoreFilter refA, refB, laneA, laneB;
+        for (CoreFilter* f : { &refA, &refB, &laneA, &laneB })
         {
             f->prepare (44100.0);
             f->reset();
@@ -323,7 +323,7 @@ TEST (digital_filter_pair_loop_in_lanes_equals_the_scalar_loop)
             // setups as the model makes them: g = tan (pi f / sr), damping, drive gains, section weights; the two channels alike or not
             auto setup = [&] ()
             {
-                ClassicFilter::SvfSetup z;
+                CoreFilter::SvfSetup z;
                 z.g = std::tan (3.14159265f * (0.0004f + 0.44f * r.uni() * r.uni()));
                 z.R = 0.03f + 2.0f * r.uni();
                 z.R1 = r.uni() < 0.7f ? 1.0f : 0.5f + r.uni();
@@ -333,7 +333,7 @@ TEST (digital_filter_pair_loop_in_lanes_equals_the_scalar_loop)
                 z.wb = { 2.0f * r.uni() - 1.0f, 2.0f * r.uni() - 1.0f, 2.0f * r.uni() - 1.0f };
                 return z;
             };
-            ClassicFilter::SvfSetup za = setup(), zb = block % 2 == 0 ? za : setup();
+            CoreFilter::SvfSetup za = setup(), zb = block % 2 == 0 ? za : setup();
             za.two = zb.two = (run % 2) == 0;
             const int n = block % 7 == 0 ? 5 : 8;
             float inA[8], inB[8], oA[8], oB[8], pA[8], pB[8];
@@ -346,8 +346,8 @@ TEST (digital_filter_pair_loop_in_lanes_equals_the_scalar_loop)
             }
             if (run == 399 && block == 60)
                 inA[2] = std::nanf (""); // a NaN goes the same way in both forms (and stays in the filter in both)
-            ClassicFilter::svfPairLoopScalar (refA, refB, za, zb, inA, oA, inB, oB, n, 3);
-            ClassicFilter::svfPairLoop (laneA, laneB, za, zb, inA, pA, inB, pB, n, 3);
+            CoreFilter::svfPairLoopScalar (refA, refB, za, zb, inA, oA, inB, oB, n, 3);
+            CoreFilter::svfPairLoop (laneA, laneB, za, zb, inA, pA, inB, pB, n, 3);
             bad += std::memcmp (oA, pA, static_cast<size_t> (n) * 4) == 0 && std::memcmp (oB, pB, static_cast<size_t> (n) * 4) == 0 ? 0 : 1;
             total += 2 * n;
         }
@@ -366,18 +366,18 @@ TEST (formant_model_with_its_four_resonators_in_lanes_equals_the_scalar_loop)
     long long bad = 0, total = 0;
     for (int run = 0; run < 300; ++run)
     {
-        ClassicFilter ref, lane;
+        CoreFilter ref, lane;
         ref.prepare (44100.0);
         lane.prepare (44100.0);
         ref.reset();
         lane.reset();
         ref.scalarLoops = true;
-        ClassicParams p;
+        CoreFilterParams p;
         p.model = 5;
         p.style = run % 3;
         for (int block = 0; block < 100; ++block)
         {
-            const ClassicParams before = p;
+            const CoreFilterParams before = p;
             if (block % 9 == 0)
             {
                 p.fx = r.uni();

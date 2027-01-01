@@ -8,7 +8,7 @@
 #include <cstring>
 #include <vector>
 #include "lib_osc.h"
-#include "classic_unison_law.h"
+#include "unison_law.h"
 #include "unison_voices.h"
 #include "synthyboy/measure_switch.h"
 #include "../dsp/section_timing.h"
@@ -433,8 +433,8 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     if (! cache_.pan || ! (tick.pan == cache_.panIn) || ! (tick.panRight == cache_.panRightIn))
     {
         // the left lane drives the left channel, the right lane the right channel (as in the wavetable oscillator)
-        cache_.panL = classicunison::panLeft (tick.pan);
-        cache_.panR = classicunison::panRight (tick.panRight);
+        cache_.panL = unisonlaw::panLeft (tick.pan);
+        cache_.panR = unisonlaw::panRight (tick.panRight);
         cache_.panIn = tick.pan;
         cache_.panRightIn = tick.panRight;
         cache_.pan = true;
@@ -461,8 +461,8 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         cache_.shape = true;
     }
     {
-        // Classic unison law matching wt_osc.h for Sample/Granular and measured MultiSample scaling.
-        const auto ug = classicunison::voiceGains (std::min (U, 16), blend, clamp01 (tick.spread), type == kOscTypeMultisample);
+        // Unison law matching wt_osc.h for Sample/Granular and measured MultiSample scaling.
+        const auto ug = unisonlaw::voiceGains (std::min (U, 16), blend, clamp01 (tick.spread), type == kOscTypeMultisample);
         const bool odd = (U & 1) != 0;
         for (int u = 0; u < U; ++u)
         {
@@ -511,7 +511,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         case 4: loopMode = sampleosc::LoopMode::tailed; break;
         default: break;
     }
-    // imported sliced sample: the tail after the slice end is -36 dB at 0.2 s and below -60 dB after, the slice is played as with the loop off
+    // sliced sample: the tail after the slice end is -36 dB at 0.2 s and below -60 dB after, the slice is played as with the loop off
     if (sliced && lm == 4)
         loopMode = sampleosc::LoopMode::none;
     const double fileSeconds = haveSample ? static_cast<double> (smp->view.numFrames) / smp->view.sampleRate : 1.0;
@@ -558,7 +558,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
         static const float kFadeMs[9] = { 0.0f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f, 64.0f, 128.0f };
         sparams.edgeFadeMs = kFadeMs[std::clamp (static_cast<int> (v[lk_sFadeEdges] + 0.5f), 0, 8)];
         sparams.quality = static_cast<sampleosc::QualityTier> (std::clamp (lp.quality, 0, 2));
-        sparams.classicPingPongXfade = true;
+        sparams.pingPongXfade = true;
         sparams.level = sliceSilent ? 0.0f : 1.0f;
     }
     else if (type == kOscTypeGranular)
@@ -762,7 +762,7 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     anyPlaying = true;
 }
 
-bool LibOsc::hasClassicLayerTail() const noexcept
+bool LibOsc::hasLayerTail() const noexcept
 {
     return cur == kOscTypeMultisample
         && std::any_of (layers.begin(), layers.end(), [] (const Layer& layer) { return layer.voice.isActive(); });
@@ -1284,7 +1284,7 @@ bool LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
         if (modulatorOut != nullptr && ! ownModulator)
             simd::halfSum (modulatorOut, L, R, n);
         if (cur != kOscTypeMultisample)   // (measured without any delay)
-            classicwt::hostRateOutput (L, R, n, cur == kOscTypeSpectral, output);
+            tableread::hostRateOutput (L, R, n, cur == kOscTypeSpectral, output);
         return true;
     };
     if (from < 0)

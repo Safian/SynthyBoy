@@ -885,7 +885,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
             add ("rlfo-sync" + std::to_string (sync), both (both ({ { L + ".rate", 6.0f }, { L + ".sync", static_cast<float> (sync) }, { L + ".voices", 1.0f } }, lowCut), routeOverrides (1, src, "osc1.pan", 80.0f)));
     }
     if (starts (k, "rlfo") && ends (k, ".smooth")) // the glide belongs to Sample and hold
-        add ("rlfo-hold", both (both ({ { k.substr (0, 5) + ".rate", 6.0f }, { k.substr (0, 5) + ".style", 1.0f } }, lowCut), routeOverrides (1, sourceChoice (k.substr (0, 5).c_str()), "filter1.cutoff", 60.0f)));
+        add ("rlfo-hold", both (both ({ { k.substr (0, k.find ('.')) + ".rate", 6.0f }, { k.substr (0, k.find ('.')) + ".style", 1.0f } }, lowCut), routeOverrides (1, sourceChoice (k.substr (0, k.find ('.')).c_str()), "filter1.cutoff", 60.0f)));
     if (starts (k, "voicectl."))
     {
         add ("voicectl-osc-all", { { "osc2.on", 1.0f }, { "osc3.on", 1.0f }, { "noise.on", 1.0f }, { "osc2.transpose", 7.0f }, { "osc3.transpose", 12.0f }, { "noise.level", 40.0f } }, "chord8");
@@ -940,6 +940,8 @@ const char* exemptionReason (const ParamInfo& info)
         if (! used)
             return "parameter slot beyond the parameter count of every effect type of the pool (fx_types.h descriptors): unused by design";
     }
+    if (starts (k, "retrig."))
+        return "input of the modulation matrix: fires when a route lifts it to 100 %, its own value does nothing (core/tests: the retrigger cases)";
     return nullptr;
 }
 

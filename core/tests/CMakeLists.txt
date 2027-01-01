@@ -70,7 +70,7 @@ target_include_directories(synthyboy_test_content_announce PRIVATE "${PROJECT_SO
 synthyboy_add_test(synthyboy_test_latency_plan test_latency_plan.cpp)   # the latency plan of the racks is derived only when a rack's reported latency moved: bit identical to deriving it every period
 target_include_directories(synthyboy_test_latency_plan PRIVATE "${PROJECT_SOURCE_DIR}/core/engine")
 synthyboy_add_test(synthyboy_test_process_buffers test_process_buffers.cpp)   # process () overwrites the whole output and reads none of it
-synthyboy_add_test(synthyboy_test_voice test_voice_imported.cpp test_voice_mod.cpp test_voice_voice.cpp)   # shared helpers: test_voice_common.h
+synthyboy_add_test(synthyboy_test_voice test_voice_render.cpp test_voice_mod.cpp test_voice_voice.cpp)   # shared helpers: test_voice_common.h
 target_include_directories(synthyboy_test_voice PRIVATE "${PROJECT_SOURCE_DIR}/core/engine" "${PROJECT_SOURCE_DIR}/tools/oracle")
 target_compile_options(synthyboy_test_voice PRIVATE -Wno-unused-function)   # test_voice_common.h: not every file uses every shared helper
 synthyboy_add_test(synthyboy_test_fx test_fx_reverb.cpp test_fx_tone.cpp test_fx_modulation.cpp test_fx_rack.cpp)   # shared helpers: test_fx_common.h
@@ -347,7 +347,7 @@ target_include_directories(synthyboy_test_comb_pitch PRIVATE "${PROJECT_SOURCE_D
 synthyboy_add_test(synthyboy_test_synth_engine_fixes test_synth_engine_fixes.cpp)
 synthyboy_add_test(synthyboy_test_filter_styles test_filter_styles.cpp)
 target_include_directories(synthyboy_test_filter_styles PRIVATE "${PROJECT_SOURCE_DIR}/core/engine" "${PROJECT_SOURCE_DIR}/core/filters-extra/include")
-synthyboy_add_test(synthyboy_test_filter_savings test_filter_savings.cpp)   # the CPU savings of the classic voice filters against the code they replaced (bit for bit, or within a stated bound)
+synthyboy_add_test(synthyboy_test_filter_savings test_filter_savings.cpp)   # the CPU savings of the core voice filters against the code they replaced (bit for bit, or within a stated bound)
 synthyboy_add_full_run(synthyboy_test_filter_savings)
 target_include_directories(synthyboy_test_filter_savings PRIVATE "${PROJECT_SOURCE_DIR}/core/engine" "${PROJECT_SOURCE_DIR}/core/filters-extra/include")
 target_compile_options(synthyboy_test_filter_savings PRIVATE -ffp-contract=off)

@@ -97,8 +97,10 @@ inline void shortSourceName (const char* full, char out[7])
     const std::string n = full;
     auto number = [&] { const size_t sp = n.rfind (' '); return sp == std::string::npos ? std::string() : n.substr (sp); };
     std::string s;
+    const bool y = n.size() > 2 && n.compare (n.size() - 2, 2, " Y") == 0;   // the Y output of an LFO: "LFO 10 Y" -> "LF 10Y"
     if (n.compare (0, 6, "Macro ") == 0) s = "MAC" + number();
-    else if (n.compare (0, 11, "Random LFO ") == 0) s = "RLFO" + number();
+    else if (n.compare (0, 11, "Random LFO ") == 0) s = y || n.size() > 12 ? "RL " + n.substr (11, n.size() - (y ? 13 : 11)) + (y ? "Y" : "") : "RLFO" + number();
+    else if (y && n.compare (0, 4, "LFO ") == 0) s = "LF " + n.substr (4, n.size() - 6) + "Y";
     else if (n == "Velocity") s = "VEL";
     else if (n == "Aftertouch") s = "AT";
     else if (n == "Poly Aftertouch") s = "PAT";
@@ -186,6 +188,14 @@ inline int sourceGroup (int choice) noexcept
     if (starts ("osc_") || starts ("noise") || starts ("sub") || starts ("filter") || starts ("stereo") || starts ("voice_") || starts ("active_voices")) return 5;
     return 4;
 }
+/** False for a source that only a preset file can set up, because no page edits it: the random LFOs 5 .. 10 and the Y output of a path LFO. A slot that uses one shows its name; the lists do not offer it. */
+inline bool sourceOffered (int choice) noexcept
+{
+    const char* k = synthyboy::modSourceTable()[choice - 1].key;
+    if (std::strncmp (k, "rlfo", 4) == 0)
+        return std::atoi (k + 4) <= 4;
+    return ! (std::strncmp (k, "lfo", 3) == 0 && std::strstr (k, "_y") != nullptr);
+}
 /** The source choice values of the group `g` (1 .. kSourceGroups) in reading order. ONE order for every list of sources. */
 inline const std::vector<int>& sourcesOfGroup (int g)
 {
@@ -193,7 +203,8 @@ inline const std::vector<int>& sourcesOfGroup (int g)
     {
         std::array<std::vector<int>, kSourceGroups + 1> groups;
         for (const int i : naturalOrder (static_cast<int> (synthyboy::modSourceCount()), [] (int s) { return synthyboy::modSourceTable()[s].name; }))
-            groups[static_cast<size_t> (sourceGroup (i + 1))].push_back (i + 1);
+            if (sourceOffered (i + 1))
+                groups[static_cast<size_t> (sourceGroup (i + 1))].push_back (i + 1);
         return groups;
     }();
     return all[static_cast<size_t> (g >= 1 && g <= kSourceGroups ? g : 0)];
@@ -540,7 +551,7 @@ inline void removeSourceSlot (IInstanceView& inst, int slot, int rowSource)
     resetModSlot (inst, slot);
 }
 
-/** Claim a reusable slot. An imported incomplete route may still own a curve even without scalar bindings.
+/** Claim a reusable slot. A loaded incomplete route may still own a curve even without scalar bindings.
     Queue its reset and skip it until the engine and committed snapshot have been updated. */
 inline int allocateModSlot (IInstanceView& inst)
 {
@@ -655,6 +666,8 @@ struct DestIndex
             if (p < 0)
                 continue;
             const auto& m = info (p);
+            if (std::strncmp (m.key, "rlfo", 4) == 0 && std::atoi (m.key + 4) > 4)
+                continue;   // no page edits them (sourceOffered ())
             const std::string g = destGroupName (m.group);
             size_t i = 0;
             while (i < d.groups.size() && d.groups[i] != g)

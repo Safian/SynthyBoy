@@ -48,7 +48,7 @@ public:
         : frames (o.frames), keys (o.keys), frameStride (o.frameStride), dataScale (o.dataScale),
           data (o.data), keyFrames (o.keyFrames), segOf (o.segOf), segInvSpan (o.segInvSpan)
     {
-        classicTop = o.classicTop;
+        levelTop = o.levelTop;
         std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
         if (o.spectrumReady())
         {
@@ -64,7 +64,7 @@ public:
         keys = o.keys;
         frameStride = o.frameStride;
         dataScale = o.dataScale;
-        classicTop = o.classicTop;
+        levelTop = o.levelTop;
         std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
         data = o.data;
         keyFrames = o.keyFrames;
@@ -86,7 +86,7 @@ public:
         : frames (o.frames), keys (o.keys), frameStride (o.frameStride), dataScale (o.dataScale),
           data (std::move (o.data)), keyFrames (std::move (o.keyFrames)), segOf (std::move (o.segOf)), segInvSpan (std::move (o.segInvSpan))
     {
-        classicTop = o.classicTop;
+        levelTop = o.levelTop;
         std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
         if (o.spectrumReady())
         {
@@ -103,7 +103,7 @@ public:
         keys = o.keys;
         frameStride = o.frameStride;
         dataScale = o.dataScale;
-        classicTop = o.classicTop;
+        levelTop = o.levelTop;
         std::copy (std::begin (o.levelOffset), std::end (o.levelOffset), std::begin (levelOffset));
         data = std::move (o.data);
         keyFrames = std::move (o.keyFrames);
@@ -151,12 +151,12 @@ public:
     static int maxHarmonics (int level) noexcept;
     /** The coarsest level that keeps every harmonic below `nyquistOverFundamental` (>= 1). */
     static int levelFor (float nyquistOverFundamental) noexcept;
-    /** A plain imported table can use the adjacent finer level when its significant partials in every key fit below Nyquist. */
-    int classicLevel (int nominal, float ratio) const noexcept
+    /** A plain table can use the adjacent finer level when its significant partials in every key fit below Nyquist. */
+    int fittedLevel (int nominal, float ratio) const noexcept
     {
-        return nominal > 0 && ratio >= classicTop[nominal - 1] ? nominal - 1 : nominal;
+        return nominal > 0 && ratio >= levelTop[nominal - 1] ? nominal - 1 : nominal;
     }
-    float classicLevelBlend (int level, float ratio) const noexcept;
+    float fittedLevelBlend (int level, float ratio) const noexcept;
     /** The blend of two adjacent levels (tier high, WtOsc): the weight 0 .. 1 of `level` = levelFor (nyquistOverFundamental), the rest belongs to the next coarser level
         `level + 1`. A level becomes legal at the ratio of its harmonic count H (level); from there its weight rises linearly with the ratio and reaches 1 after
         kLevelBlendZone of the way to the next finer level's H (2 H (0) above level 0), so a pitch sweep fades the new harmonics in instead of switching them on. Both levels
@@ -222,8 +222,8 @@ private:
     int keys = 0;
     size_t frameStride = 0;
     size_t levelOffset[kNumLevels] = {};
-    void measureClassicLevels();
-    std::array<uint16_t, kNumLevels> classicTop {};
+    void measureLevelTops();
+    std::array<uint16_t, kNumLevels> levelTop {};
     float dataScale = 0.0f;
     std::vector<int16_t> data;
     std::vector<int> keyFrames;

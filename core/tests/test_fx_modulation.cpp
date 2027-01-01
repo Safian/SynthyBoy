@@ -4,7 +4,7 @@
 
 #include "test_fx_common.h"
 
-TEST (fx_imported_delay_loop_band_follows_the_measured_width_at_bw_3_28)
+TEST (fx_delay_loop_band_follows_the_measured_width_at_bw_3_28)
 {
     // Ladder Delay (Freq 685.67 Hz, BW 3.2816 octaves, Feedback 40 %): the loop gain of the source at 5.7 kHz is 3.54 dB below that at the centre
     // (echo 2 over echo 1, third-octave bands 5080-6400 and 1008-1270 Hz: -11.49 against -7.96 dB; ours before the knot -4.29 dB, after -3.54 dB).
@@ -25,7 +25,7 @@ TEST (fx_imported_delay_loop_band_follows_the_measured_width_at_bw_3_28)
     CHECK_NEAR (gainDb (5700.0f) - gainDb (1130.0f), -3.54, 0.15);
 }
 
-TEST (fx_imported_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
+TEST (fx_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
 {
     // Echo 2 over echo 1 of the source (third-octave bands, ref = the band at 1.13 kHz for BW 3.2816 and at 1.43 kHz above): the loop band is two bilinear one poles, so the response
     // keeps falling steeply towards the Nyquist frequency at BW 3.28 (-8.94 dB at 11.4 kHz, -12.02 dB at 14.4 kHz) and stays flat at BW 8.25 (-0.08 / -0.17 dB); BW 6.0: -0.99 / -1.96 dB.
@@ -52,7 +52,7 @@ TEST (fx_imported_delay_loop_band_rolls_off_like_two_bilinear_poles_at_the_top)
 }
 
 
-TEST (fx_imported_fixed_phaser_matches_the_measured_complex_response)
+TEST (fx_fixed_phaser_matches_the_measured_complex_response)
 {
     using namespace synthyboy::synth;
     struct Probe { int bin; double real, imag; };
@@ -89,7 +89,7 @@ TEST (fx_imported_fixed_phaser_matches_the_measured_complex_response)
     }
 }
 
-TEST (fx_imported_phaser_pole_count_and_spread_match_the_measured_chain)
+TEST (fx_phaser_pole_count_and_spread_match_the_measured_chain)
 {
     // source full wet response H = 0.75 + 0.5 P (Freq 600, Depth 0, Feedback 0) at the bins of a 1024 point probe, per pole count N and Depth 2
     using namespace synthyboy::synth;
@@ -134,7 +134,7 @@ TEST (fx_imported_phaser_pole_count_and_spread_match_the_measured_chain)
         }
 }
 
-TEST (fx_imported_phaser_mix_matches_the_measured_dry_and_wet_gains)
+TEST (fx_phaser_mix_matches_the_measured_dry_and_wet_gains)
 {
     using namespace synthyboy::synth;
     constexpr int frames = 64;
@@ -317,7 +317,7 @@ TEST (fx_t040_chorus_deterministic_reset)
     CHECK (rms1 == rms2);
 }
 
-TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
+TEST (fx_delay_ping_pong_and_stereo_feedback)
 {
     auto rmsWindow = [] (const std::vector<float>& buf, int start, int count) {
         double s = 0.0;
@@ -352,7 +352,7 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
         p.cutoff = 685.67f;
         p.bandwidth = 4.125f;
 
-        auto runClassic = [&] (float gL, float gR) {
+        auto runDelay = [&] (float gL, float gR) {
             synth::Delay d;
             d.prepare (kSr);
             d.set (p);
@@ -362,8 +362,8 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
             return std::pair<std::vector<float>, std::vector<float>> (std::move (l), std::move (r));
         };
 
-        auto [lC, rC] = runClassic (1.0f, 1.0f);
-        auto [lL, rL] = runClassic (1.0f, 0.0f);
+        auto [lC, rC] = runDelay (1.0f, 1.0f);
+        auto [lL, rL] = runDelay (1.0f, 0.0f);
         const int w = static_cast<int> (kSr * 0.1);
         const int t250 = static_cast<int> (kSr * 0.25);
         const int t500 = static_cast<int> (kSr * 0.50);
@@ -412,7 +412,7 @@ TEST (fx_imported_delay_ping_pong_and_stereo_feedback)
 
 // Ping-Pong loop gain with unequal times: a click through the source Ping-Pong with Offset L 1.0039 and Offset R 0.96875 (120 BPM) steps by -14.81 / -4.92 dB per loop at Feedback 20 / 60,
 // with the times swapped or equal by -14.30 / -4.76 dB: the loop carries F^(tL / tR) when the left time is the longer one, as the Normal mode does for its longer lane.
-TEST (fx_imported_delay_ping_pong_scales_the_feedback_of_a_longer_left_time)
+TEST (fx_delay_ping_pong_scales_the_feedback_of_a_longer_left_time)
 {
     const int n = static_cast<int> (kSr * 6.0);
     auto loopRatio = [&] (float tL, float tR, float feedback)
@@ -454,8 +454,8 @@ TEST (fx_imported_delay_ping_pong_scales_the_feedback_of_a_longer_left_time)
     }
 }
 
-// The first echo of an imported delay against the settled source band (Freq knob 696.75 Hz, wet 100 %, no feedback, after the 0.1 s load settling transient): level of a sine at the given frequency over its input.
-TEST (fx_imported_delay_first_echo_follows_the_measured_band)
+// The first echo of a delay against the settled source band (Freq knob 696.75 Hz, wet 100 %, no feedback, after the 0.1 s load settling transient): level of a sine at the given frequency over its input.
+TEST (fx_delay_first_echo_follows_the_measured_band)
 {
     struct Probe { float bwKnob, hz, wantDb; };
     const Probe probes[] = {
@@ -499,7 +499,7 @@ TEST (fx_imported_delay_first_echo_follows_the_measured_band)
 }
 
 // Discrete first and second Normal echoes fitted to a settled stereo pulse.
-TEST (fx_imported_normal_delay_separates_first_tap_and_feedback_timing)
+TEST (fx_normal_delay_separates_first_tap_and_feedback_timing)
 {
     for (const int rate : { 44100, 48000, 96000 })
         for (const bool hq : { false, true })
@@ -540,7 +540,7 @@ TEST (fx_imported_normal_delay_separates_first_tap_and_feedback_timing)
 
 // Delay with BeatSync off (freeTime): L=42.01ms / R=77.31ms lands at 1968 / 3662 samples (41.00 / 76.29 ms at 48 kHz),
 // flat passband is 0.00 dB on settled notes, and BeatSync keeps full time.
-TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
+TEST (fx_delay_free_time_offset_and_settled_echo_gain)
 {
     const auto peakIdx = [] (bool freeTime, float timeL, float timeR, int n) {
         synth::Delay d;
@@ -609,7 +609,7 @@ TEST (fx_imported_delay_free_time_offset_and_settled_echo_gain)
     }
 }
 
-TEST (fx_imported_delay_tap_delay_topology)
+TEST (fx_delay_tap_delay_topology)
 {
     auto rmsWindow = [] (const std::vector<float>& buf, int start, int count) {
         double s = 0.0;
@@ -665,11 +665,11 @@ TEST (fx_imported_delay_tap_delay_topology)
     }
 }
 
-// The imported chorus: the first and second tap delay of an impulse train follow the source sweep. The reference positions are the
+// The chorus: the first and second tap delay of an impulse train follow the source sweep. The reference positions are the
 // first peaks of the taps of the source's isolated FX Chorus (Rate 0.5 Hz, Delay 5 and 12 ms, Wet 100 %, Filt 6000, no feedback) on clicks 125 ms apart
 // from 50 ms, left channel, clicks 2 to 5 (the source treats its first click differently and is not modelled). The sweep is gated by the activity of the stage
 // (the clicks leave it idle part of the 125 ms), so the sweep law of the active stage and the idle hold enter; the model is within 0.55 ms of the source (0.45 ms before the start lead, which fits the chact captures at depth 6 / 12 / 20 to 0.2 / 0.25 / 0.4 ms and moves this older set by up to 0.5 ms).
-TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
+TEST (fx_chorus_taps_follow_the_measured_source_sweep)
 {
     struct Case { float depthKnob; float tap1[4]; float tap2[4]; };
     const Case cases[] = {
@@ -721,10 +721,10 @@ TEST (fx_imported_chorus_taps_follow_the_measured_source_sweep)
     }
 }
 
-// The imported chorus while the stage is always active (feedback 13.4 %, clicks 100 ms apart): the taps of the source's FX Chorus of a factory keyboard preset
+// The chorus while the stage is always active (feedback 13.4 %, clicks 100 ms apart): the taps of the source's FX Chorus of a factory keyboard preset
 // (Rate 0.2 Hz, depth knob 26.458, Delay 4.543 and 0.936 ms, Wet 71.93 %, Filt 2963, Feedback 13.39 %, sweep phase 0) sweep at 24.4 ms/s each (the
 // deconvolved tap positions of clicks 2 to 8 and 2 to 7, left channel; the engine peak is found within 0.9 ms and may differ from them by the filter delay).
-TEST (fx_imported_chorus_sweep_follows_the_measured_always_active_rate)
+TEST (fx_chorus_sweep_follows_the_measured_always_active_rate)
 {
     const float tap1[7] = { 27.90f, 25.50f, 23.06f, 20.60f, 18.17f, 15.73f, 13.29f };
     const float tap2[6] = { 40.75f, 43.33f, 45.90f, 48.46f, 51.02f, 53.58f };
@@ -776,11 +776,11 @@ TEST (fx_imported_chorus_sweep_follows_the_measured_always_active_rate)
     CHECK_NEAR (mean3 (tap2, 3) - mean3 (tap2, 0), 7.69f, 1.0f);
 }
 
-// The sweep of the imported chorus after a click: the stop rule (the sweep runs while the input or a tap is above 1.4e-6 and 32 ms longer, 3 ms after the first burst) and the first burst after the very
+// The sweep of the chorus after a click: the stop rule (the sweep runs while the input or a tap is above 1.4e-6 and 32 ms longer, 3 ms after the first burst) and the first burst after the very
 // first input (tolerance 1.2 ms: the matched-filter estimate of the test differs from the deconvolution of the measurement by up to 1 ms). Reference: the source chorus of a factory keyboard preset with depth knob 6, Delay 18 and 1 ms, Rate 0.8 Hz, Feedback 13.4 %, sweep phase 94.97 degrees (the stored LFO phasor),
 // a click at 0.5 s (the first input), then clicks at 6.0 and 6.3 s and 11.0 s (deconvolved taps of the left channel, longer tap / shorter tap in ms:
 // 31.56 / 2.92, 27.98 / 5.33, 23.08 / 10.44). The click is a 12 ms damped burst of the peak level 0.134 of the source oscillator.
-TEST (fx_imported_chorus_sweep_after_clicks_follows_the_source_stop_rule_and_first_burst)
+TEST (fx_chorus_sweep_after_clicks_follows_the_source_stop_rule_and_first_burst)
 {
     ModuleValues values (1);
     values["chorus.mix"] = 71.93f;
@@ -846,7 +846,7 @@ TEST (fx_imported_chorus_sweep_after_clicks_follows_the_source_stop_rule_and_fir
 // The first signal after a fresh state starts the sweep 22 ms of sweep time behind the stored phase. Reference: the source chorus (Rate 0.8 Hz, depth knob 12, Delay 18 and 1 ms,
 // Wet 100 %, no feedback) on 12 ms damped bursts in pairs 0.7 s apart every 5 s from 1.0 s; deconvolved taps of the left channel, longer tap / shorter tap in ms at the burst of 11.7, 16.0 and
 // 21.0 s: 39.58 / 7.17, 35.92 / 11.19, 29.04 / 18.73. Without the lead the taps are 1.1 to 1.2 ms away (the matched filter of the test reads the taps to about 0.5 ms).
-TEST (fx_imported_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
+TEST (fx_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
 {
     ModuleValues values (1);
     values["chorus.mix"] = 100.0f;
@@ -906,10 +906,10 @@ TEST (fx_imported_chorus_start_lead_puts_the_later_bursts_on_the_source_taps)
     }
 }
 
-// The sweep of the imported chorus stands still through a pause (rack clock). Reference: the source ladder chorus (Rate 0.0614 Hz, Feedback 13.4, Delay 4.54 and 0.94 ms,
-// Wet 71.9, the depth of the imported default 0.8125) on clicks: a click at 3.05 s after a lead-in click at 0.05 s has the taps of the click at 3.55 s after a first click at 3.05 s (the sweep did not move in the 3 s pause), deconvolved
+// The sweep of the chorus stands still through a pause (rack clock). Reference: the source ladder chorus (Rate 0.0614 Hz, Feedback 13.4, Delay 4.54 and 0.94 ms,
+// Wet 71.9, the depth of the default 0.8125) on clicks: a click at 3.05 s after a lead-in click at 0.05 s has the taps of the click at 3.55 s after a first click at 3.05 s (the sweep did not move in the 3 s pause), deconvolved
 // taps of the left channel 28.29 / 40.17 ms (shorter / longer) in both series. A stop level that keeps the sweep awake for the decaying tail of a click moves the taps after the pause.
-TEST (fx_imported_chorus_sweep_stands_still_through_a_pause_of_three_seconds)
+TEST (fx_chorus_sweep_stands_still_through_a_pause_of_three_seconds)
 {
     ModuleValues values (1);
     values["chorus.mix"] = 71.93f;
@@ -970,10 +970,10 @@ TEST (fx_imported_chorus_sweep_stands_still_through_a_pause_of_three_seconds)
     CHECK (std::fabs (shorterA - 28.29f) < 1.4f);
 }
 
-// The Ring Mod carrier of the imported mode runs on the rack clock: it advances for the samples the chain reports as awake (units behind it still have signal, FxModule::rackAwakeSamples),
+// The Ring Mod carrier runs on the rack clock: it advances for the samples the chain reports as awake (units behind it still have signal, FxModule::rackAwakeSamples),
 // as the source carrier of a rack runs through the tails behind it. Reference: the source carrier peaks after a note at the knob 0 (8.176 Hz) 0.100 at 0.45 .. 0.575 s of running time. A 0.1 s tone,
 // awake reported up to 0.45 s, 1.5 s of rest and a second tone start the carrier of the second tone at the value of a tone that ran 0.45 s; without the report it starts at that of 0.13 s (0.053 against 0.116 measured here).
-TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_rack)
+TEST (fx_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_rack)
 {
     using namespace synthyboy::synth;
     int model = -1, style = -1;
@@ -1034,7 +1034,7 @@ TEST (fx_imported_ring_mod_carrier_runs_through_the_awake_time_reported_by_the_r
 
 // The Chorus clamps depth above knob 26.0 (p.depth <= 0.8125 -> 62.6 ms max extent, equal on L and R),
 // sweeps at the Rate knob in Hz while the stage is active and pauses on silence.
-TEST (fx_imported_chorus_depth_clamp_and_rate_law)
+TEST (fx_chorus_depth_clamp_and_rate_law)
 {
     auto renderImpulse = [] (float depthPct, float delay2Ms, float rateHz) {
         synth::Chorus ch;
@@ -1065,10 +1065,10 @@ TEST (fx_imported_chorus_depth_clamp_and_rate_law)
     // Depth 81.25% (knob 26.0) and 100.0% (knob 32.0) produce identical output.
     const auto [c26L, c26R] = renderImpulse (81.25f, 12.0f, 0.5f);
     const auto [c32L, c32R] = renderImpulse (100.0f, 12.0f, 0.5f);
-    double maxDiffClassic = 0.0;
+    double maxDiffDepth = 0.0;
     for (size_t i = 0; i < c26L.size(); ++i)
-        maxDiffClassic = std::max (maxDiffClassic, static_cast<double> (std::max (std::abs (c26L[i] - c32L[i]), std::abs (c26R[i] - c32R[i]))));
-    CHECK (maxDiffClassic < 1e-6);
+        maxDiffDepth = std::max (maxDiffDepth, static_cast<double> (std::max (std::abs (c26L[i] - c32L[i]), std::abs (c26R[i] - c32R[i]))));
+    CHECK (maxDiffDepth < 1e-6);
 
     // The sweep pauses on silence: the position of the first tap at the second click does not depend on the gap between the clicks
     // (0.5 s or 1.5 s of silence, no feedback), whereas the same gap with clicks in between would move it.
@@ -1106,9 +1106,9 @@ TEST (fx_imported_chorus_depth_clamp_and_rate_law)
     CHECK_NEAR (shortGap, longGap, 0.03);
 }
 
-// Both taps of the imported chorus share one base delay: the source taps sit 0.255 ms above the Delay knob value on both taps (Filt 2318 Hz, depth 0) for knobs 18 / 1, 5 / 0 and
+// Both taps of the chorus share one base delay: the source taps sit 0.255 ms above the Delay knob value on both taps (Filt 2318 Hz, depth 0) for knobs 18 / 1, 5 / 0 and
 // 2 / 15; a different base delay per tap left them 0.164 ms early and 0.186 ms late.
-TEST (fx_imported_chorus_taps_share_one_base_delay)
+TEST (fx_chorus_taps_share_one_base_delay)
 {
     // white noise through the chorus, the impulse response of the left channel from the cross correlation with the input; the centroid of its square within +-0.5 ms of each tap
     const auto centroidOffsetMs = [] (float delay1Ms, float delay2Ms, float tapMs) {
@@ -1160,9 +1160,9 @@ TEST (fx_imported_chorus_taps_share_one_base_delay)
     CHECK_NEAR (d, -0.402, 0.02);
 }
 
-TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
+TEST (fx_hyper_preserves_stereo_and_dimension_taps)
 {
-    synth::ClassicHyper ch;
+    synth::StereoHyper ch;
     ch.prepare (kSr);
     ch.set (1.0f, 4, 0.5f, 4.0f, 0.0f, 0.0f);
 
@@ -1181,7 +1181,7 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
     CHECK (lSq > 1e-3);
     CHECK (rSq == 0.0);
 
-    // Classic Dimension: pure-Side tap pairs P (15.02 + 100 s, 20.9075 + 139.24 s ms, polarity +, -) and Q (17.7225 + 118 s, 24.6675 + 164.30 s ms, polarity +, -)
+    // Dimension: pure-Side tap pairs P (15.02 + 100 s, 20.9075 + 139.24 s ms, polarity +, -) and Q (17.7225 + 118 s, 24.6675 + 164.30 s ms, polarity +, -)
     // whose gains are 0.4765 * cos and 0.4765 * sin of an LFO at 0.455 Hz that starts at -90 degrees on the first audio sample (dimSize s = 0.645).
     ch.reset();
     ch.set (0.0f, 4, 0.6f, 4.0f, 1.0f, 0.645f);
@@ -1231,10 +1231,10 @@ TEST (fx_classic_hyper_preserves_stereo_and_dimension_taps)
 
 // Source Hyper voice starts on first non-zero sample with per-voice L/R phases and rate spreads:
 // Voice 0 starts at L=0.1408 (~3.44 ms at detune 59.76%), R=0.1314 (~3.21 ms), dry tap 0.45 and voice gain 1.00 with 240 Hz 2-pole HPF.
-TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
+TEST (fx_hyper_voice_follows_the_measured_delay_triangle)
 {
     auto tapMsAt = [] (int channel, double clickSec, double dryPreSec) {
-        synth::ClassicHyper ch;
+        synth::StereoHyper ch;
         ch.prepare (kSr);
         ch.set (1.0f, 1, 0.5976f, 0.0964f, 0.0f, 0.0f);
         const int dryAt = static_cast<int> (dryPreSec * kSr);
@@ -1272,10 +1272,10 @@ TEST (fx_classic_hyper_voice_follows_the_measured_delay_triangle)
 
 // The start phase of every voice triangle is stored in the source preset (field `lfo`): the voice delay starts at tri(stored + 0.5) times the detune extent.
 // Keys preset, Detune 100 %, Rate 0: voice 0 starts at 14.196 ms (L) and 17.789 ms (R) in the source. The unison 1 voice is voice 0.
-TEST (fx_classic_hyper_start_phases_follow_the_stored_lfo_field)
+TEST (fx_hyper_start_phases_follow_the_stored_lfo_field)
 {
     auto tapMs = [] (int channel, size_t voice) {
-        synth::ClassicHyper ch;
+        synth::StereoHyper ch;
         ch.prepare (kSr);
         float left[7], right[7];
         for (int v = 0; v < 7; ++v) left[v] = right[v] = -1.0f;
@@ -1300,13 +1300,13 @@ TEST (fx_classic_hyper_start_phases_follow_the_stored_lfo_field)
 
 // Delay law of the source voices: delay = 1 sample + 0.2 ms * (1 + detune in percent) * triangle, read on continuous white noise at Detune 15 / 40 / 100 %
 // (maximum 3.2000 / 8.2000 / 20.2000 ms plus 1.0007 / 1.0010 / 1.0017 samples). Stored phase 0 starts the voice at the triangle peak (stored + 0.5 = 0.5).
-TEST (fx_classic_hyper_delay_follows_one_sample_plus_two_tenth_ms_per_detune_percent)
+TEST (fx_hyper_delay_follows_one_sample_plus_two_tenth_ms_per_detune_percent)
 {
     const double expectedMs[3] = { 3.2000, 8.2000, 20.2000 };
     const float detune[3] = { 0.15f, 0.40f, 1.0f };
     for (int k = 0; k < 3; ++k)
     {
-        synth::ClassicHyper ch;
+        synth::StereoHyper ch;
         ch.prepare (kSr);
         float left[7], right[7];
         for (int v = 0; v < 7; ++v) left[v] = right[v] = -1.0f;
@@ -1327,7 +1327,7 @@ TEST (fx_classic_hyper_delay_follows_one_sample_plus_two_tenth_ms_per_detune_per
 
 // The four voices of a source Hyper stage 3.4 s after the first audio: continuous white noise through the Zenatrope bell HyperD (unison 4, Detune 65.43 %, Rate 21.423 %), the impulse response read in an
 // 80 ms window: left voices 0.99 / 6.82 / 9.81 / 12.00 ms, right 3.67 / 6.10 / 11.03 / 12.40 ms (read to about 0.03 ms, compared at 0.08 ms with the engine peak pick of one sample); the waveform residual of the fitted model is -47 dB over 6 s.
-TEST (fx_classic_hyper_voices_after_continuous_excitation_match_the_source_taps)
+TEST (fx_hyper_voices_after_continuous_excitation_match_the_source_taps)
 {
     float left[7], right[7];
     for (int v = 0; v < 7; ++v) left[v] = right[v] = -1.0f;
@@ -1338,7 +1338,7 @@ TEST (fx_classic_hyper_voices_after_continuous_excitation_match_the_source_taps)
     const int clickAt = static_cast<int> (clickSec * kSr);
     const auto voiceMs = [&] (int channel, int unison) {
         const auto run = [&] (int count) {
-            synth::ClassicHyper ch;
+            synth::StereoHyper ch;
             ch.prepare (kSr);
             ch.setStartPhases (left, right);
             ch.set (1.0f, count, 0.654331f, 0.0458954f, 0.0f, 0.0f);
@@ -1372,7 +1372,7 @@ TEST (fx_classic_hyper_voices_after_continuous_excitation_match_the_source_taps)
 
 // Per-voice start phases and rate multipliers measured across unison 1..7 on continuous noise,
 // The Rate knob moves the triangles at x^2 Hz, so rates far below 0.05 Hz are reachable.
-TEST (fx_classic_hyper_unison_phases_and_classic_rate)
+TEST (fx_hyper_unison_phases_and_rate)
 {
     using namespace synthyboy::synth;
     const auto tapAt = [] (int channel, int unisonCount, float rateHz, double clickSec) {
@@ -1423,7 +1423,7 @@ TEST (fx_classic_hyper_unison_phases_and_classic_rate)
     CHECK_NEAR (addedTapMs (0, 7, 0.0225f, 0.0), 4.29, 0.12);
 }
 
-TEST (fx_classic_flanger_r_offset_and_delay_sweep)
+TEST (fx_flanger_r_offset_and_delay_sweep)
 {
     auto runDc = [] (float mix, float feedback, float depth, float phaseOff, double& outGainL, double& outGainR) {
         synth::Flanger fl;
@@ -1486,9 +1486,9 @@ TEST (fx_classic_flanger_r_offset_and_delay_sweep)
     CHECK (maxDiffR > 0.02);
 }
 
-TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
+TEST (fx_flanger_triangle_linear_depth_and_start_phase)
 {
-    auto tapMs = [] (float depth, float classicPhase) {
+    auto tapMs = [] (float depth, float startPhase) {
         synth::Flanger fl;
         fl.prepare (kSr);
         synth::Flanger::Params p;
@@ -1498,7 +1498,7 @@ TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
         p.depth = depth;
         p.phaseOffset = 0.5f;
         fl.set (p);
-        fl.setPhase (classicPhase);
+        fl.setPhase (startPhase);
         std::vector<float> l (512, 0.0f), r (512, 0.0f);
         l[0] = r[0] = 1.0f;
         fl.process (l.data(), r.data(), 512);
@@ -1513,7 +1513,7 @@ TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
     CHECK_NEAR (tapMs (0.5f, 0.5f), 1.89, 0.03);
     CHECK_NEAR (tapMs (1.0f, 0.5f), 3.64, 0.03);
 
-    // Leading silence must not advance classic LFO phase before the first non-zero sample.
+    // Leading silence must not advance the LFO phase before the first non-zero sample.
     synth::Flanger flA, flB;
     flA.prepare (kSr);
     flB.prepare (kSr);
@@ -1546,7 +1546,7 @@ TEST (fx_classic_flanger_triangle_linear_depth_and_start_phase)
 
 // Allpasses FX filter: a pure delay that follows the Freq knob with a second order low cut behind it, not a dispersive allpass chain
 // (source impulse response of the Lead R0-4 filter at Wet 100 %, one tap of +0.946 at 373 samples for 141 Hz, -3.5 dB at 159 Hz, -0.5 dB at 400 Hz).
-TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
+TEST (fx_allpasses_is_a_delay_with_a_low_cut)
 {
     using namespace synthyboy::synth;
     int model = -1, style = -1;
@@ -1620,7 +1620,7 @@ TEST (fx_imported_allpasses_is_a_delay_with_a_low_cut)
 // Ring Mod FX filter: the carrier amplitude grows with the accumulated carrier phase, G y / sqrt (1 + y^2), y = 0.02663 exp (phase / 20), stands still while the
 // input is silent, and the drive scales it with 0.345 d - 0.00145 d^2 dB (d in percent). Reference values: the source carrier peaks after a note at the knob 0 (8.176 Hz), 0.100 at 0.506 s,
 // 0.385 at 1.056 s, 0.794 at 1.486 s, 1.004 at 1.974 s, 1.030 settled; the drive peaks of a settled carrier 1.082 / 1.534 / 4.80 times the unity peak at 2 / 11.4 / 50 percent.
-TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
+TEST (fx_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
 {
     using namespace synthyboy::synth;
     int model = -1, style = -1;
@@ -1698,9 +1698,9 @@ TEST (fx_imported_ring_mod_carrier_grows_with_its_phase_and_rests_on_silence)
     CHECK_NEAR (peak (gapped, gappedOut, 2.1 + 0.4), peak (input, continuous, 0.6 + 0.4), 0.06);
 }
 
-// The imported Ring Mod carrier is one sine at the Freq knob for both channels: Pan does not move it (the source carrier of the Whistleblower FX filter, Pan +1.8 percent, runs at 8.1717 Hz over 56
+// The Ring Mod carrier is one sine at the Freq knob for both channels: Pan does not move it (the source carrier of the Whistleblower FX filter, Pan +1.8 percent, runs at 8.1717 Hz over 56
 // crossings against the knob 8.1758 Hz of the Pan 0 probe; the Pan law of the other filter models would have put it at 8.074 Hz, 1.2 percent slow, and the stage at 2.09 / 1.72 dB instead of 0.76 / 0.20).
-TEST (fx_imported_ring_mod_carrier_ignores_pan)
+TEST (fx_ring_mod_carrier_ignores_pan)
 {
     using namespace synthyboy::synth;
     int model = -1, style = -1;

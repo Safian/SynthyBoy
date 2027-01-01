@@ -943,7 +943,7 @@ void FxChain::runRack (int rack, float* l, float* r, int n, int t0, int depth) n
     if (depth > 2)
         return;
     const Plan& p = plan[static_cast<size_t> (rack)];
-    const bool clock = depth == 0 && rack == rackId; // the imported rack clock follows the units of the main rack only
+    const bool clock = depth == 0 && rack == rackId; // the rack clock follows the units of the main rack only
     int lastOut[kMaxRackItems];
     for (int& v : lastOut)
         v = -1;

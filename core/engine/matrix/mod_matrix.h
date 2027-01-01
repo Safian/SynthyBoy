@@ -32,6 +32,9 @@ enum Source : int
     kSrcActiveVoices = 49, kSrcNoteOnAlt, kSrcNoteOnRand2, kSrcNoteOnRandDiscrete, kSrcReleaseVelocity, kSrcExpressionX, kSrcFixed,
     kSrcRlfo1Y = 56,         // .. 59 (the Y output of rlfo1 .. rlfo4)
     kSrcMacro9 = 60,         // .. 67
+    kSrcLfo1Y = 68,          // .. 77 (the Y output of lfo1 .. lfo10, of a path shape)
+    kSrcRlfo5 = 78,          // .. 83 (rlfo5 .. rlfo10)
+    kSrcRlfo5Y = 84,         // .. 89
     kNumSourceIds = kNumModSources + 1
 };
 
@@ -41,8 +44,13 @@ inline int srcEnv (int i) noexcept { return kSrcEnv1 + i; }
 inline int srcLfo (int i) noexcept { return i < 8 ? kSrcLfo1 + i : kSrcLfo9 + (i - 8); }
 /** The number of the LFO that is source `src`, or -1. */
 inline int lfoOfSource (int src) noexcept { return src >= kSrcLfo1 && src < kSrcLfo1 + 8 ? src - kSrcLfo1 : src >= kSrcLfo9 && src < kSrcLfo9 + 2 ? 8 + src - kSrcLfo9 : -1; }
-inline int srcRlfo (int i) noexcept { return kSrcRlfo1 + i; }
-inline int srcRlfoY (int i) noexcept { return kSrcRlfo1Y + i; }
+inline int srcRlfo (int i) noexcept { return i < 4 ? kSrcRlfo1 + i : kSrcRlfo5 + (i - 4); }
+inline int srcRlfoY (int i) noexcept { return i < 4 ? kSrcRlfo1Y + i : kSrcRlfo5Y + (i - 4); }
+inline int srcLfoY (int i) noexcept { return kSrcLfo1Y + i; }
+inline constexpr int kNumRlfos = 10;
+
+/** The retrigger inputs, the order of the retrig.* parameters. */
+enum RetrigTarget : int { kRetrigOsc1 = 0, kRetrigNoise = 4, kRetrigEnv1 = 5, kRetrigLfo1 = 11, kRetrigRlfo1 = 21, kNumRetrigTargets = 31 };
 inline int srcMacro (int i) noexcept { return i < 4 ? kSrcMacro1 + i : i < 8 ? kSrcMacro5 + (i - 4) : kSrcMacro9 + (i - 8); }
 
 using SourceMask = std::bitset<kNumSourceIds>;
@@ -52,13 +60,26 @@ inline SourceMask voiceControlBypassMask() noexcept
     return ~(sourceBit (kSrcVoiceIndex) | sourceBit (kSrcVoiceMod1) | sourceBit (kSrcVoiceMod2));
 }
 
+/** The sources that have a value without a voice (SynthEngine::putSharedSources fills them). The free running LFOs are not here: only the slots that read one step it. */
+inline SourceMask sharedSourceMask() noexcept
+{
+    SourceMask mask;
+    for (int id : { int (kSrcVelocity), int (kSrcNote), int (kSrcAftertouch), int (kSrcPitchWheel), int (kSrcModWheel), int (kSrcActiveVoices), int (kSrcFixed) })
+        mask.set (static_cast<size_t> (id));
+    for (int m = 0; m < kNumMacros; ++m)
+        mask.set (static_cast<size_t> (srcMacro (m)));
+    for (int r = 0; r < kNumRlfos; ++r)
+        mask.set (static_cast<size_t> (srcRlfo (r))).set (static_cast<size_t> (srcRlfoY (r)));
+    return mask;
+}
+
 /** How the control value of a destination relates to its knob: the modulation is summed in the control domain. */
 enum class DestKind : uint8_t { lin, sqrtLevel, quart, quint, log2Seconds, log2Hz, note, volume };
 
-/** The modulation of the master tune and of the Coarse knob of an imported oscillator spans 128 st (measured: a slot at 10 / 25 / 50 / 100 percent swings both by the same 0.068 / 0.170 / 0.340 / 0.680 octaves peak to peak; the native Coarse span is 96 st, the master tune 2 st). */
-inline constexpr float kClassicCoarseModSpan = 128.0f;
-/** The modulation of the ratio of an imported oscillator in Ratio pitch mode spans 65 ratio units (the knob runs from -1 to 64; measured: a macro slot at 5 / 20 percent moves a ratio of 1 to 4.25 / 14.0 at the full source value, linear in the value and in the amount). */
-inline constexpr float kClassicRatioModSpan = 65.0f;
+/** The modulation of the master tune and of the Coarse knob of an oscillator spans 128 st (measured: a slot at 10 / 25 / 50 / 100 percent swings both by the same 0.068 / 0.170 / 0.340 / 0.680 octaves peak to peak; the native Coarse span is 96 st, the master tune 2 st). */
+inline constexpr float kCoarseModSpan = 128.0f;
+/** The modulation of the ratio of an oscillator in Ratio pitch mode spans 65 ratio units (the knob runs from -1 to 64; measured: a macro slot at 5 / 20 percent moves a ratio of 1 to 4.25 / 14.0 at the full source value, linear in the value and in the amount). */
+inline constexpr float kRatioModSpan = 65.0f;
 
 struct DestLaw
 {
@@ -201,7 +222,7 @@ struct EvalContext
 };
 
 // One unshaped LFO slot controls this oscillator level. The scale and offset
-// are in the imported amplitude knob's domain, before squaring.
+// are in the amplitude knob's domain, before squaring.
 struct LfoLevelRoute
 {
     int lfo = -1;
@@ -222,10 +243,12 @@ public:
     void setContent (const VoiceContent* c) noexcept { content = c; }
     /** True when a compiled slot routes Poly Aftertouch (source or aux) to Filter 1 Cutoff. */
     bool hasPolyAftertouchToFilter1Cutoff() const noexcept { return hasPolyAftertouchToCutoff; }
-    /** True when a compiled classic-transfer slot routes an audio source to Filter 1 or 2 Cutoff. */
+    /** True when a compiled slot routes an audio source to Filter 1 or 2 Cutoff. */
     bool hasAudioToFilterCutoff() const noexcept { return hasAudioCutoff; }
     /** Bit l: a slot routes LFO l to Filter 1 or 2 Cutoff without a slew (the voice then follows the jumps of that LFO sample by sample). */
     uint32_t lfoToFilterCutoff() const noexcept { return lfoCutoffMask; }
+    /** Bit k: a compiled slot has retrigger input k (RetrigTarget) as its destination. */
+    uint32_t retrigTargets() const noexcept { return retrigMask; }
     /** Evaluates one audio-rate slot's shaped source value for sample `rawSample` (in [-1, +1]). */
     float evalAudioSource (int slotPos, float rawSample) const noexcept;
     int slotSource (int slotPos) const noexcept { return slots[slotPos].source; }
@@ -255,6 +278,7 @@ private:
     bool hasPolyAftertouchToCutoff = false;
     bool hasAudioCutoff = false;
     uint32_t lfoCutoffMask = 0;
+    uint32_t retrigMask = 0;
     const VoiceContent* content = nullptr;
 };
 } // namespace synth

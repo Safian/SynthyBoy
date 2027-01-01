@@ -394,9 +394,9 @@ TEST (bode_hilbert_low_frequency_response)
 }
 
 
-TEST (bode_classic_allpass_pair_reference)
+TEST (bode_allpass_pair_reference)
 {
-    // reference (docs/measurements/measurements.csv, the classic Bode on the h-bass rack, identical input): the dry path is delayed 11 samples, the shifted path has unit gain
+    // reference (docs/measurements/measurements.csv, the Bode shifter on the h-bass rack, identical input): the dry path is delayed 11 samples, the shifted path has unit gain
     // and the image of the shift is below -70 dB (300 Hz: -69.1 dB) of the wanted sideband from 30 Hz to 18 kHz
     const double sr = 48000.0;
     {
@@ -445,7 +445,7 @@ TEST (bode_classic_allpass_pair_reference)
         // width 1: the left channel carries the lower sideband for a positive shift and the right channel the upper one (the source law)
         const double magUp = dftMag (sigR, f + shiftHz), magDown = dftMag (sigL, f - shiftHz);
         const double magImgR = dftMag (sigR, f - shiftHz), magImgL = dftMag (sigL, f + shiftHz);
-        std::printf ("BODE-CLASSIC f=%6.0f: up %.4f down %.4f image R %.1f dB image L %.1f dB\n", f, magUp, magDown,
+        std::printf ("BODE f=%6.0f: up %.4f down %.4f image R %.1f dB image L %.1f dB\n", f, magUp, magDown,
                      20.0 * std::log10 (std::max (magImgR, 1e-12) / magUp), 20.0 * std::log10 (std::max (magImgL, 1e-12) / magDown));
         CHECK (std::fabs (20.0 * std::log10 (magUp)) < 0.05);
         CHECK (20.0 * std::log10 (std::max (magImgR, 1e-12) / magUp) < -70.0);
@@ -457,7 +457,7 @@ TEST (bode_classic_allpass_pair_reference)
     }
 }
 
-TEST (bode_classic_output_mix_weights_the_sidebands_like_the_source)
+TEST (bode_output_mix_weights_the_sidebands_like_the_source)
 {
     // reference: a 220 Hz sine through the source shifter at 100 Hz, Wet 100, Output Mix m and Width w; the line levels of the lower (120 Hz) and the upper (320 Hz) sideband
     // as linear weights of the full level, left and right: { m, w, L lower, L upper, R lower, R upper }
@@ -496,9 +496,9 @@ TEST (bode_classic_output_mix_weights_the_sidebands_like_the_source)
     }
 }
 
-TEST (bode_classic_inphase_phase_reference)
+TEST (bode_inphase_phase_reference)
 {
-    // reference (docs/measurements/measurements.csv, the classic Bode at shift 0, noise through the source, 116 s transfer function): the phase of the output against the input in degrees
+    // reference (docs/measurements/measurements.csv, the Bode shifter at shift 0, noise through the source, 116 s transfer function): the phase of the output against the input in degrees
     struct Ref { double hz, deg; };
     const Ref refs[] = { { 99.976, 139.151 }, { 399.902, 42.640 }, { 1000.122, 88.922 }, { 4000.122, -82.234 }, { 10000.122, 147.358 }, { 16999.878, 16.158 } };
     const double sr = 48000.0;
@@ -527,14 +527,14 @@ TEST (bode_classic_inphase_phase_reference)
         double deg = (std::atan2 (outIm, outRe) - std::atan2 (inIm, inRe)) * 180.0 / kPi - ref.deg;
         while (deg > 180.0) deg -= 360.0;
         while (deg < -180.0) deg += 360.0;
-        std::printf ("BODE-CLASSIC-PHASE f=%8.1f error %.2f deg\n", ref.hz, deg);
+        std::printf ("BODE-PHASE f=%8.1f error %.2f deg\n", ref.hz, deg);
         CHECK (std::fabs (deg) < 2.0);
     }
 }
 
-TEST (bode_classic_low_frequency_phase_reference)
+TEST (bode_low_frequency_phase_reference)
 {
-    // reference (docs/measurements/measurements.csv, the classic Bode at shift 0, 116 s noise transfer function of the source): the phase of the output against the input in degrees below 30 Hz,
+    // reference (docs/measurements/measurements.csv, the Bode shifter at shift 0, 116 s noise transfer function of the source): the phase of the output against the input in degrees below 30 Hz,
     // where the slowest corners of the in-phase cascade sit (the lowest 1.2 Hz: a corner lower rings for seconds, the source tail decays at 77 dB per second)
     struct Ref { double hz, deg; };
     const Ref refs[] = { { 5.127, -62.737 }, { 8.057, -179.406 }, { 11.719, 78.348 }, { 16.113, -11.390 }, { 21.973, -101.824 }, { 29.297, 165.934 } };
@@ -567,15 +567,15 @@ TEST (bode_classic_low_frequency_phase_reference)
         double deg = (std::atan2 (outIm, outRe) - std::atan2 (inIm, inRe)) * 180.0 / kPi - ref.deg;
         while (deg > 180.0) deg -= 360.0;
         while (deg < -180.0) deg += 360.0;
-        std::printf ("BODE-CLASSIC-LOWPHASE f=%7.3f error %.2f deg\n", ref.hz, deg);
+        std::printf ("BODE-LOWPHASE f=%7.3f error %.2f deg\n", ref.hz, deg);
         CHECK (std::fabs (deg) < 6.5);
     }
 }
 
-TEST (bode_classic_tail_decays_with_the_source_rate)
+TEST (bode_tail_decays_with_the_source_rate)
 {
     // The source output after the input ended: the h-bass stage capture decays by 31.5 dB from 3.2 to 3.6 s after a quiet window (77 dB per second, `-90.1` to `-121.2` dB).
-    // The imported cascade has no corner below 1.2 Hz; its tail after a 2 s burst of 40 Hz must fall at least 60 dB per second between 1.0 s and 1.4 s after the end.
+    // The cascade has no corner below 1.2 Hz; its tail after a 2 s burst of 40 Hz must fall at least 60 dB per second between 1.0 s and 1.4 s after the end.
     const double sr = 48000.0;
     Bode bode;
     bode.prepare (sr, 512);
@@ -598,7 +598,7 @@ TEST (bode_classic_tail_decays_with_the_source_rate)
     };
     const double early = rmsDb (burst + 48000, burst + 48000 + 4800);
     const double late = rmsDb (burst + 48000 + 19200, burst + 48000 + 19200 + 4800);
-    std::printf ("BODE-CLASSIC-TAIL early %.2f dB late %.2f dB, %.1f dB per second\n", early, late, (early - late) / 0.4);
+    std::printf ("BODE-TAIL early %.2f dB late %.2f dB, %.1f dB per second\n", early, late, (early - late) / 0.4);
     CHECK ((early - late) / 0.4 > 60.0);
 }
 

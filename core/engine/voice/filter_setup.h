@@ -28,7 +28,7 @@ inline float filterLevelGain (float db) noexcept { return db > kFilterLevelOffDb
 /** Everything about a filter that follows from its model and style alone. */
 struct FilterKind
 {
-    int type = -1;                    // the FilterType, -1 = one of the eight models of classic_filters.h
+    int type = -1;                    // the FilterType, -1 = one of the eight models of core_filters.h
     bool is (filters::FilterType t) const noexcept { return type == static_cast<int> (t); }
 };
 
@@ -115,7 +115,7 @@ inline void fillFilterBase (FilterSettings& s, const FilterIdx& fi, GetL&& P, Ge
     s.clean = cleanMode;
     s.resonance = P (fi.resonance) * 0.01f;
     s.driveKnob = P (fi.drive) * 0.01f;
-    s.driveDb = 0.2f * P (fi.drive);   // the eight classic models: 100 % = 20 dB
+    s.driveDb = 0.2f * P (fi.drive);   // the eight core models: 100 % = 20 dB
     s.combOffset = P (fi.combOffset);
     s.formantX = P (fi.formantX) * 0.01f;
     s.formantY = P (fi.formantY) * 0.01f;

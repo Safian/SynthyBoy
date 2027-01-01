@@ -42,17 +42,17 @@ struct Options
     bool list = false, verbose = false, allInstances = false;
 };
 
-/** Instances 2 .. N of a family (osc2/3, lfo2..10, rlfo2..4, env3..6, mod02..64, fxi02..24) are the same code as instance 1: they run at the quick density unless --all-instances. */
+/** Instances 2 .. N of a family (osc2/3, lfo2..10, rlfo2..10, env3..6, mod02..64, fxi02..24) are the same code as instance 1: they run at the quick density unless --all-instances. */
 bool followerInstance (const std::string& k)
 {
-    static const std::regex rx ("^(osc[234]\\.|lfo([2-9]|10)\\.|rlfo[2-4]\\.|env[3-6]\\.|mod(0[2-9]|[1-6][0-9])\\.|fxi(0[2-9]|1[0-9]|2[0-4])\\.)");
+    static const std::regex rx ("^(osc[234]\\.|lfo([2-9]|10)\\.|rlfo([2-9]|10)\\.|env[3-6]\\.|mod(0[2-9]|[1-6][0-9])\\.|fxi(0[2-9]|1[0-9]|2[0-4])\\.)");
     return std::regex_search (k, rx);
 }
 
 /** The last instance of each family: the one --quick keeps next to instance 1. */
 bool lastInstance (const std::string& k)
 {
-    static const std::regex rx ("^(osc4\\.|lfo10\\.|rlfo4\\.|env6\\.|mod64\\.|fxi24\\.)");
+    static const std::regex rx ("^(osc4\\.|lfo10\\.|rlfo10\\.|env6\\.|mod64\\.|fxi24\\.)");
     return std::regex_search (k, rx);
 }
 

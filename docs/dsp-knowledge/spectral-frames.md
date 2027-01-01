@@ -11,6 +11,7 @@ Code: [spectral.cpp](../../core/spectral/src/spectral.cpp), [spectral.h](../../c
   - Start and End do not limit a loop that is reached. A head that starts past the loop, or whose region ends in front of it, plays to the end of the region and stops.
 - A frame begins at the play head. `kPreFrames` = 3 more frames lie before the first one; only Transients reads them.
 - Pitch: a peak region moves by the rounded displacement of its measured partial, and the phase advances by the scaled instantaneous frequency.
+- A region moved by an odd number of bins takes half a turn more than its analysis phase (`kernels::regionTurn`): the window is centred in the frame, so a partial keeps its phase at the middle of the frame at every move. An octave down, single voices then correlate with the reference at the note start at every detune; without it the sign flips with the parity of the move, and unison voices cancel.
 - At ratio 1 (key and rate of the file) a moving head plays steady partials without any beating, at every speed.
 - Shifted partials beat slowly without Phase Lock (`SpreadTable`). Read from the lines of 80 steady tones (12 s, keys 55 and 64, all places of the partial between two bins): what counts is the part q of the displacement over a whole number of bins (-0.5 .. 0.5). At q = 0 the partial stands still, at 0.5 every bin runs 0.21 bins off per bin of distance from the partial, in between the errors are uneven (the table). Below ratio 1 they shrink with the ratio. The strengths of the bins always add up to the level of the still partial, so a note starts at full level and beats afterwards.
 - `kMaxGain` = 1.7 limits how far a bin beside the partial is raised to reach its measured strength. Without a limit noise gets 4 to 18 dB too loud; 1.7 has the smallest level and band errors over 32 factory samples (mean -0.3 dB, bands 1.4 dB).
@@ -61,12 +62,12 @@ Code: [spectral.cpp](../../core/spectral/src/spectral.cpp), [spectral.h](../../c
 
 A Spectral oscillator plays at most seven unison voices ([m-1283](../measurements/README.md#m-1283)).
 
-The unison gain law is not what separates the two instruments (a short kick, the sound with the largest difference, Mac):
+Level and side / mid ratio, ours against the reference (Detune 25 %, keys 48, 55, 60 and 67, stereo or mono file, Mac):
 
-| Setting | Level, ours - reference | Side / mid ratio, ours against the reference |
+| Sample | 3 voices | 7 voices |
 | --- | --- | --- |
-| 2, 3, 5 voices, Detune 10 % | within 0.1 dB | within 1.3 dB |
-| 1 voice shifted by 32 or 64 cents | -1.0 to +1.7 dB | mono |
-| 2, 3, 5 voices, Detune 40 % | +0.3 to +1.4 dB | 2.5 to 5 dB apart, either way |
+| Short kick | level -0.4 to -1.3 dB, ratio within 1.2 dB | level -0.2 to -1.4 dB, ratio within 2.2 dB |
+| Voice | level within 0.6 dB, ratio within 0.5 dB | level within 0.7 dB, ratio within 0.9 dB |
+| Bowed, sustained | level within 0.9 dB, ratio within 0.3 dB | level within 0.8 dB, ratio within 0.8 dB |
 
-Open: the differences at wide detune come from the pitch shift of each voice (the reference's peak shift is not known, see **Pitch** above), so no unison gain can remove them.
+Open: one single shifted voice already differs from the reference by up to 1.5 dB in a note (the kick an octave down drifts against the reference by about 1 Hz after the start), so the differences left are in the pitch shift of a voice, not in the unison levels. Tried and worse or no better over eight samples and seven keys: phases accumulated per analysis bin, the parity term outside the accumulated phase, and a region shifted by one frequency difference (Laroche / Dolson).

@@ -1051,7 +1051,7 @@ private:
         ui::setText (s.source, sizeof s.source, sourceName (static_cast<int> (std::lround (inst.param (sp.source)))));
         s.amount = std::clamp (inst.param (sp.amount) * 0.01f, -1.0f, 1.0f);
         s.bipolar = inst.param (sp.bipolar) >= 0.5f;
-        s.power = synthyboy::synth::classicMatrixExponent (inst.param (sp.power));
+        s.power = synthyboy::synth::slotCurveExponent (inst.param (sp.power));
         s.drawn = drawn_;
         s.delaySec = inst.param (sp.delay) * 0.001f;
         s.riseMs = inst.param (sp.rise);

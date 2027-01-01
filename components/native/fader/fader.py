@@ -98,14 +98,9 @@ def build_fader_definition(
 ) -> Dict[str, Any]:
     """Produces the SDK Composite definition for a vertical TrackAndThumb fader slider."""
     width = _style_size("mixer_strip.fader.width")
-    is_source = height <= _style_size("mixer_strip.fader.height_source")
-    track_h = _style_size(
-        "mixer_strip.fader.track_height_source" if is_source else "mixer_strip.fader.track_height_bus"
-    )
-    val_token = (
-        "mixer_strip.rect.slider_value_v_source" if is_source else "mixer_strip.rect.slider_value_v_bus"
-    )
-    value_rect = tuple(_style_size(val_token))
+    kind = next((k for k in ("source", "master") if height <= _style_size(f"mixer_strip.fader.height_{k}")), "bus")
+    track_h = _style_size(f"mixer_strip.fader.track_height_{kind}")
+    value_rect = tuple(_style_size(f"mixer_strip.rect.slider_value_v_{kind}"))
 
     clear = {"version": 1, "colour": "00000000", "image": ""}
 
@@ -285,11 +280,11 @@ def draw_scale(draw: Any, right: int, top: int, bottom: int, scale_mode: str, fo
 
 
 # ---- The ground picture of a mixer strip: the strip, its header band, the solo / mute boxes, the destination box, the LEVEL panel with the scale, the meter well, the slot panels ----
-STRIP_GROUNDS = {   # strip kind -> (scale, the height token of its LEVEL fader, slot panels below the fader, the destination box is the fixed OUTPUT label)
-    "source": (SCALE_PERCENT, "mixer_strip.fader.height_source", True, False),
-    "filter": (SCALE_LEVEL_DB, "mixer_strip.fader.height_source", True, False),
-    "bus": (SCALE_BUS_DB, "mixer_strip.fader.height_bus", False, False),
-    "master": (SCALE_SKEW_DB, "mixer_strip.fader.height_bus", False, True),
+STRIP_GROUNDS = {   # strip kind -> (scale, the height token of its LEVEL fader, the slot panels it draws below the fader, the destination box is the fixed OUTPUT label)
+    "source": (SCALE_PERCENT, "mixer_strip.fader.height_source", slice(None), False),
+    "filter": (SCALE_LEVEL_DB, "mixer_strip.fader.height_source", slice(None), False),
+    "bus": (SCALE_BUS_DB, "mixer_strip.fader.height_bus", slice(0), False),
+    "master": (SCALE_SKEW_DB, "mixer_strip.fader.height_master", slice(2, None), True),   # DIRECT in the row of B2
 }
 
 
@@ -365,9 +360,8 @@ def render_strip_ground(strip: str) -> Any:
     box((left + value["x"], bottom - value["bottom"] - value["height"], value["width"], value["height"]), value["radius"], "surface.control", "field.border")
     first, last = thumb_travel(_style_size(height_token.replace("fader.height_", "fader.track_height_")))   # the slider of the LEVEL cell starts at the panel top
     draw_scale(draw, left + scale["right"], top + first, top + last, scale_mode, bold(_style_size("mixer_strip.font.scale")))
-    if slots:
-        for rect in g["slots"]:
-            box(rect, g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
+    for rect in g["slots"][slots]:
+        box(rect, g["radius"], "mixer_strip.panel", "mixer_strip.panel.border")
     return image
 
 
@@ -386,7 +380,7 @@ def inactive_fader_definition(enabled):
 
 def level_faders(skins_dir: Optional[Path], file: str) -> Dict[str, Any]:
     """The LEVEL faders of `fader.skin_level_faders` (key -> file, height) that live in skin/`file`: {definition key: definition}; the four strip ground pictures
-    (`render_strip_ground`) are drawn into `skins_dir` with them."""
+    (`render_strip_ground`) and the meter pictures of the fader heights are drawn into `skins_dir` with them."""
     cells = {}
     for key, row in _style_size("fader.skin_level_faders").items():
         if row["file"] != file:
@@ -396,8 +390,10 @@ def level_faders(skins_dir: Optional[Path], file: str) -> Dict[str, Any]:
             cells[inactive] = inactive_fader_definition(cells[key])
     if cells and skins_dir:
         Path(skins_dir).mkdir(parents=True, exist_ok=True)
-        for strip in STRIP_GROUNDS:
+        from components.native.meter.meter import write_stereo_meter_assets
+        for strip, (_, height_token, _, _) in STRIP_GROUNDS.items():
             render_strip_ground(strip).save(Path(skins_dir) / strip_ground_name(strip), format="PNG")
+            write_stereo_meter_assets(skins_dir, _style_size(height_token))
     return cells
 
 

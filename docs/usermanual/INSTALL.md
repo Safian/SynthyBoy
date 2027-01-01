@@ -11,7 +11,7 @@ Use MPC OS 3.10.1 or later. Select the matching package for your MPC.
 | MPC Key 61 | `armv7` | `/sdcard/VST2 Plugins/` |
 | MPC XL | `aarch64` | `/nvme/VST2 Plugins/` |
 
-Version 0.9.1 was tested on both devices with MPC OS 3.11.0.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
+Version 0.9.2 was tested on both devices with MPC OS 3.11.0.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
 
 ## Where to copy the package
 

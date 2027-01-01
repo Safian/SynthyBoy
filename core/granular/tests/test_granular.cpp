@@ -1224,3 +1224,45 @@ TEST (granular_forward_loop_first_500ms_jump_start_and_loop_grains)
     }
 
 }
+
+// The markers of a looped grain: Ping-pong turns it at both ends, Reverse turns a forward grain at the end, Forward turns a backward grain at the start. The sample is its own position.
+TEST (granular_loop_grains_turn_at_the_markers)
+{
+    std::vector<float> ramp (44100);
+    for (size_t i = 0; i < ramp.size(); ++i)
+        ramp[i] = static_cast<float> (i) / static_cast<float> (ramp.size());
+    SampleData sample;
+    sample.loadFromFrames (ramp.data(), nullptr, static_cast<int> (ramp.size()), 44100.0);
+    const auto view = sample.view();
+
+    struct Case { synthyboy::sampleosc::LoopMode mode; float position, randDir, at4410, at17640; };
+    const Case cases[] = {
+        { synthyboy::sampleosc::LoopMode::forward,  0.45f, 0.0f, 0.30f, 0.35f },   // wraps at the end
+        { synthyboy::sampleosc::LoopMode::forward,  0.30f, 1.0f, 0.30f, 0.35f },   // turns at the start, then wraps at the end
+        { synthyboy::sampleosc::LoopMode::pingPong, 0.45f, 0.0f, 0.45f, 0.35f },   // turns at both ends
+        { synthyboy::sampleosc::LoopMode::reverse,  0.45f, 0.0f, 0.45f, 0.40f },   // turns at the end, then wraps backwards
+        { synthyboy::sampleosc::LoopMode::reverse,  0.30f, 1.0f, 0.45f, 0.40f },   // wraps backwards at the start
+    };
+    for (const auto& c : cases)
+    {
+        GrainParams p;
+        p.loopMode = c.mode;
+        p.loopLo = 0.25f;
+        p.loopHi = 0.5f;
+        p.loopGrains = true;
+        p.manual = true;
+        p.position = c.position;
+        p.randDir = c.randDir;
+        p.densityHz = 0.5f;
+        p.maxGrains = 1;
+        p.lengthSec = 1.0f;
+        p.windowAmount = 0.0f;
+        p.gain = 1.0f;
+        GranularVoice v;
+        v.prepare (44100.0);
+        v.noteOn (&view, p, 1u, 0.0f, false, 0.0f);
+        const auto out = render (v, p, 20000);
+        CHECK_NEAR (out[4410], c.at4410, 1.0e-3);
+        CHECK_NEAR (out[17640], c.at17640, 1.0e-3);
+    }
+}

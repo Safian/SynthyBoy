@@ -96,7 +96,7 @@ StateContent fullContent()
     l.envelopeEndPhase = 0.999f;
     for (int i = 0; i < 5; ++i)
         l.points.push_back (point (static_cast<float> (i) / 4.0f, (i % 2) != 0 ? 1.0f : 0.0f, 0.5f * static_cast<float> (i) - 1.0f));
-    l.points[1].modX = { true, "lfo2", 0.25f, -0.125f };
+    l.points[1].modX = { true, "lfo2", 0.25f, -0.125f, "macro1", 0.5f };
     l.points[2].modY = { true, "mod_wheel", -0.5f };
     c.lfoShapes.push_back (l);
     ContentLfoShape l2 = l;
@@ -105,6 +105,9 @@ StateContent fullContent()
     l2.loopPoint = -1;
     l2.points.resize (3);
     l2.points[2].x = 1.0f;
+    l2.path = { point (0.9f, 0.1f, 0.5f), point (0.2f, 0.8f, 0.75f), point (0.4f, 0.0f, 0.25f) };
+    l2.path[1].modY = { true, "lfo2", 0.5f };
+    l2.pathClosed = true;
     c.lfoShapes.push_back (l2);
 
     c.velocityCurve = { point (0.0f, 0.0f), point (0.5f, 0.8f, 2.0f), point (1.0f, 1.0f) };
@@ -606,7 +609,7 @@ TEST (arpeggiator_settings_follow_their_modulation)
     CHECK (std::abs (1000.0f / with ("seq.rate", 0.28333f * std::log2 (250.0f)).rateHz - 36.0f) < 0.05f);
 }
 
-TEST (imported_arp_launch_retrig_round_trips_and_adopts_seq_start)
+TEST (arp_launch_retrig_round_trips_and_adopts_seq_start)
 {
     StateContent def;
     CHECK (def.arp.launchRetrig == true);

@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <vector>
 
-#include "voice/classic_filters.h"
+#include "voice/core_filters.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -18,9 +18,9 @@ namespace
     Goertzel at steps of 0.02 %, parabolic refinement). */
 double combPeakHz (double sr, double f0, int style = 0, float combOffset = 42.0f, float blendRaw = 1.0f, float res = 1.0f)
 {
-    ClassicFilter f;
+    CoreFilter f;
     f.prepare (sr);
-    ClassicParams p;
+    CoreFilterParams p;
     p.model = 6;
     p.style = style;
     p.cutoffHz = static_cast<float> (f0);
@@ -105,9 +105,9 @@ TEST (comb_styles_are_bounded_and_stable_at_full_resonance)
     for (int style = 0; style <= 5; ++style)
         for (float res : { 0.5f, 1.0f })
         {
-            ClassicFilter f;
+            CoreFilter f;
             f.prepare (48000.0);
-            ClassicParams p;
+            CoreFilterParams p;
             p.model = 6;
             p.style = style;
             p.cutoffHz = 330.0f;
@@ -140,9 +140,9 @@ TEST (comb_styles_are_bounded_and_stable_at_full_resonance)
 TEST (comb_level_law_at_the_resonance)
 {
     const double sr = 48000.0, f0 = 261.6256;
-    ClassicFilter f;
+    CoreFilter f;
     f.prepare (sr);
-    ClassicParams p;
+    CoreFilterParams p;
     p.model = 6;
     p.style = 0;
     p.cutoffHz = static_cast<float> (f0);

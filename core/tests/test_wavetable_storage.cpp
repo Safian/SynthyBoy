@@ -419,7 +419,7 @@ TEST (wavetable_storage_step_crossfade_across_segments)
         // Reference: reconstruct both virtual frames at level and blend per sample
         const float fmax = std::max (cInc, pInc) * static_cast<float> (sr);
         const float ratio = static_cast<float> (0.5 * sr) / std::max (fmax, 1.0f);
-        const int level = wt->classicLevel (Wavetable::levelFor (ratio), ratio);
+        const int level = wt->fittedLevel (Wavetable::levelFor (ratio), ratio);
         const int N = Wavetable::size (level);
         const Wavetable::KeyPair kOld = wt->locate (static_cast<float> (fold));
         const Wavetable::KeyPair kNew = wt->locate (static_cast<float> (fnew));

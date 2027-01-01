@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "heavy_patch.h"
-#include "osc/classic_unison_law.h"
+#include "osc/unison_law.h"
 #include "synthyboy/engine.h"
 #include "synthyboy/state.h"
 #include "test_runner.h"
@@ -96,7 +96,7 @@ TEST (unison_cap_at_tier_low_sounds_like_a_patch_with_that_many_voices)
         auto capped = make (patchVoices, n);
         auto plain = make (n, 0);
         // the capped oscillator takes the power of the patch voices: the same gain on the level knob of the plain one (its gain is the square of the knob)
-        const float level = 35.0f * std::sqrt (synth::classicunison::capGain (patchVoices, n, 0.75f, 1.0f));
+        const float level = 35.0f * std::sqrt (synth::unisonlaw::capGain (patchVoices, n, 0.75f, 1.0f));
         for (const auto& e : { capped.get(), plain.get() })
             bench::setParamByKey (*e, "mod05.amount", 0.0f); // the velocity route on a level adds on the knob, under the cap gain
         for (int i = 1; i <= 3; ++i)
@@ -340,7 +340,7 @@ TEST (unison_cap_four_preserves_parity_for_odd_and_even_counts)
     {
         auto capped = make (16, 4);
         auto plain = make (4, 0);
-        const float level = 35.0f * std::sqrt (synth::classicunison::capGain (16, 4, 0.75f, 1.0f));
+        const float level = 35.0f * std::sqrt (synth::unisonlaw::capGain (16, 4, 0.75f, 1.0f));
         for (const auto& e : { capped.get(), plain.get() })
             bench::setParamByKey (*e, "mod05.amount", 0.0f);
         for (int i = 1; i <= 3; ++i)

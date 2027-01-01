@@ -369,7 +369,7 @@ TEST (fxrack_set_on_writes_the_power_of_a_slot)
     CHECK (w.empty()); // no write for no change
 }
 
-// ---- cut / copy / paste / clear a bus (classic wavetable synth manual p.158) ----------------------------------------------------------------------
+// ---- cut / copy / paste / clear a bus (reference manual p.158) ----------------------------------------------------------------------
 
 namespace
 {

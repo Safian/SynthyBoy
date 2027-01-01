@@ -110,6 +110,7 @@ constexpr ParamInfo modDestination (const char* key, const char* name, const cha
 #define SB_PCT(key, name, group, def, flags) cont (key, name, group, 0.0f, 100.0f, def, Unit::percent, flags)
 #define SB_PCT_RANGE(key, name, group, mn, mx, def, flags) cont (key, name, group, mn, mx, def, Unit::percent, flags)
 
+constexpr float kVoiceCutoffMin = 8.1758f, kVoiceCutoffMax = 22094.6f;   // Hz, of every filter: 11.4 octaves
 /** A filter: the two of the voice and the one of the effect racks have the same rows. */
 #define SB_FILTER(KEY, NAME, GROUP, MINHZ, MAXHZ, HZ, RES) \
     pick (KEY ".model", NAME " Model", GROUP, kFilterModels, 22), \

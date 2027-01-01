@@ -1,11 +1,12 @@
 // SynthyBoy - MPC overlay: the MIXER UI, the page of the Mixer tab (the plugin draws the whole tab, page_view.h): ten channel strips (A, B, C, D, Noise, Filter 1, Filter 2, Bus 1, Bus 2, Master) over the whole
 // tab (the native skin strips; this page holds only the LEVEL Q banks, the meters and the native bridge) wired to the engine's parameters. One object per (page view, plugin
 // instance). Pure: no OS headers, no threads of its own; the overlay thread calls update () / touch () / tick () / draw (), with the instance as IInstanceView. Docs: docs/ui-components/screens/mixer.md.
+// DIRECT (the level of the Direct Out bus) is a native cell under the MAIN fader; it is dimmed while nothing is routed there.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Values: every value is written with the parameter's own format (uibind::formatValue): the level of a strip in % or dB as the parameter is, the pan as C / L 35 / R 35, the sends in %. The meters are the
-// engine's stereo peak, hold and clip readouts. The Q groups are the LEVELS only (fixed strip order on Q 1 .. 10; Key 61 banks: [A, B, C, D], [NOISE, F1, F2, BUS 1], [BUS 2, MAIN]; PAN and the sends are touch only); a member the engine has no parameter for
+// engine's stereo peak, hold and clip readouts. The Q groups are the LEVELS only (fixed strip order on Q 1 .. 10, DIRECT on Q 11; Key 61 banks: [A, B, C, D], [NOISE, F1, F2, BUS 1], [BUS 2, MAIN, DIRECT]; PAN and the sends are touch only); a member the engine has no parameter for
 // (the buses and the master have a level only; the master has no destination either) is left out: not drawn, no chip, no touch (hidden, never a dimmed dummy). The destination is a native dropdown (the host list); the page draws no control.
 #pragma once
 
@@ -37,18 +38,19 @@ public:
 
     static constexpr int kCanvasW = 1280, kCanvasH = 800, kTabY = 110, kTabH = 628;
     static constexpr int kStrips = 10, kMaxGroups = 3;
+    static constexpr int kDirect = kStrips, kLevels = kStrips + 1;   // the levels: one per strip, then DIRECT
     // Native tab-relative strip contract; pinned against the ten skin/TUI.json frame bounds.
     static constexpr int kStripX = 8, kStripY = 8, kStripW = 115, kStripH = 612, kStripSpan = 1149;   // the ten strips stand evenly from x 8 to 1272: kStripSpan is the distance of the last one from the first
 
     enum class DrawPass : uint8_t { All, LiveOnly };
 
-    /** The only parameters routed by the overlay are the ten LEVELs. Native skin cells own all other bindings. */
-    static constexpr const char* kLevelKeys[kStrips] = {
+    /** The only parameters routed by the overlay are the LEVELs. Native skin cells own all other bindings. */
+    static constexpr const char* kLevelKeys[kLevels] = {
         "osc1.level", "osc2.level", "osc3.level", "osc4.level", "noise.level",
-        "filter1.level", "filter2.level", "bus1.level", "bus2.level", "master.volume"
+        "filter1.level", "filter2.level", "bus1.level", "bus2.level", "master.volume", "direct.level"
     };
     /** Q bank entries index kLevelKeys directly. */
-    static constexpr binding::QTable<kMaxGroups> kQ { { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 8, 9, -1, -1 } } };
+    static constexpr binding::QTable<kMaxGroups> kQ { { { 0, 1, 2, 3 }, { 4, 5, 6, 7 }, { 8, 9, kDirect, -1 } } };
     static int stripOfSlot (int group, int slot) noexcept { return kQ.row (group, slot); }
     static int groupOfStrip (int strip) noexcept
     {
@@ -58,7 +60,7 @@ public:
 
     MixerUi()
     {
-        for (int s = 0; s < kStrips; ++s)
+        for (int s = 0; s < kLevels; ++s)
             levelParams_[s] = uibind::indexOfKey (kLevelKeys[s]);
         setCanvas (kCanvasW, kCanvasH);
         selectStrip (0);
@@ -93,7 +95,7 @@ public:
         (void) stack;
         nativeCellsAvailable_ = inst.nativeMixerCellsAvailable();
         inst.requestMeters();   // the source strips of this page: the engine measures them only while a page asks (every update of the page)
-        for (int s = 0; s < kStrips; ++s)
+        for (int s = 0; s < kLevels; ++s)
             levelEnabled_[s] = stripLevelEditable (s, inst);
 
         // the meters of the engine: the six stereo fields of every channel strip (all 10 channels)
@@ -188,8 +190,8 @@ private:
     uint32_t lastDrawSig_ = 0;
     bool hasDrawSig_ = false;
     DrawPass drawPass_ = DrawPass::All;
-    int levelParams_[kStrips] {};
-    bool levelEnabled_[kStrips] = {};
+    int levelParams_[kLevels] {};
+    bool levelEnabled_[kLevels] = {};
     int selectedStrip_ = 0, activeGroup_ = 0;
     QSlots qSlots_;
 
@@ -207,7 +209,18 @@ private:
     {
         const auto& route = synthyboy::MixerRouteParams::get();
         const int power = s < 4 ? route.oscOn[s] : s == 4 ? route.noiseOn : -1;
-        return levelParams_[s] >= 0 && (power < 0 || inst.param (power) >= 0.5f);
+        return levelParams_[s] >= 0 && (power < 0 || inst.param (power) >= 0.5f) && (s != kDirect || directFed (inst));
+    }
+
+    /** Whether any routing leads to Direct Out: a source (destination 4), a filter that has an output of its own (1) or a bus (1). */
+    static bool directFed (const IInstanceView& inst) noexcept
+    {
+        for (const char* key : { "osc1.destination", "osc2.destination", "osc3.destination", "osc4.destination", "noise.destination" })
+            if (uibind::choiceOf (inst, key) == 4)
+                return true;
+        const int series = uibind::choiceOf (inst, "filter.routing");   // 1: 1 to 2, 2: 2 to 1
+        return (series != 1 && uibind::choiceOf (inst, "filter1.destination") == 1) || (series != 2 && uibind::choiceOf (inst, "filter2.destination") == 1)
+               || uibind::choiceOf (inst, "bus1.destination") == 1 || uibind::choiceOf (inst, "bus2.destination") == 1;
     }
 
     bool useNativeCells() const noexcept
@@ -231,6 +244,7 @@ public:
         qSlots_.ignore (inst, ig::MixFilter2Level, off[1], uibind::indexOfKey ("filter2.level"));
         qSlots_.ignore (inst, ig::MixFilter2Pan, off[1]);
         qSlots_.ignore (inst, ig::MixFilter2Out, series == 2);
+        qSlots_.ignore (inst, ig::MixDirect, ! directFed (inst), uibind::indexOfKey ("direct.level"));
     }
 private:
     /** The banks of the page are the LEVELS of the strips, from left to right. PAN, the sends and the destinations are touch only. */

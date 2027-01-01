@@ -1099,7 +1099,7 @@ TEST (sample_voice_self_pd_dc_blocker_preserves_mean)
     CHECK (std::sqrt (diffSq / 4384.0) < 0.005);
 }
 
-TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
+TEST (sample_voice_ping_pong_xfade_blends_preroll_smoothly)
 {
     constexpr double sampleRate = 48000.0;
     constexpr int bufFrames = 4800;
@@ -1117,7 +1117,7 @@ TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
     p.loopStart = 0.2f;
     p.loopEnd = 0.4f;
     p.loopCrossfade = 0.5f;
-    p.classicPingPongXfade = true;
+    p.pingPongXfade = true;
 
     SampleVoice kernel, reference, noXfade;
     kernel.prepare (sampleRate, 128);
@@ -1126,7 +1126,7 @@ TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
     noXfade.prepare (sampleRate, 128);
 
     SampleOscParams pNo = p;
-    pNo.classicPingPongXfade = false;
+    pNo.pingPongXfade = false;
     kernel.noteOn (60, 1.0f, &view, p);
     reference.noteOn (60, 1.0f, &view, p);
     noXfade.noteOn (60, 1.0f, &view, pNo);
@@ -1142,7 +1142,7 @@ TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
     for (size_t i = 0; i < 2560; ++i)
     {
         maxKR = std::max (maxKR, static_cast<double> (std::fabs (kL[i] - rL[i])));
-        // Inside [0.3*4800 .. 0.4*4800) = [1440..1920), classicPingPongXfade crossfades against post-end pre-roll unlike native noXfade.
+        // Inside [0.3*4800 .. 0.4*4800) = [1440..1920), pingPongXfade crossfades against post-end pre-roll unlike native noXfade.
         if (i >= 1500 && i < 1900)
             diffNoXf += std::fabs (static_cast<double> (kL[i]) - static_cast<double> (nL[i]));
     }
@@ -1150,7 +1150,7 @@ TEST (sample_voice_classic_ping_pong_xfade_blends_preroll_smoothly)
     CHECK (diffNoXf > 1.0);
 }
 
-TEST (sample_voice_imported_multisample_impulse)
+TEST (sample_voice_multisample_impulse)
 {
     constexpr int frames = 1024;
     std::vector<float> left (frames), right (frames);
@@ -1167,7 +1167,7 @@ TEST (sample_voice_imported_multisample_impulse)
             SampleOscParams p;
             p.rootKey = 60;
             p.quality = quality;
-            p.classicRead = true;
+            p.doubleRead = true;
             voice.prepare (48000.0, 128);
             voice.setReferenceKernels (scalar);
             voice.noteOn (60, 1.0f, &view, p);

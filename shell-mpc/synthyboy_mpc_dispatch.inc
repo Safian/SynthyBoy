@@ -45,6 +45,10 @@ static VstIntPtr pluginDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index,
     switch (opcode)
     {
         case effGetParamName: case effGetParamLabel: case effGetParamDisplay: case effCanBeAutomated: case effGetParameterProperties: case effString2Parameter:
+#if MPCKIT_DEV_LOG
+            if (PluginInstance* inst = e != nullptr ? getInstance (e) : nullptr)
+                inst->noteHostRead();
+#endif
             index = synthyboy_mpc::hostmap::hostToInternal (index);
             if (index < 0)
                 return 0;
@@ -244,6 +248,13 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
     case effGetParamLabel:
     case effGetParamDisplay:
     {
+        if (const int host = synthyboy_mpc::hostmap::internalToHost (index); opcode == effGetParamName && inst != nullptr && ptr != nullptr && host >= 0)
+        {
+            char text[synthyboy_mpc::kParamStrBytes] = {};
+            const VstIntPtr written = inst->hostName (host, text);
+            std::memcpy (ptr, text, strnlen (text, sizeof text - 1) + 1);
+            return written;
+        }
         return hostParamText (inst, opcode, index, ptr);
     }
 

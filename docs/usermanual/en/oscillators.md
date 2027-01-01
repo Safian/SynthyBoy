@@ -158,6 +158,7 @@ Choose **SUB** in the source browser of any oscillator. It plays one of six buil
 - **ENVELOPE:** the list in the bottom row chooses which envelope shapes the Noise volume: **OFF** (no envelope shapes the Noise; the voice still ends with ENV 1), **ENV 1**, **ENV 2**, **ENV 3** or **ENV 4**. A voice stays alive until the chosen envelope has finished its release. The choice acts when the Noise goes to Effects or Direct Out; when it goes through a filter, that filter's own ENV 1 switch decides. **BLEND** beside the list is the Filter 1 / Filter 2 balance of the BAL route.
 - **Output:** LEVEL (0 .. 100 percent, default 25) and PAN are readouts. Adjust both on the [Mixer](mixer.md).
 - **TUNE:** **SEM** (-48 .. +48 semitones) and **FIN** (-100 .. +100 cents), and **KEY TRACK** under FIN (the pitch follows the played note; it matters for samples).
+- **KEY RANGE:** **LOW** and **HIGH** (C-2 .. G8; default the whole keyboard) set the keys the Noise sounds on, in both modes.
 - **TONE, KIND = Noise:** **COLOR** (-100 .. +100 percent), **STEREO** (0 .. 100 percent) and **RANDOM** (every note starts at another place of the noise; off: every note starts with the same noise, so repeated hits sound alike).
 - **PLAYBACK, KIND = Sample:** **COLOR** (the playback speed, from 192 semitones down at the left end to 48 up at the right end; with KEY TRACK on, 64 whole semitones either way), **START** (0 .. 100 percent), **RANDOM** (a random start position for every note; START is dimmed while it is on) and the loop mode: **ONE-SHOT**, **FORWARD** or **PING PONG**.
 

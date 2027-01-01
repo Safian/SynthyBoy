@@ -120,7 +120,7 @@ constexpr ParamInfo kEQ[] = {
 
 // fx filter
 constexpr ParamInfo kFxFilter[] = {
-    SB_FILTER ("fxfilter", "FX Filter", "FX Filter", 8.175799f, 19912.13f, 403.482f, 0.0f)
+    SB_FILTER ("fxfilter", "FX Filter", "FX Filter", kVoiceCutoffMin, kVoiceCutoffMax, 425.01f, 0.0f)
 };
 
 // flanger

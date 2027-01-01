@@ -1,4 +1,4 @@
-// SynthyBoy - engine tests: which styles of the classic filter models (0 .. 7) are really different. The style slots above the
+// SynthyBoy - engine tests: which styles of the core filter models (0 .. 7) are really different. The style slots above the
 // count of filterModelStyleCount () repeat another style of the model: the same samples, bit for bit; the styles below it differ.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "synthyboy/filters/filter_types.h"
-#include "voice/classic_filters.h"
+#include "voice/core_filters.h"
 #include "test_runner.h"
 #include "test_util.h"
 
@@ -20,9 +20,9 @@ namespace
 {
 std::vector<float> run (int model, int style, float blendRaw)
 {
-    ClassicFilter f;
+    CoreFilter f;
     f.prepare (48000.0);
-    ClassicParams p;
+    CoreFilterParams p;
     p.model = model;
     p.style = style;
     p.cutoffHz = 1000.0f;

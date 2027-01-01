@@ -187,7 +187,7 @@ int main()
         densityAbsolute = densityAbsolute && p != nullptr && stepCountOf (*p) == 0;
     }
     check (densityAbsolute, "the grain density (an amount of grains) stays an absolute knob");
-    check (quantisedAmounts.size() == 90, "the quantised parameters that stay absolute knobs are pinned at 90 (fx order slots, arp / seq steps, keys and shifts, velocities and root, key tracking and other transposes, note and velocity ranges, grain count limit, sample roots): a new one changes this number (" + std::to_string (quantisedAmounts.size()) + ")");
+    check (quantisedAmounts.size() == 96, "the quantised parameters that stay absolute knobs are pinned at 96 (fx order slots, arp / seq steps, keys and shifts, velocities and root, key tracking of every LFO and other transposes, note and velocity ranges, grain count limit, sample roots): a new one changes this number (" + std::to_string (quantisedAmounts.size()) + ")");
     std::printf (fails ? "q_step_rule_host: FAILED (%d)\n" : "q_step_rule_host: OK\n", fails);
     return fails ? 1 : 0;
 }

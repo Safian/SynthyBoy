@@ -121,7 +121,7 @@ const char* getFilterFamilyName (int type) noexcept;
 /** Returns the Var label for this filter type or "N/A" when unused. */
 const char* getFilterVarName (int type) noexcept;
 
-/** First and last model of the filter model list (filterN.model) that is rendered by a classic wavetable synth type: 8 .. 28 (0 .. 7 are the classic models). */
+/** First and last model of the filter model list (filterN.model) that is rendered by a collection type: 8 .. 28 (0 .. 7 are the core models). */
 constexpr int kFirstExtraModel = 8;
 constexpr int kLastExtraModel = 28;
 
@@ -129,7 +129,7 @@ constexpr int kLastExtraModel = 28;
 int extraModelStyleCount (int model) noexcept;
 
 /** The number of styles that filterN.model (0 .. 28) really has: the style slots from this count up to the sixteen of filterN.style repeat another style of the model (the
-    classic models: Analog, Dirty, Ladder, Digital 6, Diode 2, Formant 3, Comb 6, Phaser 2; the classic wavetable synth models: extraModelStyleCount ()), so a UI offers only 0 .. count - 1.
+    core models: Analog, Dirty, Ladder, Digital 6, Diode 2, Formant 3, Comb 6, Phaser 2; the collection models: extraModelStyleCount ()), so a UI offers only 0 .. count - 1.
     0 for a model outside 0 .. 28.. */
 int filterModelStyleCount (int model) noexcept;
 

@@ -151,7 +151,16 @@ int main()
     pointPicker.fields = uint64_t { 1 } << pick::Source;
     const int sourceCount = static_cast<int> (synthyboy::modSourceCount());
     const auto sourceRange = pick::rangeOf (sourceCount);
-    for (int source : { 0, 1, sourceCount })
+    namespace bind = synthyboy_mpc::overlay::uibind;
+    int offered = 0, lastOffered = 0;
+    for (int choice = 1; choice <= sourceCount; ++choice)
+        if (bind::sourceOffered (choice))
+        {
+            ++offered;
+            lastOffered = choice;
+        }
+    check (offered < sourceCount, "the sources without a page are not offered");
+    for (int source : { 0, 1, lastOffered })
     {
         pointPicker.values[pick::Source] = sourceRange.encode (source);
         plugin->overlayView.setNativeLfoPick (pointPicker);
@@ -160,7 +169,7 @@ int main()
         setInternalParameter (&effect, cl::slotParameter (cl::slotOfHandle (sourceHandle)), 1.0f);
         plugin->choiceListPoll (&effect);
         auto& session = *plugin->choiceSession;
-        check (session.isOpen() && session.items().count == sourceCount + 1, "Point SOURCE lists NONE and all sources");
+        check (session.isOpen() && session.items().count == offered + 1, "Point SOURCE lists NONE and every offered source");
         check (std::strcmp (session.items().names[0], "NONE") == 0, "point source row zero is NONE");
         // the rows stand grouped in reading order (NONE first), so the current row is the one that carries the stored source
         const int at = session.current();
@@ -181,6 +190,25 @@ int main()
         plugin->choiceListClose ();
         plugin->choiceSession = std::make_unique<cl::ChoiceList>();
     }
+    // A source that the list does not offer (a preset file set it up): the list opens and marks no other row.
+    for (int choice = 1; choice <= sourceCount; ++choice)
+        if (! bind::sourceOffered (choice))
+        {
+            pointPicker.values[pick::Source] = sourceRange.encode (choice);
+            plugin->overlayView.setNativeLfoPick (pointPicker);
+            plugin->nativeLfoPickPoll (&effect);
+            plugin->overlayView.nativeScreenShown (13);
+            setInternalParameter (&effect, cl::slotParameter (cl::slotOfHandle (sourceHandle)), 1.0f);
+            plugin->choiceListPoll (&effect);
+            auto& session = *plugin->choiceSession;
+            bool marked = false;
+            for (int row = 0; row < session.rowsOnPage(); ++row)
+                marked = marked || session.rowIsCurrent (row);
+            check (session.isOpen() && session.items().count == offered + 1 && ! marked, "a stored source without a page opens the list with no row marked");
+            plugin->choiceListClose ();
+            plugin->choiceSession = std::make_unique<cl::ChoiceList>();
+            break;
+        }
     // Mixed sources publish index zero, but NONE must still explicitly clear the selection.
     nu::lfodetail::State mixed;
     mixed.context.view = nu::lfodetail::PointMod;

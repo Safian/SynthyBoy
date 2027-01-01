@@ -1,4 +1,4 @@
-// SynthyBoy - engine: classic Hyper chorus DSP path (stereo-independent multi-voice delay modulation).
+// SynthyBoy - engine: Hyper chorus DSP path (stereo-independent multi-voice delay modulation).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -12,13 +12,13 @@
 namespace synthyboy::synth
 {
 
-/** Stereo-independent multi-voice chorus and wide Dimension delay stage used for classic Hyper/Dimension imports.
+/** Stereo-independent multi-voice chorus and wide Dimension delay stage of the Hyper / Dimension module.
     Unlike native HyperDimension (which sums input to mono and pans voices across channels), each
     Hyper channel processes through its own DelayLine so a hard-panned input stays on its side, and
     the Dimension stage sums the mono post-Hyper signal into two alternating-polarity pure-Side tap pairs (`L = -R`) whose gains rotate as cos and sin of a 0.455 Hz LFO that starts on the first audio sample.
     The Hyper voices follow the measured source law: delay is `1 sample + 0.2 ms * (1 + detune in percent) * triangle(phase)` (up to 20.2 ms and one sample at detune 100 %),
     advancing in double precision at `rate` Hz (per-voice L/R multipliers around `x^2` Hz from knob `x`) only once audio starts, from measured per-voice start phases (`kInitPhasesL/R`); the wet signal is `0.45 * input + 0.93 * sum of the voices` (1-pole 180 Hz HPF), crossfaded with `sin^2 / (1 - sin^2)`. */
-class ClassicHyper
+class StereoHyper
 {
 public:
     static constexpr int kMaxUnison = 7;

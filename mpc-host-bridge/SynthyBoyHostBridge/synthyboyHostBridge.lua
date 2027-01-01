@@ -160,12 +160,8 @@ local function dispatchCommand(cmd)
     local op = cmd.cmd
     if op == "toast" then
         local text = tostring(cmd.text or "")
-        local ttl = math.floor(tonumber(cmd.ttl) or 1500)
         if text ~= "" then
-            local ok2 = pcall(function() mpc.ui.ShowTUIFeedback(text, ttl) end)
-            if not ok2 then
-                pcall(function() mpc.ui.ShowTUIFeedback(text) end)
-            end
+            pcall(function() mpc.ui.ShowTUIFeedback(text, "") end)   -- the second argument is a text at the right edge, not a duration
         end
     elseif op == "close_popup" then
         local popup = tostring(safeGet(function() return mpc.engineMode.CurrentPopup.value end, ""))

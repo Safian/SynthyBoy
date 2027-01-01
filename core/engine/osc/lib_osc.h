@@ -16,7 +16,7 @@
 #include "synthyboy/spectral/spectral.h"
 
 #include "../dsp/util.h"
-#include "classic_wt_output.h"
+#include "table_read.h"
 #include "content_set.h"
 #include "warp.h"
 #include "wt_osc.h"
@@ -145,8 +145,8 @@ public:
     void wavetableWeights (int t0, int n, float& w0, float& w1) const noexcept;
     bool libraryRunning() const noexcept { return cur != 0 || from > 0; }
 
-    /** A released imported zone can still sound through a route that bypasses Env 1. */
-    bool hasClassicLayerTail() const noexcept;
+    /** A released zone can still sound through a route that bypasses Env 1. */
+    bool hasLayerTail() const noexcept;
 
     /** Per control period: computes pitch, unison and the parameters of the active type. `t` carries level, pan, unison and warp values of the slot. */
     void update (const OscTick& t, const LibParams& p, const ContentSet* content, int oscIndex) noexcept;
@@ -228,7 +228,7 @@ private:
     const ContentSet* boundSet = nullptr;
     int oscIdx = 0;
     OscTick tick;
-    classicwt::HostRateOutput output;   // gives the sample types the time and phase of the wavetable oscillators
+    tableread::HostRateOutput output;   // gives the sample types the time and phase of the wavetable oscillators
     float postFilter[kMaxU][2][2] = {}; // the state of the Filter warps, per voice, channel and slot
     LibParams lp;
     int U = 1;

@@ -1,4 +1,4 @@
-// SynthyBoy - engine: the eight classic filter models (Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser), original code written from their measured responses. Models 8 and up are the filters-extra collection.
+// SynthyBoy - engine: the eight core filter models (Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser), original code written from their measured responses. Models 8 and up are the filters-extra collection.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -20,7 +20,7 @@ namespace synthyboy
 {
 namespace synth
 {
-struct ClassicParams
+struct CoreFilterParams
 {
     int model = 3, style = 0;
     float cutoffHz = 1000.0f, res = 0.2f, driveDb = 0.0f, blendRaw = 0.0f; // blendRaw 0 .. 2
@@ -28,10 +28,10 @@ struct ClassicParams
     bool fast = false; // tier low: tanh by a rational approximation (error < 1e-4)
 };
 
-/** One channel of a classic model. process () takes the block's start and end parameters and interpolates the coefficients every 8 samples. */
-class ClassicFilter
+/** One channel of a core model. process () takes the block's start and end parameters and interpolates the coefficients every 8 samples. */
+class CoreFilter
 {
-    friend struct ClassicFilterTestAccess; // tests: the private setups and loops of the models, to compare them with a reference
+    friend struct CoreFilterTestAccess; // tests: the private setups and loops of the models, to compare them with a reference
 public:
     /** The weights of the sections for a style and the blend `b` in -1 .. 1. */
     struct Wt { float lp, bp, hp; };
@@ -98,7 +98,7 @@ public:
 
     /** The coefficients change on the absolute 8 sample grid of the control period (t0 = position in the period), so the result does not depend on how the
         host cuts the blocks. */
-    void process (const float* in, float* out, int n, const ClassicParams& a, const ClassicParams& b, int t0) noexcept
+    void process (const float* in, float* out, int n, const CoreFilterParams& a, const CoreFilterParams& b, int t0) noexcept
     {
         if (sameParams (a, b) && a.cutoffHz >= 1.0f)
         {
@@ -130,7 +130,7 @@ public:
         {
             const int pos = t0 + i;
             const int m = std::min (8 - (pos % 8), n - i);
-            const ClassicParams p = ramp.at (pos);
+            const CoreFilterParams p = ramp.at (pos);
             block (in + i, out + i, m, p);
             i += m;
         }
@@ -138,7 +138,7 @@ public:
 
 public:
     /** The ramp setups of another channel with the same parameters (the right channel of a filter whose two cutoffs are equal needs what the left one just computed). */
-    void adoptRamp (const ClassicFilter& o) noexcept
+    void adoptRamp (const CoreFilter& o) noexcept
     {
         rampA = o.rampA; rampB = o.rampB; rampP = o.rampP; rampPa = o.rampPa; rampPb = o.rampPb; rampValid = o.rampValid; rampKey = o.rampKey;
         svfRampA = o.svfRampA; svfRampB = o.svfRampB; svfRampP = o.svfRampP; svfRampPa = o.svfRampPa; svfRampPb = o.svfRampPb; svfRampValid = o.svfRampValid; svfKey = o.svfKey;
@@ -146,7 +146,7 @@ public:
     }
     /** The memo of another channel with the same parameters (what remember (), ensureSvf (), the Ladder, Diode and Formant setups derived from them): the right channel of a
         filter whose two cutoffs are equal finds the setup the left one just computed instead of computing the same values again. States are not touched. */
-    void adoptMemo (const ClassicFilter& o) noexcept
+    void adoptMemo (const CoreFilter& o) noexcept
     {
         memoP = o.memoP; memoValid = o.memoValid; fastMath = o.fastMath;
         mf = o.mf; md = o.md; mr = o.mr; mbraw = o.mbraw;
@@ -162,7 +162,7 @@ public:
     /** Two channels whose start parameters are equal and whose end parameters are equal (the pan of the filter is 0): the same samples as `A.process (inA, outA, n, a, b, t0)`
         followed by `B.process (inB, outB, n, a, b, t0)` (with `B.adoptRamp (A)` between them where the ramp setups apply), with the setup of every piece (the cutoff power,
         the tangents, square roots, exp2 and divisions of the model) computed once for the two channels instead of once for each. The states of the channels stay apart. */
-    static void processTwin (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const ClassicParams& a, const ClassicParams& b,
+    static void processTwin (CoreFilter& A, CoreFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const CoreFilterParams& a, const CoreFilterParams& b,
                              int t0, bool steady) noexcept
     {
         // `steady`: sameParams (a, b), known to the caller
@@ -217,7 +217,7 @@ public:
         {
             const int pos = t0 + i;
             const int m = std::min (8 - (pos % 8), n - i);
-            const ClassicParams p = ramp.at (pos);
+            const CoreFilterParams p = ramp.at (pos);
             A.block (inA + i, outA + i, m, p);
             B.adoptMemo (A);
             B.block (inB + i, outB + i, m, p);
@@ -227,24 +227,24 @@ public:
     /** Per-period cutoff step multiplier: one std::pow per moving control period instead of one per 8-sample piece. */
     struct PieceRamp
     {
-        ClassicParams start, end;
+        CoreFilterParams start, end;
         float stepRatio = 1.0f;
         float curCutoff = 0.0f;
         int curPiece = -1;
         bool fixedCutoff = true;
 
-        PieceRamp (const ClassicParams& a, const ClassicParams& b) noexcept : start (a), end (b)
+        PieceRamp (const CoreFilterParams& a, const CoreFilterParams& b) noexcept : start (a), end (b)
         {
             fixedCutoff = (a.cutoffHz == b.cutoffHz && a.cutoffHz >= 1.0f);
             if (!fixedCutoff)
                 stepRatio = std::pow (b.cutoffHz / std::max (a.cutoffHz, 1.0f), 8.0f / static_cast<float> (kControlPeriod));
         }
 
-        ClassicParams at (int pos) noexcept
+        CoreFilterParams at (int pos) noexcept
         {
             const int piece = pos / 8;
             const float t = static_cast<float> (piece * 8 + 8) / static_cast<float> (kControlPeriod);
-            ClassicParams p = end;
+            CoreFilterParams p = end;
             if (fixedCutoff)
                 p.cutoffHz = start.cutoffHz;
             else if (piece * 8 + 8 == kControlPeriod)
@@ -272,16 +272,16 @@ public:
         }
     };
     /** The parameters of the piece that ends at t (0 .. 1) of the period: the cutoff by a power, the rest linearly. */
-    static ClassicParams pieceParams (const ClassicParams& a, const ClassicParams& b, float t) noexcept
+    static CoreFilterParams pieceParams (const CoreFilterParams& a, const CoreFilterParams& b, float t) noexcept
     {
-        ClassicParams p = b;
+        CoreFilterParams p = b;
         p.cutoffHz = (a.cutoffHz == b.cutoffHz && a.cutoffHz >= 1.0f) ? a.cutoffHz : a.cutoffHz * std::pow (b.cutoffHz / std::max (a.cutoffHz, 1.0f), t);
         p.res = lerp (a.res, b.res, t);
         p.driveDb = lerp (a.driveDb, b.driveDb, t);
         p.blendRaw = lerp (a.blendRaw, b.blendRaw, t);
         return p;
     }
-    static bool sameParams (const ClassicParams& a, const ClassicParams& b) noexcept
+    static bool sameParams (const CoreFilterParams& a, const CoreFilterParams& b) noexcept
     {
         return a.model == b.model && a.style == b.style && a.cutoffHz == b.cutoffHz && a.res == b.res && a.driveDb == b.driveDb && a.blendRaw == b.blendRaw
             && a.combOffset == b.combOffset && a.fx == b.fx && a.fy == b.fy && a.fres == b.fres && a.fspread == b.fspread && a.ftranspose == b.ftranspose && a.fast == b.fast;
@@ -305,7 +305,7 @@ public:
     bool fastMath = false;
     bool scalarLoops = false; // measurements (setSavingsOff, kSavingVectorFilters): the scalar pair loop also where the NEON form exists
     /** The values derived from the parameters (several pow / sqrt / tan) are kept while the parameters stay the same, as they do for most control periods. */
-    void remember (const ClassicParams& p) noexcept
+    void remember (const CoreFilterParams& p) noexcept
     {
         if (memoValid && sameParams (p, memoP))
             return;
@@ -330,7 +330,7 @@ public:
             phaserWeights (phs, mr, md, p);
     }
     /** The setup of the state variable models (0 Analog, 1 Dirty, 3 Digital) for the parameters last passed to remember (). */
-    void ensureSvf (const ClassicParams& p) noexcept
+    void ensureSvf (const CoreFilterParams& p) noexcept
     {
         if (svfValid)
             return;
@@ -344,7 +344,7 @@ public:
         svfValid = true;
     }
 
-    void block (const float* in, float* out, int n, const ClassicParams& p) noexcept
+    void block (const float* in, float* out, int n, const CoreFilterParams& p) noexcept
     {
         remember (p);
         const float f = mf, d = md, r = mr, braw = mbraw;
@@ -366,7 +366,7 @@ public:
     /** Two channels of the state variable models with parameters that stay put across the period, in one loop: the two recurrences are independent, so they overlap
         instead of running one after the other. The samples are those of two separate process () calls. False (nothing done) if the case does not apply. */
     /** Two channels of the state variable models in one loop, the setups given (the two chains are independent and overlap). */
-    static void svfPairLoop (ClassicFilter& A, ClassicFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n, int model) noexcept
+    static void svfPairLoop (CoreFilter& A, CoreFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n, int model) noexcept
     {
 #if SB_NEON
         if (model == 0 && !A.scalarLoops && !B.scalarLoops && za.two && zb.two && n == kControlPeriod
@@ -387,7 +387,7 @@ public:
     // Two stereo recurrences in one vector. The upper pair consumes the first
     // section's earlier samples. Prime and drain within this call, preserving
     // each section's boundary state and the original output sample indices.
-    static void analogPair (ClassicFilter& A, ClassicFilter& B, const SvfSetup& za, const SvfSetup& zb,
+    static void analogPair (CoreFilter& A, CoreFilter& B, const SvfSetup& za, const SvfSetup& zb,
                             const float* inA, float* outA, const float* inB, float* outB) noexcept
     {
         const auto pair = [] (float a, float b) noexcept { return float32x2_t { a, b }; };
@@ -440,7 +440,7 @@ public:
         A.s[3] = ic1[2]; B.s[3] = ic1[3];
         A.s[4] = ic2[2]; B.s[4] = ic2[3];
     }
-    static float32x2_t limitPair (ClassicFilter& A, ClassicFilter& B, float32x2_t v) noexcept
+    static float32x2_t limitPair (CoreFilter& A, CoreFilter& B, float32x2_t v) noexcept
     {
         // hardtanh (): a <= 0.66 ? v : ...; the comparison of the scalar function, per lane (a NaN is not <= 0.66 and goes through the function, as there)
         const uint32x2_t below = neoncmp::absLe (v, 0.66f);
@@ -456,7 +456,7 @@ public:
         both channels) the two divisions per sample are multiplications by the reciprocals of the denominators, made once per call by the same scalar expressions as in
         svfPairLoopScalar () and svfRun (): the same samples as those loops, within the bound of tpt () of the exact division. */
     template <bool Recip>
-    static void svfPairLoopDigitalNeon (ClassicFilter& A, ClassicFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
+    static void svfPairLoopDigitalNeon (CoreFilter& A, CoreFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
     {
         // the lanes are written as the S halves of the D register (GCC's vector subscript; a float t[2] went through the stack on 32 bit ARM), and the compares are
         // the integer forms of dsp/neon_cmp.h (GCC makes a float compare on 32 bit ARM lane by lane through the VFP flags): the same masks for every input
@@ -531,7 +531,7 @@ public:
     }
 #endif
     /** The scalar loop of svfPairLoop (): every model, every build. */
-    static void svfPairLoopScalar (ClassicFilter& A, ClassicFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n, int model) noexcept
+    static void svfPairLoopScalar (CoreFilter& A, CoreFilter& B, const SvfSetup& za, const SvfSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n, int model) noexcept
     {
         const bool linearHard = model == 3;
         const bool two = za.two;
@@ -581,7 +581,7 @@ public:
         }
     }
     /** Tier low, two channels with the same moving parameters: one setup for both, the four pieces of the period in the paired loops. False if the case does not apply. */
-    static bool processRampPair (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const ClassicParams& a, const ClassicParams& b,
+    static bool processRampPair (CoreFilter& A, CoreFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const CoreFilterParams& a, const CoreFilterParams& b,
                                  int t0) noexcept
     {
         if (!(a.fast && b.fast && a.model == b.model && a.style == b.style && (b.model == 0 || b.model == 1 || b.model == 2 || b.model == 3)))
@@ -616,7 +616,7 @@ public:
         return true;
     }
     /** Two channels in one loop whose parameters the caller knows to stay put across the period (sameParams (a, b) and a cutoff of at least 1 Hz on both sides). */
-    static bool processPairSteady (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const ClassicParams& bA, const ClassicParams& bB) noexcept
+    static bool processPairSteady (CoreFilter& A, CoreFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const CoreFilterParams& bA, const CoreFilterParams& bB) noexcept
     {
         const int model = bA.model;
 #if SB_NEON
@@ -659,7 +659,7 @@ public:
     }
 
 private:
-    ClassicParams memoP;
+    CoreFilterParams memoP;
     bool memoValid = false;
     float mf = 0.0f, md = 1.0f, mr = 0.0f, mbraw = 0.0f;
 
@@ -695,7 +695,7 @@ private:
         const float g = z.g, R = z.R, R1 = z.R1, dEff = z.dEff, post = z.post;
         const Wt wa = z.wa, wb = z.wb;
         const bool two = z.two;
-        // All tiers multiply by the per-call reciprocals of the tpt () denominators (`recip = false` kept for ClassicFilterTestAccess tolerance comparison)
+        // All tiers multiply by the per-call reciprocals of the tpt () denominators (`recip = false` kept for CoreFilterTestAccess tolerance comparison)
         const float inv1 = recip && two ? 1.0f / (1.0f + g * R1 + g * g) : 1.0f, inv2 = recip ? 1.0f / (1.0f + g * R + g * g) : 1.0f;
         const AnalogLoop loop (z); // read by the Analog model only
         const DirtyLoop dirt (z);  // read by the Dirty model only
@@ -727,7 +727,7 @@ private:
         }
     }
     /** The setup of the state variable models for parameters p, without touching the memo of block (). */
-    SvfSetup svfSetupFor (const ClassicParams& p) const noexcept
+    SvfSetup svfSetupFor (const CoreFilterParams& p) const noexcept
     {
         const float f = std::clamp (p.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
         const float d = (p.driveDb == 0.0f) ? 1.0f : (p.fast ? fastmath::pow10 (p.driveDb * 0.05f) : std::pow (10.0f, p.driveDb * 0.05f));
@@ -741,7 +741,7 @@ private:
     }
     /** Tier low, state variable models with moving parameters: the setup (tan, pow, sqrt, divisions) is computed at the two ends of the period, its coefficients are
         interpolated linearly over the four pieces of 8 samples (see ladderRamp). */
-    void ensureSvfRamp (const ClassicParams& a, const ClassicParams& b) noexcept
+    void ensureSvfRamp (const CoreFilterParams& a, const CoreFilterParams& b) noexcept
     {
         fastMath = true;
         if (!(svfKey && sameParams (svfRampPa, a) && sameParams (svfRampPb, b)))
@@ -775,7 +775,7 @@ private:
         z.wb = { lerp (A.wb.lp, B.wb.lp, t), lerp (A.wb.bp, B.wb.bp, t), lerp (A.wb.hp, B.wb.hp, t) };
         return z;
     }
-    void svfRamp (const float* in, float* out, int n, const ClassicParams& a, const ClassicParams& b, int t0) noexcept
+    void svfRamp (const float* in, float* out, int n, const CoreFilterParams& a, const CoreFilterParams& b, int t0) noexcept
     {
         ensureSvfRamp (a, b);
         const bool linearHard = b.model == 3;
@@ -801,7 +801,7 @@ private:
         /** The feedback sum with its delay free part solved linearly, before the saturator; the denominator stays positive for k < 4. */
         float sum (float u, float ic1, float ic2) const noexcept { return (u + k * ((ic1 - g * ic2) * inv)) * sumInv; }
     };
-    SvfSetup analogSetup (float f, float r, float d, const ClassicParams& p) const noexcept
+    SvfSetup analogSetup (float f, float r, float d, const CoreFilterParams& p) const noexcept
     {
         SvfSetup z = svfSetup (f, 1.0f, 1.0f, d, d / (2.0f * r + 1.0f), 1.0f / std::sqrt (d), 0, p.style, p.blendRaw, r);
         z.R = kAnalogLoss - (kAnalogFeedback * std::sqrt (r) + kAnalogDriveFeedback * p.driveDb * r);
@@ -831,7 +831,7 @@ private:
     }
     /** The laws of the Dirty model (small signal responses): the feedback k = 0.105 + 2.055 sqrt (r) + 0.0013 per dB of drive, and the input gain a (r) + (d - 0.45) h (r), where the
         style blends h between the raw and the compensated form. The output gain is fixed: the drive is not compensated. */
-    SvfSetup dirtySetup (float f, float r, float d, const ClassicParams& p) const noexcept
+    SvfSetup dirtySetup (float f, float r, float d, const CoreFilterParams& p) const noexcept
     {
         const float q = std::sqrt (r);
         const float raw = 1.0f / (0.35f + 0.17f * q + 1.6f * r), comp = 1.0f / (0.36f + 0.22f * q + r * (2.7f + 4.2f * r));
@@ -842,7 +842,7 @@ private:
         return z;
     }
     SvfSetup svfRampA, svfRampB;
-    ClassicParams svfRampP, svfRampPa, svfRampPb;
+    CoreFilterParams svfRampP, svfRampPa, svfRampPb;
     bool svfRampValid = false, svfKey = false;
     SvfSetup svfSetup (float f, float Q, float Q1, float dRaw, float dComp, float postBase, int model, int style, float blendRaw, float resKnob) const noexcept
     {
@@ -961,7 +961,7 @@ private:
         }
     }
     /** The Ladder setup of parameters p, without touching the memo of block (). */
-    LadderSetup ladderSetupFor (const ClassicParams& p) const noexcept
+    LadderSetup ladderSetupFor (const CoreFilterParams& p) const noexcept
     {
         const float f = std::clamp (p.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
         const float d = (p.driveDb == 0.0f) ? 1.0f : (p.fast ? fastmath::pow10 (p.driveDb * 0.05f) : std::pow (10.0f, p.driveDb * 0.05f));
@@ -969,7 +969,7 @@ private:
     }
     /** Tier low, Ladder with moving parameters: the setup (tan, sin, sqrt) is computed at the two ends of the period and its coefficients are interpolated linearly over the
         four pieces of 8 samples, instead of the cutoff by a power and the whole setup again for every piece. The end of one period is the start of the next. */
-    void ensureLadderRamp (const ClassicParams& a, const ClassicParams& b) noexcept
+    void ensureLadderRamp (const CoreFilterParams& a, const CoreFilterParams& b) noexcept
     {
         fastMath = true;
         if (!(rampKey && sameParams (rampPa, a) && sameParams (rampPb, b)))
@@ -1005,7 +1005,7 @@ private:
             z.c[j] = lerp (A.c[j], B.c[j], t);
         return z;
     }
-    void ladderRamp (const float* in, float* out, int n, const ClassicParams& a, const ClassicParams& b, int t0) noexcept
+    void ladderRamp (const float* in, float* out, int n, const CoreFilterParams& a, const CoreFilterParams& b, int t0) noexcept
     {
         ensureLadderRamp (a, b);
         for (int i = 0; i < n;)
@@ -1019,16 +1019,16 @@ private:
         }
     }
     LadderSetup rampA, rampB;
-    ClassicParams rampP, rampPa, rampPb;
+    CoreFilterParams rampP, rampPa, rampPb;
     bool rampValid = false, rampKey = false;
-    static bool onlyCutoffDiffers (const ClassicParams& a, const ClassicParams& b) noexcept
+    static bool onlyCutoffDiffers (const CoreFilterParams& a, const CoreFilterParams& b) noexcept
     {
-        ClassicParams t = a;
+        CoreFilterParams t = a;
         t.cutoffHz = b.cutoffHz;
         return sameParams (t, b);
     }
     /** g / (1 + g) of the Ladder for the cutoff of p (what ladderSetup () computes from f). */
-    float cutoffToG (const ClassicParams& p) const noexcept
+    float cutoffToG (const CoreFilterParams& p) const noexcept
     {
         const float f = std::clamp (p.cutoffHz, 8.0f, static_cast<float> (sr) * 0.45f);
         const float g = std::tan (kPif * std::min (f / static_cast<float> (sr), 0.499f));
@@ -1036,7 +1036,7 @@ private:
     }
 public:
     /** Two channels of the Ladder in one loop, the setups given. */
-    static void ladderPairLoop (ClassicFilter& A, ClassicFilter& B, const LadderSetup& za, const LadderSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
+    static void ladderPairLoop (CoreFilter& A, CoreFilter& B, const LadderSetup& za, const LadderSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
     {
         const float omGa = 1.0f - za.G, ga2 = za.G * za.G, ga3 = ga2 * za.G;
         const float omGb = 1.0f - zb.G, gb2 = zb.G * zb.G, gb3 = gb2 * zb.G;
@@ -1062,7 +1062,7 @@ public:
             outB[i] = (zb.c[0] * ub + zb.c[1] * stb[0] + zb.c[2] * stb[1] + zb.c[3] * stb[2] + zb.c[4] * stb[3]) * zb.post;
         }
     }
-    static bool processPairLadder (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const ClassicParams& bA, const ClassicParams& bB) noexcept
+    static bool processPairLadder (CoreFilter& A, CoreFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n, const CoreFilterParams& bA, const CoreFilterParams& bB) noexcept
     {
         A.remember (bA);
         B.remember (bB);
@@ -1086,7 +1086,7 @@ private:
         The linear part is solved with the trapezoidal rule (tridiagonal, the feedback sum included: no delay in the loop); the saturators enter as the correction tanh (y) - y of the old states. */
     static constexpr float kDiodeCorner = 1.009f, kDiodeGain = 0.4788f, kDiodeDamp = 0.688f, kDiodeHpHz = 27.0f;
     /** The base values of the Diode setup for a cutoff f, resonance r, drive gain d (what remember () derived from the parameters p): a square root, tangents, an exp2. */
-    DiodeBase diodeBase (float f, float r, float d, const ClassicParams& p) const noexcept
+    DiodeBase diodeBase (float f, float r, float d, const CoreFilterParams& p) const noexcept
     {
         DiodeBase z;
         const float loop = 0.7f + 16.3f * r * r * r; // the feedback of the whole loop, of which the damping is a part
@@ -1100,13 +1100,13 @@ private:
         return z;
     }
     /** The high pass in front: 24 dB style: the corner moves from cutoff 2^-9 to 2^-1 with the blend; 12 dB style: fixed 2^-1, mixed in by the square of the blend. */
-    static float diodeAmount (const ClassicParams& p) noexcept
+    static float diodeAmount (const CoreFilterParams& p) noexcept
     {
         const float brawS = clamp01 (p.blendRaw * 0.5f); // 0 .. 1
         return p.style == 0 ? brawS * brawS : 1.0f;
     }
     /** What the cutoff f sets in the Diode setup: the ladder's g and the corner of the high pass in front (gh). */
-    void diodeCutoffTerms (DiodeBase& z, float f, const ClassicParams& p) const noexcept
+    void diodeCutoffTerms (DiodeBase& z, float f, const CoreFilterParams& p) const noexcept
     {
         const float fc = std::clamp (f * kDiodeCorner, 5.0f, static_cast<float> (sr) * 0.45f);
         z.g = std::tan (kPif * std::min (fc / static_cast<float> (sr), 0.499f));
@@ -1133,7 +1133,7 @@ private:
         return z;
     }
     /** The setup of the Diode for the parameters last passed to remember (). */
-    void ensureDiode (const ClassicParams& p) noexcept
+    void ensureDiode (const CoreFilterParams& p) noexcept
     {
         // Everything below up to the sample loop is a function of the parameters alone (a square root, four tangents, an exp2, a dozen divisions): it is kept while
         // they stay the same (remember ()), as the setups of the other models are. The same expressions, so the same values.
@@ -1147,7 +1147,7 @@ private:
         start of the next: one setup per voice and period), and g, gh, k, dIn, post and amount are interpolated linearly over the four pieces of 8 samples, from which
         diodeDerive () makes the rest (six divisions) instead of the whole setup, the cutoff power and a pow of the drive for every piece. NOT bit identical to the
         generic piece loop (the cutoff moved by a power and every value derived from it): the bound is m-140 in docs/measurements, tested in test_filter_savings.cpp. */
-    void ensureDiodeRamp (const ClassicParams& a, const ClassicParams& b) noexcept
+    void ensureDiodeRamp (const CoreFilterParams& a, const CoreFilterParams& b) noexcept
     {
         fastMath = true;
         if (!(dioKey && sameParams (dioRampPa, a) && sameParams (dioRampPb, b)))
@@ -1185,7 +1185,7 @@ private:
         z.gh = lerp (A.gh, B.gh, t);
         return diodeDerive (z);
     }
-    void diodeRamp (const float* in, float* out, int n, const ClassicParams& a, const ClassicParams& b, int t0) noexcept
+    void diodeRamp (const float* in, float* out, int n, const CoreFilterParams& a, const CoreFilterParams& b, int t0) noexcept
     {
         ensureDiodeRamp (a, b);
         for (int i = 0; i < n;)
@@ -1199,9 +1199,9 @@ private:
         }
     }
     DiodeBase dioRampA, dioRampB;
-    ClassicParams dioRampP, dioRampPa, dioRampPb;
+    CoreFilterParams dioRampP, dioRampPa, dioRampPb;
     bool dioRampValid = false, dioKey = false;
-    /** The sample loop of the Diode for a setup z (all tiers use the precomputed setup reciprocals; `recip = false` kept for ClassicFilterTestAccess). */
+    /** The sample loop of the Diode for a setup z (all tiers use the precomputed setup reciprocals; `recip = false` kept for CoreFilterTestAccess). */
     void diodeRun (const DiodeSetup& z, const float* in, float* out, int n, bool recip = true) noexcept
     {
         const float k = z.k, post = z.post, g = z.g, amount = z.amount, h = 0.5f * z.g, g2 = 2.0f * z.g, omG = 1.0f - z.g;
@@ -1267,7 +1267,7 @@ private:
         return vbsl_f32 (beyond, vreinterpret_f32_u32 (one), q);
     }
     /** diodeRun () of two channels at tier low (both fastMath), each with its setup, in the two lanes: the operations of the scalar loop one by one. */
-    static void diodePair (ClassicFilter& A, ClassicFilter& B, const DiodeSetup& za, const DiodeSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
+    static void diodePair (CoreFilter& A, CoreFilter& B, const DiodeSetup& za, const DiodeSetup& zb, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
     {
         const auto pair = [] (float a, float b) noexcept { float32x2_t r = vdup_n_f32 (a); r[1] = b; return r; };
         const float32x2_t k = pair (za.k, zb.k), post = pair (za.post, zb.post), g = pair (za.g, zb.g), amount = pair (za.amount, zb.amount), dIn = pair (za.dIn, zb.dIn);
@@ -1328,7 +1328,7 @@ private:
     struct FormantSetup { float gain[4] = {}, kq[4] = {}, bpGain[4] = {}; };
     bool fmtValid = false;
 
-    void formant (const float* in, float* out, int n, const ClassicParams& p) noexcept
+    void formant (const float* in, float* out, int n, const CoreFilterParams& p) noexcept
     {
         // vowels: gain dB, resonance share, centre note per formant
         static const float kV[5][4][3] = {
@@ -1461,7 +1461,7 @@ private:
 
     /** The Comb model: style 0 is the plain comb (the one-pole loop filter at the comb offset; blend and style are not read), styles 1 .. 5 are
         `style = feedback_style + 3 * filter_style` (feedback_style 0 comb, 1 positive flange, 2 negative flange; filter_style 0 low / high blend, 1 band); a style above 5 is 5. */
-    void combFilter (const float* in, float* out, int n, float f, float r, const ClassicParams& p) noexcept
+    void combFilter (const float* in, float* out, int n, float f, float r, const CoreFilterParams& p) noexcept
     {
         if (!cmbValid)
         {
@@ -1471,7 +1471,7 @@ private:
         combRun (cmb, in, out, n);
     }
 
-    CombSetup combSetup (float f, float r, const ClassicParams& p) const noexcept
+    CombSetup combSetup (float f, float r, const CoreFilterParams& p) const noexcept
     {
         CombSetup z;
         const int st = std::clamp (p.style, 0, 5);
@@ -1605,7 +1605,7 @@ private:
         }
     }
 
-    void ensurePhaser (const ClassicParams& p) noexcept
+    void ensurePhaser (const CoreFilterParams& p) noexcept
     {
         if (!phsValid)
         {
@@ -1614,7 +1614,7 @@ private:
         }
     }
 
-    PhaserSetup phaserSetup (float f, float r, float d, const ClassicParams& p) const noexcept
+    PhaserSetup phaserSetup (float f, float r, float d, const CoreFilterParams& p) const noexcept
     {
         PhaserSetup z;
         const float g = phaserStageG (f, sr);
@@ -1625,7 +1625,7 @@ private:
         return z;
     }
 
-    static void phaserWeights (PhaserSetup& z, float r, float d, const ClassicParams& p) noexcept
+    static void phaserWeights (PhaserSetup& z, float r, float d, const CoreFilterParams& p) noexcept
     {
         const float braw = std::clamp (p.blendRaw, 0.0f, 2.0f);
         z.p1 = clamp01 (1.0f - braw);
@@ -1641,7 +1641,7 @@ private:
 #if defined(__GNUC__) || defined(__clang__)
     __attribute__ ((always_inline))
 #endif
-    static inline void phaserSamples (ClassicFilter& A, ClassicFilter& B, const PhaserSetup& right,
+    static inline void phaserSamples (CoreFilter& A, CoreFilter& B, const PhaserSetup& right,
                                       const float* inA, float* outA, const float* inB, float* outB, int n,
                                       float32x2_t (&ap)[12], float32x2_t& fb, float32x2_t& lo, float32x2_t& hi) noexcept
     {
@@ -1695,7 +1695,7 @@ private:
     }
 
     /** The two channels of phaserRun with independent coefficients and recurrence per lane. */
-    static void phaserPair (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
+    static void phaserPair (CoreFilter& A, CoreFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n) noexcept
     {
         auto pair = [] (float a, float b) noexcept { float32x2_t r = vdup_n_f32 (a); r[1] = b; return r; };
         float32x2_t ap[12];
@@ -1722,8 +1722,8 @@ private:
 public:
     /** Pack the state once per ramp. Independent cutoffs keep independent setups. */
     template <bool Shared>
-    static void phaserRampPair (ClassicFilter& A, ClassicFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n,
-                                const ClassicParams& start, const ClassicParams& end, const ClassicParams& startR, const ClassicParams& endR, int t0) noexcept
+    static void phaserRampPair (CoreFilter& A, CoreFilter& B, const float* inA, float* outA, const float* inB, float* outB, int n,
+                                const CoreFilterParams& start, const CoreFilterParams& end, const CoreFilterParams& startR, const CoreFilterParams& endR, int t0) noexcept
     {
         auto pair = [] (float a, float b) noexcept { float32x2_t r = vdup_n_f32 (a); r[1] = b; return r; };
         float32x2_t ap[12];
@@ -1743,14 +1743,14 @@ public:
         {
             const int pos = t0 + i;
             const int m = std::min (8 - (pos % 8), n - i);
-            const ClassicParams p = rampL.at (pos);
+            const CoreFilterParams p = rampL.at (pos);
             A.remember (p);
             A.ensurePhaser (p);
             if constexpr (Shared)
                 B.fastMath = A.fastMath; // limitPair reads both limiter modes
             else
             {
-                const ClassicParams q = rampR.at (pos);
+                const CoreFilterParams q = rampR.at (pos);
                 B.remember (q);
                 B.ensurePhaser (q);
             }

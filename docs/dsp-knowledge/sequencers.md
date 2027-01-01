@@ -51,6 +51,10 @@ Measured on the reference with a macro at 100 %:
 - RATE on the beat: nine divisions over the full depth, counted here from the middle of the division that is set. A dotted or triplet rate keeps its feel.
 - RANGE: nine equal parts for 0 .. 8 (20, 30, 60 and 100 % depth on 0 give 1, 2, 5 and 8). The other whole numbers follow the same rule, not measured alone.
 
+## Key clip player
+
+- Static mode (`content.clip.playback_mode` 0, Mono or Poly): a held key plays the notes that begin before the region end, each at its beat and at its full length, and the pass repeats after the region length until the key is up. A note that crosses the end keeps sounding into the next pass; a note as long as the region starts again at each pass. Poly: every held key runs its own passes. The Offset span mode loops the same way from its start offset.
+
 ## Global swing
 
 `master.swing` (25 .. 75, 50 is straight) and `master.swing_division` u (1/2 .. 1/128 note) warp the time of the arpeggiator and the clip player: what lies at beat q sounds at q + (swing - 50) / 50 times the distance of q to the nearest even multiple of u. Starts and ends of the notes and the clock of the arpeggiator follow it. Without the beat a step counts as a 1/16 ([m-1292](../measurements/README.md#m-1292)).

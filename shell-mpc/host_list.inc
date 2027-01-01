@@ -1342,3 +1342,10 @@ HOST_NATIVE (kActionButton + 25)
 HOST_NATIVE (kOscNoiseView)
 HOST_NATIVE (kCurveView)
 HOST_NATIVE (kRndLayout)
+
+// Group: Noise key range and Direct Out level
+// At the end of the list: the numbers of every handle before them stay, so a project keeps its assignments.
+HOST_ENGINE ("noise.map.key_low")
+HOST_ENGINE ("noise.map.key_high")
+HOST_ENGINE ("direct.level")
+HOST_NATIVE (kIgnored + 89)

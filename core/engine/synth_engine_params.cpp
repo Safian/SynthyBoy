@@ -107,7 +107,7 @@ void SynthEngine::applyPresetBoundary() noexcept
         macroOverridden[m] = false;
     for (auto& p : lfoPhase)
         p = 0.0f;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < kNumRlfos; ++i)
     {
         rlfo[i].seed (static_cast<uint32_t> (i) * 4093u + 1u);
         rlfoCycles[i] = 0.0;

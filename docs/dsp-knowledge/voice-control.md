@@ -17,7 +17,7 @@
 
 ## Stepped pitch modulation
 
-- `osc#.octave_mod` moves the transpose in whole octaves (-4 .. 4); a route on `osc#.transpose` moves it in semitones. The knob is a stepped parameter: value `n` of `0 .. N` stands at `n / N` of the range, and the place moved by the modulation is read back as `min (N, floor ((N + 1) x))`, the published conversion of the [VST 3 stepped parameters](sources.md#stepped-parameters). It gives every one of the 60 measured points ([m-1249](../measurements/README.md#m-1249)). Code: `steppedMove`, `movedTranspose`. The moved knob stops at the end of its own range (12 semitones plus 1 stay 12, [m-1298](../measurements/README.md#m-1298)). A multisample takes its zone by the key moved this way, routes included ([m-1309](../measurements/README.md#m-1309)).
+- `osc#.octave_mod` moves the transpose in whole octaves (-4 .. 4), `osc#.semitone_mod` in whole semitones (-12 .. 12, [m-1326](../measurements/README.md#m-1326)); a route on `osc#.transpose` slides it. The knob is a stepped parameter: value `n` of `0 .. N` stands at `n / N` of the range, and the place moved by the modulation is read back as `min (N, floor ((N + 1) x))`, the published conversion of the [VST 3 stepped parameters](sources.md#stepped-parameters). It gives every one of the 60 measured points ([m-1249](../measurements/README.md#m-1249)). Code: `steppedMove`, `movedTranspose`. The moved knob stops at the end of its own range (12 semitones plus 1 stay 12, [m-1298](../measurements/README.md#m-1298)). A multisample takes its zone by the key moved this way, routes included ([m-1309](../measurements/README.md#m-1309)).
 
 ## Output limit
 
@@ -71,6 +71,12 @@ Sample and hold, Lorenz and Rossler (`Voice::startRandomLfo`, `SynthEngine::read
 
 - An attractor with Free-run starts at the shared position on the first note of a voice and then runs on over the notes and the silence of that voice.
 - The numbers come from the generator of the engine, uniform from -1 to 1. A random sequence is not reproducible between two instruments, so a sound with such an LFO is compared over several seeds.
+
+## Path LFOs, random LFOs 5 to 10, retrigger inputs
+
+- A path LFO (`content.lfo_shapes[].path`) walks its corners in equal time per segment, a bent segment along a circular arc: x is the source `lfoN`, y the source `lfoN_y` (bottom value for any other shape). Corners and bends follow point modulation; a point reference with a second source (`aux`, `center`) moves the point by `offset + amount * aux * (source - center)`. `test: voice_path_lfo_outputs_x_and_y_and_moves_its_corners`
+- The sources `rlfo5` .. `rlfo10` and every `_y` output cost nothing unless a slot or a shape point reads them; the random LFOs 5 .. 10 share one control group. `test: voice_random_lfo_beyond_the_fourth_moves_its_destination`
+- A `retrig.*` destination restarts its source when the modulated value reaches 100 %, once per crossing: an envelope attacks from where it is (held again also after the key), an LFO of the voice restarts unless it is free running or mono, an oscillator and the noise start as at a note on. `test: voice_retrigger_input_starts_the_envelope_again`
 
 ## Per-period derivations
 

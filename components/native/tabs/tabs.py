@@ -401,7 +401,7 @@ def build_mixer_tab(row):
     if (w, h) != (dims["W"], dims["H"]):
         raise ValueError("Mixer ground and native aperture sizes differ")
     fields = ("pan", "bus1_send", "bus2_send")
-    engine_keys = ["main.fx_bypass"]
+    engine_keys = ["main.fx_bypass", "direct.level"]
     native_keys = []
     count = len(MIXER_STRIPS)
     for i, (_, prefix, kind) in enumerate(MIXER_STRIPS):
@@ -459,7 +459,7 @@ def build_mixer_tab(row):
             layer(" destination", "mixerDestination56LabelStyle", ground["destination"], [("Data", destination), ("ListOpen", f"ResetOnGestureEnd/Parameter {slots[slot]}")], "Yes", active)
             if source:
                 layer(" destination off", "mixerDestination56Inactive", ground["destination"], [("Data", destination)], "No", inactive)
-        height = size("mixer_strip.fader.height_source" if kind in ("source", "filter") else "mixer_strip.fader.height_bus")
+        height = size("mixer_strip.fader.height_" + ("source" if kind in ("source", "filter") else kind))
         level_y = ground["level"][1]
         fader = (*ground["level"], size("mixer_strip.fader.width"), height)
         components.append(create_fader_instance(base + " level", f"mixerSliderLEVEL{height}LabelStyle", rect(fader), level, active, "Yes"))
@@ -487,6 +487,9 @@ def build_mixer_tab(row):
                 layer(suffix, "mixerValue", local, remap, "Yes", active)
                 if source:
                     layer(suffix + " off", "mixerValueInactive", local, remap, "No", inactive)
+        if master:   # the level of the Direct Out bus, in the row of B2 under the shorter MAIN fader
+            target = engine["direct.level"]
+            layer(" direct", "mixerValue", ground["slots"][2], [("Data", target), ("Caption", f"WithName[DIRECT]/{target}")], "Yes", active)
     return _tab(row, components + _header_markers("mixer", 1) + [_sentinel("mixer")])
 
 

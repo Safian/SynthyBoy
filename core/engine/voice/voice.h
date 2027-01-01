@@ -54,13 +54,13 @@ struct TickGlobals
     const float* channelModWheel = nullptr;  // [16] 0 .. 1
     const float* channelAftertouch = nullptr; // [16] 0 .. 1
     const float* lfoPhase = nullptr;      // [10] free running phases in cycles (global instance)
-    float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice of the imported mode, the free LFOs of that voice then run this far ahead of the global clock
-    const float* rlfoValue = nullptr;     // [4] global random LFO values -1 .. 1
-    const float* rlfoValueY = nullptr;    // [4] the Y outputs of the global random LFOs -1 .. 1
-    const double* rlfoCycles = nullptr;   // [4] the cycles the clocks of the random LFOs have run
-    const float* rlfoUnits = nullptr;     // [4] the system units the global imported attractor clocks have run (a note starts a free attractor LFO that far into the run, at most the measured cap)
+    float freeLfoAhead = 0.0f;            // seconds: set while a note on starts a voice, the free LFOs of that voice then run this far ahead of the global clock
+    const float* rlfoValue = nullptr;     // [10] global random LFO values -1 .. 1
+    const float* rlfoValueY = nullptr;    // [10] the Y outputs of the global random LFOs -1 .. 1
+    const double* rlfoCycles = nullptr;   // [10] the cycles the clocks of the random LFOs have run
+    const float* rlfoUnits = nullptr;     // [10] the system units the global attractor clocks have run (a note starts a free attractor LFO that far into the run, at most the measured cap)
     int activeVoices = 0;
-    bool noSmoothing = false;             // quality.no_smoothing (classic wavetable synth Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
+    bool noSmoothing = false;             // quality.no_smoothing (Disable Smoothing): the per period ramps are skipped, values jump at the start of the period
     float lowestNote = 1000.0f;           // oscN.lowest_only: the lowest tuned key note of the sounding voices (SynthEngine::updateLowestNote)
     float concertA = 440.0f;
     const VoiceContent* lfoContent = nullptr;  // custom LFO shapes, modulation curves
@@ -84,7 +84,7 @@ struct TickGlobals
     float killSeconds = 0.05f;               // the fade of a voice that was stolen (Kill mode); tier low: SynthEngine::setLowTierKillFade
     bool lowShareMorph = false;              // tier low: the unison voices share one spectral morph cycle (SynthEngine::setLowTierMorphSpread (false))
     // Shared by the voice pool. A stand-alone voice can supply only baseEpoch.
-    uint32_t controlEpochs[6 + 10 + 4] = {};
+    uint32_t controlEpochs[6 + 10 + 4 + 1] = {};
     void invalidateControl (size_t parameter) noexcept;
     void invalidateAllControls() noexcept;
     uint32_t baseEpoch = 0;                  // changes whenever `base` was rebuilt from the parameters (a voice may keep what it derived from them while it is the same)
@@ -117,7 +117,7 @@ struct NoteStart
     bool glide = false;
     bool keepVelocity = false;     // legatoTo: the voice keeps the velocity it has
     bool retrigger = true;
-    bool envFromCurrent = false;   // the imported mono voice retaken by a new note: every envelope attacks from the value it had instead of from zero
+    bool envFromCurrent = false;   // the mono voice retaken by a new note: every envelope attacks from the value it had instead of from zero
     uint32_t serial = 0;         // note counter (random seeds, alternation)
 };
 
@@ -170,12 +170,12 @@ public:
     bool hasOscMorphBuf (int oscIdx) const noexcept { return osc[oscIdx].hasMorphBuf(); }
     void ensureOscMorphBuf (int oscIdx) { osc[oscIdx].ensureMorphBuf(); }
     void adoptOscMorphBuf (int oscIdx, std::vector<float>&& buf) noexcept { osc[oscIdx].adoptMorphBuf (std::move (buf)); }
-    bool hasFilterClassicComb (int f) const noexcept { return filt[f].hasClassicComb(); }
+    bool hasFilterCoreComb (int f) const noexcept { return filt[f].hasCoreComb(); }
     bool hasFilterDelays (int f) const noexcept { return filt[f].hasDelays(); }
     bool hasFilterModels (int f) const noexcept { return filt[f].hasModels(); }
     void ensureFilterResources (int f, bool needComb, bool needDelays, bool needModels);
     void adoptFilterModels (int f, std::unique_ptr<FilterUnit::Models>&& m) noexcept { filt[f].adoptModels (std::move (m)); }
-    void adoptFilterClassicComb (int f, std::vector<float>&& leftComb, std::vector<float>&& rightComb) noexcept { filt[f].adoptClassicComb (0, std::move (leftComb)); filt[f].adoptClassicComb (1, std::move (rightComb)); }
+    void adoptFilterCoreComb (int f, std::vector<float>&& leftComb, std::vector<float>&& rightComb) noexcept { filt[f].adoptCoreComb (0, std::move (leftComb)); filt[f].adoptCoreComb (1, std::move (rightComb)); }
     void adoptFilterDelays (int f, std::vector<float>&& d) noexcept { filt[f].adoptDelays (std::move (d)); }
     /** The phases of the unison voices of wavetable oscillator o (phase memory, phase legato: SynthEngine::startNote). */
     static constexpr int kPhaseCount = WtOsc::kMaxVoices;
@@ -332,7 +332,7 @@ private:
         int16_t syncType = 0, sync = 0, division = 0, style = 0;
         bool stereo = false, mono = false, ok = false;
     };
-    RlfoSettings rlfoSet[4];
+    std::vector<RlfoSettings> rlfoSet;   // [10], sized in prepare ()
     void startRandomLfo (int r, int style, int syncType, const TickGlobals& g) noexcept;
     uint32_t lastTouchedGroups = 0;   // touchedGroups () of the last period, as the envelopes and LFOs read it (before this period's matrix)
     /** What an oscillator that is on derives from its keys alone: kept while the snapshot epoch is the one it was built with and no slot touched a key of the
@@ -414,7 +414,7 @@ private:
     uint32_t envCacheEpoch = 0, vcCacheEpoch = 0, vcCacheSequence = 0;
     double envCacheBpm = 0.0;
     bool envCacheValid = false, vcCacheValid = false;
-    bool classicAmpFiltered = false;
+    bool ampPreFiltered = false;
     // the same per envelope: envCache[e] holds the settings of the parameters alone while the snapshot epoch, the tempo and the envelope factor of the voice
     // control are the ones it was built with, and no slot touched a key of envelope e then or in the last period (other keys may be modulated)
     uint32_t envSetEpoch[6] = {};
@@ -430,15 +430,18 @@ private:
     float lfoOutR[10] = {};
     float srcR[kNumSourceIds] = {};
     SlotState slotState[kNumModSlots];
-    double syncedDelayTime = 0.0; // elapsed note time in the imported delay dial's 120 BPM coordinate
+    double syncedDelayTime = 0.0; // elapsed note time in the delay dial's 120 BPM coordinate
     float voiceAge = 0.0f;
     uint32_t tickCount = 0;   // control periods of this note so far (the phase of the decimation of unused LFOs)
-    RandomLfo rlfo[4], rlfoR[4];
-    double rlfoSeen[4] = {};         // the shared clock (cycles) at the last advance of each random LFO
-    bool rlfoStarted[4] = {};        // the random LFO has run since the reset of the voice: a Free-run one goes on
-    float rlfoOut[4] = {}, rlfoOutR[4] = {};
-    float rlfoOutY[4] = {-1.0f, -1.0f, -1.0f, -1.0f}, rlfoOutYR[4] = {-1.0f, -1.0f, -1.0f, -1.0f}; // the Y outputs of the random LFOs
+    std::vector<RandomLfo> rlfo, rlfoR;   // [10], sized in prepare (): too large to sit in the voice
+    double rlfoSeen[10] = {};         // the shared clock (cycles) at the last advance of each random LFO
+    bool rlfoStarted[10] = {};        // the random LFO has run since the reset of the voice: a Free-run one goes on
+    float rlfoOut[10] = {}, rlfoOutR[10] = {};
+    float rlfoOutY[10] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f}, rlfoOutYR[10] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f}; // the Y outputs of the random LFOs
     float lfoOut[10] = {};
+    float lfoOutY[10] = {}, lfoOutYR[10] = {}, lfoSmoothYL[10] = {}, lfoSmoothYR[10] = {}; // the Y outputs of path LFOs (0 .. 1) and their smoothing
+    uint32_t retrigHigh = 0;   // bit k: retrigger input k (RetrigTarget) was at 100 % in the last period
+    unsigned retrigger (uint32_t fired, const TickGlobals& g) noexcept;
 
     std::vector<float> mod, modR;
     float* modP = nullptr;   // mod.data () / modR.data (): the vectors are sized in prepare () and never reallocated

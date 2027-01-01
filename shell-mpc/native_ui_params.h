@@ -332,6 +332,7 @@ enum Control
     PlayLfoRate,   // KEY timing: the note sets the rate
     LfoSwing, FilterEnv1, FilterRouting, ArpShift,
     PointPrevious, PointNext,   // the steppers of POINT (curve page, LFO shape editor) at the first and the last point
+    MixDirect,   // DIRECT (Mixer) while nothing is routed to Direct Out
     kControls
 };
 }

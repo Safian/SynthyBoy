@@ -38,7 +38,7 @@ enum FxMask : uint32_t
     kFxFlanger    = 1u << 6,
     kFxPhaser     = 1u << 7,
     kFxReverb     = 1u << 8,
-    // the classic wavetable synth modules: effect slots 9 .. 15
+    // the added modules: effect slots 9 .. 15
     kFxHyperDim   = 1u << 9,
     kFxUtility    = 1u << 10,
     kFxBode       = 1u << 11,

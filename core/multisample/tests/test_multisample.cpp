@@ -489,7 +489,7 @@ TEST (multisample_layer_voice_one_pole_filter_slope_is_6_db_per_octave)
 // The gain is the power 2t of the velocity, t = amp_veltrack / 100 of the zone (1 without one), absolute over the whole velocity range;
 // Reference values (dB against velocity 127, source 2.1.5): t 0.35 at 64 -4.16; t 0.8 at 20 / 64 -25.69 / -9.52;
 // t 0.25 at 64 -2.98; no amp_veltrack at 20 / 64 -32.11 / -11.90; t 0 flat.
-TEST (multisample_classic_velocity_law_follows_the_given_amp_veltrack)
+TEST (multisample_velocity_law_follows_the_given_amp_veltrack)
 {
     Files files;
     files.bytes["a.wav"] = wav16 (sine (440.0, 0.5));
@@ -542,7 +542,7 @@ TEST (multisample_attack_only_sfz_keeps_has_release_false_and_uses_fallback_rele
     CHECK (tailRms (0.5f) > 0.05f);
 }
 
-TEST (multisample_classic_release_decays_exponentially_and_cuts_off_at_duration)
+TEST (multisample_release_decays_exponentially_and_cuts_off_at_duration)
 {
     Files files;
     files.bytes["a.wav"] = wav16 (sine (440.0, 2.0));
@@ -576,7 +576,7 @@ TEST (multisample_classic_release_decays_exponentially_and_cuts_off_at_duration)
     CHECK (measureDb (24100, 28000) < -100.0); // hard cutoff at rel = 0.50 s (24000 samples)
 }
 
-TEST (multisample_classic_zone_release_rings_through_the_output_filter)
+TEST (multisample_zone_release_rings_through_the_output_filter)
 {
     Files files;
     files.bytes["flat.wav"] = wav16 (std::vector<float> (48000, 0.25f));
@@ -598,7 +598,7 @@ TEST (multisample_classic_zone_release_rings_through_the_output_filter)
     CHECK (!v.isActive());
 }
 
-TEST (multisample_classic_zone_attack_accumulates_at_the_reconstruction_rate)
+TEST (multisample_zone_attack_accumulates_at_the_reconstruction_rate)
 {
     Files files;
     files.bytes["flat.wav"] = wav16 (std::vector<float> (48000, 0.25f));

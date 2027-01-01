@@ -1223,7 +1223,7 @@ TEST (voice_seed_steal_reset_bit_parity)
 
 TEST (voice_random_lfo_fade_in_starts_the_modulation_at_the_centre)
 {
-    // A random LFO with a Fade In (an imported Rise) starts from the bottom of its range (a constant value): in the first period it moves the target far less than the same LFO without the fade.
+    // A random LFO with a Fade In (a Rise) starts from the bottom of its range (a constant value): in the first period it moves the target far less than the same LFO without the fade.
     auto render = [&] (float fadeMs, float amount)
     {
         auto e = make();

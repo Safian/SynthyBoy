@@ -84,7 +84,7 @@ bool fxInitSlot (const float* plain, int slot, std::vector<FxWrite>& writes);
     the other slot): nothing changes in what is played. */
 void fxNormalise (const float* plain, std::vector<FxWrite>& writes);
 
-/** The rack clipboard (classic wavetable synth manual p.158 "Cut / Copy / Paste / Clear FX Bus"): the modules of a bus as the parameters of pool slots,
+/** The rack clipboard (reference manual p.158 "Cut / Copy / Paste / Clear FX Bus"): the modules of a bus as the parameters of pool slots,
     in processing order. The modulation assignments do not travel with it (a copy "without modulations"). */
 struct FxRackClip
 {

@@ -156,6 +156,9 @@ constexpr float kAcidCeiling = 3.31f;
 /** One over the T of the tanh in the stages of the German ladder, in units of the common cubic (measured: T^2 = 0.4, as in the Dirty ladder). */
 constexpr float kLadderPerUnit = 1.5811388f;
 
+/** The strength of the three taps behind the two step ladders: kTaps minus kTapsFall times the cutoff (the angle per tick); at the rate of the host the MG and the Acid ladder lose less. */
+constexpr float kTaps = 0.95f, kTapsFall = 1.25f, kTapsFallMg = 0.8f, kTapsFallAcid = 1.0f;
+
 constexpr FourPole kDirty { { 1.0f, 1.0f, 1.0f, 1.0f }, 7.765f, 0.9f };
 
 const FourPole& fourPoleOf (int type) noexcept
@@ -192,6 +195,8 @@ float expDamping (float r) noexcept
     (in steps of 1/20 of the cutoff range; from 0.4 down the line of the measured part goes on). Neither the resonance, Var nor Drive moves it. */
 constexpr float kCutUnit = 5.49f;   // a level in front of the filter over the same level in the measured output
 constexpr float kWspBend1 = 1.40f / kCutUnit, kWspBend2 = 1.64f / kCutUnit;   // the tanh in front of the first and the second integrator of the Wsp
+// the Wsp is not symmetric (even harmonics): the squares and products of its high h, band b and low l pass that its summing point and its two integrators read on top, in units of the measured output
+constexpr float kWspHighHigh = 0.129f / kCutUnit, kWspHighBand = 0.068f / kCutUnit, kWspFirst = 0.064f / kCutUnit, kWspSecond = 0.041f / kCutUnit, kWspLowLow = 0.004f / kCutUnit;
 constexpr float kExpCut = 1.0f / (0.302f * kCutUnit);
 float wspCut (float position) noexcept
 {
@@ -241,7 +246,7 @@ float StageFilter::stepOf (float hz, bool ladder) const noexcept
     if (ladder)
     {
         const float w = 2.0f * h;
-        return w * (1.00467f + w * (-0.61709f + w * (0.6515f + w * (-0.63685f + w * (0.40336f - w * 0.12497f)))));
+        return w * (1.00454f + w * (-0.61081f + w * (0.60068f + w * (-0.48691f + w * (0.2148f - w * 0.03891f)))));   // measured up to w = 1.446
     }
     const float h2 = h * h;
     return 2.0f * h * (1.0f - h2 * (1.0f / 6.0f) * (1.0f - h2 * 0.05f * (1.0f - h2 * (1.0f / 42.0f))));
@@ -285,7 +290,10 @@ void StageFilter::followCutoff (float hz, float feedback, float* c) const noexce
         {
             const FourPole& p = fourPoleOf (type_);
             const bool fine = shape_ == sFourFine;   // the Acid ladder warps the cutoff once and scales the step (measured up to the resonance 100 %)
-            const float w = stepScale_ * (shape_ == sFour ? 2.0f : shape_ == sDirt ? 1.6806f : 1.0f) * f;
+            const float top = &p == &kGerman ? 0.7762f : &p == &kMg ? 0.2f * kPi : 1.45f;   // the German ladder stops at the step 1, the MG ladder at 0.4 of it (only reached at the rate of the host)
+            const float w = std::min (stepScale_ * (shape_ == sFour ? 2.0f : shape_ == sDirt ? 1.6806f : 1.0f) * f, top);
+            const float fall = doubled_ || &p == &kEms ? kTapsFall : &p == &kMg ? kTapsFallMg : kTapsFallAcid;
+            c[cK2] = 1.0f + 2.0f * std::max (0.0f, kTaps - fall * 2.0f * w);   // of the two step ladders
             float all = 1.0f;
             const int at[4] = { cG1, cG2, cG3, cG4 };
             const bool equal = p.ratio[0] == p.ratio[3];
@@ -310,7 +318,7 @@ void StageFilter::followCutoff (float hz, float feedback, float* c) const noexce
             const float st = wsp ? -1.32f + 0.25f * (1.0f - bend * bend) + 12.21579f * octaves : 7.56f + 11.18070f * octaves;
             float g = 2.0f * stepScale_ * kStageCutoffMinHz * std::exp2 (st * (1.0f / 12.0f));
             if (wsp)
-                g = std::min (g, 0.4224f);
+                g = std::min (g, 2.0f * stepScale_ * 12907.0f);   // as a frequency: the same top in a voice and in the effect
             const float k = wsp ? feedback + 0.5f * g : feedback + 0.24f * g;
             c[cG1] = g;
             c[cK1] = k + g;
@@ -426,13 +434,10 @@ void StageFilter::set (int type, const StageFilterParams& p, int rampSamples) no
             float f[cCount] = {};
             put (cK1, feedback_);
             followCutoff (p.cutoffHz[c], feedback_, f);
-            for (int i : { cG1, cG2, cG3, cG4, cInv })
+            for (int i : { cG1, cG2, cG3, cG4, cInv, cK2 })
                 put (i, f[i]);
             if (plan.shape == sPair || plan.shape >= sTpt)
-            {
                 put (cK1, f[cK1]);
-                put (cK2, f[cK2]);
-            }
             if (plan.shape == sSplit)
             {
                 put (cL1, f[cL1]);
@@ -511,7 +516,7 @@ void StageFilter::loop (const float* inL, const float* inR, float* outL, float* 
 
     // What only the coefficients decide, made when they move. The loops below wait for their own last step, so every product of an old state is made beside the chain and the chain itself keeps
     // one multiply and one add per stage (docs/dsp-knowledge/filters.md).
-    V ladderIn[4] = { half, half, half, half }, ladderOld = half, ladderHeld = half, limit1 = half, limit2 = half;
+    V ladderIn[4] = { half, half, half, half }, ladderOld = half, ladderHeld = half, limit1 = half, limit2 = half, rest1 = half, rest2 = half;   // rest: the damping of a silent stage
     auto derive = [&]() noexcept
     {
         if constexpr (S == sLadder)
@@ -524,10 +529,12 @@ void StageFilter::loop (const float* inL, const float* inR, float* outL, float* 
         }
         else if constexpr (S < sLow || (S >= sPair && S <= sBass))
         {
-            // the largest damping a stage of the step g bears: two tangents of 2 / g - g / 2
-            auto limit = [] (V g) noexcept { return V::all (0.0f) - V::smaller (V::all (2.5f) * g - V::all (4.0f), V::all (1.5f) * g - V::all (2.8284f)); };
+            // the largest damping a stage of the step g bears (as the reference; the last ten-thousandth keeps it from ringing at half the rate)
+            auto limit = [] (V g) noexcept { return V::all (1.9998f) / g - V::all (0.50005f) * g; };
             limit1 = limit (c[cG1]);
             limit2 = limit (c[cG2]);
+            rest1 = V::smaller (c[cK1], limit1);
+            rest2 = V::smaller (c[cK2], limit2);
         }
     };
     derive();
@@ -656,9 +663,9 @@ void StageFilter::loop (const float* inL, const float* inR, float* outL, float* 
             };
             if constexpr (S == sDirt)
                 return c[cOut] * step (x) + c[cDry] * dry;
-            // two steps; three taps lift the top end by what the trapezoidal stages lose there
+            // two steps; three taps lift the top end by what the trapezoidal stages lose there, the less the higher the cutoff
             const V ya = step (in0), yb = step (x);
-            y = V::all (2.1f) * ya - V::all (0.55f) * (s[4] + yb);
+            y = c[cK2] * ya - half * (c[cK2] - one) * (s[4] + yb);
             s[4] = yb;
             const V late = l1;
             l1 = y;
@@ -695,15 +702,15 @@ void StageFilter::loop (const float* inL, const float* inR, float* outL, float* 
             {
                 // both integrators read their input through a tanh: its gain tanh (u) / u is taken at the solution of the linear stage, and the delay free loop is solved with it
                 const V one = V::all (1.0f), nine = V::all (9.0f), more = V::all (27.0f);
-                const V u1 = V::all (kWspBend1) * (x - c[cK1] * b1 - l1) * c[cInv], u2 = V::all (kWspBend2) * b1;
+                const V was = b1, linear = (x - c[cK1] * b1 - l1) * c[cInv], u1 = V::all (kWspBend1) * linear, u2 = V::all (kWspBend2) * b1;
                 const V q1 = V::smaller (u1 * u1, nine), q2 = V::smaller (u2 * u2, nine);
                 const V under1 = more + nine * q1, under2 = more + nine * q2, w = c[cG1] / (under1 * under2);
                 const V g1 = (more + q1) * under2 * w, g2 = (more + q2) * under1 * w, kg = c[cK1] - c[cG1] + g2;
-                high = (x - kg * b1 - l1) / (one + g1 * kg);
-                const V d1b = g1 * high;
+                high = (x - kg * b1 - l1) / (one + g1 * kg) + linear * (V::all (kWspHighHigh) * linear + V::all (kWspHighBand) * b1);
+                const V d1b = g1 * (high + V::all (kWspFirst) * linear * b1);
                 band = d1b + b1;
                 b1 = band + d1b;
-                const V d2 = g2 * band;
+                const V d2 = g2 * (band + l1 * (V::all (kWspSecond) * was + V::all (kWspLowLow) * l1));
                 low = d2 + l1;
                 l1 = low + d2;
             }
@@ -723,12 +730,12 @@ void StageFilter::loop (const float* inL, const float* inR, float* outL, float* 
             const V k1 = damping (c[cK1], limit1, b1);
             l1 = l1 + c[cG1] * b1;
             const V h0 = in0 - l1 - k1 * b1;
-            V more = (k1 - c[cK1]) * b1;   // the band pass state loses it inside its integrator: the high pass output leaves it out
+            V more = (k1 - rest1) * b1;   // the band pass state loses it inside its integrator: the high pass output leaves it out
             b1 = b1 + c[cG1] * h0;
             V l = l1, b = b1;
             l1 = l1 + c[cG1] * b1;
             const V h1 = x - l1 - k1 * b1;
-            more = more + (k1 - c[cK1]) * b1;
+            more = more + (k1 - rest1) * b1;
             b1 = b1 + c[cG1] * h1;
             l = l + l1;
             b = b + b1;
@@ -739,7 +746,7 @@ void StageFilter::loop (const float* inL, const float* inR, float* outL, float* 
             else if constexpr (S == sPair)
             {
                 // a second stage at the cutoff has no damping that grows, one at the frequency of Var has it
-                const V k2 = secondFollowsCutoff_ ? V::smaller (c[cK2], limit2) : damping (c[cK2], limit2, b2);
+                const V k2 = secondFollowsCutoff_ ? rest2 : damping (c[cK2], limit2, b2);
                 l2 = l2 + c[cG2] * b2;
                 const V p0 = in0 - l2 - k2 * b2;
                 b2 = b2 + c[cG2] * p0;
@@ -761,15 +768,15 @@ void StageFilter::loop (const float* inL, const float* inR, float* outL, float* 
             if constexpr (S == sSvfSvf)
             {
                 // a second stage at the cutoff has no damping that grows, one at the frequency of Var has it
-                const V k2 = secondFollowsCutoff_ ? V::smaller (c[cK2], limit2) : damping (c[cK2], limit2, b2);
+                const V k2 = secondFollowsCutoff_ ? rest2 : damping (c[cK2], limit2, b2);
                 l2 = l2 + c[cG2] * b2;
                 const V h0 = in2 - l2 - k2 * b2;
-                V more = (k2 - c[cK2]) * b2;
+                V more = (k2 - rest2) * b2;
                 b2 = b2 + c[cG2] * h0;
                 V l = l2, b = b2;
                 l2 = l2 + c[cG2] * b2;
                 const V h1 = y - l2 - k2 * b2;
-                more = more + (k2 - c[cK2]) * b2;
+                more = more + (k2 - rest2) * b2;
                 b2 = b2 + c[cG2] * h1;
                 l = l + l2;
                 b = b + b2;

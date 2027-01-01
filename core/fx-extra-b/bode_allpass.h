@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: the allpass pair of the imported (classic) Bode shifter.
+// SynthyBoy - core/fx-extra-b: the allpass pair of the Bode shifter.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -6,7 +6,7 @@
 #include <array>
 #include <cmath>
 
-namespace synthyboy::fx::bode_classic
+namespace synthyboy::fx::bode_allpass
 {
 /** The in-phase and the quadrature path of the source frequency shifter: two cascades of first-order allpass sections (a + z^-1) / (1 + a z^-1), a = (tan (pi fc / rate) - 1) / (tan (pi fc / rate) + 1),
     in front of which the input runs through a delay of kInputDelay samples at 48 kHz.
@@ -106,4 +106,4 @@ private:
     int pos = 0, intDelay = 6;
     double thiran = 0.0, tx = 0.0, ty = 0.0;
 };
-} // namespace synthyboy::fx::bode_classic
+} // namespace synthyboy::fx::bode_allpass

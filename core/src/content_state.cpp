@@ -17,7 +17,7 @@ namespace synthyboy
 {
 bool operator== (const ContentModRef& a, const ContentModRef& b) noexcept
 {
-    return a.present == b.present && a.source == b.source && a.amount == b.amount && a.offset == b.offset;
+    return a.present == b.present && a.source == b.source && a.amount == b.amount && a.offset == b.offset && a.aux == b.aux && a.center == b.center;
 }
 
 bool operator== (const ContentPoint& a, const ContentPoint& b) noexcept
@@ -76,7 +76,8 @@ bool knownSource (const std::string& key) noexcept
 bool modOk (const ContentModRef& m) noexcept
 {
     return ! m.present || (knownSource (m.source) && inRange (m.amount, -kMaxPointModAmount, kMaxPointModAmount)
-                           && inRange (m.offset, -kMaxPointModOffset, kMaxPointModOffset));
+                           && inRange (m.offset, -kMaxPointModOffset, kMaxPointModOffset) && (m.aux.empty() || knownSource (m.aux))
+                           && inRange (m.center, 0.0f, 1.0f));
 }
 
 /** points with ascending x in 0..1, y in [yLo, yHi], |power| <= kMaxPointPower; 0 points (identity) or 2 .. maxPoints. */
@@ -99,6 +100,18 @@ bool pointsOk (const std::vector<ContentPoint>& pts, int maxPoints, bool allowMo
     }
     return true;
 }
+
+bool pathOk (const std::vector<ContentPoint>& pts) noexcept
+{
+    if (pts.empty())
+        return true;
+    if (pts.size() < 2 || pts.size() > static_cast<size_t> (kMaxLfoShapePoints))
+        return false;
+    for (const auto& p : pts)
+        if (! inRange (p.x, 0.0, 1.0) || ! inRange (p.y, 0.0, 1.0) || ! inRange (p.power, 0.0, 1.0) || ! modOk (p.modX) || ! modOk (p.modY) || ! modOk (p.modCurve))
+            return false;
+    return true;
+}
 } // namespace
 
 bool operator== (const StateContent& a, const StateContent& b) noexcept
@@ -112,7 +125,8 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
                        { return x.lfo == y.lfo && x.name == y.name && x.smooth == y.smooth && x.loopPoint == y.loopPoint && x.gridX == y.gridX && x.gridY == y.gridY
                                 && x.linkCycleEnds == y.linkCycleEnds && x.linkLoopEnds == y.linkLoopEnds
                                 && x.envelopeEndPhase == y.envelopeEndPhase
-                             && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
+                             && sameVector (x.points, y.points, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; })
+                             && x.pathClosed == y.pathClosed && sameVector (x.path, y.path, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; }); })
         && sameVector (a.velocityCurve, b.velocityCurve, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; })
         && sameVector (a.noteCurve, b.noteCurve, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; })
         && sameVector (a.shaperA, b.shaperA, [] (const ContentPoint& p, const ContentPoint& q) { return p == q; })
@@ -199,7 +213,7 @@ bool validateContent (const StateContent& c) noexcept
     uint64_t lfoMask = 0;
     for (const auto& l : c.lfoShapes)
         if (l.lfo < 1 || l.lfo > kMaxContentLfoShapes || ! markBit (lfoMask, l.lfo - 1) || ! plainString (l.name, kMaxContentStringBytes)
-            || ! pointsOk (l.points, kMaxLfoShapePoints, true, true) || l.loopPoint < -1 || l.loopPoint >= static_cast<int> (l.points.size())
+            || ! pointsOk (l.points, kMaxLfoShapePoints, true, true) || ! pathOk (l.path) || l.loopPoint < -1 || l.loopPoint >= static_cast<int> (l.points.size())
             || ! std::isfinite (l.envelopeEndPhase) || l.envelopeEndPhase < 0.0f || l.envelopeEndPhase > 1.0f
             || (l.gridX != 0 && (l.gridX < kMinLfoGrid || l.gridX > kMaxLfoGrid)) || (l.gridY != 0 && (l.gridY < kMinLfoGrid || l.gridY > kMaxLfoGrid)))
             return false;

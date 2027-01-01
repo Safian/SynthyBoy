@@ -40,7 +40,7 @@ The graphs take their curves from `core/include/synthyboy/fx_picture.h`, which c
 
 ## Hall startup
 
-The Hall starts at its default size and glides toward the preset size while the stage is active. The dominant peak returns to its settled position on a later impulse after the glide has settled. See [m-676](../measurements/README.md#m-676) and `fx_imported_hall_delays_glide_from_the_default_size_while_the_stage_is_active`.
+The Hall starts at its default size and glides toward the preset size while the stage is active. The dominant peak returns to its settled position on a later impulse after the glide has settled. See [m-676](../measurements/README.md#m-676) and `fx_hall_delays_glide_from_the_default_size_while_the_stage_is_active`.
 
 ## Matrix route activity and filter readouts
 
@@ -54,7 +54,7 @@ The shared routing closure evaluates each voice's positive bus-send values after
 
 Idle slices retain the last evaluated closure for release tails while the base epoch and masks match, otherwise they use the base routing. The audio thread publishes the effective closure with its mask pair in a single lock-free 32-bit snapshot, and mixer presentation uses it only when the masks match current controls. No-solo rendering is unchanged. See `mixer_solo_uses_modulated_send_closure`.
 
-Stereo taps are the sole source-meter path and sum voices before peak detection. Meter requests do not change voice state; the classic carrier's optional ungated tap is used exclusively for measurement. Engine mask writes always replace the mute and solo pair together; the host and DSP do not maintain a second per-bit mutation API. Source and filter taps precede their own Mute, bus taps follow the rack, level and Mute, and MAIN follows the engine safety stage, Mute and preset fade. The host shell applies its gain and limiter after this measurement. See `mixer_stereo_taps_follow_strip_mute_boundaries` and `renderAudioBlock` in `shell-mpc/synthyboy_mpc_entry.inc`. The allocation hook exercises mixer edits and taps at each tier in `process_does_not_allocate`.
+Stereo taps are the sole source-meter path and sum voices before peak detection. Meter requests do not change voice state; the wavetable carrier's optional ungated tap is used exclusively for measurement. Engine mask writes always replace the mute and solo pair together; the host and DSP do not maintain a second per-bit mutation API. Source and filter taps precede their own Mute, bus taps follow the rack, level and Mute, and MAIN follows the engine safety stage, Mute and preset fade. The host shell applies its gain and limiter after this measurement. See `mixer_stereo_taps_follow_strip_mute_boundaries` and `renderAudioBlock` in `shell-mpc/synthyboy_mpc_entry.inc`. The allocation hook exercises mixer edits and taps at each tier in `process_does_not_allocate`.
 
 ## Chorus and Phaser
 

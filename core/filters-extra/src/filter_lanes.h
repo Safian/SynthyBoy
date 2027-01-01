@@ -58,12 +58,6 @@ struct ScalarLanes
     /** The value limited to -1 .. 1 per lane. */
     static ScalarLanes clampedOne (ScalarLanes a) noexcept { return { { a.v[0] < -1.0f ? -1.0f : (a.v[0] > 1.0f ? 1.0f : a.v[0]), a.v[1] < -1.0f ? -1.0f : (a.v[1] > 1.0f ? 1.0f : a.v[1]) } }; }
     static ScalarLanes smaller (ScalarLanes a, ScalarLanes b) noexcept { return { { b.v[0] < a.v[0] ? b.v[0] : a.v[0], b.v[1] < a.v[1] ? b.v[1] : a.v[1] } }; }
-    /** (1 + x^4)^(-1/4) per lane. */
-    static ScalarLanes fourthRootPart (ScalarLanes x) noexcept
-    {
-        const ScalarLanes q = x * x, s = all (1.0f) + q * q;
-        return { { 1.0f / std::sqrt (std::sqrt (s.v[0])), 1.0f / std::sqrt (std::sqrt (s.v[1])) } };
-    }
 };
 
 #if SYNTHYBOY_FILTER_NEON
@@ -122,13 +116,14 @@ struct NeonLanes
     }
     static NeonLanes smaller (NeonLanes a, NeonLanes b) noexcept { return { vmin_f32 (a.v, b.v) }; }
     static NeonLanes clampedOne (NeonLanes a) noexcept { return { vmin_f32 (vmax_f32 (a.v, vdup_n_f32 (-1.0f)), vdup_n_f32 (1.0f)) }; }
-    /** (1 + x^4)^(-1/4) per lane, to 2e-4: s^(-1/4) = 1 / sqrt (s / sqrt s). */
-    static NeonLanes fourthRootPart (NeonLanes x) noexcept
-    {
-        auto inverseRoot = [] (float32x2_t s) noexcept { const float32x2_t e = vrsqrte_f32 (s); return vmul_f32 (e, vrsqrts_f32 (vmul_f32 (s, e), e)); };
-        const float32x2_t q = vmin_f32 (vmul_f32 (x.v, x.v), vdup_n_f32 (1e8f)), s = neon::madd (vdup_n_f32 (1.0f), q, q);
-        return { inverseRoot (vmul_f32 (s, inverseRoot (s))) };
-    }
 };
+/** NeonLanes::sanitized () of four values. */
+inline float32x4_t sanitizedLanes (float32x4_t a) noexcept
+{
+    const uint32x4_t b = vreinterpretq_u32_f32 (a);
+    const uint32_t lo = neoncmp::bitsOf (1e-18f);
+    const uint32x4_t m = vandq_u32 (b, vdupq_n_u32 (neoncmp::kAbsMask));
+    return vreinterpretq_f32_u32 (vandq_u32 (b, vcltq_u32 (vsubq_u32 (m, vdupq_n_u32 (lo)), vdupq_n_u32 (neoncmp::kInfBits - lo))));
+}
 #endif
 } // namespace synthyboy::filters

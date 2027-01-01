@@ -4,7 +4,7 @@
 
 #include "test_fx_common.h"
 
-// A fresh imported multiband wet path starts on the first input in either channel.
+// A fresh multiband wet path starts on the first input in either channel.
 TEST (fx_compressor_peak_wet_start_survives_silence_and_block_boundaries)
 {
     synth::Compressor c;
@@ -95,7 +95,7 @@ TEST (fx_filter_module_is_the_filter_unit_at_the_rate_of_the_host)
 
 // The DJ Mixer FX filter: a low pass below the centre of the Freq knob, a high pass above it, nothing in the dead zone around the centre; the
 // gains at the listed frequencies are those of the source on noise (Reso 0, Freq knob 0.1 / 0.3 / 0.5 / 0.8 / 0.9).
-TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
+TEST (fx_dj_mixer_filter_follows_the_measured_sections)
 {
     using namespace synthyboy::synth;
     int model = -1, style = -1;
@@ -108,7 +108,7 @@ TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
         ModuleValues values (6);
         values["fxfilter.model"] = static_cast<float> (model);
         values["fxfilter.style"] = static_cast<float> (style);
-        values["fxfilter.cutoff"] = synthyboy::filters::kStageCutoffMinHz * std::exp2 (synth::kClassicFilterCutoffSpan * knob / 12.0f);
+        values["fxfilter.cutoff"] = synthyboy::filters::kStageCutoffMinHz * std::exp2 (synth::kFilterCutoffSpan * knob / 12.0f);
         values["fxfilter.drive"] = 0.0f;
         values["fxfilter.resonance"] = resPct;
         auto module = makeFxModule (5);
@@ -136,7 +136,7 @@ TEST (fx_imported_dj_mixer_filter_follows_the_measured_sections)
         CHECK_NEAR (gainDb (row.knob, 0.0f, row.hz), row.want, 0.5);
 }
 
-static void checkImportedDryTransport (bool downsample, bool enabled)
+static void checkDryTransport (bool downsample, bool enabled)
 {
     auto plain = make(), bypassed = make();
     sawPatch (*plain);
@@ -168,18 +168,18 @@ static void checkImportedDryTransport (bool downsample, bool enabled)
     CHECK (worst <= tolerance);
 }
 
-TEST (imported_soft_saturation_bypass_keeps_dry_transport)
+TEST (soft_saturation_bypass_keeps_dry_transport)
 {
-    checkImportedDryTransport (false, false);
+    checkDryTransport (false, false);
 }
 
-TEST (imported_downsample_delays_the_dry_signal_with_the_slot_on_and_off)
+TEST (downsample_delays_the_dry_signal_with_the_slot_on_and_off)
 {
-    checkImportedDryTransport (true, false);
-    checkImportedDryTransport (true, true);
+    checkDryTransport (true, false);
+    checkDryTransport (true, true);
 }
 
-TEST (imported_distortion_cold_bypass_passes_quiet_input_until_either_channel_wakes)
+TEST (distortion_cold_bypass_passes_quiet_input_until_either_channel_wakes)
 {
     synth::FxPool::Slot slot;
     constexpr int delay = synth::Distortion::kLatency;
@@ -349,7 +349,7 @@ TEST (fx_svf_styles_2_to_5_vectors)
     }
 }
 
-TEST (fx_pool_imported_filter_modulates_cutoff_in_semitones)
+TEST (fx_pool_filter_modulates_cutoff_in_semitones)
 {
     const auto render = [] (float cutoff, float depth)
     {
@@ -714,7 +714,7 @@ TEST (fx_t012_eq_nyquist_behavior)
 // The recirculated echoes of the chorus are not filtered again: on white noise (Rate 0.078 Hz, depth 0, Delay 18 ms, Feedback 34.9 percent, Filt 2318 Hz, Wet 100 percent) the
 // energy of the echo window of the source around 2 T over the window around T (T = the longer tap, 18.2 ms, windows +-2.5 ms of the impulse response) is -9.18 dB and the next echo over
 // this one -9.24 dB, flat across the third octave bands from 40 Hz to 9 kHz; a band filter inside the loop gave -7.9 dB broadband with a loss of 17 dB per pass above 4 kHz.
-TEST (fx_imported_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_filter)
+TEST (fx_chorus_feedback_echoes_follow_the_knob_gain_without_a_loop_filter)
 {
     synth::Chorus ch;
     ch.prepare (kSr);
@@ -1135,9 +1135,9 @@ TEST (fx_compressor_multiband_upward_gain_is_there_from_the_note_start)
     CHECK_NEAR (gainAt (20.0) - settled, 0.0, 0.3);
 }
 
-// The imported Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
+// The Utility keeps its 24 dB/oct high pass and 12 dB/oct low pass in the path at the ends of their knobs (20 Hz, 20 kHz), as the source does:
 // the source Utility at HPF 20 Hz / LPF 20 kHz on white noise is -0.29 dB at 50 Hz, -0.06 dB at 71 Hz and -1.12 dB at 18 kHz.
-TEST (fx_imported_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
+TEST (fx_utility_keeps_the_filters_in_the_path_at_the_knob_ends)
 {
     using namespace synthyboy::synth;
     const auto gainDb = [] (float freqHz)

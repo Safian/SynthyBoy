@@ -289,3 +289,7 @@ Sets the output level of this strip.
 ### 71. Main Peak meter
 
 Shows independent left and right signal peaks, peak hold and clip indicators.
+
+### 72. Main Direct
+
+Sets the level of the Direct Out bus. Dimmed while nothing is routed there.

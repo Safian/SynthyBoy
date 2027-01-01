@@ -136,6 +136,8 @@ using namespace synthyboy;
 namespace
 {
 #if defined(__linux__) && (defined(__arm__) || defined(__aarch64__))
+extern "C" const char __executable_start;   // the linker: where the executable was loaded
+
 /** --profile FILE: a sampling profile of the audio thread by the program counter (a timer signal every 250 microseconds of real time, aimed at the calling thread). The addresses are written as
     text, one per line, and map to functions with the symbol table of the unstripped binary. Nothing but the benchmark uses it. */
 struct PcProfiler
@@ -193,7 +195,7 @@ struct PcProfiler
         if (f == nullptr)
             return;
         for (size_t i = 0; i < count; ++i)
-            std::fprintf (f, "%lx\n", static_cast<unsigned long> (pcs[i]));
+            std::fprintf (f, "%lx\n", static_cast<unsigned long> (pcs[i] - reinterpret_cast<uintptr_t> (&__executable_start)));   // as the symbol table counts them
         std::fclose (f);
         std::printf ("profile: %zu samples written to %s\n", static_cast<size_t> (count), path);
     }

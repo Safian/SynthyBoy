@@ -733,7 +733,7 @@ void LayerVoice::noteOn (const Instrument& instrument, int zoneIndex, int key, i
     p.loopEnd = z.loopEndFraction;
     const double loopFrames = std::fabs (static_cast<double> (z.loopEndFraction) - z.loopStartFraction) * static_cast<double> (view->numFrames);
     p.loopCrossfade = loopFrames > 1.0 ? static_cast<float> (std::min (0.49, static_cast<double> (r.loopCrossfadeSec) * view->sampleRate / loopFrames)) : 0.0f;
-    p.classicRead = true;
+    p.doubleRead = true;
     p.level = 1.0f;
     voice_.noteOn (r.center, 1.0f, view, p);
     oneShot_ = z.loopType == 1;
@@ -960,7 +960,7 @@ void LayerVoice::advanceEnvelope (double frames) noexcept
             stageSamples_ += frames;
             if (frames == 0.5)
             {
-                // The imported SFZ ramp adds a float increment on each reconstruction phase.
+                // The SFZ ramp adds a float increment on each reconstruction phase.
                 level_ = std::min (1.0f, level_ + static_cast<float> (0.5 * invStageLength_));
             }
             else
@@ -1080,7 +1080,7 @@ void LayerVoice::processAdd (float* left, float* right, float* tmpLeft, float* t
                 left[j] += tmpLeft[j] * scaleL;
                 right[j] += tmpRight[j] * scaleR;
             }
-            if ((stage_ == Stage::done || !voice_.isActive()) && !voice_.hasClassicOutputTail())
+            if ((stage_ == Stage::done || !voice_.isActive()) && !voice_.hasHalfbandTail())
             {
                 active_ = false;
                 break;

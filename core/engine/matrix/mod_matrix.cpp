@@ -136,7 +136,7 @@ int computeOwnerNode (const ParamInfo& info) noexcept
         return d > 0 && d <= digits ? v : -1;
     };
     int n;
-    if (std::strncmp (k, "rlfo", 4) == 0 && (n = num ("rlfo", 1)) >= 1 && n <= 4)
+    if (std::strncmp (k, "rlfo", 4) == 0 && (n = num ("rlfo", 2)) >= 1 && n <= kNumRlfos)
         return srcRlfo (n - 1);
     if (std::strncmp (k, "lfo", 3) == 0 && (n = num ("lfo", 2)) >= 1 && n <= 10)
         return srcLfo (n - 1);
@@ -265,12 +265,18 @@ int ModRouteGraph::ownerOf (int param) noexcept
     return param >= 0 && static_cast<size_t> (param) < owners.size() ? owners[static_cast<size_t> (param)] : -1;
 }
 
+namespace
+{
+/** The node of a source: the Y output of an LFO is the same LFO. */
+int routeNode (int source) noexcept { return source >= kSrcLfo1Y && source < kSrcRlfo5 ? srcLfo (source - kSrcLfo1Y) : source; }
+} // namespace
+
 bool ModRouteGraph::allows (int slot, int source, int owner, int aux) const noexcept
 {
     if (slot < 0 || slot >= kNumModSlots || source <= 0 || source >= kNumSourceIds
         || aux < 0 || aux >= kNumSourceIds || owner >= 100 + kNumModSlots)
         return false;
-    return owner < 0 || (! reaches (owner, source) && (! aux || ! reaches (owner, aux)) && ! reaches (owner, 100 + slot));
+    return owner < 0 || (! reaches (owner, routeNode (source)) && (! aux || ! reaches (owner, routeNode (aux))) && ! reaches (owner, 100 + slot));
 }
 
 bool ModRouteGraph::connect (int slot, int source, int owner, int aux) noexcept
@@ -280,9 +286,9 @@ bool ModRouteGraph::connect (int slot, int source, int owner, int aux) noexcept
     if (! allows (slot, source, owner, aux))
         return false;
     const int me = 100 + slot;
-    add (source, me);
+    add (routeNode (source), me);
     if (aux)
-        add (aux, me);
+        add (routeNode (aux), me);
     add (me, owner);
     return true;
 }
@@ -331,10 +337,11 @@ void ModMatrix::compile (const float* base) noexcept
     hasPolyAftertouchToCutoff = false;
     hasAudioCutoff = false;
     lfoCutoffMask = 0;
+    retrigMask = 0;
     const int cutIdx = pi.filter[0].cutoff;
     audioFilterCutIdx[0] = pi.filter[0].cutoff;
     audioFilterCutIdx[1] = pi.filter[1].cutoff;
-    constexpr float cutoffWidth[2] = { kClassicFilterCutoffSpan, kClassicFilterCutoffSpan };
+    constexpr float cutoffWidth[2] = { kFilterCutoffSpan, kFilterCutoffSpan };
     ModRouteGraph adj;
     for (int s = 0; s < kNumModSlots; ++s)
     {
@@ -368,8 +375,8 @@ void ModMatrix::compile (const float* base) noexcept
         c.aux = aux;
         c.auxInv = sp.auxInv >= 0 && base[sp.auxInv] >= 0.5f;
         c.auxPower = sp.auxPower >= 0 ? base[sp.auxPower] : 0.0f;
-        c.power = classicMatrixExponent (c.power);
-        c.auxPower = classicMatrixExponent (c.auxPower);
+        c.power = slotCurveExponent (c.power);
+        c.auxPower = slotCurveExponent (c.auxPower);
         c.global = pmt.isVoice[static_cast<size_t> (dest)] == 0u;
         c.width = pmt.laws[static_cast<size_t> (dest)].width;
         if ((dest == cutIdx || dest == pi.filter[1].cutoff))
@@ -380,12 +387,17 @@ void ModMatrix::compile (const float* base) noexcept
                  dest == pi.master.tune || coarseOf != std::end (pi.osc))
             // Ratio pitch mode: the ratio knob spans -1 .. 64 and the coarse of the oscillator is the ratio minus 1.
             // Else the master tune and the oscillator Coarse of the source (the sub oscillator included) share one modulation span of 128 st
-            c.width = coarseOf != std::end (pi.osc) && base[coarseOf->pitchMode] >= 0.5f ? kClassicRatioModSpan : kClassicCoarseModSpan;
+            c.width = coarseOf != std::end (pi.osc) && base[coarseOf->pitchMode] >= 0.5f ? kRatioModSpan : kCoarseModSpan;
+        else if (dest >= pi.retrig[0] && dest < pi.retrig[0] + kNumRetrigTargets)
+        {
+            c.global = false; // every voice retriggers its own sources
+            retrigMask |= 1u << (dest - pi.retrig[0]);
+        }
         else if (dest == pi.master.portTime)
             c.width = 1.0f; // summed in the knob domain (the fifth root of the fraction of the range), see Voice::modulatedSlow
         else if (dest == pi.master.volume)
         {
-            c.global = false; // Classic VoiceAmp modulation scales each voice linearly: gain 1 + modulation, the knob domain is [0, 2].
+            c.global = false; // VoiceAmp modulation scales each voice linearly: gain 1 + modulation, the knob domain is [0, 2].
             c.width = 2.0f;
         }
         c.riseMs = sp.rise >= 0 ? base[sp.rise] : 0.0f;
@@ -468,7 +480,7 @@ void ModMatrix::compile (const float* base) noexcept
                 for (int i = 0; i < cs.num; ++i)
                 {
                     const CompiledPoint& pt = cs.points[static_cast<size_t> (i)];
-                    for (const int source : { pt.x.source, pt.y.source, pt.curve.source })
+                    for (const int source : { pt.x.source, pt.y.source, pt.curve.source, pt.x.aux, pt.y.aux, pt.curve.aux })
                         if (source > 0 && source < kNumSourceIds)
                             srcMask.set (source);
                 }

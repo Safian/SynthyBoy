@@ -116,8 +116,8 @@ public:
         power = level * level * p;
         coherent = level * makeupCoherent (f, v, program);
     }
-    /** The imported rack clock (FxChain::runRack): the units behind this module in the main rack had signal above kRackRestLevel at their output within the hold time kRackHoldSec before the
-     *  start of this block, and this many samples of the block are still inside that time. The modulated units of the imported mode (Chorus, Ring Mod) run their sweep or carrier while it lasts,
+    /** The rack clock (FxChain::runRack): the units behind this module in the main rack had signal above kRackRestLevel at their output within the hold time kRackHoldSec before the
+     *  start of this block, and this many samples of the block are still inside that time. The modulated units (Chorus, Ring Mod) run their sweep or carrier while it lasts,
      *  as the source rack stays awake for the tails behind a unit (set by the chain before every block). */
     int rackAwakeSamples = 0;
     /** Position of the current call inside the control period (set by process ()). */

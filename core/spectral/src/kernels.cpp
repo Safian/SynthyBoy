@@ -929,11 +929,12 @@ void placeRegion (const float* mag, const float* freq, const float* theta, float
 {
     from = std::max (from, 1 - offset);
     to = std::min (to, n - 1 - offset);
+    const float turn = regionTurn (offset);
     int k = from;
 #if SB_SPECTRAL_NEON
     if (neon)
     {
-        const float32x4_t vr = vdupq_n_f32 (r), vs = vdupq_n_f32 (shiftRad);
+        const float32x4_t vr = vdupq_n_f32 (r), vs = vdupq_n_f32 (shiftRad), vt = vdupq_n_f32 (turn);
         for (; k + 3 <= to; k += 4)
         {
             const float32x4_t mv = vld1q_f32 (mag + k), ov = vld1q_f32 (om + k + offset);
@@ -950,7 +951,7 @@ void placeRegion (const float* mag, const float* freq, const float* theta, float
                     {
                         om[j] = mag[k + i];
                         of[j] = freq[k + i] * r + shiftRad;
-                        oth[j] = theta[k + i];
+                        oth[j] = theta[k + i] + turn;
                     }
                 }
                 continue;
@@ -958,7 +959,7 @@ void placeRegion (const float* mag, const float* freq, const float* theta, float
             const uint32x4_t above = neoncmp::gtNonNeg (mv, ov);
             vst1q_f32 (om + k + offset, vbslq_f32 (above, mv, ov));
             vst1q_f32 (of + k + offset, vbslq_f32 (above, neon::madd (vs, vld1q_f32 (freq + k), vr), vld1q_f32 (of + k + offset)));
-            vst1q_f32 (oth + k + offset, vbslq_f32 (above, vld1q_f32 (theta + k), vld1q_f32 (oth + k + offset)));
+            vst1q_f32 (oth + k + offset, vbslq_f32 (above, vaddq_f32 (vld1q_f32 (theta + k), vt), vld1q_f32 (oth + k + offset)));
         }
     }
 #else
@@ -971,7 +972,7 @@ void placeRegion (const float* mag, const float* freq, const float* theta, float
         {
             om[j] = mag[k];
             of[j] = freq[k] * r + shiftRad;
-            oth[j] = theta[k];
+            oth[j] = theta[k] + turn;
         }
     }
 }
@@ -1009,7 +1010,7 @@ void placeAll (const float* mag, const float* freq, const float* theta, float* o
                 {
                     om[j] = mag[k];
                     of[j] = freq[k] * rf + shiftRad;
-                    oth[j] = theta[k];
+                    oth[j] = theta[k] + regionTurn (offset);
                 }
             }
     }

@@ -8,7 +8,7 @@
 #include <cstdint>
 
 #include "../dsp/util.h"
-#include "classic_unison_law.h"
+#include "unison_law.h"
 
 namespace synthyboy
 {
@@ -114,10 +114,10 @@ inline void placeLanes (int voices, float curve, int mode, int style, int repeat
     }
 }
 
-/** The classic law: how far the side voices stand from the centre at the width 0 .. 1 (the difference of their two channel gains over the sum, 0 .. 1). */
+/** The unison law: how far the side voices stand from the centre at the width 0 .. 1 (the difference of their two channel gains over the sum, 0 .. 1). */
 inline float sideBalance (float width) noexcept
 {
-    using namespace classicunison;
+    using namespace unisonlaw;
     const float w = clamp01 (width);
     const float own = interp (kOwn, kSpreadAt, 7, w), other = interp (kOther, kSpreadAt, 7, w);
     return (own - other) / (own + other);

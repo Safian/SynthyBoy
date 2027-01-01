@@ -195,6 +195,18 @@
     unsigned long long proxyFlushTick = 0;          // display thread only: the number of display ticks (qPoll) so far
     unsigned long long proxyNamesRequestTick = 0;   // display thread only: the tick number at the latest request
     long long proxyNamesRequestedAt = -1;   // display thread only: the first request of the pending refresh (-1 = none pending)
+    /** What the host read at the last refresh of ours, as hashes: the names the skin draws (drawn_names.inc), the names of the Q proxies, and every other name, unit and property. Invalid after
+        everything that makes the host read by itself or brings another state. Display thread only. */
+    struct HostTexts { bool valid = false; uint64_t drawn = 0, qNames = 0, others = 0; };
+    HostTexts hostTexts;
+    /** The names the skin draws, as last shown: a control that is not on the page keeps its name, so that a page which opens again brings no new name (hostName). */
+    static constexpr int kDrawnNames[] = {
+#include "drawn_names.inc"
+    };
+    std::mutex drawnNameMutex;
+    std::array<std::array<char, synthyboy_mpc::kParamStrBytes>, std::size (kDrawnNames)> drawnNames {};
+    long long touchRestMs = 20000;   // how long the touch screen rests before a refresh whose names show only while a Q-Link turns
+    std::atomic<bool> qNameWanted { false };   // a Q-Link was turned: its name is on screen now
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerSoloVisual {};
     std::array<std::atomic<int>, nativeui::kMixerStrips> nativeMixerMuteVisual {};
     nativeui::FxCellBank nativeFxCells;
@@ -253,7 +265,7 @@
     {
         if (! notice.changed.exchange (false, std::memory_order_acq_rel))
             return;
-        (requestNativeControlNames() ? notice.refreshes : notice.discarded).fetch_add (1, std::memory_order_relaxed);
+        (requestNativeControlNames (kReasonShownText) ? notice.refreshes : notice.discarded).fetch_add (1, std::memory_order_relaxed);
     }
     nativeui::FilterCellBank nativeFilter;
     bool nativeFilterActionAck = false;   // display thread only: a command was taken, the host's copy of the action handle goes back to 0

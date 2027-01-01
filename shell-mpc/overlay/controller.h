@@ -341,6 +341,8 @@ public:
     int currentIndex() const noexcept { return current_; }
     /** The slot whose instance the visible view shows (-1 when nothing is shown), and the number of times the instances were asked to report their slot again. */
     int activeSlot() const noexcept { return activeSlot_.load (std::memory_order_acquire); }
+    /** The time (steady clock, ms) of the latest event of the touch screen or the mouse, whatever page is shown; 0: none yet. Any thread. */
+    long long lastTouchMs() const noexcept { return lastTouchMs_.load (std::memory_order_relaxed); }
     /** Optional: the CPU time of the calling thread in ms (the status file shows the overlay thread's load). */
     void setCpuClock (std::function<double()> clock) { cpuClock_ = std::move (clock); }
     /** Optional: extra "key: value" lines of the status file (the overlay thread's CPU plan, ...), asked for at every write. */
@@ -1280,6 +1282,7 @@ private:
         until the next regular check. */
     void watchFooter (const TouchEvent& ev, double nowMs) noexcept
     {
+        lastTouchMs_.store (std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now().time_since_epoch()).count(), std::memory_order_relaxed);
         if (current_ < 0 || ev.kind == TouchEvent::Move || ev.y < mpckit::kTabOriginY + mpckit::kTabH)
             return;
         footerWatchUntilMs_ = nowMs + kFooterWatchMs;
@@ -2448,6 +2451,7 @@ private:
     unsigned long uiAutoCloses_ = 0;         // stacks closed because the page left the screen (under mu_)
     int viewSlot_[Detection::kMaxViews];        // the slot whose instance each view object last read (-1: none yet); overlay thread
     unsigned long viewGeneration_[Detection::kMaxViews] = {};   // ... and which holder of that slot it was (InstanceSlots::generation): a slot given to a NEW instance is not the same instance
+    std::atomic<long long> lastTouchMs_ { 0 };
     std::atomic<int> activeSlot_ { -1 };   // the instance of the visible view (written by the overlay thread; activeSlot() is read by the instances' display threads)
     int seenSlot_ = kSlotUnknown;          // what the last check read (the status file)
     uint32_t instanceSeen_ = 0xffffffffu;

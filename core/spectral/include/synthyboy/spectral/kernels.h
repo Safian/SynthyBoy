@@ -104,6 +104,10 @@ void lockRun (float* phase, const float* oth, int from, int to, float phase0, fl
 float maxBins (const float* a, int n, bool neon) noexcept;
 /** The peaks of a magnitude spectrum: the bins k in 1 .. n - 2 with m[k] > m[k - 1], m[k] >= m[k + 1] and m[k] > 1e-5 top, in order, at most maxPeaks of them. Returns their number. */
 int findPeaks (const float* m, int n, float top, int* peaks, int maxPeaks, bool neon) noexcept;
+/** What the phases of a region gain when it moves by `offset` bins: the window is centred in the middle of the frame, where neighbouring bins of one partial differ by half a turn, so an odd move
+    would turn the partial over (the sound of a partial at the middle of the frame keeps its phase at every move). */
+inline float regionTurn (int offset) noexcept { return (offset & 1) != 0 ? 3.14159265f : 0.0f; }
+
 /** The bins from .. to (inclusive) move by `offset` to the output bins (kept to 1 .. n - 1): where the magnitude is above what the output bin holds it replaces it, with the frequency
     scaled by r (+ shiftRad) and the phase: the placing of one peak region in shapeFrame (). */
 void placeRegion (const float* mag, const float* freq, const float* theta, float* om, float* of, float* oth, int from, int to, int offset, float r, float shiftRad, int n, bool neon) noexcept;

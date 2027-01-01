@@ -1,4 +1,4 @@
-// SynthyBoy - core/fx-extra-b: classic wavetable synth FX 'Convolve' (Partitioned FFT convolution reverb/IR processor).
+// SynthyBoy - core/fx-extra-b: FX 'Convolve' (Partitioned FFT convolution reverb/IR processor).
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
@@ -14,8 +14,8 @@
 
 namespace synthyboy::fx
 {
-/** Zero-latency non-uniform partitioned FFT convolution reverb matching the classic wavetable synth Convolve FX module.
-    Controls per classic wavetable synth manual p.164-165:
+/** Zero-latency non-uniform partitioned FFT convolution reverb matching the reference Convolve FX module.
+    Controls per the reference manual p.164-165:
       - IMPULSE: loaded via loadIr(data, frames, channels, irRate)
       - SIZE: Time stretch / contract factor (0.25 .. 4.0)
       - TONE: Band pass from 40 Hz to 18 kHz (-1.0 .. +1.0), off at 0
@@ -55,7 +55,7 @@ public:
         float irGain = 0.0f;       // dB (-40 .. +24)
         float mix = 1.0f;          // 0.0 (dry) .. 1.0 (wet)
         float level = 0.0f;        // output level in dB
-        double hostRate = 0.0;     // the rate of the host (the engine runs the effects oversampled): the classic wavetable synth law scales the impulse by hostRate / sampleRate, the level of classic wavetable synth, which convolves at the host rate
+        double hostRate = 0.0;     // the rate of the host (the engine runs the effects oversampled): the reference law scales the impulse by hostRate / sampleRate, the level of the reference, which convolves at the host rate
     };
 
     Params params;
@@ -78,7 +78,7 @@ public:
     /** Loads and partitions an impulse response. Channels: 1 (mono) or 2 (interleaved stereo). (non-RT) */
     bool loadIr (const float* data, int frames, int channels, double irRate);
 
-    /** The impulse as loadIr () would cut it into partitions (stretched by `size`, shaped by attack, decay, damp and phi MIN, scaled by IR GAIN and the classic wavetable synth law), without the partitions:
+    /** The impulse as loadIr () would cut it into partitions (stretched by `size`, shaped by attack, decay, damp and phi MIN, scaled by IR GAIN and the reference law), without the partitions:
         `params` as set, the raw impulse as given. Returns the number of frames of both channels. (non-RT) For the loudness model of a bypassed Convolve (fx_makeup.h). */
     int shapedIr (const float* data, int frames, int channels, double irRate, std::vector<float>& irL, std::vector<float>& irR);
 

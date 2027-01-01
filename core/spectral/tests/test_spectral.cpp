@@ -997,7 +997,7 @@ TEST (spectral_place_all_equals_the_reference_loop)
                 {
                     om1[static_cast<size_t> (j)] = mag[static_cast<size_t> (k)];
                     of1[static_cast<size_t> (j)] = freq[static_cast<size_t> (k)] * static_cast<float> (r) + shiftRad;
-                    oth1[static_cast<size_t> (j)] = theta[static_cast<size_t> (k)];
+                    oth1[static_cast<size_t> (j)] = theta[static_cast<size_t> (k)] + regionTurn (offset);
                 }
             }
         }

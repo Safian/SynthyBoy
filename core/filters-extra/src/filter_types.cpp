@@ -151,26 +151,26 @@ const ModelTypes kModels[21] = {
   { 16, { FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL, FilterType::PhsL,
           FilterType::PhsL, FilterType::PhsL, FilterType::PhsH, FilterType::PhsH, FilterType::PhsHL, FilterType::PhsHL, FilterType::PhsHL, FilterType::PhsHL } }, // 28 Phase +/-
 };
-// Classic filter style names (models 0 .. 7)
-static constexpr const char* const kClassicAnalogStyles[6] = {
+// Core filter style names (models 0 .. 7)
+static constexpr const char* const kCoreAnalogStyles[6] = {
     "Style A (12 dB)", "Style B (24 dB)", "Style C (notch swap)",
     "Style D (dual notch)", "Style E (band peak notch)", "Style F (shelf)"
 };
-static constexpr const char* const kClassicDiodeStyles[2] = {
+static constexpr const char* const kCoreDiodeStyles[2] = {
     "Style A (12 dB)", "Style B (24 dB)"
 };
-static constexpr const char* const kClassicFormantStyles[3] = {
+static constexpr const char* const kCoreFormantStyles[3] = {
     "A-E-I-O-U", "I-E-A-O", "Vocal Tract"
 };
 // the six styles of the Comb: feedback_style = style mod 3 (comb, positive flange, negative flange), filter_style = style div 3 (blend filter, band filter); style 0 is the plain comb of old
-static constexpr const char* const kClassicCombStyles[6] = {
+static constexpr const char* const kCoreCombStyles[6] = {
     "Comb", "Positive Flange", "Negative Flange", "Comb Band", "Positive Flange Band", "Negative Flange Band"
 };
-static constexpr const char* const kClassicPhaserStyles[2] = {
+static constexpr const char* const kCorePhaserStyles[2] = {
     "Positive Feedback", "Negative Feedback"
 };
 
-// classic wavetable synth filter model style names (models 8 .. 28)
+// Collection filter model style names (models 8 .. 28)
 static constexpr const char* const kMultiSvfStyles[13] = {
     "LH", "LB", "LP", "LN", "HB", "HP", "HN", "BP", "BN", "PP", "PN", "NN", "LH 6"
 };
@@ -240,14 +240,14 @@ static constexpr const char* const kNewStyles[7] = {
 };
 
 static constexpr const char* const* kModelStyles[29] = {
-    kClassicAnalogStyles,  // 0 Analog
-    kClassicAnalogStyles,  // 1 Dirty
-    kClassicAnalogStyles,  // 2 Ladder
-    kClassicAnalogStyles,  // 3 Digital
-    kClassicDiodeStyles,   // 4 Diode
-    kClassicFormantStyles, // 5 Formant
-    kClassicCombStyles,    // 6 Comb
-    kClassicPhaserStyles,  // 7 Phaser
+    kCoreAnalogStyles,  // 0 Analog
+    kCoreAnalogStyles,  // 1 Dirty
+    kCoreAnalogStyles,  // 2 Ladder
+    kCoreAnalogStyles,  // 3 Digital
+    kCoreDiodeStyles,   // 4 Diode
+    kCoreFormantStyles, // 5 Formant
+    kCoreCombStyles,    // 6 Comb
+    kCorePhaserStyles,  // 7 Phaser
     kMultiSvfStyles,       // 8 Multi SVF
     kSlopeStyles,          // 9 Slope
     kEq6Styles,            // 10 EQ 6 dB
@@ -300,9 +300,9 @@ int extraModelStyleCount (int model) noexcept
 
 int filterModelStyleCount (int model) noexcept
 {
-    static constexpr int kClassic[kFirstExtraModel] = { 6, 6, 6, 6, 2, 3, 6, 2 }; // Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser
+    static constexpr int kCoreStyleCounts[kFirstExtraModel] = { 6, 6, 6, 6, 2, 3, 6, 2 }; // Analog, Dirty, Ladder, Digital, Diode, Formant, Comb, Phaser
     if (model >= 0 && model < kFirstExtraModel)
-        return kClassic[model];
+        return kCoreStyleCounts[model];
     return extraModelStyleCount (model);
 }
 
@@ -347,7 +347,7 @@ bool filterUses (int model, int style, FilterControl control) noexcept
 {
     using C = FilterControl;
     using T = FilterType;
-    if (model < kFirstExtraModel)   // the classic models: no VAR
+    if (model < kFirstExtraModel)   // the core models: no VAR
     {
         if (control == C::Var || (model == 3 && style == 5))   // the Digital shelf is a copy of the input
             return false;

@@ -134,7 +134,7 @@ def render_catalog(output_dir=None):
     out = Path(output_dir) if output_dir is not None else Path(__file__).resolve().parent / "img"
     out.mkdir(parents=True, exist_ok=True)
     write_meter_assets(out)
-    for height in (_style_size("mixer_strip.fader.height_source"), _style_size("mixer_strip.fader.height_bus")):
+    for height in (_style_size(f"mixer_strip.fader.height_{kind}") for kind in ("source", "bus", "master")):
         write_stereo_meter_assets(out, height)
     with Image.open(out / "mixer_meter_idle.png") as idle, Image.open(out / "mixer_meter_peak.png") as peak:
         card = idle.convert("RGBA")

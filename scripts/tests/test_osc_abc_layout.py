@@ -255,7 +255,9 @@ class OscAbcLayoutTests(unittest.TestCase):
         parts = self.defs["oscNoiseSettingsLayer"]["componentsData"] + self.defs["oscNoiseSurface"]["componentsData"]
         controls = [e for e in parts if _name(e).startswith(("noise.", "noise_"))]
         common = {"noise.env": tuple(p["kNoiseEnv"]), "noise_blend": tuple(p["leftCell"](1)), "noise.pitch": tuple(p["tuneField"](0, 0)),
-                  "noise.fine": tuple(p["tuneField"](1, 0)), "noise.keytrack": tuple(p["kNoiseKey"]), "noise.color": tuple(p["noiseCell"](0))}
+                  "noise.fine": tuple(p["tuneField"](1, 0)), "noise.keytrack": tuple(p["kNoiseKey"]), "noise.color": tuple(p["noiseCell"](0)),
+                  # KEY RANGE: the TUNE fields again, under the caption on the line of the bottom groups
+                  "noise.map.key_low": (p["tuneField"](0, 0)[0], 450, *p["tuneField"](0, 0)[2:]), "noise.map.key_high": (p["tuneField"](1, 0)[0], 450, *p["tuneField"](1, 0)[2:])}
         kinds = {1: {"noise.stereo": p["noiseCell"](1), "noise.random_phase": p["noiseSwitch"](0)},
                  2: {"noise.start": p["noiseCell"](1), "noise.random_phase": p["noiseSwitch"](0), "noise.loop_mode": p["kNoiseLoop"]}}
         detail = f"/{host_params.parameter('kOscDetail')}"

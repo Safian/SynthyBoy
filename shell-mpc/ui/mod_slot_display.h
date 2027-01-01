@@ -26,7 +26,7 @@ struct ModSlotDisplay
         char source[24] {};
         float amount = 0.0f;                               // -1 .. 1: what the route takes of the range of the target at the full source value
         bool bipolar = false;
-        float power = 0.0f;                                // the exponent of the CURVE knob (classicMatrixExponent), unused with a drawn curve
+        float power = 0.0f;                                // the exponent of the CURVE knob (slotCurveExponent), unused with a drawn curve
         bool drawn = false;                                // the slot has a drawn curve in the content
         std::array<float, kCurvePoints + 1> curve {};      // the drawn curve over the input 0 .. 1
         float delaySec = 0.0f, riseMs = 0.0f, fallMs = 0.0f;

@@ -21,7 +21,7 @@
 #include "test_runner.h"
 #include "test_util.h"
 #include "fx/fx_effects.h"
-#include "osc/classic_unison_law.h"
+#include "osc/unison_law.h"
 #include "voice/voice.h"
 
 // MSVC does not define M_PI without _USE_MATH_DEFINES: portable constant.
@@ -170,7 +170,7 @@ struct PanProbe
         for (int i = 0; i < 40; ++i)
         {
             const double p = 0.5 * (lo + hi);
-            (synth::classicunison::panLeft (static_cast<float> (p)) > g ? lo : hi) = p;
+            (synth::unisonlaw::panLeft (static_cast<float> (p)) > g ? lo : hi) = p;
         }
         return 0.5 * (lo + hi);
     }
@@ -193,7 +193,7 @@ struct PanProbe
         for (int i = 0; i < 40; ++i)
         {
             const double p = 0.5 * (lo + hi);
-            const double ratio = synth::classicunison::panLeft (static_cast<float> (p)) / std::max (static_cast<double> (synth::classicunison::panRight (static_cast<float> (p))), 1.0e-9);
+            const double ratio = synth::unisonlaw::panLeft (static_cast<float> (p)) / std::max (static_cast<double> (synth::unisonlaw::panRight (static_cast<float> (p))), 1.0e-9);
             (ratio > r ? lo : hi) = p;
         }
         return 0.5 * (lo + hi);

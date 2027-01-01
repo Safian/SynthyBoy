@@ -90,7 +90,7 @@ public:
         const float sr = static_cast<float> (sampleRate);
         // the target periods (seconds) of the two sides; Mid ping pong adds the right time to the left side
         float tL = p.timeL, tR = p.style == 0 ? p.timeL : p.timeR;
-        const bool importedStereo = p.style == 1;
+        const bool stereoStyle = p.style == 1;
         if (p.freeTime)
         {
             tL -= 0.001f;
@@ -98,7 +98,7 @@ public:
         }
         tL *= p.offsetL;
         tR *= p.offsetR;
-        const float minSec = (p.freeTime && (! importedStereo || p.hq) ? 8.0f : 3.0f) / sr;
+        const float minSec = (p.freeTime && (! stereoStyle || p.hq) ? 8.0f : 3.0f) / sr;
         const float fTarget[2] = { 1.0f / std::clamp (tL, minSec, 4.0f), 1.0f / std::clamp (tR, minSec, 4.0f) };
         if (!primed)
         {
@@ -124,7 +124,7 @@ public:
             bandValid = true;
         }
         const float fb = std::clamp (p.feedback, -1.0f, 1.0f);
-        // Classic Normal mode scales the longer lane's feedback to match the shorter lane's decay rate per second; classic Ping-Pong does the same for its loop when the left time is the longer one (source: the echo
+        // Normal mode scales the longer lane's feedback to match the shorter lane's decay rate per second; Ping-Pong does the same for its loop when the left time is the longer one (source: the echo
         // step of a click at Feedback 20 / 60 is -14.81 / -4.92 dB per loop with the left time 1.0039 and the right 0.96875, and -14.30 / -4.76 dB with the times swapped or equal, which is the Normal law F^(tL / tR)).
         const float fbExpL = ((p.style == 1 || p.style == 2) && tL > tR && tR > 0.0f) ? (tL / tR) : 1.0f;
         const float fbExpR = (p.style == 1 && tR > tL && tL > 0.0f) ? (tR / tL) : 1.0f;
@@ -137,7 +137,7 @@ public:
         // Reads precede the write. First tap leads nominal time by two samples in HQ and by one otherwise.
         // Feedback in Normal and Ping-Pong modes returns one sample after the audible tap.
         const int readOffset = p.hq ? 3 : 2;
-        const float minimumRead = importedStereo ? (p.hq ? 5.0f : 1.0f) : 3.0f;
+        const float minimumRead = stereoStyle ? (p.hq ? 5.0f : 1.0f) : 3.0f;
         const float glideNow = glide; // (a member: copied, the stores to l and r may alias it as far as the compiler knows)
         for (int i = 0; i < n; ++i)
         {
@@ -193,12 +193,12 @@ public:
                     r[i] = xr * dryG + outR * wetG;
                     continue;
                 }
-                case 2: // ping pong: classic mode mono-sums input (0.5*(L+R)) -> L -> R with feedback on R->L only
+                case 2: // ping pong: mono-sums input (0.5*(L+R)) -> L -> R with feedback on R->L only
                     wl = loopLimit (0.5f * (xl + xr) + (rampFb ? scaleFb (fbNow, fbExpL) : fbLStatic) * prior[1]);
                     line[0].push (band[0].process (wl));
                     line[1].push (loopLimit (rd[0]));
                     break;
-                case 3: // mid ping pong; classic Tap->Delay series chains mono sum through tL into feedback loop tR and outputs tR only
+                case 3: // mid ping pong; Tap->Delay series chains mono sum through tL into feedback loop tR and outputs tR only
                     wl = loopLimit (xl + xr);
                     wr = loopLimit (rd[0] + fbNow * rd[1]);
                     outL = outR = rd[1];
@@ -211,8 +211,8 @@ public:
                 {
                     const float fbL = rampFb ? scaleFb (fbNow, fbExpL) : fbLStatic;
                     const float fbR = rampFb ? scaleFb (fbNow, fbExpR) : fbRStatic;
-                    wl = loopLimit (xl + fbL * (importedStereo ? prior[0] : rd[0]));
-                    wr = loopLimit (xr + fbR * (importedStereo ? prior[1] : rd[1]));
+                    wl = loopLimit (xl + fbL * (stereoStyle ? prior[0] : rd[0]));
+                    wr = loopLimit (xr + fbR * (stereoStyle ? prior[1] : rd[1]));
                     line[0].push (band[0].process (wl));
                     line[1].push (band[1].process (wr));
                     break;
@@ -257,23 +257,23 @@ class Chorus
 public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     bool scalarLoops = false; // measurements (setSavingsOff, kSavingVectorFilters): the LFO refresh of the taps one by one also where the four lane form exists
-    int rackAwakeSamples = 0; // the imported rack clock (FxModule::rackAwakeSamples): the sweep also runs for this many samples of the block, set by the module before every block
+    int rackAwakeSamples = 0; // the rack clock (FxModule::rackAwakeSamples): the sweep also runs for this many samples of the block, set by the module before every block
     struct Params { float mix = 0.5f, rate = 0.4f, depth = 0.5f, feedback = 0.4f, delay1 = 0.002f, delay2 = 0.008f, cutoff = 1000.0f; bool highpass = false; bool withSong = false; }; // highpass: the input filter passes what is above the cutoff; withSong: a sweep in note values runs with the song, not from the first sound
-    /** Imported sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1, the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
-    static constexpr float kClassicSweepPerDepth = 0.07708f;
+    /** Sweep extent per unit of depth (seconds): the two taps sweep over 0.07708 s at depth 1, the slope per tap is 2 * extent * Rate Hz = 4.8177 ms/s per knob unit and Hz. */
+    static constexpr float kSweepPerDepth = 0.07708f;
     static constexpr float kMaxDepth = 0.8125f; // knob 26
-    /** The imported sweep advances only while the unit is awake (the source LFO pauses on silence): the input or one of the taps is above `kRackRestLevel` (within `kRackHoldSec` after the
-     *  last sample above it), or the rack is awake behind this unit (rackAwakeSamples). The level is `kRackRestLevel` from the depth `kClassicIdleDepthHigh` up and `kClassicIdleLevelLow` up to `kClassicIdleDepthLow`, linear between,
+    /** The sweep advances only while the unit is awake (the source LFO pauses on silence): the input or one of the taps is above `kRackRestLevel` (within `kRackHoldSec` after the
+     *  last sample above it), or the rack is awake behind this unit (rackAwakeSamples). The level is `kRackRestLevel` from the depth `kIdleDepthHigh` up and `kIdleLevelLow` up to `kIdleDepthLow`, linear between,
      *  fitted without a mechanism: at the depth fraction 0.1875 (knob 6, Feedback 3 .. 60 percent, click pairs) the tap delays follow the source up to 4.8e-7 and the error grows from 5.5e-7 on; at 0.479 (the
      *  h-pad Chorus, click pairs over gaps of 0.2 .. 8 s) from 7.0e-7 to 5e-6; at 0.8125 (the ladder Chorus, identical input stages of the takes with a lead-in note and 3 s of silence) from 6.5e-7 to 8e-7. */
-    static constexpr float kClassicIdleLevelLow = 4.77e-7f;
-    static constexpr float kClassicIdleDepthLow = 0.1875f, kClassicIdleDepthHigh = 0.4787f;
+    static constexpr float kIdleLevelLow = 4.77e-7f;
+    static constexpr float kIdleDepthLow = 0.1875f, kIdleDepthHigh = 0.4787f;
     /** The hold after the end of the first burst of signal after a fresh state is this much shorter: the sweep position of every later click then matches the source, a continuous series is unchanged. */
-    static constexpr float kClassicFirstBurstTrimSec = 0.029f;
+    static constexpr float kFirstBurstTrimSec = 0.029f;
     /** The delays follow the sweep with this time constant (the same as in the Flanger, m-1268). */
     static constexpr float kSweepFollowSec = 0.0235f;
     /** Base delay added to both taps, in seconds: the tap centroids of the source sit 0.255 ms above the Delay knob value on both taps. */
-    static constexpr float kClassicTapBaseSec = 0.000114f;
+    static constexpr float kTapBaseSec = 0.000114f;
     void prepare (double sr)
     {
         sampleRate = sr;
@@ -283,7 +283,7 @@ public:
         lineSize = size;
         lineMask = size - 1;
         store.assign (static_cast<size_t> (4) * static_cast<size_t> (size), 0.0f);
-        classicCutoff = -1.0f;
+        inputCutoff = -1.0f;
         reset();
     }
     void reset() noexcept
@@ -294,8 +294,8 @@ public:
         firstBurst = false;
         swepts = false;
         std::fill (std::begin (swept), std::end (swept), 0.0f);   // else the first sample is old + (new - old), which is not new to the last bit
-        for (auto& f : classicFilter) f.reset();
-        classicStarted = false;
+        for (auto& f : inputFilter) f.reset();
+        sweepStarted = false;
         phase = 0.0f;
         mixDryRamp.reset();
         mixWetRamp.reset();
@@ -310,16 +310,16 @@ public:
     void set (const Params& np) noexcept
     {
         p = np;
-        // The native controls cover 1..20 ms; imported delays span 0..20 ms. Depth clamps at knob 26.0 (p.depth = 0.8125).
+        // The native controls cover 1..20 ms; the sweep delays span 0..20 ms. Depth clamps at knob 26.0 (p.depth = 0.8125).
         p.delay1 = std::max (0.0f, (p.delay1 - 0.001f) / 0.95f);
         p.delay2 = std::max (0.0f, (p.delay2 - 0.001f) / 0.95f);
-        classicRate = p.rate;   // the sweep runs at the Rate knob in Hz; its slope per tap is 2 * extent * rate
-        if (p.cutoff != classicCutoff || p.highpass != classicHighpass)
+        sweepRate = p.rate;   // the sweep runs at the Rate knob in Hz; its slope per tap is 2 * extent * rate
+        if (p.cutoff != inputCutoff || p.highpass != inputHighpass)
         {
-            classicCutoff = p.cutoff;
-            classicHighpass = p.highpass;
-            designInput (classicFilter[0], p.cutoff, p.highpass, sampleRate);
-            classicFilter[1].copyCoefficients (classicFilter[0]);
+            inputCutoff = p.cutoff;
+            inputHighpass = p.highpass;
+            designInput (inputFilter[0], p.cutoff, p.highpass, sampleRate);
+            inputFilter[1].copyCoefficients (inputFilter[0]);
         }
         const MixGains mg (p.mix);
         mixDryRamp.set (mg.dry);
@@ -340,7 +340,7 @@ public:
     /** `voices` pairs of two delay lines (A with delay 1, B with delay 2), each with a left and a right side. */
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
-        processClassic (l, r, n, t0, period);
+        processTaps (l, r, n, t0, period);
     }
 
 
@@ -405,23 +405,23 @@ private:
     }
 
     // Two opposite triangular tap sweeps, a quarter cycle apart in stereo.
-    void processClassic (float* l, float* r, int n, int t0, int period) noexcept
+    void processTaps (float* l, float* r, int n, int t0, int period) noexcept
     {
         const float sr = static_cast<float> (sampleRate);
-        const float inc = classicRate / sr, follow = 1.0f - std::exp (-1.0f / (kSweepFollowSec * sr));
+        const float inc = sweepRate / sr, follow = 1.0f - std::exp (-1.0f / (kSweepFollowSec * sr));
         const float inv = 1.0f / static_cast<float> (std::max (period, 1));
-        const float idleLevel = kClassicIdleLevelLow + (kRackRestLevel - kClassicIdleLevelLow) * std::min (std::max ((p.depth - kClassicIdleDepthLow) * (1.0f / (kClassicIdleDepthHigh - kClassicIdleDepthLow)), 0.0f), 1.0f);
+        const float idleLevel = kIdleLevelLow + (kRackRestLevel - kIdleLevelLow) * std::min (std::max ((p.depth - kIdleDepthLow) * (1.0f / (kIdleDepthHigh - kIdleDepthLow)), 0.0f), 1.0f);
         const auto value = [&] (const ControlRamp& ramp, int i) { return ramp.active (period) ? ramp.at (t0, i, inv) : ramp.cur; };
-        classicStarted = classicStarted || p.withSong;
+        sweepStarted = sweepStarted || p.withSong;
         for (int i = 0; i < n; ++i)
         {
-            if (!classicStarted)
+            if (!sweepStarted)
             {
                 if (l[i] == 0.0f && r[i] == 0.0f) continue;
-                classicStarted = true;
+                sweepStarted = true;
                 firstBurst = true;
             }
-            const float extent = std::min (value (depthRamp, i), kMaxDepth) * kClassicSweepPerDepth;
+            const float extent = std::min (value (depthRamp, i), kMaxDepth) * kSweepPerDepth;
             const float d1 = value (d1Ramp, i), d2 = value (d2Ramp, i);
             float delays[4];
             for (int c = 0; c < 2; ++c)
@@ -430,8 +430,8 @@ private:
                 ph -= ffloor (ph);
                 const float tri = 1.0f - std::fabs (2.0f * ph - 1.0f);
                 const float limit = static_cast<float> (lineSize - 3);
-                delays[c] = std::min (limit, (kClassicTapBaseSec + d1 + extent * tri) * sr - 1.0f);
-                delays[2 + c] = std::min (limit, (kClassicTapBaseSec + d2 + extent * (1.0f - tri)) * sr - 1.0f);
+                delays[c] = std::min (limit, (kTapBaseSec + d1 + extent * tri) * sr - 1.0f);
+                delays[2 + c] = std::min (limit, (kTapBaseSec + d2 + extent * (1.0f - tri)) * sr - 1.0f);
             }
             for (int j = 0; j < 4; ++j)
                 delays[j] = swept[j] += swepts ? (idleHold > 0 || i < rackAwakeSamples || p.withSong ? follow : 0.0f) * (delays[j] - swept[j]) : delays[j] - swept[j];   // it rests with the sweep
@@ -439,13 +439,13 @@ private:
             float taps[4], writes[4];
             readGroup (0, delays, taps);
             if (std::max (std::fabs (l[i]), std::fabs (r[i])) > idleLevel || std::max (std::max (std::fabs (taps[0]), std::fabs (taps[1])), std::max (std::fabs (taps[2]), std::fabs (taps[3]))) > idleLevel)
-                idleHold = static_cast<int> ((kRackHoldSec - (firstBurst ? kClassicFirstBurstTrimSec : 0.0f)) * sr);
+                idleHold = static_cast<int> ((kRackHoldSec - (firstBurst ? kFirstBurstTrimSec : 0.0f)) * sr);
             const bool active = idleHold > 0 || i < rackAwakeSamples;
             if (! active) firstBurst = false;
             if (idleHold > 0) --idleHold;
             const float fb = value (fbRamp, i);
             // the band limit acts on the input only: the recirculated echoes are not filtered again (the loop gain of the source is the feedback knob, flat from 40 Hz to 9 kHz)
-            const float filtered[2] = { classicFilter[0].process (l[i]), classicFilter[1].process (r[i]) };
+            const float filtered[2] = { inputFilter[0].process (l[i]), inputFilter[1].process (r[i]) };
             for (int j = 0; j < 4; ++j)
                 writes[j] = loopLimit (filtered[j & 1] + fb * taps[j]);
             pushGroup (0, writes);
@@ -461,12 +461,12 @@ private:
         }
     }
 
-    Biquad classicFilter[2];
-    float classicCutoff = -1.0f, classicRate = 0.0f;
-    bool classicHighpass = false;
+    Biquad inputFilter[2];
+    float inputCutoff = -1.0f, sweepRate = 0.0f;
+    bool inputHighpass = false;
     int idleHold = 0;
     bool firstBurst = false;
-    bool classicStarted = false, swepts = false;
+    bool sweepStarted = false, swepts = false;
     float swept[4] = {};   // the followed delays (samples)
     Params p;
     double sampleRate = 48000.0;
@@ -494,7 +494,7 @@ public:
     {
         for (auto& d : line) d.reset();
         for (auto& c : inputZ) c[0] = c[1] = 0.0f;
-        classicStarted = swept = false;
+        sweepStarted = swept = false;
         phase = 0.0f;
         mixDryRamp.reset();
         mixWetRamp.reset();
@@ -503,7 +503,7 @@ public:
     }
     void idle (int) noexcept
     {
-        // the sweep stands still while the unit sleeps (processClassic)
+        // the sweep stands still while the unit sleeps (processTaps)
     }
     void set (const Params& np) noexcept
     {
@@ -550,13 +550,13 @@ public:
         const float maxPeriod = 0.1f * sr;
         const float follow = 1.0f - std::exp (-1.0f / (kSweepFollowSec * sr));
         float* io[2] = { l, r };
-        classicStarted = classicStarted || p.withSong;
+        sweepStarted = sweepStarted || p.withSong;
         for (int i = 0; i < n; ++i)
         {
-            if (!classicStarted)
+            if (!sweepStarted)
             {
                 if (l[i] == 0.0f && r[i] == 0.0f) continue;
-                classicStarted = true;
+                sweepStarted = true;
             }
             const float fNow = rampFb ? fbRamp.at (t0, i, invP) : f;
             const float depthNow = rampDepth ? depthRamp.at (t0, i, invP) : depth;
@@ -566,8 +566,8 @@ public:
             {
                 const float ph = (p.rate > 0.0f ? phase : depthNow) + (c == 1 ? phaseOff : 0.0f);   // at a rate of 0 the depth knob is the position of the sweep
                 const float phFrac = ph - ffloor (ph);
-                const float classicLfo = triangle (phFrac);
-                const float delay = sweepSeconds (depthNow, classicLfo);
+                const float lfoValue = triangle (phFrac);
+                const float delay = sweepSeconds (depthNow, lfoValue);
                 if (!swept) sweep[c] = delay;
                 sweep[c] += follow * (delay - sweep[c]);
                 const float rdPeriod = std::clamp (sweep[c] * sr - 1.0f, 2.0f, maxPeriod);   // read in front of the push, which is one sample more
@@ -620,7 +620,7 @@ private:
     float phase = 0.0f;
     float mixKey = 0.0f, wetGain = 0.0f, dryGain = 1.0f; // sin and cos of the mix law for the mix they were made for (the exact bits)
     bool mixValid = false;
-    bool classicStarted = false, swept = false;
+    bool sweepStarted = false, swept = false;
     float sweep[2] = {};   // the followed delay (seconds)
     ControlRamp mixDryRamp, mixWetRamp, fbRamp, depthRamp;
 };
@@ -630,13 +630,13 @@ class Phaser
 public:
     bool fast = false; // tier low: tanh, sin, exp, exp2 and pow by the cheaper forms of dsp/fastmath.h
     int rackAwakeSamples = 0; // as Chorus::rackAwakeSamples
-    struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.12f, depth = 0.5f, centerHz = 600.0f, phaseOffset = 0.5f, spread = 0.5f; int poles = 4; bool withSong = false; };   // classic: the pole count (1 .. kPhaserMaxPoles) and the Depth 2 knob (0 .. 1) of the source phaser
+    struct Params { float mix = 0.5f, feedback = 0.5f, rate = 0.12f, depth = 0.5f, centerHz = 600.0f, phaseOffset = 0.5f, spread = 0.5f; int poles = 4; bool withSong = false; };   // poles: the pole count (1 .. kPhaserMaxPoles) and the Depth 2 knob (0 .. 1) of the source phaser
     void prepare (double sr) { sampleRate = sr; reset(); }
     void reset() noexcept
     {
-        for (auto& c : classicZ) for (auto& x : c) x = 0.0f;
-        classicPhase = 0.0;
-        classicRefresh = true;
+        for (auto& c : stageState) for (auto& x : c) x = 0.0f;
+        sweepPhase = 0.0;
+        coeffRefresh = true;
         started = false;
         idleHold = 0;
         fb[0] = fb[1] = 0.0f;
@@ -651,7 +651,7 @@ public:
     void set (const Params& np) noexcept
     {
         if (np.poles != p.poles || np.spread != p.spread)
-            classicRefresh = true;
+            coeffRefresh = true;
         p = np;
         mixRamp.set (p.mix);
         fbkRamp.set (clamp01 (p.feedback));
@@ -659,16 +659,16 @@ public:
     }
     void setPhase (float ph) noexcept
     {
-        classicPhase = ph - ffloor (ph);
-        classicRefresh = true;
+        sweepPhase = ph - ffloor (ph);
+        coeffRefresh = true;
     }
     /** The phaser: 1 .. 18 poles of all-pass pairs in a one-sample feedback loop, a triangle LFO on the stage cutoffs, the right channel offset by the phase offset.
         The LFO starts at the first sound and, as the Chorus sweep, advances only while the input or the chain is above kRackRestLevel (within kRackHoldSec) or the rack behind is awake. */
     void process (float* l, float* r, int n, int t0 = 0, int period = 0) noexcept
     {
-        processClassic (l, r, n, t0, period);
+        processStages (l, r, n, t0, period);
     }
-    static float classicWet (float mix) noexcept
+    static float wetLevel (float mix) noexcept
     {
         const float s = std::sin (static_cast<float> (kTwoPi * 0.125) * mix);
         return 2.0f * s * s;
@@ -689,8 +689,8 @@ public:
     static float stageGain (float g, float depth2, float spread) noexcept { return g * kPhaserStageScale * std::max (1.0f + depth2 * spread, 0.01f); }
 
 private:
-    // The imported response is the chain of 2 N dispersive all-pass sections (N = the pole count, default 4) in a one-sample feedback loop; section j sits at s0 (1 + Depth 2 K_j) (fx_phaser_spread.h).
-    void processClassic (float* l, float* r, int n, int t0, int period) noexcept
+    // The response is the chain of 2 N dispersive all-pass sections (N = the pole count, default 4) in a one-sample feedback loop; section j sits at s0 (1 + Depth 2 K_j) (fx_phaser_spread.h).
+    void processStages (float* l, float* r, int n, int t0, int period) noexcept
     {
         const int sections = 2 * std::clamp (p.poles, 1, kPhaserMaxPoles);
         const float* const spread = kPhaserSpread[sections / 2 - 1];
@@ -701,29 +701,29 @@ private:
         // The modulation scales the stage integrator gains, including when a sweep
         // reaches gains above unity. The center control sets the unmodulated gain.
         const float base = baseGain (p.centerHz, sampleRate);
-        const float storedWet = classicWet (p.mix);
+        const float storedWet = wetLevel (p.mix);
         float* output[] = { l, r };
         for (int i = 0; i < n; ++i)
         {
-            if (((t0 + i) & 7) == 0 || classicRefresh)
+            if (((t0 + i) & 7) == 0 || coeffRefresh)
             {
                 const float depth = clamp01 (slewDepth ? depthRamp.at (t0, i, invP) : p.depth);
                 const float span = sweepSpan (depth);
                 for (int c = 0; c < 2; ++c)
                 {
-                    const float ph = static_cast<float> (classicPhase) + c * p.phaseOffset;
+                    const float ph = static_cast<float> (sweepPhase) + c * p.phaseOffset;
                     const float triangle = 1.0f - std::fabs (2.0f * (ph - ffloor (ph)) - 1.0f);
                     const float g = base * (1.0f + span * triangle);
                     for (int j = 0; j < sections; ++j)
                     {
                         const float stage = stageGain (g, depth2, spread[j]);
-                        classicCoeff[c][j] = stage / (1.0f + stage);
-                        classicZ[c][j] = flushDenormal (classicZ[c][j]);
+                        stageCoeff[c][j] = stage / (1.0f + stage);
+                        stageState[c][j] = flushDenormal (stageState[c][j]);
                     }
                 }
-                classicRefresh = false;
+                coeffRefresh = false;
             }
-            const float wet = slewMix ? classicWet (mixRamp.at (t0, i, invP)) : storedWet;
+            const float wet = slewMix ? wetLevel (mixRamp.at (t0, i, invP)) : storedWet;
             const float direct = directGain (wet);
             const float feedback = loopGain (slewFeedback ? fbkRamp.at (t0, i, invP) : clamp01 (p.feedback));
             float level = std::max (std::fabs (output[0][i]), std::fabs (output[1][i]));
@@ -734,9 +734,9 @@ private:
                 float ap = dry + fb[c];
                 for (int j = 0; j < sections; ++j)
                 {
-                    const float v = (ap - classicZ[c][j]) * classicCoeff[c][j];
-                    const float low = v + classicZ[c][j];
-                    classicZ[c][j] = low + v;
+                    const float v = (ap - stageState[c][j]) * stageCoeff[c][j];
+                    const float low = v + stageState[c][j];
+                    stageState[c][j] = low + v;
                     ap -= 2.0f * low;
                 }
                 fb[c] = flushDenormal (feedback * ap);
@@ -750,16 +750,16 @@ private:
                 --idleHold;
             if (! active)
                 continue;
-            classicPhase += inc;
-            if (classicPhase >= 1.0)
-                classicPhase -= 1.0;
+            sweepPhase += inc;
+            if (sweepPhase >= 1.0)
+                sweepPhase -= 1.0;
         }
     }
 
-    double classicPhase = 0.0;
-    float classicCoeff[2][2 * kPhaserMaxPoles] = {};
-    float classicZ[2][2 * kPhaserMaxPoles] = {};
-    bool classicRefresh = true;
+    double sweepPhase = 0.0;
+    float stageCoeff[2][2 * kPhaserMaxPoles] = {};
+    float stageState[2][2 * kPhaserMaxPoles] = {};
+    bool coeffRefresh = true;
     bool started = false;
     int idleHold = 0;
     Params p;
@@ -768,7 +768,7 @@ private:
     ControlRamp mixRamp, fbkRamp, depthRamp;
 };
 
-/** A high pass biquad with double precision coefficients and state: the classic Utility high pass reaches down to 1 Hz, where the float coefficients of Biquad (and its 10 Hz floor)
+/** A high pass biquad with double precision coefficients and state: the Utility high pass reaches down to 1 Hz, where the float coefficients of Biquad (and its 10 Hz floor)
     put the poles on the wrong radius. */
 struct BiquadD
 {
@@ -797,9 +797,9 @@ struct BiquadD
     }
 };
 
-/** Classic Utility signal path: 24 dB/oct Butterworth HPF, 12 dB/oct
+/** Utility signal path: 24 dB/oct Butterworth HPF, 12 dB/oct
     Butterworth LPF, LR4 mono bass crossover, pre-Width Balance, Polarity, and 0..500% Width. */
-class ClassicUtility
+class StereoUtility
 {
 public:
     struct Params
@@ -898,7 +898,7 @@ public:
                 sL = mid + hiSide;
                 sR = mid - hiSide;
             }
-            // Pan/Balance runs before Polarity and Width in the classic Utility path.
+            // Pan/Balance runs before Polarity and Width in the Utility path.
             if (curPan < 0.0f)      sR *= 1.0f + curPan;
             else if (curPan > 0.0f) sL *= 1.0f - curPan;
             if (p.invertL) sL = -sL;

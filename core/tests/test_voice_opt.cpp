@@ -137,7 +137,7 @@ struct VoiceOptTest
         return partDiff (v.oscPart[o], whole);
     }
     static uint32_t lfoSkippedMask (const Voice& v) { return v.lfoSkipped; }
-    static bool classicAmpFiltered (const Voice& v) { return v.classicAmpFiltered; }
+    static bool ampPreFiltered (const Voice& v) { return v.ampPreFiltered; }
 };
 } // namespace synth
 } // namespace synthyboy
@@ -341,7 +341,7 @@ struct VoiceRig
 };
 } // namespace
 
-TEST (mixer_source_meter_does_not_change_classic_carrier_state)
+TEST (mixer_source_meter_does_not_change_carrier_state)
 {
     ensureAllBuiltinWavetables();
     auto base = ParamValues::defaults();
@@ -377,7 +377,7 @@ TEST (mixer_source_meter_does_not_change_classic_carrier_state)
     {
         a.v.tick (a.g, 0); b.v.tick (b.g, 0);
         a.render (kControlPeriod, 0, true); b.render (kControlPeriod, 0, false);
-        carrier |= VoiceOptTest::classicAmpFiltered (a.v);
+        carrier |= VoiceOptTest::ampPreFiltered (a.v);
         for (float sample : a.meterL[0]) meter |= sample != 0.0f;
         CHECK_EQ (std::memcmp (a.mixL, b.mixL, sizeof a.mixL), 0);
         CHECK_EQ (std::memcmp (a.mixR, b.mixR, sizeof a.mixR), 0);

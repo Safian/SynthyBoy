@@ -24,7 +24,7 @@ namespace synth
 struct WtOscOptTest
 {
     /** The morph cycles or octave tables and the history of the plain output. */
-    static constexpr size_t kOwnedWithSharedScratch = (static_cast<size_t> (WtOsc::kMorphGroups) * 2 * WtOsc::kMorphStride + 2 * classicwt::kPlainHistory) * sizeof (float);
+    static constexpr size_t kOwnedWithSharedScratch = (static_cast<size_t> (WtOsc::kMorphGroups) * 2 * WtOsc::kMorphStride + 2 * tableread::kPlainHistory) * sizeof (float);
     static constexpr int kMorphStride = WtOsc::kMorphStride;
     /** True if every piece of state that the audio depends on is bit for bit the same (the caches of the optimisations are not state). */
     /** 0 if every piece of state that the audio depends on is bit for bit the same (the caches of the optimisations are not state), else the number of the first field that differs. */
@@ -236,7 +236,7 @@ struct Run
 float peak (const float* x, int n) { float m = 0.0f; for (int i = 0; i < n; ++i) m = std::max (m, std::fabs (x[i])); return m; }
 } // namespace
 
-TEST (imported_stepped_wavetable_uses_one_based_frame_boundaries)
+TEST (stepped_wavetable_uses_one_based_frame_boundaries)
 {
     using synthyboy::synth::WtOsc;
     CHECK_EQ (WtOsc::steppedFrame (0.0f, 4, false), 0);
@@ -253,7 +253,7 @@ TEST (imported_stepped_wavetable_uses_one_based_frame_boundaries)
     CHECK_EQ (WtOsc::steppedFrame (129.0f / 256.0f, 256, false), 128);
 }
 
-TEST (imported_smooth_wavetable_uses_one_based_frame_law_and_clamps_tails)
+TEST (smooth_wavetable_uses_one_based_frame_law_and_clamps_tails)
 {
     using synthyboy::synth::WtOsc;
     for (int frames : { 2, 4, 9, 16, 32 })
@@ -289,7 +289,7 @@ TEST (random_start_phase_shares_its_first_draw_and_squares_the_range)
     CHECK (full[lowestLane] != next[lowestLane]); // another note has its own
 }
 
-TEST (imported_single_carrier_preserves_fractional_phase_across_split_blocks)
+TEST (single_carrier_preserves_fractional_phase_across_split_blocks)
 {
     WtOsc osc;
     osc.prepareMorph();
@@ -320,7 +320,7 @@ TEST (imported_single_carrier_preserves_fractional_phase_across_split_blocks)
     CHECK_NEAR (static_cast<double> (phases[0]) / 4294967296.0, turns - std::floor (turns), 2e-9);
 }
 
-TEST (imported_single_carrier_smooths_level_before_each_halfband_phase)
+TEST (single_carrier_smooths_level_before_each_halfband_phase)
 {
     WtOsc osc;
     osc.prepareMorph();
@@ -334,7 +334,7 @@ TEST (imported_single_carrier_smooths_level_before_each_halfband_phase)
     t.semis = 60.0f;
     Rng rng;
     osc.start (0, 0, rng);
-    float state[classicwt::kHalfbandState] = {};
+    float state[tableread::kHalfbandState] = {};
     float level = 0;
     for (int period = 0; period < 12; ++period)
     {
@@ -349,21 +349,21 @@ TEST (imported_single_carrier_smooths_level_before_each_halfband_phase)
         {
             const float first = t.level + (level - t.level) * 0.95f;
             level = t.level + (first - t.level) * 0.95f;
-            const float expected = classicwt::halfbandSample (0.5f * first, 0.5f * level, state);
+            const float expected = tableread::halfbandSample (0.5f * first, 0.5f * level, state);
             CHECK_NEAR (l[k], expected, 3e-5f);
             CHECK_NEAR (r[k], expected, 3e-5f);
         }
     }
 }
 
-TEST (imported_plain_decimator_follows_the_measured_dc_gate_response)
+TEST (plain_decimator_follows_the_measured_dc_gate_response)
 {
-    float state[classicwt::kHalfbandState] = {};
+    float state[tableread::kHalfbandState] = {};
     for (int i = 0; i < 2048; ++i)
-        classicwt::halfbandSample (1.0f, 1.0f, state);
+        tableread::halfbandSample (1.0f, 1.0f, state);
     constexpr float afterGate[] = { 1.0f, 1.0f, 0.990606f, 0.837257f, 0.261005f, -0.230231f, 0.055105f };
     for (float expected : afterGate)
-        CHECK_NEAR (classicwt::halfbandSample (0.0f, 0.0f, state), expected, 3.0e-6f);
+        CHECK_NEAR (tableread::halfbandSample (0.0f, 0.0f, state), expected, 3.0e-6f);
 }
 
 TEST (super_detune_follows_its_curve)
@@ -408,7 +408,7 @@ TEST (super_detune_follows_its_curve)
     CHECK_NEAR (semis[2], 1.0, 1.0e-4);
 }
 
-TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities)
+TEST (wavetable_output_reproduces_the_short_onset_across_warp_qualities)
 {
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
     auto sine = cosine;
@@ -459,11 +459,11 @@ TEST (imported_wavetable_output_reproduces_the_short_onset_across_warp_qualities
     }
 }
 
-// A plain imported carrier runs at twice the host rate. Its output decimator
+// A plain carrier runs at twice the host rate. Its output decimator
 // passes the low harmonics, folds the first partial in the transition band and
 // rejects the higher partials. The first fold was measured on the source
 // Init saw at three octaves, relative to the stored magnitude of that partial.
-TEST (imported_plain_table_matches_the_measured_decimator_transition_band)
+TEST (plain_table_matches_the_measured_decimator_transition_band)
 {
     constexpr int kTop = 600;
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1)), sine = cosine;
@@ -534,7 +534,7 @@ TEST (imported_plain_table_matches_the_measured_decimator_transition_band)
     }
 }
 
-TEST (imported_warp_pair_keeps_its_timing_across_render_chunks)
+TEST (warp_pair_keeps_its_timing_across_render_chunks)
 {
     std::vector<std::vector<float>> cosine (1, std::vector<float> (Wavetable::kCycle / 2 + 1));
     auto sine = cosine;
@@ -577,7 +577,7 @@ TEST (imported_warp_pair_keeps_its_timing_across_render_chunks)
     }
 }
 
-TEST (classic_oscillator_advances_its_phase_at_zero_level)
+TEST (wavetable_oscillator_advances_its_phase_at_zero_level)
 {
     TestRng r (19);
     const auto tables = makeTables (r);
@@ -1095,7 +1095,7 @@ float semisOfRatio (double ratio, double rate) { return static_cast<float> (69.0
 
 } // namespace
 
-TEST (imported_plain_wavetable_preserves_safe_partials_without_folding_the_next_band)
+TEST (plain_wavetable_preserves_safe_partials_without_folding_the_next_band)
 {
     constexpr double rate = 48000.0;
     constexpr int frames = 4096;
@@ -1716,6 +1716,6 @@ TEST (an_exact_band_stack_keeps_the_upper_harmonics_of_its_low_voice)
         }
         return std::sqrt (re * re + im * im);
     };
-    const double f0 = classicwt::kReferenceA4 * std::pow (2.0, -9.0 / 12.0);
+    const double f0 = tableread::kReferenceA4 * std::pow (2.0, -9.0 / 12.0);
     CHECK (level (71.0 * f0) > 0.3 * level (f0) / 71.0); // an odd harmonic: only the low voice has it
 }

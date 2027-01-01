@@ -73,6 +73,7 @@
     uint64_t programLoadDroppedGen = 0;              // display thread only: the epoch whose pending requests were dropped
     /** The slot whose instance the overlay shows (the test replaces it: there is no overlay thread in a host test). */
     std::function<int()> overlayShownSlot = [] { return synthyboy_mpc::overlay::Service::instance().shownSlot(); };
+    std::function<long long()> overlayLastTouchMs = [] { return synthyboy_mpc::overlay::Service::instance().lastTouchMs(); };   // (a test gives its own)
     bool programEpochOpen() const noexcept { return programLoadClosedGen.load (std::memory_order_acquire) < programLoadGen.load (std::memory_order_acquire); }
     void programEpochClose() noexcept
     {

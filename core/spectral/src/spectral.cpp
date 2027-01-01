@@ -861,7 +861,7 @@ static void shapeFrame (const SpectralParams& p, const Analysis& an, int src, do
             {
                 om_[j] = mag_[k];
                 of_[j] = played[k] * static_cast<float> (r) + shiftRad;
-                oth_[j] = theta_[k];
+                oth_[j] = theta_[k] + kernels::regionTurn (offset);
             }
         };
         constexpr double binsPerRadian = kFftSize / static_cast<double> (kTwoPi);

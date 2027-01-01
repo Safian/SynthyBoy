@@ -4,7 +4,7 @@
 
 ## What it shows
 
-Ten strips left to right: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2 and MAIN. Each strip has a group-coloured name header, native Solo/Mute buttons with independent visual states (MAIN: FX enable and master mute), a destination field, calibrated LEVEL fader with independent left/right peak meters and clip indicators, and two bus sends on sources and filters. Source PAN sets stereo position; filter F-PAN offsets cutoff between channels and has no effect when filtering is bypassed. Generators switched off retain read-only dimmed controls; a bypassed filter passes audio and keeps its sends, Solo and Mute, while its LEVEL, F-PAN and destination are dimmed. The native strip frames and touch/aperture geometry use matching 115 × 612 rectangles, spread evenly from x=8 to x=1272 and starting at y=8 relative to the tab.
+Ten strips left to right: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2 and MAIN. Each strip has a group-coloured name header, native Solo/Mute buttons with independent visual states (MAIN: FX enable and master mute), a destination field, calibrated LEVEL fader with independent left/right peak meters and clip indicators, and two bus sends on sources and filters. Source PAN sets stereo position; filter F-PAN offsets cutoff between channels and has no effect when filtering is bypassed. Under the shorter MAIN fader, in the row of B2, DIRECT sets `direct.level` (the Direct Out bus); it is dimmed while no source, filter or bus is routed to Direct Out. Generators switched off retain read-only dimmed controls; a bypassed filter passes audio and keeps its sends, Solo and Mute, while its LEVEL, F-PAN and destination are dimmed. The native strip frames and touch/aperture geometry use matching 115 × 612 rectangles, spread evenly from x=8 to x=1272 and starting at y=8 relative to the tab.
 
 PAN, F-PAN and both sends use one SDK 6.2 `ValueSlider` recipe. Three full vertical dials would displace the fader and stereo meters. Each slot accepts vertical drags over its full area. The disabled source retains two passive labels. Q-Link assignment stays on LEVEL.
 
@@ -30,7 +30,7 @@ On layout entry (`MixerUi::update`), `inst.setUiFullOpen(!nativeBase())` keeps t
 
 ## Q groups
 
-Q1–Q10 are fixed in strip order on both devices: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2, MAIN. The Key 61 reaches them in banks: [A, B, C, D], [NOISE, F1, F2, BUS 1], [BUS 2, MAIN]. A generator or filter that is off leaves its Q-Link empty. PAN, sends and destinations are touch only.
+Q1–Q10 are fixed in strip order on both devices: A, B, C, D, NOISE, F1, F2, BUS 1, BUS 2, MAIN; Q11 is DIRECT. The Key 61 reaches them in banks: [A, B, C, D], [NOISE, F1, F2, BUS 1], [BUS 2, MAIN, DIRECT]. A generator or filter that is off, or DIRECT with nothing routed to it, leaves its Q-Link empty. PAN, sends and destinations are touch only.
 
 ## C++ owners
 

@@ -116,7 +116,7 @@ def build_skin(output, variant):
             from components.native.meter import meter
             from components.native.fader import fader
             meter.write_meter_assets(native)
-            for height in (style.size("mixer_strip.fader.height_source"), style.size("mixer_strip.fader.height_bus")):
+            for height in (style.size(f"mixer_strip.fader.height_{kind}") for kind in ("source", "bus", "master")):
                 meter.write_stereo_meter_assets(native, height)
             fader.write_fader_assets(native)
             produced = {path.name for path in generated.rglob("*.png")}

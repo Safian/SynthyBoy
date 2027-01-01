@@ -16,7 +16,7 @@ namespace
 {
 /* The cost table, in hundredths of a percent of a 128 frame block at 44.1 kHz. Calibration: the MPC Key 61 (Cortex-A17, 1608 MHz, core 3), tier low, Acid Saw Reso with 8 notes, 16 identical instances in
    slots fxi01..16 of the Main rack, cost = (median of the load - median of the base) / 16, one run per config; the
-   numbers of the summary of the final runs (compressor multiband Limit 9.4, FX filter model 13 6.5, model 18 4.9, chorus 6.0, Compress / classic wavetable synth 5.5, phaser 4.3, delay hq 4.1, distortion 06 with the pre filter
+   numbers of the summary of the final runs (compressor multiband Limit 9.4, FX filter model 13 6.5, model 18 4.9, chorus 6.0, compressor Compress 5.5, phaser 4.3, delay hq 4.1, distortion 06 with the pre filter
    3.6, EQ with the second mid band 3.0, utility mono bass 1.5) are used where they are higher than the screening run.
    What was not measured gets a conservative value from the nearest measured one (each is marked "not measured"):
      - chorus voices, delay times, drive and the like: only the default settings were measured; the one figure is used for every setting;
@@ -34,7 +34,7 @@ constexpr int kDelay[5][2] = { { 217, 405 }, { 222, 406 }, { 218, 406 }, { 214, 
 constexpr int kDistortion[19][2] = { { 286, 339 }, { 91, 195 }, { 153, 245 }, { 198, 278 }, { 78, 196 }, { 122, 210 }, { 306, 360 }, { 246, 307 },
                                      { 283, 297 }, { 130, 225 }, { 228, 293 }, { 145, 245 }, { 117, 217 }, { 171, 256 },
                                      { 306, 360 }, { 612, 666 }, { 306, 360 }, { 306, 360 }, { 306, 360 } };
-// EQ: [law 0 modern wavetable synth, 1 classic wavetable synth][second mid band on]; the second mid band off was not measured: the figure with it
+// EQ: [only row 1 is read][second mid band on]; the second mid band off was not measured: the figure with it
 constexpr int kEq[2][2] = { { 298, 298 }, { 213, 213 } };
 // FX filter model 0 .. 28 (the choices of fxfilter.model); 24, 27 and 28 are estimates (the figure of the dearest state variable pair)
 constexpr int kFilterModel[29] = { 97, 276, 319, 84, 448, 125, 202, 406, 253, 358, 218, 160, 168, 650, 372, 273, 236, 293, 490, 263, 268, 237, 357, 250, 358, 369, 254, 358, 358 };

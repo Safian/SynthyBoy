@@ -235,9 +235,27 @@ TEST (scream_is_a_loop_of_all_passes_in_front_of_the_filter_that_oscillates_from
     CHECK (rest (1.0f) < 1.3f);   // twice the limit times the gain, and the overshoot of the filter
 }
 
+TEST (k35_bends_a_loud_signal_as_measured)
+{
+    // K35: the diodes of the output, y + e sinh (y / a) = v in units of the limit; the cutoff far above the sine
+    StageFilterParams p = open (0.06f, 0.0f, 0.0f);
+    const double e = 2.19e-5, a = 0.0843, v = 8.0 / 5.16;
+    double y = 0.0;
+    for (int i = 0; i < 60; ++i)
+        y += (v - y - e * std::sinh (y / a)) / (1.0 + e / a * std::cosh (y / a));
+    const auto out = play (FilterType::K35, p, sine (8.0f, 60.0, 48000));
+    CHECK_NEAR (*std::max_element (out.begin() + 24000, out.end()) / (0.632 * 5.16 * y), 1.0, 0.03);
+    // not symmetric: a loud sine gets a second harmonic, a quiet one none
+    p = open (0.3f, 0.0f, 0.0f);
+    p.cutoffHz[0] = p.cutoffHz[1] = 1000.0f;
+    const auto second = [&] (float level) { const auto x = play (FilterType::K35, p, sine (level, 400.0, 48000)); return levelAt (x, 800.0, 24000) / levelAt (x, 400.0, 24000); };
+    CHECK (second (1.0f) > 0.015);
+    CHECK (second (0.01f) < 0.001);
+}
+
 TEST (k35_is_two_low_passes_with_a_high_passed_way_back_and_a_soft_limit)
 {
-    // y = ((1 - var) L^2 x + var H x) / (1 - K H L late), K = 0 at about 6 %, 1.256 at 30 %, 1.761 at 60 % resonance; the tuning at 1 kHz is 0.965
+    // y = ((1 - var) L^2 x + var H' x) / (1 - K H L late), the corner of H' at 0.935 of that of L and H, K = 0 at about 6 %, 1.256 at 30 %, 1.761 at 60 % resonance; the tuning at 1 kHz is 0.965
     using C = std::complex<double>;
     const double cutoff = 1000.0;
     for (const bool voice : { true, false })
@@ -250,7 +268,7 @@ TEST (k35_is_two_low_passes_with_a_high_passed_way_back_and_a_soft_limit)
                     const double is = levelAt (play (FilterType::K35, p, sine (1.0e-3f, hz, 48000), voice), hz, 24000) / 1.0e-3;
                     const double place = (std::log2 (cutoff / kStageCutoffMinHz) / 11.4 - 0.2) * 20.0, tuning = place < 8.0 ? 0.9735 + (place - 7.0) * (0.9575 - 0.9735) : 0.9575 + (place - 8.0) * (0.978 - 0.9575);
                     const C s (0.0, hz / (cutoff * tuning)), low = 1.0 / (1.0 + s), late = 1.0 + C (0.0, 2.0 * kPiD * hz / 192000.0);
-                    const double law = 0.632 * std::abs (((1.0 - var) * low * low + static_cast<double> (var) * s * low) / (1.0 - k * s * low * low * late));
+                    const double law = 0.632 * std::abs (((1.0 - var) * low * low + static_cast<double> (var) * s / (s + 0.935)) / (1.0 - k * s * low * low * late));
                     CHECK_NEAR (is / law, 1.0, 0.05);
                 }
     // at the end of the resonance a click starts an oscillation that the limit holds, as loud at every Var; at 60 % it dies away

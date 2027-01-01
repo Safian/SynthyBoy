@@ -32,6 +32,7 @@ Set the balance of a patch and choose which filters and effects each sound reach
   | BUS 1, BUS 2 | -60 .. +12 dB | 0 dB |
   | MAIN | -60 .. +6 dB | -9 dB |
 
+- **DIRECT**, under the MAIN fader, sets the level of the Direct Out bus: -60 .. +12 dB, default 0 dB. It is dimmed while nothing is routed there.
 - **Stereo meters** show the peak on each side. Amber means little headroom remains. A lit clip indicator means at least one sample reached full scale. Source and filter meters can move even while muted. Bus meters follow processing and mute. MAIN measures the engine output before the final gain compensation and limiter.
 - **PAN** moves a source left or right. **F-PAN** on the filter strips offsets cutoff between the two sides. With a bypassed filter it has no effect.
 - **B1** and **B2** send a copy to the two effect buses. Drag vertically on a send or pan field. BUS 1, BUS 2 and MAIN have no pan or send fields.
@@ -58,9 +59,9 @@ Solo and Mute are saved with the preset and project. Loading a preset without th
 
 ## Q-Links
 
-Q-Links control LEVEL. Use touch for PAN, sends and destinations.
+Q-Links control LEVEL, DIRECT included. Use touch for PAN, sends and destinations.
 
-- **Key 61:** touch a channel to select its bank. The groups are A–D, NOISE/F1/F2/BUS 1 and BUS 2/MAIN.
-- **XL:** Q1–Q10 are fixed in the same order as the ten strips. Q11–Q16 are unassigned on this screen. Turning a Q-Link for a generator or filter that is off takes no effect.
+- **Key 61:** touch a channel to select its bank. The groups are A–D, NOISE/F1/F2/BUS 1 and BUS 2/MAIN/DIRECT.
+- **XL:** Q1–Q10 are fixed in the same order as the ten strips and Q11 is DIRECT. Q12–Q16 are unassigned on this screen. Turning a Q-Link for a generator or filter that is off, or for DIRECT while nothing is routed to Direct Out, takes no effect.
 
 [Filters](filters.md) · [Effects and buses](fx.md) · [Controls](controls.md) · [User manual](../README.md)

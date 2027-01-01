@@ -173,8 +173,8 @@ TEST (the_output_of_the_sample_types_has_the_time_and_phase_of_the_wavetable_osc
         for (bool later : { false, true })
         {
             constexpr int n = 32, blocks = 40;
-            synth::classicwt::HostRateOutput s;
-            float state[synth::classicwt::kHalfbandState] = {};
+            synth::tableread::HostRateOutput s;
+            float state[synth::tableread::kHalfbandState] = {};
             const double w = 2.0 * 3.14159265358979323846 * hz / 48000.0;
             float previous = 0.0f;
             for (int b = 0; b < blocks; ++b)
@@ -184,8 +184,8 @@ TEST (the_output_of_the_sample_types_has_the_time_and_phase_of_the_wavetable_osc
                     r[k] = -(l[k] = static_cast<float> (std::sin (w * (b * n + k))));
                 float expected[n];
                 for (int k = 0; k < n; ++k)
-                    expected[k] = synth::classicwt::halfbandSample (l[k], static_cast<float> (std::sin (w * (b * n + k + 0.5))), state);
-                synth::classicwt::hostRateOutput (l, r, n, later, s);
+                    expected[k] = synth::tableread::halfbandSample (l[k], static_cast<float> (std::sin (w * (b * n + k + 0.5))), state);
+                synth::tableread::hostRateOutput (l, r, n, later, s);
                 if (b > 20)
                     for (int k = 0; k < n; ++k)
                     {
@@ -1352,7 +1352,7 @@ TEST (sample_loop_exit_leaves_loop_on_release)
     CHECK (d3 > -20.0);
 }
 
-TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
+TEST (multisample_unison_velocity_release_timbre_and_warp)
 {
     MemoryContentStore store;
     store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
@@ -1416,8 +1416,8 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     };
 
     // 1. Without ampeg_* in SFZ the release is a fixed 0.50 s exponential (about -80 dB over the release), not osc1.multi.release.
-    auto eClassicRel = makeMsEngine (0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
-    const Out outCls = renderNote (*eClassicRel, 60, 1.0f, 0.10, 0.70);
+    auto msRelease = makeMsEngine (0.0f, 0.0f, 1, 0.0f, 0, 0.0f);
+    const Out outCls = renderNote (*msRelease, 60, 1.0f, 0.10, 0.70);
     CHECK (rmsOfRange (outCls.l, 9600, 16800) > 0.005);
     const double dbEarly = 20.0 * std::log10 (rmsOfRange (outCls.l, 5760, 8160) / rmsOfRange (outCls.l, 2400, 4608));
     const double dbMid = 20.0 * std::log10 (rmsOfRange (outCls.l, 10560, 12960) / rmsOfRange (outCls.l, 2400, 4608));
@@ -1451,7 +1451,7 @@ TEST (imported_multisample_classic_unison_velocity_release_timbre_and_warp)
     CHECK (rmsOfRange (oTube.l, 1200, 16000) > rmsOfRange (ov127.l, 1200, 16000) + 0.01);
 }
 
-TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transposition)
+TEST (multisample_picks_the_zone_by_the_key_after_the_oscillator_transposition)
 {
     MemoryContentStore store;
     store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
@@ -1498,10 +1498,10 @@ TEST (imported_multisample_picks_the_zone_by_the_key_after_the_oscillator_transp
     CHECK_NEAR (frequency ("osc1.octave_mod", 1.25f), 233.0, 6.0); // a route moves the octave: the same zone
 }
 
-// The imported velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
+// The velocity layer: the source picks it by round (v * 127 / 128) of the velocity after the preset's velocity curve, so the velocity above 64 that equals a layer's
 // hivel + 1 still plays that layer (reference: velocity 101 of a layer 1-100 / 101-127 instrument plays the lower layer, 102 the upper, 64 of a 0-63 / 64-127 instrument the upper);
 // a velocity curve that lifts velocity 64 to the top plays the upper layer.
-TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
+TEST (multisample_picks_the_velocity_layer_by_the_curved_velocity)
 {
     MemoryContentStore store;
     store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));
@@ -1556,9 +1556,9 @@ TEST (imported_multisample_picks_the_velocity_layer_by_the_curved_velocity)
     CHECK_NEAR (frequency (64, true), 330.0, 8.0);
 }
 
-// Item 1: Imported Granular has no gain of its own (matches Sample at 0% window within < 0.3 dB);
-// LFO smooth initializes at the LFO start value under classicMatrixTransfer, Smooth > 800 ms stretches for 90..100%, and LFO rate mod follows fourth-root / 42-step laws.
-TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
+// Item 1: Granular has no gain of its own (matches Sample at 0% window within < 0.3 dB);
+// LFO smooth initializes at the LFO start value under the matrix transfer, Smooth > 800 ms stretches for 90..100%, and LFO rate mod follows fourth-root / 42-step laws.
+TEST (granular_unity_gain_and_lfo_smooth_and_rate_modulation)
 {
     MemoryContentStore store;
     store.add ("o", "g/tone.wav", sineWav (220.0, 0.5, 48000, 2.0));
@@ -1680,14 +1680,14 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
     const int pBase = countPeaks (runLfo (0.0f, 1.0f, 1.0f, 0.0f));
     const int pFast = countPeaks (runLfo (0.0f, 1.0f, 1.0f, 15.0f));
     // 4. Free-Hz rate modulation follows fourth-root dial (1 Hz + 40% -> ~26.2 Hz = 52 cycles/2s).
-    const int pHzClassic = countPeaks (runLfo (0.0f, 0.0f, 1.0f, 40.0f));
-    std::printf ("    lfo rate mod peaks: bs_base=%d bs_p15=%d hz_p40=%d\n", pBase, pFast, pHzClassic);
+    const int pHz = countPeaks (runLfo (0.0f, 0.0f, 1.0f, 40.0f));
+    std::printf ("    lfo rate mod peaks: bs_base=%d bs_p15=%d hz_p40=%d\n", pBase, pFast, pHz);
     CHECK (pBase >= 3 && pBase <= 5);
     CHECK (pFast >= 14 && pFast <= 18);
-    CHECK (pHzClassic >= 48 && pHzClassic <= 56);
+    CHECK (pHz >= 48 && pHz <= 56);
 }
 
-TEST (libosc_classic_unison_u3_uses_outer_blend_weight_and_linear_self_pd)
+TEST (libosc_unison_u3_uses_outer_blend_weight_and_linear_self_pd)
 {
     // 1. Odd U = 3 gives outer voices outerG (0.0445 at blend = 0), not centreG (1.0).
     // With outerG = 0.0445 and stereo spread = 100%, Side RMS stays << Mid RMS (~0.11 vs >0.6 when outer = centreG).
@@ -1791,7 +1791,7 @@ TEST (libosc_granular_filter_warps_are_fixed_hz_one_pole)
 
 // SampleOsc and MultiSampleOsc waveshapers (kDistTube) act on the raw sample amplitude
 // (for MultiSample running before SFZ volume=, velocity gain, and ampeg).
-TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
+TEST (sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
 {
     MemoryContentStore store;
     store.add ("o", "s/sin05.wav", sineWav (220.0, 0.5, 48000, 1.5));
@@ -1800,7 +1800,7 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
         "<region> sample=sin05.wav lokey=0 hikey=127 pitch_keycenter=60 volume=3.0 loop_mode=loop_continuous\n";
     store.add ("o", "inst/ms.sfz", std::vector<uint8_t> (sfz.begin(), sfz.end()));
 
-    // 1. SampleOsc: a 0.5-peak sine at kDistTube 50% / 100% gains +2.96 dB / +8.60 dB (classicTubeTransfer(0.5*sin, a)).
+    // 1. SampleOsc: a 0.5-peak sine at kDistTube 50% / 100% gains +2.96 dB / +8.60 dB (tubeTransfer(0.5*sin, a)).
     auto runSample = [&] (float tubePct)
     {
         auto e = createEngine();
@@ -1833,7 +1833,7 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
     const double s0 = runSample (0.0f);
     const double s50 = runSample (50.0f);
     const double s100 = runSample (100.0f);
-    // Analytic RMS ratio of classicTubeTransfer(0.5 * sin(t), a) / (0.5 * sin(t)): +2.96 dB at a=0.5, +8.60 dB at a=1.0.
+    // Analytic RMS ratio of tubeTransfer(0.5 * sin(t), a) / (0.5 * sin(t)): +2.96 dB at a=0.5, +8.60 dB at a=1.0.
     CHECK_NEAR (20.0 * std::log10 (s50 / s0), 2.96, 0.20);
     CHECK_NEAR (20.0 * std::log10 (s100 / s0), 8.60, 0.20);
 
@@ -1876,7 +1876,7 @@ TEST (imported_sample_and_multisample_dist_tube_sees_raw_sample_amplitude)
 }
 
 // AM cross-modulation is 1.5 times as deep in slot 2 as in slot 1, and Sample kPD displaces by a^4.
-TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
+TEST (am_rm_slot_scaling_sub_kpulse_and_sample_pd)
 {
     MemoryContentStore store;
     store.add ("o", "s/sin05.wav", sineWav (261.6256, 0.5, 48000, 1.5));
@@ -1944,9 +1944,9 @@ TEST (imported_am_rm_slot_scaling_sub_kpulse_and_sample_pd)
     CHECK_NEAR (runSampleSub (0, 0, 62, 25.0f, 48.0f, true), 0.122, 0.03);
 }
 
-// Imported MultiSample zone lookup follows the played key plus the STATIC transpose (rounded semitones); the fine tune (here +60 cents) does not move
-// the zone. Imported MultiSample self phase distortion displaces the read head by -64 * a^2 frames (a = 0.8 changes the signal, a = 0 does not).
-TEST (imported_multisample_zone_uses_static_transpose_and_self_pd_displaces_the_read_head)
+// MultiSample zone lookup follows the played key plus the STATIC transpose (rounded semitones); the fine tune (here +60 cents) does not move
+// the zone. MultiSample self phase distortion displaces the read head by -64 * a^2 frames (a = 0.8 changes the signal, a = 0 does not).
+TEST (multisample_zone_uses_static_transpose_and_self_pd_displaces_the_read_head)
 {
     MemoryContentStore store;
     store.add ("o", "inst/lo.wav", sineWav (261.6256, 0.2, 48000, 1.5));
@@ -2000,7 +2000,7 @@ TEST (imported_multisample_zone_uses_static_transpose_and_self_pd_displaces_the_
     CHECK (diff / 15200.0 > 0.003);
 }
 
-TEST (imported_multisample_zone_follows_the_master_transpose)
+TEST (multisample_zone_follows_the_master_transpose)
 {
     MemoryContentStore store;
     store.add ("o", "inst/lo.wav", sineWav (220.0, 0.5, 48000, 1.5));

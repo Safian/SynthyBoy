@@ -94,6 +94,8 @@ struct ContentModRef
     std::string source;
     float amount = 0.0f;
     float offset = 0.0f; // -kMaxPointModOffset .. kMaxPointModOffset
+    std::string aux;     // a second source that scales the movement: offset + amount * aux * (source - center); empty = none
+    float center = 0.0f; // 0 .. 1, read only with aux
 };
 
 struct ContentPoint
@@ -120,6 +122,10 @@ struct ContentLfoShape
     // Editor choices for the full cycle and for an interior loop seam.
     bool linkCycleEnds = false, linkLoopEnds = false;
     float envelopeEndPhase = 1.0f; // Phase sampled after an envelope has completed its cycle.
+    /** A path: corners in the x / y plane, `power` the bend of the segment after the corner (0 .. 1, 0.5 straight, an arc of pi * (2 power - 1)). When not empty the LFO walks the
+        path, every segment in the same time: its output is x and its Y output y; `points` then holds x over the cycle for the display. Editing the shape replaces it. */
+    std::vector<ContentPoint> path;
+    bool pathClosed = false;
 };
 constexpr int kMinLfoGrid = 2, kMaxLfoGrid = 32;
 

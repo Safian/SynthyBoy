@@ -196,7 +196,7 @@ public:
         p.rate = lfoRate (b, rate, sync, division, f.bpm);
         p.withSong = choice (b, sync) != 0;
         syncAlign.apply (fx, b, sync, division, f.songBeats);
-        p.depth = clamp01 (V (b, depth) * (1.0f / 32.0f)); // the sweep extent, measured: kClassicSweepPerDepth at 32 ms of the knob
+        p.depth = clamp01 (V (b, depth) * (1.0f / 32.0f)); // the sweep extent, measured: kSweepPerDepth at 32 ms of the knob
         p.feedback = pct (b, feedback);
         // the taps sit 1 ms behind 0.95 of the knob (measured on the tap positions of a click train)
         p.delay1 = (1.0f + 0.95f * V (b, d1)) * 0.001f;
@@ -639,11 +639,11 @@ public:
     int moduleIndex() const noexcept override { return 9; }
     void prepare (double sr) override
     {
-        classic.prepare (sr);
+        hyper.prepare (sr);
     }
     void reset() noexcept override
     {
-        classic.reset();
+        hyper.reset();
         notesSeen = false;
         lastNoteOns = 0;
     }
@@ -658,7 +658,7 @@ public:
         {
             lastNoteOns = f.noteOns;
             if (retrig >= 0 && b[retrig] >= 0.5f)
-                classic.retrigger();
+                hyper.retrigger();
         }
         {
             // with Retrig the first sound is a note start too
@@ -669,7 +669,7 @@ public:
                 sl[v] = together ? 0.0f : (phaseL[v] >= 0 ? b[phaseL[v]] : -1.0f); // a stored phase p starts at p + 0.5
                 sr[v] = together ? 0.0f : (phaseR[v] >= 0 ? b[phaseR[v]] : -1.0f);
             }
-            classic.setStartPhases (sl, sr);
+            hyper.setStartPhases (sl, sr);
         }
         // the Rate knob moves the voice delay triangles at x^2 Hz; without voices the unit passes the dry signal
         const float rateKnob = clamp01 (pct (b, rate)), rateHz = rateKnob * rateKnob;
@@ -677,9 +677,9 @@ public:
         const float dm = clamp01 (pct (b, dimMix));
         const float wm = wetMix (std::max (hm, dm));
         const bool forceProbe = (wm == 1.0f && hm == 0.0f && dm == 0.0f);
-        classic.set (forceProbe ? 1.0f : hm, choice (b, unison), clamp01 (pct (b, detune)), rateHz, forceProbe ? 1.0f : dm, clamp01 (pct (b, dimSize)));
+        hyper.set (forceProbe ? 1.0f : hm, choice (b, unison), clamp01 (pct (b, detune)), rateHz, forceProbe ? 1.0f : dm, clamp01 (pct (b, dimSize)));
     }
-    void run (float* l, float* r, int n) noexcept override { classic.process (l, r, n, callPeriod()); }
+    void run (float* l, float* r, int n) noexcept override { hyper.process (l, r, n, callPeriod()); }
     bool hasMakeup() const noexcept override { return true; }
     float makeupPower (const FxFrame&, const float* b, const makeup::ProgramDesc& program) noexcept override
     {
@@ -700,7 +700,7 @@ public:
 private:
     MakeupCache<3> cache;
     makeup::BandGains gains {};
-    ClassicHyper classic;
+    StereoHyper hyper;
     int rate, unison, detune, mix, dimSize, dimMix, retrig;
     int phaseL[7] = {}, phaseR[7] = {};
     uint32_t lastNoteOns = 0;
@@ -717,11 +717,11 @@ public:
         monoFreq = K ("utility.mono_freq"); width = K ("utility.width"); pan = K ("utility.pan"); mix = K ("utility.mix");
     }
     int moduleIndex() const noexcept override { return 10; }
-    void prepare (double sr) override { classic.prepare (sr); }
-    void reset() noexcept override { classic.reset(); }
+    void prepare (double sr) override { utility.prepare (sr); }
+    void reset() noexcept override { utility.reset(); }
     void configure (const FxFrame&, const float* b) noexcept override
     {
-        ClassicUtility::Params p;
+        StereoUtility::Params p;
         p.invertL = b[polL] >= 0.5f;
         p.invertR = b[polR] >= 0.5f;
         p.lpfFreq = V (b, lpf);
@@ -733,12 +733,12 @@ public:
         p.width = pct (b, width);
         p.pan = pct (b, pan);
         p.mix = wetMix (clamp01 (pct (b, mix)));
-        classic.set (p);
+        utility.set (p);
     }
-    void run (float* l, float* r, int n) noexcept override { classic.process (l, r, n); }
+    void run (float* l, float* r, int n) noexcept override { utility.process (l, r, n); }
 
 private:
-    ClassicUtility classic;
+    StereoUtility utility;
     int polL, polR, lpf, hpf, monoBass, monoFreq, width, pan, mix;
 };
 

@@ -1,4 +1,4 @@
-// SynthyBoy - engine tests: the classic wavetable synth-class engine (voices, oscillators, filters, envelopes, LFOs, matrix) through IEngine only.
+// SynthyBoy - engine tests: the wavetable synth engine (voices, oscillators, filters, envelopes, LFOs, matrix) through IEngine only.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <cmath>
@@ -14,7 +14,7 @@
 
 #include "oracle.h"
 #include "osc/wavetable_bank.h"
-#include "osc/classic_unison_law.h"
+#include "osc/unison_law.h"
 #include "synth_engine.h"
 #include "voice/filter_setup.h"
 #include "voice/filter_unit.h"
@@ -152,7 +152,7 @@ TEST (amp_release_starts_at_note_off_and_pedal_up_inside_the_control_period)
         const auto tapped = render ({ sbtest::noteOn (frame, 60), sbtest::noteOff (frame, 60) }, 100.0f);
         CHECK (silent.left == tapped.left);
         CHECK (silent.right == tapped.right);
-        // The amplitude gates the input of the oscillator's output filter (osc/classic_wt_output.h): the first two output samples after the note off
+        // The amplitude gates the input of the oscillator's output filter (osc/table_read.h): the first two output samples after the note off
         // still belong to the held signal, then the filter rings on. A release of 0.1 ms is a ramp of 4 whole samples, not an immediate zero.
         for (int offset : { 8, 30 })
         {
@@ -517,12 +517,12 @@ TEST (filter_dry_paths_keep_or_drop_the_drive_by_type_and_dirty_mg_var_stays_cle
     CHECK_NEAR (rmsOf (v50.l, 2400, 6000) / rmsOf (v0.l, 2400, 6000), 1.0, 0.002);
 }
 
-// A cutoff slot moves the knob position over the whole span of the voice filters (kClassicFilterCutoffSpan semitones), and the gains that follow the cutoff and the
+// A cutoff slot moves the knob position over the whole span of the voice filters (kFilterCutoffSpan semitones), and the gains that follow the cutoff and the
 // resonance follow the moved values. One stage filter, one ladder and one type with a gain table.
 TEST (filter_cutoff_and_resonance_modulation_matches_the_moved_knobs)
 {
     const auto cutoffHz = [] (double position)
-    { return static_cast<float> (filters::kStageCutoffMinHz * std::exp2 (synth::kClassicFilterCutoffSpan * position / 12.0)); };
+    { return static_cast<float> (filters::kStageCutoffMinHz * std::exp2 (synth::kFilterCutoffSpan * position / 12.0)); };
     for (const int model : { 22, 20, 28 }) // MG Low 12, EMS Ladder, Phaser
     {
         auto render = [&] (bool modulated)
@@ -608,10 +608,10 @@ TEST (unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
         CHECK_NEAR (level (step.voices, Tier::low, -1) - three, step.over3, 0.6);
     }
     // the gain itself: the power ratio of the law
-    CHECK_NEAR (20.0 * std::log10 (synth::classicunison::capGain (7, 3, 0.75f, 1.0f)), 3.12, 0.05);
-    CHECK_NEAR (20.0 * std::log10 (synth::classicunison::capGain (5, 3, 0.75f, 1.0f)), 2.03, 0.05);
-    CHECK_EQ (synth::classicunison::capGain (4, 4, 0.75f, 1.0f), 1.0f);
-    CHECK_EQ (synth::classicunison::capGain (3, 3, 0.75f, 1.0f), 1.0f);
+    CHECK_NEAR (20.0 * std::log10 (synth::unisonlaw::capGain (7, 3, 0.75f, 1.0f)), 3.12, 0.05);
+    CHECK_NEAR (20.0 * std::log10 (synth::unisonlaw::capGain (5, 3, 0.75f, 1.0f)), 2.03, 0.05);
+    CHECK_EQ (synth::unisonlaw::capGain (4, 4, 0.75f, 1.0f), 1.0f);
+    CHECK_EQ (synth::unisonlaw::capGain (3, 3, 0.75f, 1.0f), 1.0f);
 }
 
 // The source ids of the engine are the choice values of modNN.source: the order of the table must not change under it.
@@ -671,7 +671,9 @@ TEST (source_ids_match_the_table)
                                "macro5", "macro6", "macro7", "macro8", "lfo9", "lfo10", "slide", "oct_note", "poly_aftertouch", "stereo", "voice_index",
                                "voice_mod1", "voice_mod2", "osc_a", "osc_b", "osc_c", "osc_d", "noise", "filter1", "filter2", "active_voices", "note_on_alt",
                                "note_on_rand2", "note_on_rand_discrete", "release_velocity", "expression_x", "fixed", "rlfo1_y", "rlfo2_y", "rlfo3_y", "rlfo4_y",
-                               "macro9", "macro10", "macro11", "macro12", "macro13", "macro14", "macro15", "macro16" };
+                               "macro9", "macro10", "macro11", "macro12", "macro13", "macro14", "macro15", "macro16",
+                               "lfo1_y", "lfo2_y", "lfo3_y", "lfo4_y", "lfo5_y", "lfo6_y", "lfo7_y", "lfo8_y", "lfo9_y", "lfo10_y",
+                               "rlfo5", "rlfo6", "rlfo7", "rlfo8", "rlfo9", "rlfo10", "rlfo5_y", "rlfo6_y", "rlfo7_y", "rlfo8_y", "rlfo9_y", "rlfo10_y" };
     CHECK_EQ (modSourceCount(), sizeof expected / sizeof expected[0]);
     for (size_t i = 0; i < modSourceCount() && i < sizeof expected / sizeof expected[0]; ++i)
         CHECK (std::string (modSourceTable()[i].key) == expected[i]);
@@ -1064,7 +1066,7 @@ TEST (matrix_vectors_m6_to_m9_transpose_and_pan)
         const double l = lineAmplitude (o.l, 14400, 38400, 440.0), r = lineAmplitude (o.r, 14400, 38400, 440.0);
         CHECK (l < 1.0e-3);
         if (stereo == 0.0f)
-            CHECK_NEAR (dbOf (r) - dbOf (midAmplitude), dbOf (1.6557), 0.12); // the pan table of osc/classic_unison_law.h
+            CHECK_NEAR (dbOf (r) - dbOf (midAmplitude), dbOf (1.6557), 0.12); // the pan table of osc/unison_law.h
         else
             CHECK (r < 1.0e-3); // M9: the pan lanes are +1 / -1, both channels silent
     }
@@ -1674,7 +1676,7 @@ StateContent clipContent (int root, std::initializer_list<int> notes, float quan
     c.clip.quantize = quantize;
     c.clip.quantizePhase = phase;
     for (int n : notes)
-        c.clip.notes.push_back ({ 0.0f, 1.0f, 100.0f / 127.0f, n });   // to the end of the clip: it rings while the key is held
+        c.clip.notes.push_back ({ 0.0f, 1.0f, 100.0f / 127.0f, n });   // a clip of one beat: it repeats while the key is held
     return c;
 }
 
@@ -2116,7 +2118,7 @@ TEST (arp_octaves_rate_dotted_hz_and_keyzone)
     CHECK_EQ (detectStepMidi (oh.l, 0.100, 0.03), 52);
 }
 
-TEST (imported_arp_launch_retrig_false_waits_for_song_grid)
+TEST (arp_launch_retrig_false_waits_for_song_grid)
 {
     auto renderAtOffset = [] (StateContent c, const std::vector<int>& keys)
     {
@@ -2167,7 +2169,7 @@ TEST (imported_arp_launch_retrig_false_waits_for_song_grid)
     CHECK_EQ (detectStepMidi (lp, 0.450, 0.035), 48);
 }
 
-TEST (imported_free_rate_pattern_plays_every_note_at_hz_timing)
+TEST (free_rate_pattern_plays_every_note_at_hz_timing)
 {
     // 1/32 pattern notes (0.125 beat step) at rate = 0.5 (10 Hz per 0.25 beat -> 20 Hz = 0.050 s per step), ignoring BPM
     {
@@ -2447,6 +2449,54 @@ TEST (clip_player_extended_poly_oneshot_pendulum_random_offset)
         CHECK_EQ (detectStepMidi (ooff.l, 0.175), 60);
         CHECK_EQ (detectStepMidi (ooff.l, 0.4), 64);
         CHECK_EQ (detectStepMidi (ooff.l, 0.65), 67); // the loop starts again
+    }
+}
+
+TEST (clip_static_repeats_while_the_key_is_held)
+{
+    StateContent c;
+    c.clip.enabled = true;
+    c.clip.root = 60;
+    c.clip.regionEndBeats = 2.0f;   // one second at 120 BPM
+    c.clip.notes = { { 0.0f, 0.25f, 0.8f, 60 }, { 1.0f, 0.25f, 0.8f, 64 } };
+    // held past 1024 beats: pass 550 starts at beat 1100
+    {
+        auto e = makeArpEngine (c);
+        std::vector<float> l (256), r (256), last;
+        const Event on = sbtest::noteOn (0, 60, 0.8f);
+        for (size_t pos = 0; pos < 551 * 48000; pos += 256)
+        {
+            e->process (&on, pos == 0 ? 1 : 0, l.data(), r.data(), 256);
+            if (pos >= 550 * 48000)
+                last.insert (last.end(), l.begin(), l.end());
+        }
+        const size_t lead = (550 * 48000 + 255) / 256 * 256 - 550 * 48000;
+        last.insert (last.begin(), lead, 0.0f);
+        CHECK_EQ (detectStepMidi (last, 0.04), 60);
+        CHECK_EQ (detectStepMidi (last, 0.54), 64);
+        CHECK (rmsOf (last, 14400, 21600) < 1.0e-4);   // between the two notes
+        CHECK (rmsOf (last, 38400, 45600) < 1.0e-4);   // after the second one
+    }
+    // a note that crosses the end keeps its length, and the next pass does not cut or repeat it early; the key up ends the repeating
+    {
+        StateContent over = c;
+        over.clip.notes = { { 1.5f, 1.0f, 0.8f, 67 } };
+        auto e = makeArpEngine (over);
+        const auto o = renderKeys (*e, { { 0.0, 60, true }, { 2.1, 60, false } }, 3.2);
+        CHECK (rmsOf (o.l, 0, 33600) < 1.0e-4);              // 0 .. 0.7 s: before its beat
+        CHECK (rmsOf (o.l, 50400, 58800) > 1.0e-3);          // past the end of the first pass
+        CHECK (rmsOf (o.l, 62400, 81600) < 1.0e-4);          // 1.3 .. 1.7 s
+        CHECK (rmsOf (o.l, 86400, 96000) > 1.0e-3);          // the second pass
+        CHECK (rmsOf (o.l, 108000, 153600) < 1.0e-4);        // released: no third pass
+    }
+    // a note at or past the end of the section is not played
+    {
+        StateContent past = c;
+        past.clip.notes = { { 0.0f, 0.25f, 0.8f, 60 }, { 2.5f, 0.25f, 0.8f, 64 } };
+        auto e = makeArpEngine (past);
+        const auto o = renderKeys (*e, { { 0.0, 60, true } }, 2.0);
+        CHECK (rmsOf (o.l, 60000, 67200) < 1.0e-4);
+        CHECK_EQ (detectStepMidi (o.l, 1.04), 60);
     }
 }
 
@@ -2777,11 +2827,35 @@ TEST (octave_modulation_moves_whole_octaves_like_a_stepped_parameter)
     }
 }
 
+TEST (semitone_modulation_moves_whole_semitones_like_a_stepped_parameter)
+{
+    // measured against the reference (m-1326): floor (25 (own + 12) / 24 + 25 amount) - 12, at most 12
+    auto render = [&] (float amount, float transpose)
+    {
+        auto e = make();
+        set (*e, "osc1.destination", 0.0f);
+        set (*e, "mod01.source", srcChoice ("fixed"));
+        set (*e, "mod01.destination", dstChoice ("osc1.semitone_mod"));
+        set (*e, "mod01.amount", amount);
+        set (*e, "osc1.transpose", transpose);
+        return renderNote (*e, 48, 1.0f, 0.12, 0.12);
+    };
+    const struct { float amount, semitones, own = 0.0f; } rows[] = { { 1.125f, 0.0f }, { 2.0f, 1.0f }, { 5.0f, 1.0f }, { 6.0f, 2.0f }, { 10.0f, 3.0f }, { 25.0f, 6.0f }, { -2.0f, 0.0f }, { -4.0f, -1.0f },
+                                                                     { -12.5f, -3.0f }, { 1.125f, 0.0f, 5.0f }, { 4.0f, 1.0f, 5.0f }, { 8.0f, 2.0f, 5.0f }, { 100.0f, 7.0f, 5.0f } };
+    for (const auto& row : rows)
+    {
+        const auto modulated = render (row.amount, row.own), moved = render (0.0f, row.own + row.semitones);
+        CHECK (rmsOf (moved.l, 1440, 4800) > 0.001);
+        for (size_t i = 1440; i < 4800; i += 7)
+            CHECK_NEAR (modulated.l[i], moved.l[i], 1.0e-4f);
+    }
+}
+
 TEST (oscillator_pan_follows_the_measured_gain_table)
 {
-    // A mono oscillator of the imported mode panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
+    // A mono oscillator panned from the centre to the right (kParamPan 0 .. 50), channel rms against the centred one: left 1, 0.9155, 0.5430, 0.2275, 0 and right
     // 1, 1.0811, 1.3709, 1.5521, 1.6557 at the pans 0, 0.1, 0.5, 0.8, 1 (the constant power law gives right 1.4142 at the end)
-    namespace cu = synth::classicunison;
+    namespace cu = synth::unisonlaw;
     CHECK_NEAR (cu::panLeft (0.0f), 1.0f, 1.0e-6f);
     CHECK_NEAR (cu::panRight (0.0f), 1.0f, 1.0e-6f);
     CHECK_NEAR (cu::panLeft (0.1f), 0.9155f, 1.0e-4f);

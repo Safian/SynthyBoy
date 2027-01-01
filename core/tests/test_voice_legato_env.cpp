@@ -196,9 +196,9 @@ TEST (rlfo_attractors_scale_rate_and_stay_stable)
 }
 
 
-TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_cycle)
+TEST (rlfo_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_cycle)
 {
-    // the imported Lorenz LFO: the same trajectory for every seed, starting at (0, 1, 1.05) (output 0.05 x) and running 2 system time units per cycle of the rate
+    // the Lorenz LFO: the same trajectory for every seed, starting at (0, 1, 1.05) (output 0.05 x) and running 2 system time units per cycle of the rate
     RandomLfo a;
     RandomLfo b;
     a.seed (1u);
@@ -218,7 +218,7 @@ TEST (rlfo_classic_lorenz_starts_at_zero_one_1p05_and_runs_two_system_units_per_
     CHECK_NEAR (lastC, lastD, 0.02f);
 }
 
-TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
+TEST (rlfo_lorenz_x_and_y_follow_the_measured_retriggered_series)
 {
     // The reference series of a retriggered Lorenz LFO at 0.5124 Hz read through the level of an oscillator, unipolar source value 0.5 + 0.5 output, seconds after the note on
     // (the readout window is 19 ms wide and centred, tolerance 0.01): X = 0.5 + 0.025 x, Y = 0.02 z - 0.05
@@ -245,7 +245,7 @@ TEST (rlfo_classic_lorenz_x_and_y_follow_the_measured_retriggered_series)
 
 TEST (rlfo_sample_and_hold_smooth_glides_over_its_share_of_the_step)
 {
-    // The smooth of the imported sample and hold is the share of the step over which the value glides to the new one (cosine ease): 50 % reaches the new value half a step
+    // The smooth of the sample and hold is the share of the step over which the value glides to the new one (cosine ease): 50 % reaches the new value half a step
     // after the change and is halfway there a quarter of a step after it
     auto series = [] (float smooth)
     {
@@ -270,7 +270,7 @@ TEST (rlfo_sample_and_hold_smooth_glides_over_its_share_of_the_step)
     CHECK_NEAR (soft[at + 510], to, 1.0e-3f);
 }
 
-TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
+TEST (rlfo_rossler_x_and_y_follow_the_measured_retriggered_series)
 {
     // The reference series of a retriggered Rossler LFO at 0.5124 Hz (unipolar source value 0.5 + 0.5 output, seconds after the note on): the system (a, b, c) = (0.15, 0.2, 10)
     // from the state (0, 1, 1.05) at 5.82 units per cycle, X = 0.4492 + 0.02896 x, Y = 0.5193 + 0.02896 y (tolerance 0.01)
@@ -294,7 +294,7 @@ TEST (rlfo_classic_rossler_x_and_y_follow_the_measured_retriggered_series)
     }
 }
 
-TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note)
+TEST (rlfo_rossler_free_clock_runs_ahead_and_stops_before_the_first_note)
 {
     // A free running Rossler LFO has run 0.08 s of its clock when the render starts and never further than 0.582 system units from its start state before the first note; the
     // reference series with the first note at 0.1 s (0.5124 Hz): unipolar X and Y at 0.31, 0.61, 1.31, 3.11, 6.11 and 12.11 s of the render
@@ -311,7 +311,7 @@ TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note
         float x = 0.0f;
         while (t < p.t)
         {
-            lfo.classicClock (freeAttractorHead (4, rate), t < 0.1f ? freeAttractorStart (4) : 0.0f);
+            lfo.setAttractorClock (freeAttractorHead (4, rate), t < 0.1f ? freeAttractorStart (4) : 0.0f);
             x = lfo.advance (4, rate * dt);
             t += dt;
         }
@@ -320,7 +320,7 @@ TEST (rlfo_classic_rossler_free_clock_runs_ahead_and_stops_before_the_first_note
     }
 }
 
-TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
+TEST (rlfo_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
 {
     // A free running Lorenz LFO has run 0.08 s of its clock when the render starts and never further than 0.1875 system units from its start state before the first note;
     // the reference series with the first note at 0.1 s (0.5124 Hz): unipolar X and Y at 0.31, 0.61, 0.71 and 1.31 s of the render
@@ -336,7 +336,7 @@ TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
         float x = 0.0f;
         while (t < p.t)
         {
-            lfo.classicClock (0.16f * rate, t < 0.1f ? 0.1875f : 0.0f);
+            lfo.setAttractorClock (0.16f * rate, t < 0.1f ? 0.1875f : 0.0f);
             x = lfo.advance (3, rate * dt);
             t += dt;
         }
@@ -349,12 +349,12 @@ TEST (rlfo_classic_lorenz_free_clock_runs_ahead_and_stops_before_the_first_note)
     float xl = 0.0f;
     for (int i = 0; i < 1000; ++i)
     {
-        late.classicClock (0.16f * rate, 0.1875f);
+        late.setAttractorClock (0.16f * rate, 0.1875f);
         xl = late.advance (3, rate * dt);
     }
     RandomLfo ref;
     ref.seed (4u);
-    ref.classicClock (0.0f, 0.1875f);
+    ref.setAttractorClock (0.0f, 0.1875f);
     const float xr = ref.advance (3, 1.0f);
     CHECK_NEAR (xl, xr, 1.0e-3f);
 }
@@ -368,15 +368,15 @@ TEST (rlfo_y_output_of_the_other_styles_reads_its_bottom_value)
     CHECK_NEAR (lfo.yOutput(), -1.0f, 1.0e-6f);
 }
 
-TEST (rlfo_classic_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
+TEST (rlfo_lorenz_free_note_starts_its_own_attractor_at_the_head_start)
 {
-    // A free running Lorenz LFO of the imported mode is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
+    // A free running Lorenz LFO is read per voice: every note starts the attractor from its start state, 0.1875 system units into the run; the reference
     // series of the first note (note at 0.1 s, 0.5124 Hz) at 0.20955 s and 0.50955 s after the note: unipolar X and Y 0.9783 / 0.7018 and 0.3506 / 0.4678
     const float rate = 0.5124f;
     const float dt = 0.001f;
     RandomLfo lfo;
     lfo.seed (17u);
-    lfo.classicClock (kFreeLorenzStart, 0.0f);
+    lfo.setAttractorClock (kFreeLorenzStart, 0.0f);
     float t = 0.0f, x = 0.0f;
     while (t < 0.20955f) { x = lfo.advance (3, rate * dt); t += dt; }
     CHECK_NEAR (0.5f + 0.5f * x, 0.9783f, 0.02f);

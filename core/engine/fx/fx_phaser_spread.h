@@ -1,9 +1,9 @@
-// SynthyBoy - engine: stage spread of the imported phaser by pole count.
+// SynthyBoy - engine: stage spread of the phaser by pole count.
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Generated from joint fits of the measured all-pass section responses. Do not edit by hand. Row N - 1 holds the 2 N first order all-pass sections of a
-// source phaser with N poles: section j has the tan domain cutoff s_j = s0 (1 + Depth2 K_j), s0 the cutoff of the stage with Depth 2 = 0 (fx_effects.h, Phaser::processClassic).
+// source phaser with N poles: section j has the tan domain cutoff s_j = s0 (1 + Depth2 K_j), s0 the cutoff of the stage with Depth 2 = 0 (fx_effects.h, Phaser::processStages).
 #pragma once
 
 namespace synthyboy
@@ -11,7 +11,7 @@ namespace synthyboy
 namespace synth
 {
 inline constexpr int kPhaserMaxPoles = 18;
-inline constexpr float kPhaserStageScale = 1.55157f;   // the stage of Depth 2 = 0 (1129.2 Hz at Freq 600, tan domain at 48 kHz) in units of the centre cutoff of the classic phaser (tan (pi Hz0 / 48000) / (pi 600 / 48000 1.21518))
+inline constexpr float kPhaserStageScale = 1.55157f;   // the stage of Depth 2 = 0 (1129.2 Hz at Freq 600, tan domain at 48 kHz) in units of the centre cutoff of the phaser (tan (pi Hz0 / 48000) / (pi 600 / 48000 1.21518))
 inline constexpr float kPhaserSpread[kPhaserMaxPoles][2 * kPhaserMaxPoles] = {
     { 2.8590f, 3.1263f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },   // 1
     { 0.8975f, 1.1243f, 2.7190f, 3.2441f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },   // 2

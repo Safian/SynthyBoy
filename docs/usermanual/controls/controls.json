@@ -356,6 +356,8 @@
         ["pitch", "Semitone", "Transposes the Noise source in semitones.", 976, 376],
         ["pitch", "Fine", "Adjusts Noise tuning in cents.", 1128, 376],
         ["pitch", "Key track", "Makes the Noise pitch follow the played note.", 976, 438],
+        ["note-range", "Key Range Low", "Sets the lowest key the Noise sounds on.", 976, 560],
+        ["note-range", "Key Range High", "Sets the highest key the Noise sounds on.", 1128, 560],
         ["filtering", "Color", "Shapes the tone of the generated noise, darker to the left and brighter to the right.", 309, 597],
         ["stereo", "Stereo", "Adjusts the width of the Noise source.", 439, 597],
         ["phase", "Random", "Starts every note at another place of the noise. Off, every note starts with the same noise.", 564, 617],
@@ -380,6 +382,8 @@
         ["pitch", "Semitone", "Transposes the Noise source in semitones.", 976, 376],
         ["pitch", "Fine", "Adjusts Noise tuning in cents.", 1128, 376],
         ["pitch", "Key track", "Makes the Noise pitch follow the played note.", 976, 438],
+        ["note-range", "Key Range Low", "Sets the lowest key the Noise sounds on.", 976, 560],
+        ["note-range", "Key Range High", "Sets the highest key the Noise sounds on.", 1128, 560],
         ["amplitude-envelope", "Envelope", "Chooses which envelope shapes the Noise level: OFF (no envelope) or Env 1 to Env 4.", 8, 566],
         ["output-level", "Level", "Shows the Noise output level. Adjust it in the Mixer.", 999, 206],
         ["pan", "Pan", "Shows the Noise stereo position. Adjust it in the Mixer.", 1153, 206],
@@ -693,7 +697,8 @@
         ["mixer-mute", "Main Mute", "Silences this strip without changing its level.", 1216, 140],
         ["output-route", "Main Output", "Identifies the main strip as the final output.", 1157, 118],
         ["output-level", "Main Level", "Sets the output level of this strip.", 1157, 254],
-        ["mixer-peak-meter", "Main Peak meter", "Shows independent left and right signal peaks, peak hold and clip indicators.", 1250, 260]
+        ["mixer-peak-meter", "Main Peak meter", "Shows independent left and right signal peaks, peak hold and clip indicators.", 1250, 260],
+        ["output-level", "Main Direct", "Sets the level of the Direct Out bus. Dimmed while nothing is routed there.", 1157, 634]
       ]
     },
     {

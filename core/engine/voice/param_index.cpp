@@ -32,7 +32,7 @@ ParamIndex build()
 #define K(field, key) o.field = find ("osc%d." key, n)
         K (on, "on"); K (level, "level"); K (pan, "pan"); K (transpose, "transpose"); K (tune, "tune"); K (wavetable, "wavetable");
         K (frame, "frame"); K (frameSpread, "frame_spread"); K (phase, "phase"); K (randomPhase, "random_phase"); K (destination, "destination");
-        K (octaveMod, "octave_mod"); K (pitchMode, "pitch_mode"); K (env, "env"); K (pitchCoarse, "pitch_coarse"); K (pitchTrack, "pitch_track"); K (bendTrack, "pitch_bend_track");
+        K (octaveMod, "octave_mod"); K (semitoneMod, "semitone_mod"); K (pitchMode, "pitch_mode"); K (env, "env"); K (pitchCoarse, "pitch_coarse"); K (pitchTrack, "pitch_track"); K (bendTrack, "pitch_bend_track");
         K (uniVoices, "unison.voices"); K (uniDetune, "unison.detune"); K (uniCurve, "unison.detune_curve"); K (uniSpread, "unison.spread");
         K (uniBlend, "unison.blend"); K (uniMode, "unison.mode"); K (uniRange, "unison.range"); K (uniStack, "unison.stack"); K (uniStackRepeat, "unison.stack_repeat");
         K (warpType, "warp.type"); K (warpAmount, "warp.amount"); K (warpPhase, "warp.phase"); K (warpSpread, "warp.spread");
@@ -78,13 +78,25 @@ ParamIndex build()
         K (keyTranspose, "keytrack_transpose"); K (keyTune, "keytrack_tune"); K (mono, "mono"); K (direction, "direction"); K (host, "host"); K (swing, "swing");
 #undef K
     }
-    for (int n = 1; n <= 4; ++n)
+    for (int n = 1; n <= 10; ++n)
     {
         RlfoIdx& l = p.rlfo[n - 1];
 #define K(field, key) l.field = find ("rlfo%d." key, n)
         K (style, "style"); K (rate, "rate"); K (sync, "sync"); K (division, "rate_beat"); K (syncType, "sync_type"); K (voices, "voices");
         K (keyTranspose, "keytrack_transpose"); K (keyTune, "keytrack_tune"); K (fadeIn, "fade_in"); K (smooth, "smooth");
 #undef K
+    }
+    {
+        for (int n = 1; n <= 4; ++n)
+            p.retrig[n - 1] = find ("retrig.osc%d", n);
+        p.retrig[4] = find ("retrig.noise");
+        for (int n = 1; n <= 6; ++n)
+            p.retrig[4 + n] = find ("retrig.env%d", n);
+        for (int n = 1; n <= 10; ++n)
+        {
+            p.retrig[10 + n] = find ("retrig.lfo%d", n);
+            p.retrig[20 + n] = find ("retrig.rlfo%d", n);
+        }
     }
     for (int n = 1; n <= kNumMacros; ++n)
         p.macro[n - 1] = find ("macro.%d", n);

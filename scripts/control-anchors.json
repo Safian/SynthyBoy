@@ -174,7 +174,9 @@
    "Envelope": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.env"],
    "Blend": ["TUI.json", "Noise", "Screen > Osc Noise Surface > noise_blend > knob"],
    "Color": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.color"],
-   "Random": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.random_phase"]
+   "Random": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.random_phase"],
+   "Key Range Low": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.map.key_low"],
+   "Key Range High": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.map.key_high"]
   },
   "rnd": {
    "SYNC": ["TUI.json", "RND 1", "Screen Top > RND Timing > SYNC 0"],
@@ -183,7 +185,6 @@
    "Stereo": ["TUI.json", "RND 1", "Screen Top > RND Voices > STEREO"],
    "Mode": ["TUI.json", "RND 1", "Screen Top > RND Mode"],
    "Style": ["TUI.json", "RND 1", "RND 1 Header > Style > Title"],
-
    "Source": ["TUI.json", "RND 1", "RND 1 Header > Title"],
    "Targets": ["TUI.json", "RND 1", "RND 1 Header > Targets"],
    "Rate": ["TUI.json", "RND 1", "Screen Top > RND Rate"],
@@ -280,7 +281,8 @@
    "Main Mute": ["TUI.json", "Mix", "Mixer Native MAIN Strip Master Mute Button"],
    "Main Level": ["TUI.json", "Mix", "Mixer Native MAIN Strip level"],
    "Main Peak meter": ["TUI.json", "Mix", "Mixer Native MAIN Strip Meter L"],
-   "Main Output": ["TUI.json", "Mix", "Mixer Native MAIN Strip"]
+   "Main Output": ["TUI.json", "Mix", "Mixer Native MAIN Strip"],
+   "Main Direct": ["TUI.json", "Mix", "Mixer Native MAIN Strip direct"]
   },
   "filter": {
    "Power": ["TUI.json", "Filter 1", "Screen > Filter Header > Filter Native Power"],
@@ -761,7 +763,9 @@
    "Color": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.color"],
    "Start": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.start"],
    "Random": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.random_phase"],
-   "Loop": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.loop_mode"]
+   "Loop": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.loop_mode"],
+   "Key Range Low": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.map.key_low"],
+   "Key Range High": ["TUI.json", "Noise", "Screen > Osc Noise Surface > Osc Noise Settings > noise.map.key_high"]
   },
   "filter-formant": {
    "Power": ["TUI.json", "Filter 1", "Screen > Filter Header > Filter Native Power"],

@@ -41,6 +41,7 @@ struct Rig
     std::unique_ptr<PluginInstance> plugin = std::make_unique<PluginInstance>();
     AEffect effect {};
     int shownSlot = 0;   // the slot the simulated overlay shows
+    long long touchedMs = 0;   // the latest touch the simulated overlay saw
     Rig()
     {
         effect.object = plugin.get();
@@ -48,6 +49,7 @@ struct Rig
         plugin->audioMaster = countingMaster;
         plugin->hostKnows.store (true, std::memory_order_release);
         plugin->overlaySlot.store (0, std::memory_order_relaxed);   // an overlay is attached: the Q binding is bound by it (simulated by bind)
+        plugin->overlayLastTouchMs = [this] { return touchedMs; };
         plugin->overlayShownSlot = [this] { return shownSlot; };    // and it shows this instance (slot 0) unless a case says otherwise
         plugin->programs = synthyboy_mpc::loadPrograms (std::string (SYNTHYBOY_REPO_ROOT) + "/content/presets");
     }
@@ -91,6 +93,7 @@ static constexpr int kSettleRunMs = 400;   // a few display ticks: a page-switch
 
 int main()
 {
+    synthyboy_mpc::ui::QGroup::setWideDevice (true);   // the sixteen-knob device shows the Q names all the time; the last case is the four-knob one
     // The actual Macros page publishes all hardware slots. Host parameter names must follow
     // names across both rows, including Q16 after a rename (the OLED itself is host-owned).
     {
@@ -174,7 +177,7 @@ int main()
         uibind::writePlain (view, slot1.source, 0);
         page.update (view, stack, 440, {});
         check (targetText (15) == "NO TARGET", "Macro 16 clears its target indication");
-        synthyboy_mpc::ui::QGroup::setWideDevice (false);
+        synthyboy_mpc::ui::QGroup::setWideDevice (true);
         updateDisplays = 0;
     }
 
@@ -309,6 +312,39 @@ int main()
         r.bind (16);
         r.run (kSettleRunMs);
         check (updateDisplays == 1, "(g) the refresh request raised when the instance is selected later reaches the host (got " + std::to_string (updateDisplays) + ")");
+    }
+
+    // (h) a refresh makes the host read its whole parameter list and serve no touch meanwhile: one that brings no new name is not sent, and on a four-knob device one that brings only Q names waits
+    for (const bool wide : { true, false })
+    {
+        synthyboy_mpc::ui::QGroup::setWideDevice (wide);
+        const std::string device = wide ? "(h, 16 knobs) " : "(h, 4 knobs) ";
+        Rig r;
+        r.plugin->touchRestMs = 2000;
+        r.bind (0);
+        r.run (200);
+        r.run (kSettleRunMs);
+        updateDisplays = 0;
+        r.plugin->requestNativeControlNames();
+        r.run (kSettleRunMs);
+        check (updateDisplays == 0, device + "the same names are not sent again (got " + std::to_string (updateDisplays) + ")");
+
+        r.touchedMs = PluginInstance::steadyMs();
+        r.bind (16);
+        r.run (kSettleRunMs);
+        check (updateDisplays == (wide ? 1 : 0), device + "a Q group switch under a finger (got " + std::to_string (updateDisplays) + ")");
+        pluginSetParameter (&r.effect, synthyboy_mpc::hostmap::internalToHost (PluginInstance::qBase()), 0.25f);   // a knob turns: its name is on screen
+        r.tick();
+        check (updateDisplays == 1, device + "a turning knob brings the names at once (got " + std::to_string (updateDisplays) + ")");
+
+        r.touchedMs = PluginInstance::steadyMs() - r.plugin->touchRestMs;
+        r.bind (0);
+        r.run (kSettleRunMs);
+        r.touchedMs = 0;
+        if (! wide)
+            check (updateDisplays == 1, device + "the rest counts from the page switch too");
+        r.run (static_cast<int> (r.plugin->touchRestMs));
+        check (updateDisplays == 2, device + "a rested screen brings the names (got " + std::to_string (updateDisplays) + ")");
     }
 
     std::printf ("program_change_refresh_host: %d fail(s)\n", fails);

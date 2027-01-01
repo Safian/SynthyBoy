@@ -126,7 +126,7 @@ def stage_meter(out):
     """catalog-active.png: the idle meter with the lower half of the peak meter pasted over it (as the catalogue card shows)."""
     m = mod("meter")
     m.write_meter_assets(out)
-    for height in (_size("mixer_strip.fader.height_source"), _size("mixer_strip.fader.height_bus")):
+    for height in (_size(f"mixer_strip.fader.height_{kind}") for kind in ("source", "bus", "master")):
         m.write_stereo_meter_assets(out, height)
     with Image.open(out / "mixer_meter_idle.png") as idle, Image.open(out / "mixer_meter_peak.png") as peak:
         card = idle.convert("RGBA")

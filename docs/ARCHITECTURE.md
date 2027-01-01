@@ -64,7 +64,7 @@ Four oscillator slots select Wavetable, Sample, Granular, Spectral, Multisample 
 
 ### 3.4 Filters
 
-Two voice filters can run in series, parallel or split routing. Models include classic analog, ladder, SVF, diode, comb, phaser and formant. See the [user controls](usermanual/en/filters.md), [DSP filter facts](dsp-knowledge/filters.md) and [additional filter catalogue](../core/filters-extra/CATALOGUE.md).
+Two voice filters can run in series, parallel or split routing. Models include analog, ladder, SVF, diode, comb, phaser and formant. See the [user controls](usermanual/en/filters.md), [DSP filter facts](dsp-knowledge/filters.md) and [additional filter catalogue](../core/filters-extra/CATALOGUE.md).
 
 ### 3.5 Modulation and effects
 

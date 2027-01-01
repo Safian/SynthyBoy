@@ -399,6 +399,9 @@ static void nativeWriteOscDetail (PluginInstance* inst, VstInt32, int offset, fl
             if (cell.kind == n::Action && detField == n::kLoad && parameter >= 0.5f)
                 if (! inst->tryRequestScreenList())
                     return;
+            MPCKIT_LOG ("host-edit", info, "native input instance=%u oscDetail=%d target=%d norm=%.9g announced=%d suspended=%d",
+                        inst->logId, detField, cell.target, static_cast<double> (parameter), inst->nativeOscDetail.needsReport (snapshot) ? 0 : 1,
+                        inst->nativeOscDetail.suspended() ? 1 : 0);
             inst->nativeOscDetail.post (snapshot, parameter, preset);
         }
     }
@@ -888,6 +891,8 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
         if (PluginInstance::isQParam (index))
         {
             const int q = index - PluginInstance::qBase();
+            if (! restoring)
+                inst->qNameWanted.store (true, std::memory_order_release);
             inst->qBank.hostWrite (q, parameter, restoring || ! inst->qBindingsReady(),
                                    [inst] (int t, float v) { inst->qWrite (t, v); },
                                    [inst] (int t) noexcept { return stepCountOf (inst->shownInfo (t)); });

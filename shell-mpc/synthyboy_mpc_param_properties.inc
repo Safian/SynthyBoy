@@ -793,3 +793,53 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
     fillParameterProperties (*info, props);
     return 1;
 }
+
+/** The name of a host parameter as the host gets it. A control that the skin draws by its name and that is not on the page (its bank has only a placeholder for it) keeps the name it had there. */
+inline VstIntPtr PluginInstance::hostName (int host, char (&text)[synthyboy_mpc::kParamStrBytes])
+{
+    const VstIntPtr written = hostParamText (this, effGetParamName, synthyboy_mpc::hostmap::hostToInternal (host), text);
+    const int* const drawn = std::lower_bound (std::begin (kDrawnNames), std::end (kDrawnNames), host);
+    if (drawn == std::end (kDrawnNames) || *drawn != host)
+        return written;
+    bool placeholder = text[0] == '\0';
+    for (const char* unused : { "FX Cell ", "Osc ABC Setting ", "OSC Root Load" })
+        placeholder = placeholder || std::strncmp (text, unused, std::strlen (unused)) == 0;
+    auto& last = drawnNames[static_cast<size_t> (drawn - std::begin (kDrawnNames))];
+    const std::lock_guard<std::mutex> guard (drawnNameMutex);
+    if (! placeholder)
+        std::memcpy (last.data(), text, sizeof text);
+    else if (last[0] != '\0')
+        std::memcpy (text, last.data(), sizeof text);
+    return written;
+}
+
+inline PluginInstance::HostTexts PluginInstance::readHostTexts()
+{
+    constexpr uint64_t kSeed = 14695981039346656037ull;
+    HostTexts out { true, kSeed, kSeed, kSeed };
+    const int count = synthyboy_mpc::hostmap::hostParamCount();
+    const int* drawn = std::begin (kDrawnNames);   // in rising order
+    for (int host = 0; host < count; ++host)
+    {
+        const int index = synthyboy_mpc::hostmap::hostToInternal (host);
+        uint64_t& rest = isQParam (index) ? out.qNames : out.others;
+        const bool onScreen = drawn != std::end (kDrawnNames) && *drawn == host;
+        drawn += onScreen ? 1 : 0;
+        const auto add = [] (uint64_t& h, const void* data, size_t bytes) noexcept
+        {
+            for (const unsigned char* p = static_cast<const unsigned char*> (data); bytes > 0; --bytes)
+                h = (h ^ *p++) * 1099511628211ull;
+        };
+        char text[synthyboy_mpc::kParamStrBytes] = {};
+        hostName (host, text);
+        add (onScreen ? out.drawn : rest, text, strnlen (text, sizeof text) + 1);
+        std::memset (text, 0, sizeof text);
+        hostParamText (this, effGetParamLabel, index, text);
+        add (rest, text, strnlen (text, sizeof text) + 1);
+        VstParameterProperties props;
+        std::memset (&props, 0, sizeof props);
+        hostParamProperties (this, index, &props);
+        add (rest, &props, sizeof props);
+    }
+    return out;
+}

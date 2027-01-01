@@ -34,30 +34,38 @@ Adjusts Noise tuning in cents.
 
 Makes the Noise pitch follow the played note.
 
-### 8. Color
+### 8. Key Range Low
+
+Sets the lowest key the Noise sounds on.
+
+### 9. Key Range High
+
+Sets the highest key the Noise sounds on.
+
+### 10. Color
 
 Shapes the tone of the generated noise, darker to the left and brighter to the right.
 
-### 9. Stereo
+### 11. Stereo
 
 Adjusts the width of the Noise source.
 
-### 10. Random
+### 12. Random
 
 Starts every note at another place of the noise. Off, every note starts with the same noise.
 
-### 11. Envelope
+### 13. Envelope
 
 Chooses which envelope shapes the Noise level: OFF (no envelope) or Env 1 to Env 4.
 
-### 12. Level
+### 14. Level
 
 Shows the Noise output level. Adjust it in the Mixer.
 
-### 13. Pan
+### 15. Pan
 
 Shows the Noise stereo position. Adjust it in the Mixer.
 
-### 14. Blend
+### 16. Blend
 
 Sets the balance between Filter 1 and Filter 2 for the Filter blend route.

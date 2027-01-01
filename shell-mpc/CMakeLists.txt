@@ -487,6 +487,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     # docs/dsp-knowledge/host-parameters.md (one row per host parameter: index, name, block, users) is current, and no parameter on the host list lacks a user
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_EXECUTABLE)
+        add_test(NAME skin_drawn_names COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/scripts/skin-drawn-names.py" --check)
         add_test(NAME host_parameters_doc COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/host-param-map/host_param_map.py" doc --check
             --plugin "${PROGRAMS_PKG_DIR}/with-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>")
         set_tests_properties(host_parameters_doc PROPERTIES ENVIRONMENT "MPC_SDK_DIR=${MPC_SDK_DIR};MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/host_parameters_doc.dev.log")

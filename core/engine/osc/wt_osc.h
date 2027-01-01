@@ -15,8 +15,8 @@
 #include "../dsp/util.h"
 #include "../dsp/simd.h"
 #include "../dsp/section_timing.h"
-#include "classic_wt_output.h"
-#include "classic_unison_law.h"
+#include "table_read.h"
+#include "unison_law.h"
 #include "unison_voices.h"
 #include "morph.h"
 #include "warp.h"
@@ -137,7 +137,7 @@ struct WtOscLaneTest; // core/tests/test_warp_lanes.cpp
 struct WtOscOptTest;  // core/tests/test_wt_osc_opt.cpp
 struct WtOscStorageTest; // core/tests/test_wavetable_storage.cpp
 
-/** The octave tables a lane reads: the old and the new one of a cross-fade, or one (b null). The read is the one of the plain carrier (classicwt::readOctaveRun). */
+/** The octave tables a lane reads: the old and the new one of a cross-fade, or one (b null). The read is the one of the plain carrier (tableread::readOctaveRun). */
 struct OctaveRead
 {
     static constexpr float kLineGain = 1.0f / kOscModulatorGain; // the frame as it is drawn is that much lower than its octave tables
@@ -151,7 +151,7 @@ struct OctaveRead
     void run (const float* table, unsigned top, const uint32_t* turn, int count, float* out) const noexcept
     {
         if (top != 0)
-            classicwt::readOctaveRun (table, 2 * top, turn, count, out);
+            tableread::readOctaveRun (table, 2 * top, turn, count, out);
         else
             for (int i = 0; i < count; ++i)
             {
@@ -207,7 +207,7 @@ public:
     void setTableFadeSamples (int samples) noexcept { tableFadeSamples_ = std::max (0, samples / kControlPeriod) * kControlPeriod; }
     /** Fast path (kSavingOscSimple): off = single-voice, unwarped, unmorphed, static-frame oscillators take the general renderPlain path. */
     void setSimpleFast (bool on) noexcept { simpleFast_ = on; }
-    /** The sub oscillator plays at the host rate: with this it goes through the filter that the wavetables have (classicwt::hostRateOutput). */
+    /** The sub oscillator plays at the host rate: with this it goes through the filter that the wavetables have (tableread::hostRateOutput). */
     void setSubFilter (bool on) noexcept { subFilter = on; }
     bool isMorphActive() const noexcept { return morphActive; }
     void clearMorphInactive() noexcept { morphAge = 0; }
@@ -303,7 +303,7 @@ public:
             s = 0.0f;
         if (! goesOn_)
         {
-            resetClassicOutput();
+            resetPlainHistory();
             clearDecimatorHistory();
             subOutput = {};
         }
@@ -316,11 +316,11 @@ public:
     float voiceInc (int n, float semis, double nyq, double sampleRate) noexcept
     {
         const bool keep = n < kMaxVoices;
-        const double rateKey = sampleRate / classicwt::kReferenceA4;
+        const double rateKey = sampleRate / tableread::kReferenceA4;
         if (!reference_ && keep && haveFreq[n] && freqSemis[n] == semis && incRate[n] == rateKey)
             return freqInc[n];
-        const double f = classicwt::kReferenceA4 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
-        const float inc = static_cast<float> (classicwt::cyclesPerSample (std::min (f, nyq), sampleRate));
+        const double f = tableread::kReferenceA4 * std::exp2 ((static_cast<double> (semis) - 69.0) / 12.0);
+        const float inc = static_cast<float> (tableread::cyclesPerSample (std::min (f, nyq), sampleRate));
         if (keep)
         {
             freqSemis[n] = semis;
@@ -457,14 +457,14 @@ public:
         else
         {
             // the unison law: a measured gain per voice count, centre and outer gains on the blend axis, the own / other channel gains of the spread
-            const auto ug = classicunison::voiceGains (U, clamp01 (t.blend), w, false);
+            const auto ug = unisonlaw::voiceGains (U, clamp01 (t.blend), w, false);
             ac = ug.ac;
             ad = ug.ad;
             sa = ug.sa;
             sb = ug.sb;
         }
         // oscillator pan, 0 dB at the centre; the left lane takes the pan of the left channel, the right lane that of the right one
-        const float panL = classicunison::panLeft (t.pan), panR = classicunison::panRight (t.panRight);
+        const float panL = unisonlaw::panLeft (t.pan), panR = unisonlaw::panRight (t.panRight);
         const int n = forEachUnisonLane (t, [&] (int lane, int pairIdx, float semisOffTotal, bool isCentre, bool isLeft, bool isFlat) noexcept
         {
             const float amp = pairIdx == 0 ? ac : ad;
@@ -570,7 +570,7 @@ public:
         if (reference_ || !(t.level <= 0.0f))
             return false;
         if (! t.sub && t.active && t.wt != nullptr)
-            return false; // The classic oscillator needs the current increments to track phase through zero level.
+            return false; // The wavetable carrier needs the current increments to track phase through zero level.
         if (withMorph)
         {
             if (firstOfNote)
@@ -691,7 +691,7 @@ public:
                 x = 0.0f;
         for (auto& s : syncWrap)
             s = 0.0f;
-        resetClassicOutput();
+        resetPlainHistory();
         clearDecimatorHistory();
         subOutput = {};
     }
@@ -708,7 +708,7 @@ public:
         auto ms = std::move (ownedMorphScratch);
         auto hist = std::move (history);
         const int hv = historyVoices;
-        const bool dirty = historyDirty || classicPlainDirty;
+        const bool dirty = historyDirty || plainHistoryDirty;
         this->~WtOsc();
         ::new (static_cast<void*> (this)) WtOsc();
         morphBuf = std::move (mb);
@@ -738,12 +738,12 @@ public:
         }
 
         historyVoices = std::clamp (maxUnison, 1, kMaxVoices);
-        const size_t targetHistorySize = static_cast<size_t> (2 * classicwt::kPlainHistory);
+        const size_t targetHistorySize = static_cast<size_t> (2 * tableread::kPlainHistory);
         if (history.size() != targetHistorySize)
         {
             history.assign (targetHistorySize, 0.0f);
             historyDirty = false;
-            classicPlainDirty = false;
+            plainHistoryDirty = false;
         }
     }
 
@@ -843,7 +843,7 @@ public:
             {
                 uint16_t& top = octaveTop[g][morphNewSlot[g]];
                 if (top != 0)
-                    expandOctaveTable (octavePacked (g, morphNewSlot[g]) + classicwt::kOctaveLead, top, morphNew (g), *morphScratchPtr);
+                    expandOctaveTable (octavePacked (g, morphNewSlot[g]) + tableread::kOctaveLead, top, morphNew (g), *morphScratchPtr);
                 top = 0;
                 morphHeld[g] = true;
                 morphLastKeyOk[g] = false;
@@ -886,7 +886,7 @@ public:
                 key.framePos = framePos;
                 key.m = clamp01 (tick.morphAmount + spreadShift);
                 key.phaseInc = tick.morphType == kMorphVocode ? incMax : 0.0f; // only Vocode reads the phase increment (buildMorphCycle): the other types share their cycles across pitches of the same band limit
-                key.type = octaveTable ? kClassicOctaveCycleType : (bandOnly (tick) ? kBandCycleType : tick.morphType);
+                key.type = octaveTable ? kOctaveCycleType : (bandOnly (tick) ? kBandCycleType : tick.morphType);
                 int groupK = K;
                 if (bandOnly (tick))
                 {
@@ -939,7 +939,7 @@ public:
                     morphKeyFrame[g] = framePos;
                     morphKeyM[g] = key.m;
                     float* const cycle = b - 1;
-                    const int length = octaveTable ? 2 * groupK + classicwt::kOctaveGuard : kCycleStride;
+                    const int length = octaveTable ? 2 * groupK + tableread::kOctaveGuard : kCycleStride;
                     if (cache == nullptr || !cache->fetch (key, cycle, length))
                     {
                         SB_SECTION (sections::oscMorphBuild);
@@ -947,8 +947,8 @@ public:
                         {
                             if (octaveTable)
                             {
-                                buildOctaveTable (wt, framePos, groupK, cycle + classicwt::kOctaveLead, *morphScratchPtr, cache);
-                                classicwt::wrapOctaveTable (cycle, 2 * groupK);
+                                buildOctaveTable (wt, framePos, groupK, cycle + tableread::kOctaveLead, *morphScratchPtr, cache);
+                                tableread::wrapOctaveTable (cycle, 2 * groupK);
                             }
                             else if (bandOnly (tick))
                                 buildBandCycle (wt, framePos, groupK, b, *morphScratchPtr);
@@ -984,25 +984,25 @@ public:
         Optional mono is the signal another oscillator reads as its warp modulator: its lowest unison voice as loud as an oscillator without unison, in front of the output filter, so it has no delay, at twice the rate:
         mono[2 k] belongs to the host sample k and mono[2 k + 1] to the middle of the way to the next one; mono[2 n] is the first sample after the call. `cross` are such signals. */
     bool render (int t0, int n, float* L, float* R, const float* const* cross, double sampleRate,
-                 const float* classicAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr, int framesInTick = kControlPeriod, const float* levels = nullptr, float* mono = nullptr) noexcept
+                 const float* preDecimAmp = nullptr, float* rawL = nullptr, float* rawR = nullptr, int framesInTick = kControlPeriod, const float* levels = nullptr, float* mono = nullptr) noexcept
     {
         if (mono != nullptr)
             std::fill_n (mono, 2 * n + 1, 0.0f);
         rawMono = nullptr;
         const bool fadingLevel = tick.level == 0.0f && tick.active && morphActive && singleBandCarrier()
-            && (levels != nullptr || bandLevel > 0.0f || hasClassicAmpTail());
-        const bool classic = !pending && (! tick.sub || singleBandCarrier()) && tick.wt != nullptr && (tick.level > 0.0f || fadingLevel);
-        const uint8_t classicRate = (classic || (tick.sub && !pending && tick.wt != nullptr && tick.level > 0.0f)) && usesWarpDecimator() ? kOversample : 0;
-        const bool plainClassic = classic && classicRate == 0 && !history.empty();
-        const bool halfband = plainClassic && morphActive && singleBandCarrier();
-        const uint8_t outputRate = halfband ? 1 : classicRate;
-        if (!plainClassic || outputRate != classicHistoryRate)
-            resetClassicOutput();
-        if (outputRate != classicHistoryRate || (plainClassic && !classicPlainDirty))
+            && (levels != nullptr || bandLevel > 0.0f || hasHalfbandTail());
+        const bool tableCarrier = !pending && (! tick.sub || singleBandCarrier()) && tick.wt != nullptr && (tick.level > 0.0f || fadingLevel);
+        const uint8_t warpRate = (tableCarrier || (tick.sub && !pending && tick.wt != nullptr && tick.level > 0.0f)) && usesWarpDecimator() ? kOversample : 0;
+        const bool plainCarrier = tableCarrier && warpRate == 0 && !history.empty();
+        const bool halfband = plainCarrier && morphActive && singleBandCarrier();
+        const uint8_t outputRate = halfband ? 1 : warpRate;
+        if (!plainCarrier || outputRate != decimHistoryRate)
+            resetPlainHistory();
+        if (outputRate != decimHistoryRate || (plainCarrier && !plainHistoryDirty))
         {
             // Different decimators keep different input windows in the same storage.
             clearDecimatorHistory();
-            classicHistoryRate = outputRate;
+            decimHistoryRate = outputRate;
         }
         if (halfband)
         {
@@ -1044,15 +1044,15 @@ public:
                     rawL[k] = L[k] * panL[k];
                     rawR[k] = L[k] * panR[k];
                 }
-            static_assert (classicwt::kHalfbandState <= classicwt::kPlainHistory, "plain output stages share history");
-            classicwt::halfbandRun (L, mid, classicAmp, n, history.data());
+            static_assert (tableread::kHalfbandState <= tableread::kPlainHistory, "plain output stages share history");
+            tableread::halfbandRun (L, mid, preDecimAmp, n, history.data());
             for (int k = 0; k < n; ++k)
             {
                 R[k] = L[k] * panR[k];
                 L[k] *= panL[k];
             }
-            classicPlainDirty = true;
-            return classicAmp != nullptr;
+            plainHistoryDirty = true;
+            return preDecimAmp != nullptr;
         }
         bandLevel = tick.level;
         const bool decimated = usesWarpDecimator();
@@ -1071,25 +1071,25 @@ public:
                 mono[k] = 0.5f * (L[k] + R[k]);
             spreadModulator (mono, n, haveNext ? &plainNext : nullptr);
         }
-        if (plainClassic)
+        if (plainCarrier)
         {
-            const auto& plainTaps = bandOnly (tick) && morphActive ? classicwt::kWavetableTapsBand : classicwt::kWavetableTaps1;
-            classicwt::filterPlain (L, n, history.data(), plainTaps);
-            classicwt::filterPlain (R, n, history.data() + classicwt::kPlainHistory, plainTaps);
-            classicPlainDirty = true;
+            const auto& plainTaps = bandOnly (tick) && morphActive ? tableread::kWavetableTapsBand : tableread::kWavetableTaps1;
+            tableread::filterPlain (L, n, history.data(), plainTaps);
+            tableread::filterPlain (R, n, history.data() + tableread::kPlainHistory, plainTaps);
+            plainHistoryDirty = true;
         }
-        if (tick.sub && subFilter && classicRate == 0)   // the same delay as the wavetables; the warp decimator has it already
-            classicwt::hostRateOutput (L, R, n, false, subOutput);
+        if (tick.sub && subFilter && warpRate == 0)   // the same delay as the wavetables; the warp decimator has it already
+            tableread::hostRateOutput (L, R, n, false, subOutput);
         return false;
     }
 
-    bool hasClassicAmpTail() const noexcept
+    bool hasHalfbandTail() const noexcept
     {
-        if (classicHistoryRate != 1 || !classicPlainDirty)
+        if (decimHistoryRate != 1 || !plainHistoryDirty)
             return false;
         for (int ch = 0; ch < 2; ++ch)
-            for (int i = 0; i < classicwt::kHalfbandState; ++i)
-                if (std::fabs (history[ch * classicwt::kPlainHistory + i]) > 1.0e-8f)
+            for (int i = 0; i < tableread::kHalfbandState; ++i)
+                if (std::fabs (history[ch * tableread::kPlainHistory + i]) > 1.0e-8f)
                     return true;
         return false;
     }
@@ -1122,7 +1122,7 @@ private:
         return tick.oversample || tick.modulator || warpNeedsOversampling (tick.warp[0]) || warpNeedsOversampling (tick.warp[1]);
     }
 
-    classicwt::HostRateOutput subOutput;
+    tableread::HostRateOutput subOutput;
     bool subFilter = false;
 
     void clearDecimatorHistory() noexcept
@@ -1134,12 +1134,12 @@ private:
         }
     }
 
-    void resetClassicOutput() noexcept
+    void resetPlainHistory() noexcept
     {
-        if (classicPlainDirty)
+        if (plainHistoryDirty)
         {
-            std::fill_n (history.data(), 2 * classicwt::kPlainHistory, 0.0f);
-            classicPlainDirty = false;
+            std::fill_n (history.data(), 2 * tableread::kPlainHistory, 0.0f);
+            plainHistoryDirty = false;
         }
     }
 
@@ -1166,7 +1166,7 @@ private:
         const bool morphing = morphActive;
         // A table-switch crossfade uses a common mip for both tables.
         const bool plainTable = !tick.oversample && tick.warp[0] == 0 && tick.warp[1] == 0 && !morphing && wtFadeOld == nullptr;
-        const bool classicPlain = ! tick.sub && plainTable;
+        const bool carrierPlain = ! tick.sub && plainTable;
         const float invP = framesInTick == kControlPeriod ? 1.0f / kControlPeriod : 1.0f / static_cast<float> (framesInTick);
         if (!reference_ && simpleFast_ && curCount == 1 && prevCount == 1 && plainTable)
         {
@@ -1184,7 +1184,7 @@ private:
             const float fmax = std::max (curInc[0], prevInc[0]) * static_cast<float> (sampleRate);
             const float ratio = nyq / std::max (fmax, 1.0f);
             int N;
-            const int level = playbackLevel (0, ratio, classicPlain, N);
+            const int level = playbackLevel (0, ratio, carrierPlain, N);
             const int16_t* simpleCycle = nullptr;
             if (frames < 2)
             {
@@ -1219,7 +1219,7 @@ private:
                 SB_SECTION (sections::oscTable);
                 float mw0 = 1.0f, mw1 = 1.0f;
                 float nextL[2] = {}, nextR[2] = {};   // the sample behind this call, for the modulator signal
-                if (tick.blendLevels && mipBlend (0, level, ratio, classicPlain, t0 + n >= framesInTick, mw0, mw1))
+                if (tick.blendLevels && mipBlend (0, level, ratio, carrierPlain, t0 + n >= framesInTick, mw0, mw1))
                 {
                     // the two levels of the blend: this one written, the coarser one added (the sums of the general path: 0 + fine + coarse)
                     const int Nc = Wavetable::size (level + 1);
@@ -1279,7 +1279,7 @@ private:
         constexpr int os = kOversample; // the rate of the generated signal
         const double rateI = sampleRate * (warped ? os : 1);
         // The lanes of the oversampled path are summed with their gains (linear ramps over the period) and go through one output filter per channel.
-        using Output = classicwt::OversampledOutput;
+        using Output = tableread::OversampledOutput;
         constexpr int kSumMax = Output::kTail + kOversample * kControlPeriod;
         float sumL[kSumMax], sumR[kSumMax];
         if (warped)
@@ -1308,7 +1308,7 @@ private:
             // number, so the lane keeps the last answer for it
             const float ratio = static_cast<float> (warped ? sampleRate : nyq) / std::max (fmax, 1.0f);
             int N = Wavetable::size (0);
-            const int level = pulseWarp() ? 0 : playbackLevel (v, ratio, classicPlain, N);
+            const int level = pulseWarp() ? 0 : playbackLevel (v, ratio, carrierPlain, N);
             // two cycles (float* for morphing, int16_t* for plain wavetable) or 3/4 cycles for cross-segment step/jump crossfades
             const float* cA = nullptr;
             const float* cB = nullptr;
@@ -1507,7 +1507,7 @@ private:
             // same keys one level on (Wavetable::levelStep), read at their own size. The oversampled path needs none of it: its level changes happen above the output band
             // (band limit: the host rate) and the decimator removes them; a morph cycle is built to the harmonic count of the pitch, not from the levels.
             float mw0 = 1.0f, mw1 = 1.0f;
-            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, classicPlain, t0 + n >= framesInTick, mw0, mw1);
+            const bool mip = tick.blendLevels && !warped && !morphing && mipBlend (v, level, ratio, carrierPlain, t0 + n >= framesInTick, mw0, mw1);
             const int Nc = mip ? Wavetable::size (level + 1) : N;
             const float fscaleC = static_cast<float> (Nc);
             const int16_t* cA16c = nullptr;
@@ -1709,14 +1709,14 @@ private:
             {
                 // Extend the Q32 phase with 24 fractional bits in otherwise idle filter-history slots.
                 // Keep both carrier reads on one clock, including across splits at a MIDI event.
-                float* clock = history.data() + classicwt::kHalfbandState;
-                static_assert (classicwt::kHalfbandState + 4 <= classicwt::kPlainHistory, "clock fits the plain history");
+                float* clock = history.data() + tableread::kHalfbandState;
+                static_assert (tableread::kHalfbandState + 4 <= tableread::kPlainHistory, "clock fits the plain history");
                 uint64_t pos = (static_cast<uint64_t> (ph) << 24) | static_cast<uint32_t> (clock[0]);
                 const bool steady = curInc[v] == prevInc[v] && curInc[v] == freqInc[v];
                 if (steady && (clock[1] != freqSemis[v] || clock[2] != static_cast<float> (sampleRate)))
                 {
-                    const double f = classicwt::kReferenceA4 * std::exp2 ((static_cast<double> (freqSemis[v]) - 69.0) / 12.0);
-                    const double exact = classicwt::cyclesPerSample (std::min (sampleRate * 0.5, f), sampleRate);
+                    const double f = tableread::kReferenceA4 * std::exp2 ((static_cast<double> (freqSemis[v]) - 69.0) / 12.0);
+                    const double exact = tableread::cyclesPerSample (std::min (sampleRate * 0.5, f), sampleRate);
                     clock[1] = freqSemis[v];
                     clock[2] = static_cast<float> (sampleRate);
                     clock[3] = static_cast<float> ((exact - curInc[v]) * 4294967296.0);
@@ -1737,7 +1737,7 @@ private:
                 const auto readAll = [&] (const float* cycle, unsigned top, float* to) noexcept
                 {
                     if (top != 0)
-                        classicwt::readOctaveRun (cycle - 1, 2 * top, turns, 2 * n + 1, to);
+                        tableread::readOctaveRun (cycle - 1, 2 * top, turns, 2 * n + 1, to);
                     else // the cycle of the lanes that were there before the single carrier
                         for (int k = 0; k <= 2 * n; ++k)
                         {
@@ -2988,7 +2988,7 @@ public:
 private:
     static constexpr int kMorphGroups = 4, kSpreadGroups = 2;
     static constexpr int kCycleStride = Wavetable::kCycle + 4;                                                         // a whole cycle with its guard samples
-    static constexpr int kMorphStride = Wavetable::kCycle + classicwt::kOctaveGuard;                                  // or an octave table with its own
+    static constexpr int kMorphStride = Wavetable::kCycle + tableread::kOctaveGuard;                                  // or an octave table with its own
     OscTick tick;
     std::vector<float> morphBuf;                 // [group][two buffers][kMorphStride]: the old and the new cycle of a group, by morphNewSlot (the roles swap at a rebuild)
     int morphNewSlot[kMorphGroups] = { 1, 1, 1, 1 };
@@ -3013,7 +3013,7 @@ private:
     std::unique_ptr<MorphScratch> ownedMorphScratch;
     int historyVoices = 0;
     int tableFadeSamples_ = kTableSwitchFadeSamples; // setTableFadeSamples (): the length of the crossfade old -> new table of a table switch
-    float bandLevel = 0.0f; // persistent level of the two-phase imported carrier
+    float bandLevel = 0.0f; // persistent level of the two-phase carrier
     const Wavetable* wtFadeOld = nullptr;        // the previous table while the crossfade of a table switch runs
     int wtFadePos = 0;                           // samples of that crossfade done at the start of the current control period
     float wtFadeOldPos[kMaxVoices] = {};         // the frame position each lane had on wtFadeOld at the switch (it stays there for the crossfade)
@@ -3027,10 +3027,10 @@ private:
     float syncWrap[kMaxVoices] = {};
     uint32_t phase[kMaxVoices] = {};
     std::vector<float> history;                  // the output filter and the clock of the plain carrier (allocated in prepareMorph ())
-    classicwt::OversampledOutput warpOut;        // the output filter of the oversampled carrier
+    tableread::OversampledOutput warpOut;        // the output filter of the oversampled carrier
     float prevBandPanL = 1.0f, prevBandPanR = 1.0f, bandPanL = 1.0f, bandPanR = 1.0f;
-    bool historyDirty = false, classicPlainDirty = false;
-    uint8_t classicHistoryRate = 0;
+    bool historyDirty = false, plainHistoryDirty = false;
+    uint8_t decimHistoryRate = 0;
     bool simpleFast_ = true;                     // Fast path (setSimpleFast)
     float prevInc[kMaxVoices] = {}, curInc[kMaxVoices] = {}, prevGainL[kMaxVoices] = {}, curGainL[kMaxVoices] = {}, prevGainR[kMaxVoices] = {},
           curGainR[kMaxVoices] = {}, prevFrameOf[kMaxVoices] = {}, curFrameOf[kMaxVoices] = {};
@@ -3118,9 +3118,9 @@ private:
         is Wavetable::levelBlend () of the period's ratio; the start weight is where the last period ended: its end weight in the same level, 0 when it read a coarser level
         (that one is this period's level + 1) and 1 when it read a finer one (its level + 1 is this period's level), so the weights are continuous across a level change up to
         what the last period still held of its second level (bounded by the change of the ratio in one period). `lastChunk`: the call ends the period, the state moves on. */
-    bool mipBlend (int v, int level, float ratio, bool classicPlain, bool lastChunk, float& w0, float& w1) noexcept
+    bool mipBlend (int v, int level, float ratio, bool carrierPlain, bool lastChunk, float& w0, float& w1) noexcept
     {
-        w1 = classicPlain ? tick.wt->classicLevelBlend (level, ratio) : Wavetable::levelBlend (level, ratio);
+        w1 = carrierPlain ? tick.wt->fittedLevelBlend (level, ratio) : Wavetable::levelBlend (level, ratio);
         w0 = mipLevel[v] < 0 ? w1 : (mipLevel[v] == level ? mipW[v] : (mipLevel[v] > level ? 0.0f : 1.0f));
         if (lastChunk)
         {
@@ -3129,7 +3129,7 @@ private:
         }
         return (w0 < 1.0f || w1 < 1.0f) && level + 1 < Wavetable::kNumLevels;
     }
-    int playbackLevel (int lane, float ratio, bool classicPlain, int& size) noexcept
+    int playbackLevel (int lane, float ratio, bool carrierPlain, int& size) noexcept
     {
         if (reference_ || !laneRatioOk[lane] || !sameBits (laneRatio[lane], ratio))
         {
@@ -3140,7 +3140,7 @@ private:
         }
         // Only the nominal level depends on pitch alone. Two tables at the same pitch can need different levels.
         const int nominal = laneLevel[lane];
-        const int level = classicPlain ? tick.wt->classicLevel (nominal, ratio) : nominal;
+        const int level = carrierPlain ? tick.wt->fittedLevel (nominal, ratio) : nominal;
         size = level == nominal ? laneSize[lane] : Wavetable::size (level);
         return level;
     }
