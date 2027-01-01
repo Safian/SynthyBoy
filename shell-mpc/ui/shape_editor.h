@@ -103,6 +103,8 @@ public:
         int markerKind = MarkerNone;
         const char* info = "";          // the texts over the lower corners of the canvas (the owner's buffers): the point count at the right,
         const char* status = "";        // the result of a save, a load or a copy at the left
+        const float* processedY = nullptr;   // optional live processed curve drawn over the raw authored shape
+        int processedN = 0;
     };
     State state;
     static constexpr int kHitR = 28, kMidR = 22, kMarkerR = 28, kMarkerZone = 56, kSoftRadiusPercent = 25;
@@ -225,6 +227,8 @@ public:
         sampleShapeForPlot (m, y, cols);
         d.y = y;
         d.n = cols;
+        d.overlayY = state.processedY;
+        d.overlayN = state.processedN;
         lfodisplay::draw (sb, rect_, d, false);   // the loop is the marker below: the display draws none here
         Cell cell (sb, rect_);
         // the modulation of the points: a bar from the value to the value plus the amount (time: along the axis, level: up and down)
@@ -799,8 +803,8 @@ public:
         // kMod is reserved: the MODULATION column follows the selection, there is no MOD button
         rect_ = r;
         showEdit (edit_);
-        pointBar_ = at (142, 520, 688, r.h - 520);   // SELECTED POINT: one group in the middle under the canvas
-        rects_[kPoint] = at (142, 559, 160, 56);
+        pointBar_ = at (8, 520, 822, r.h - 520);   // SELECTED POINT: one group under the canvas, POINT between its two steppers
+        rects_[kPoint] = at (60, 559, 160, 56);
         rects_[kX] = at (318, 559, 160, 56);
         rects_[kY] = at (494, 559, 160, 56);
         rects_[kCurve] = at (670, 559, 160, 56);

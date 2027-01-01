@@ -332,6 +332,11 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
                 props->minInteger = -4;
                 props->maxInteger = 4;
             }
+            else if (cell.kind == n::SettingsSemitone)
+            {
+                props->minInteger = -11;
+                props->maxInteger = 11;
+            }
             else
             {
                 const auto& info = synthyboy::paramTable()[cell.target];
@@ -611,7 +616,8 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
             std::memset (props, 0, sizeof (*props));
         if (slot >= nativeui::FilterPoint && slot <= nativeui::FilterGridY)
         {
-            const auto domain = synthyboy_mpc::ui::scurve::kNumericDomains[slot - nativeui::FilterPoint];
+            const auto domain = synthyboy_mpc::ui::scurve::numericDomain (slot - nativeui::FilterPoint,
+                static_cast<int> (inst->nativeFilterCurve[nativeui::kFilterCurvePoints].load (std::memory_order_relaxed)));
             // The MPC's NumericOverlay uses the step flags and both integer step fields.
             // Its plain bounds are separate from stepFloat, which is on the VST 0..1 scale.
             props->flags = kVstParameterUsesIntegerMinMax
@@ -645,7 +651,7 @@ static VstIntPtr hostParamProperties (PluginInstance* inst, VstInt32 index, void
         else
             std::memset (props, 0, sizeof (*props));
         const int last = field == n::kLayout ? n::kLayoutLast
-                       : field == n::kTiming ? 4 : field == n::kRandomVoices ? n::kVoicesLast : field == n::kView ? 1 : -1;
+                       : field == n::kTiming ? n::kTimingLast : field == n::kRandomVoices ? n::kVoicesLast : field == n::kView ? 1 : -1;
         if (last > 0 || field == n::kTranspose || field == n::kTune)
         {
             props->flags = kVstParameterUsesIntegerMinMax;

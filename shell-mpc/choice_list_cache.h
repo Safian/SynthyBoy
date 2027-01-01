@@ -147,22 +147,6 @@ public:
         dst.binding = binding;
     }
 
-    /** Invalidate all entries of a given kind (e.g. when macro names change). */
-    void invalidateKind (CanonicalKind kind) noexcept
-    {
-        for (auto& slot : slots_)
-        {
-            if (slot.used && slot.key.kind == kind)
-            {
-                slot.used = false;
-                slot.table.items.reset();
-                slot.table.baseSignature = 0;
-                if (stats_.entries > 0)
-                    --stats_.entries;
-            }
-        }
-    }
-
     void clear() noexcept
     {
         for (auto& slot : slots_)

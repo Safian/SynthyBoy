@@ -664,7 +664,7 @@ def list_cell_picture(variant, width, height):
     if kind == "route":
         return f"selector_dropdown_{width}x{height}_route.png", lambda: render_route_face(width, height)
     if kind == "flat":
-        return f"selector_dropdown_{width}x{height}_flat.png", lambda: render_dropdown_face(width, height, chevron=False)
+        return f"selector_dropdown_{width}x{height}_flat.png", lambda: render_dropdown_face(width, height, chevron=False, inset=0, radius=_style_size("radius.control"))
     raise ValueError(f"unknown list-cell picture recipe {kind!r}")
 
 
@@ -687,7 +687,7 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
         if row.get("inactive") or disabled_picture:
             save_png_filter0(dim_artwork(draw()), Path(skins_dir) / image.replace(".png", "_disabled.png"))
     clear = {"version": 1, "colour": _style_argb(variant["ground"]) if "ground" in variant else variant.get("background", "0"), "image": ""}
-    parts = [_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed")]
+    parts = []
     title = variant["title"]
     if pictured:
         parts.append(_list_cell_part(variant.get("face_name", "Selector face"), "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": image}, face_rect))
@@ -695,6 +695,7 @@ def list_cell_definition(row, *, skins_dir=None, disabled_picture=False):
     parts[-1]["bounds"]["showWhenDataModelInvalid"] = title.get("show", "Show")
     if variant.get("caption"):
         parts.append(cell_caption(variant["caption"], width, face, row.get("caption_text")))
+    parts.append(_list_cell_part("focus", "Focus", focus_ring_data(), face_rect, when_visible="WhenFocussed"))
     parts.append(list_opener_button())
     return {"version": 2, "actions": list_open_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": False, "disableCoarseDataWheel": variant.get("no_wheel", False), "componentsData": parts}

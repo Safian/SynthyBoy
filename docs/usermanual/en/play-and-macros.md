@@ -18,7 +18,7 @@ Tap the oscillator selector and choose **Noise**. Tap the full-width **SOUND** f
 
 ## Macros
 
-Each of the sixteen macros ranges from 0 to 100%. Assign one to several [modulation routes](modulation.md) to change brightness, movement or space with a single gesture. Each route adds an offset to its target’s base setting. Unassigned macros have no effect on the sound.
+Each of the sixteen macros ranges from 0 to 100%. Assign one to several [modulation routes](modulation.md) to change brightness, movement or space with a single gesture. Each route adds an offset to its target’s base setting. Unassigned macros have no effect on the sound. The card count and **Targets** page also include routes where the macro acts as a **VIA** (auxiliary scaling) source.
 
 ![One macro controls four independently mapped destinations](images/macro-routing.svg)
 
@@ -28,7 +28,7 @@ Each of the sixteen macros ranges from 0 to 100%. Assign one to several [modulat
 2. Tap its targets button, then **ADD TARGET**. Choose the destination group and parameter.
 3. Set the route's depth, polarity and on/off state. Add further targets using the same button.
 4. Play a note and turn the macro using the touch dial or Q-Link. Fine-tune the destination base values and depths until both ends of the macro have the desired sound.
-5. To retain the macro names, settings and routes, follow [Saving presets](presets.md#saving-a-project-or-plugin-program). Read the [alpha compatibility warning](../../VERSIONS.md#presets-and-projects) first.
+5. To retain the macro names, settings and routes, follow [Saving presets](presets.md#saving-a-project-or-plugin-program). Read the [public beta notes](../../VERSIONS.md#presets-and-projects) first.
 
 ### Depth and polarity
 

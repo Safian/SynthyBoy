@@ -51,9 +51,6 @@ struct ShapeData
     /** Initializes to a square wave: (0, 1) -> (0.5, 1) -> (0.5, 0) -> (1, 0). */
     void initSquare() noexcept;
 
-    /** Initializes to a half-sine wave: (0, 0) -> (0.5, 1) -> (1, 0) with smooth curves. */
-    void initSine() noexcept;
-
     /** Validates point list:
         - numPoints in [2, 128]
         - all values finite

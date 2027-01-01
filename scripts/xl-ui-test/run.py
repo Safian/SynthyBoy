@@ -49,7 +49,8 @@ def native_row(controls, view, image):
             row = [(0, y, x, h)]
         else:
             row = sorted({tuple(c["rect"]) for c in controls
-                          if c["view"] == view and c["type"].startswith("curveEditNumber")})
+                          if c["view"] == view and c["type"].startswith("curveEditNumber")
+                          and " Glide " not in c["id"]})  # shown with LEGATO on only
             if len(row) != 6:
                 raise AssertionError(f"{view}: expected six curve fields, got {row}")
         levels = {x: round(contrast((x, y, x+w, y+h)), 2) for x, y, w, h in row}
@@ -58,7 +59,7 @@ def native_row(controls, view, image):
     knobs = {tuple(c["rect"]) for c in controls if c["view"] == view and c["type"] == "Knob"}
     bottom = max((r[1] for r in knobs), default=None)
     row = sorted(r for r in knobs if r[1] == bottom)
-    expected = 7 if view.startswith("lfo") else 9
+    expected = 11 if view.startswith("env") else 7
     if len(row) != expected:
         raise AssertionError(f"{view}: expected {expected} lower dial positions in TUI, got {row}")
 
@@ -66,19 +67,6 @@ def native_row(controls, view, image):
     # divider alone must not count. Even the OFF skin exceeds 5 in each.
     levels = {x: round(min(contrast((x+i*w//4, y+j*h//4, x+(i+1)*w//4, y+(j+1)*h//4))
                            for i in (1, 2) for j in (1, 2)), 2) for x, y, w, h in row}
-    if view.startswith("filter"):
-        # Five shared locations plus Formant MIX or VAR and BLEND.
-        # Comb adds a final BLEND. Its title also identifies a missing dial.
-        def occupied(rect):
-            x, y, w, h = rect
-            return levels[x] >= 3 or contrast((x+w//4, y-h//3, x+3*w//4, y-h//8)) >= 3
-
-        if occupied(row[-1]):
-            row = row[:5] + row[6:]
-        elif occupied(row[5]):
-            row = row[:6]
-        else:
-            row = row[:5] + row[6:8]
     return {"contrast_by_x": levels, "missing": [r for r in row if levels[r[0]] < 3]}
 
 

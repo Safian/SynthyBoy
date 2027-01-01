@@ -205,6 +205,7 @@ public:
     int key() const noexcept { return keyNum; }
     int playedKey() const noexcept { return played; }
     bool killing() const noexcept { return killFading; }
+    bool hasRendered() const noexcept { return renderedSinceStart_; }
     /** The last sample this voice added to the Main / Bus 1 / Bus 2 / Direct buses (left, right): where the declick ramp of a voice that is stolen at tier low starts. */
     float lastBusLeft (int target) const noexcept { return lastBusL[target]; }
     float lastBusRight (int target) const noexcept { return lastBusR[target]; }
@@ -270,7 +271,7 @@ public:
         const float len = st == 2 ? envLen[e][4] : (st == 3 ? envLen[e][1] : (st == 4 ? envLen[e][2] : (st == 6 ? envLen[e][3] : 0.0f)));
         fraction = env[e].fineFraction (len);
     }
-    float lfoReadout (int l) const noexcept { return lfoReadPos[l] - ffloor (lfoReadPos[l]); }
+    float lfoReadout (int l) const noexcept { return lfoReadPos[l]; }
     float modulatedParam (int idx) const noexcept { return gl != nullptr ? P (idx) : 0.0f; }
 
     /** Advances envelopes, LFOs and the matrix by one control period and computes the parameters of the period. */
@@ -296,6 +297,7 @@ private:
     void planLfoSpan (const TickGlobals& g, int periodPos) noexcept;
     void renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcept;
     void orderSources() noexcept;
+    void fillStaticModSources (const TickGlobals& g, float bend, float velocityTarget, const CompiledModCurve* noteCurve, bool velGlide, bool noteGlide, float fdt, float portSeconds) noexcept;
     void setAmpRampEnd (float stageLength) noexcept;
     /** `advanceOnly`: the clock, the age and the display position of the LFO move as usual, the shape and the smoothing are not evaluated (the output is not made: lfoSkipped remembers it, and the
         next evaluation starts the smoothing at the value instead of at the stale state). */
@@ -311,7 +313,7 @@ private:
         const CompiledShape* custom = nullptr;
         const VoiceContent* content = nullptr;
         const LfoCore* monoCore = nullptr;
-        float rateKnob = 0.0f, keyTranspose = 0.0f, keyTune = 0.0f, rate = 0.0f;   // rate: vc.lfoFactor * lfoRateHz (...) for sync != 4
+        float rateKnob = 0.0f, keyTranspose = 0.0f, keyTune = 0.0f, rate = 0.0f;   // rate: vc.lfoFactor * lfoRateHz (...) for sync != kLfoKey
         float knob = 0.0f, delay = 0.0f, fade = 0.0f, stereo = 0.0f, swing = 0.0f, half = 0.0f;
         float dt = 0.0f, coef[2] = {};   // normal tick duration and smoothing coefficients for one or four ticks
         uint32_t epoch = 0, factorBits = 0, concertABits = 0;
@@ -377,7 +379,7 @@ private:
     int16_t keyNum = 60, chan = 0, played = 60, declickPos = 0;
     float tunedKey = 60.0f, tuneTrack = 60.0f;
     float killElapsed = 0.0f;
-    bool active = false, released = false, killFading = false;
+    bool active = false, released = false, killFading = false, renderedSinceStart_ = false;
     bool envRetrig[6] = {};
     bool fresh = true;
     bool keepFilters = false; // the note took over the sounding voice of a mono patch: its filters go on

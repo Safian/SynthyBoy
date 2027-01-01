@@ -101,7 +101,7 @@ class TestOpenMpcRelease(unittest.TestCase):
         self.skin_dir = self.tmp / "Safian - VST - SynthyBoy"
         (self.skin_dir / "Plugin Skins").mkdir(parents=True)
         (self.skin_dir / "version.xml").write_text(
-            '<?xml version="1.0" encoding="utf-8"?>\n<plugincontent><version>0.1.0.1</version></plugincontent>\n',
+            '<?xml version="1.0" encoding="utf-8"?>\n<plugincontent><version>0.1.0</version></plugincontent>\n',
             encoding="utf-8",
         )
         (self.skin_dir / "Plugin Skins" / "TUI.json").write_text("{}", encoding="utf-8")

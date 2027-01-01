@@ -22,4 +22,4 @@ Blur: four pairs in series, each an outer all-pass whose delay is followed by an
 
 The model of the blur is within 0.5 % up to 13 kHz. At rest the blur does not modulate. Its delays move from 0 to their length with one pole of 146 ms, from the first sound on ([m-1286](../measurements/README.md#m-1286)).
 
-Mono Input sums only the input of the shifters; the dry signal stays stereo.
+Mono Input sums only the input of the shifters; the dry signal stays stereo. Per-block changes to feedback, balance, output mix/width, wet mix, level, delay and shift ramp linearly over each `process` call after the first block, leaving static renders unchanged.

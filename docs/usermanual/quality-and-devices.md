@@ -9,7 +9,7 @@ For other models, see [supported hardware](INSTALL.md#supported-hardware) and [d
 | | MPC XL | MPC Key 61 |
 | :--- | :--- | :--- |
 | Voices (polyphony) | **16** | **8** |
-| Unison voices per oscillator | up to **16** | up to **3** |
+| Unison voices per oscillator | up to **16** | up to **4** (3 for odd counts) |
 | Effects | no chain budget | [chain budget](#heavy-effects-on-gen-1-mpc-key-61) |
 | Spectral morph update rate | full (about every 6 ms) | half (about every 12 ms) |
 | Pad pressure | per-pad pressure from the MPCe pads (see [MPCe pads](mpce-pads.md)) | keyboard aftertouch (see [Tips for the Key 61](#tips-for-the-key-61)) |
@@ -37,7 +37,7 @@ Splitters always run. The Reverb page's **FORCE ALL** exempts every Reverb in al
 
 Where the Key 61 bypasses an effect that falls beyond the FX budget, the preset loses that effect's character.
 
-- **Unison cap.** Eight presets ask for more than 3 unison voices on an oscillator and play with 3 on the Key 61. They stay in tune but sound leaner: CyberShark (16), CyberShark Frenzy (16), Hands Up Sunrise (7), Steam Rocket (7), Paper Shredder (5), Submarine Window (5), Glass Monastery (4) and Tar Pit Reese (4). The number in brackets is how many unison voices the preset asks for.
+- **Unison cap.** The Key 61 caps unison at 4 voices for even counts and 3 for odd counts. Six presets ask for more and play capped on the Key 61; they stay in tune but sound leaner: CyberShark (16), CyberShark Frenzy (16), Yawning Lion (16), Hands Up Sunrise (7), Steam Rocket (7) and Submarine Window (5). The number in brackets is how many unison voices the preset asks for.
 - **Voice stealing.** Long releases and the sustain pedal can exhaust eight voices quickly. Released voices go first, then sustained voices. [KEEP](en/master-and-voice.md#main-side) sets note priority.
 
 The full preset list is in [Factory sounds](factory-sounds.md).

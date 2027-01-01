@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "test_voice_common.h"
+#include "synthyboy/notes.h"
 
 TEST (imported_noise_loop_continues_on_mono_retrigger_until_the_voice_ends)
 {
@@ -238,7 +239,7 @@ TEST (voice_imported_lfo_level_route_keeps_the_gain_of_the_sub)
         set (*e, "osc4.destination", 4);
         set (*e, "lfo1.shape", kLfoShapeCustom);
         set (*e, "lfo1.sync", 1);
-        set (*e, "lfo1.division", 8);
+        set (*e, "lfo1.rate_beat", static_cast<float> (synthyboy::notes::at (synthyboy::notes::kQuarter)));
         set (*e, "lfo1.smooth", 0);
         if (routed)
         {
@@ -276,7 +277,7 @@ TEST (voice_imported_lfo_level_reads_a_corner_between_two_equal_tick_endpoints)
         set (*e, "env1.release", 100);
         set (*e, "lfo1.shape", kLfoShapeCustom);
         set (*e, "lfo1.sync", 1);
-        set (*e, "lfo1.division", 8);
+        set (*e, "lfo1.rate_beat", static_cast<float> (synthyboy::notes::at (synthyboy::notes::kQuarter)));
         set (*e, "lfo1.smooth", 0);
         set (*e, "mod01.source", srcChoice ("lfo1"));
         set (*e, "mod01.destination", dstChoice ("osc1.level"));

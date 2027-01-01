@@ -63,6 +63,13 @@ public:
         return NativeCellBank<kSettingsAll>::take (slot, expected, value);
     }
 
+    bool peekPending (Snapshot current, float& value) const noexcept
+    {
+        if (suspended_.load (std::memory_order_acquire))
+            return false;
+        return NativeCellBank<kSettingsAll>::peekPending (current, value);
+    }
+
     bool suspended() const noexcept { return suspended_.load (std::memory_order_acquire); }
 
 private:

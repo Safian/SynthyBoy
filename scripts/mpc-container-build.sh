@@ -115,13 +115,15 @@ so="/build/$PLUGIN_MODULE"
 check_elf "$so" module
 exported="$("$TRIPLE-nm" -D --defined-only "$so" | grep -w VSTPluginMain || true)"
 [ -n "$exported" ] || fail "VSTPluginMain is not an exported symbol"
-extra="$("$TRIPLE-nm" -D --defined-only "$so" | grep -v -w VSTPluginMain | grep -v '^$' || true)"
+allowed_exports='^(VSTPluginMain|sb_bridge_(heartbeat|os_311|mode_track_edit|mode_other|popup_none|popup_qlinks|popup_other))$'
+extra="$("$TRIPLE-nm" -D --defined-only "$so" | awk '{print $NF}' | grep -Ev "$allowed_exports" | grep -v '^$' || true)"
 [ -z "$extra" ] || fail "unexpected exported symbols: $extra"
 # The package gets a stripped copy; the unstripped module stays in the build tree for profiling.
 stripped="${so%.so}.stripped.so"
 "$TRIPLE-strip" --strip-unneeded -o "$stripped" "$so"
-left="$("$TRIPLE-nm" -D --defined-only "$stripped" | awk '{print $NF}' | tr '\n' ' ')"
-[ "$left" = "VSTPluginMain " ] || fail "exports after strip: $left"
+left="$("$TRIPLE-nm" -D --defined-only "$stripped" | awk '{print $NF}' | grep -Ev "$allowed_exports" | grep -v '^$' || true)"
+[ -z "$left" ] || fail "unexpected exports after strip: $left"
+"$TRIPLE-nm" -D --defined-only "$stripped" | grep -qw VSTPluginMain || fail "VSTPluginMain missing after strip"
 check_elf "$stripped" module
 ls -l "$so" "$stripped"
 

@@ -126,7 +126,8 @@ public:
             if (parameter >= 0)
                 state.fields[field] = { parameter, lfoId, nativeui::kFxDial };
         };
-        bind (n::Rate);   // the rate in HZ, the division in BPM, nothing in KEY (the dial is dim)
+        if (mode != ui::lfo::SyncMode::Key)
+            bind (n::Rate);
         bind (n::Timing);
         if (random)
         {

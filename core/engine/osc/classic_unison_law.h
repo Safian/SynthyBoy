@@ -43,24 +43,42 @@ inline float panLeft (float pan) noexcept
 }
 inline float panRight (float pan) noexcept { return panLeft (-pan); }
 
+struct UnisonGains
+{
+    float ac, ad, sa, sb;
+};
+
+/** Centre/outer amplitudes (ac, ad) and own/other channel spread weights (sa, sb) of the classic unison law at U voices. */
+inline UnisonGains voiceGains (int U, float blend, float spread, bool multisample) noexcept
+{
+    U = std::clamp (U, 1, 16);
+    const float w = std::clamp (spread, 0.0f, 1.0f);
+    const float b = std::clamp (blend, 0.0f, 1.0f);
+    const float own = interp (kOwn, kSpreadAt, 7, w), other = interp (kOther, kSpreadAt, 7, w), total = own + other;
+    const float sa = own / total, sb = other / total;
+    if (U == 1)
+        return { 1.0f, 0.0f, sa, sb };
+    const bool odd = (U & 1) != 0;
+    const float g = voiceGain (U, multisample);
+    const float ac = g * (U == 2 ? 1.0f : interp (kCentre, kBlendAt, 11, b)) * (odd ? 1.0f : total);
+    const float ad = g * interp (kOuter, kBlendAt, 11, b) * total;
+    return { ac, ad, sa, sb };
+}
+
 /** The sum of the squared channel gains of all voices of the law at U voices (the power of independent voices): the centre voice (odd U) or the inner pair, then the outer pairs. */
 inline float voicePower (int U, float blend, float spread, bool multisample) noexcept
 {
     if (U <= 1)
         return 1.0f;
     U = std::min (U, 16);
-    const float own = interp (kOwn, kSpreadAt, 7, std::clamp (spread, 0.0f, 1.0f)), other = interp (kOther, kSpreadAt, 7, std::clamp (spread, 0.0f, 1.0f));
-    const float total = own + other, sa = own / total, sb = other / total;
+    const UnisonGains ug = voiceGains (U, blend, spread, multisample);
     const bool odd = (U & 1) != 0;
-    const float g = voiceGain (U, multisample);
-    const float ac = g * (U == 2 ? 1.0f : interp (kCentre, kBlendAt, 11, std::clamp (blend, 0.0f, 1.0f))) * (odd ? 1.0f : total);
-    const float ad = g * interp (kOuter, kBlendAt, 11, std::clamp (blend, 0.0f, 1.0f)) * total;
     const int pairs = (U + 1) / 2;
     float p = 0.0f;
     for (int i = 0; i < pairs; ++i)
     {
-        const float amp = i == 0 ? ac : ad;
-        p += (odd && i == 0) ? amp * amp * 2.0f * (sa + sb) * (sa + sb) : 2.0f * amp * amp * (sa * sa + sb * sb);
+        const float amp = i == 0 ? ug.ac : ug.ad;
+        p += (odd && i == 0) ? amp * amp * 2.0f * (ug.sa + ug.sb) * (ug.sa + ug.sb) : 2.0f * amp * amp * (ug.sa * ug.sa + ug.sb * ug.sb);
     }
     return p;
 }

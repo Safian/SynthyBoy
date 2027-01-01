@@ -65,7 +65,7 @@ PLUCK = {"env1.attack": 0, "env1.decay": 30, "env1.sustain": 0, "env1.release": 
 
 
 def arp(steps, **params):
-    return state({**PLUCK, "seq.on": 1, "seq.engine": 0, "seq.mode": 7, "seq.division": 5, "seq.steps": 4, **{"seq." + k: v for k, v in params.items()}}, arp_steps=steps)
+    return state({**PLUCK, "seq.on": 1, "seq.engine": 0, "seq.mode": 7, "seq.rate_beat": 16, "seq.steps": 4, **{"seq." + k: v for k, v in params.items()}}, arp_steps=steps)
 
 
 def destination(key):
@@ -81,6 +81,9 @@ def lfo_shape(**mod):
                  lfo_shapes=[{"lfo": 1, "name": "tent", "points": [{"x": 0, "y": 0, "power": 0}, top, {"x": 1, "y": 0, "power": 0}]}])
 
 
+RISERS = {p["name"] for p in json.loads((ROOT / "content/presets/index.json").read_text(encoding="utf-8"))["presets"] if p["group"] == "Riser"}
+
+
 def program_names():
     """The factory programs in the order of the host list; program 0 is Init."""
     return [p["name"] for p in json.loads((ROOT / "content/presets/index.json").read_text(encoding="utf-8"))["presets"]]
@@ -90,7 +93,7 @@ def cases():
     held = "0:48:100:1.5"
     out = {}
     for i, name in enumerate(program_names(), 1):
-        length = 8 if name == "Steam Rocket" else 2   # it rises for four bars
+        length = 8 if name in RISERS else 2   # they rise for up to four bars
         out[f"factory-{i:02d}-note"] = (f"#{i}", length + 6, f"0:48:100:{length}")
         out[f"factory-{i:02d}-chord"] = (f"#{i}", length + 6, ",".join(f"0:{k}:100:{length}" for k in (48, 55, 60, 64)))
     out["convolve-none"] = (state(PLUCK), 4, held)
@@ -122,6 +125,11 @@ def cases():
     straight = arp([dict(first, step=s) for s in range(4)], start=1)
     straight["params"].update({"master.swing": 75, "master.swing_division": 3})
     out["swing-75"] = (straight, 2.2, keys)
+    eighths = arp([dict(first, step=s) for s in range(4)], start=1, division=4)   # steps longer than the swing's division
+    from_key = arp([dict(first, step=s) for s in range(4)], start=0)
+    for name, s, notes in (("eighths", eighths, keys), ("from-key", from_key, keys.replace("0:", "0.0625:", 1).replace(",0:", ",0.0625:"))):   # the key half a step off the beat
+        s["params"].update({"master.swing": 75, "master.swing_division": 3})
+        out[f"swing-75-{name}"] = (s, 2.2, notes)
     slow = {"env1.attack": 500, "env1.decay": 100, "env1.sustain": 100, "env1.release": 500}
     for name, extra in {"plain": {}, "start": {"env1.start": 50}, "end": {"env1.end": 50}}.items():
         out[f"env-level-{name}"] = (state({**slow, **extra}), 4, "0:60:100:1.5")
@@ -233,6 +241,9 @@ def judge(audio, r, names):
         even, late = onsets(audio["swing-50"]), onsets(audio["swing-75"])
         text = " ".join(f"{x:.3f}" for x in even[:5]) + " / " + " ".join(f"{x:.3f}" for x in late[:5])
         r.check("swing 75 %", len(late) > 4 and abs((late[1] - late[0]) / (late[2] - late[0]) - .75) < .03 and abs((even[1] - even[0]) / (even[2] - even[0]) - .5) < .03, text)
+        for name in ("eighths", "from-key"):
+            at = onsets(audio[f"swing-75-{name}"])
+            r.check(f"swing 75 % {name}", len(at) > 4 and abs((at[1] - at[0]) / (at[2] - at[0]) - .75) < .03, " ".join(f"{x:.3f}" for x in at[:5]))
     if has("env-level-plain"):
         p, s, e = (audio[f"env-level-{n}"] for n in ("plain", "start", "end"))
         r.check("env start", rms(cut(s, 0, .05)) > 4 * rms(cut(p, 0, .05)), f"first 50 ms {db(rms(cut(s, 0, .05))):.0f} dB, plain {db(rms(cut(p, 0, .05))):.0f} dB, held {db(rms(cut(p, 1, 1.4))):.0f} dB")

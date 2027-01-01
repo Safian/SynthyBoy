@@ -8,8 +8,8 @@
        mpc-package-steps.py publish STAGED PUBLISHED PREVIOUS
 
 pack-id      prints the "id" of a content pack manifest.
-manifest     writes PLUGIN_FOLDER/plugin.json and version.xml from the committed files next to SOURCE_PLUGIN.json: plugin.json gets "version" and
-             "build" from <version>major.minor.patch.build</version> of version.xml and keeps file32 / file64 only for the binaries that exist in
+manifest     writes PLUGIN_FOLDER/plugin.json and version.xml from the committed files next to SOURCE_PLUGIN.json: plugin.json gets "version" =
+             <version>major.minor.patch</version> of version.xml (no "build" key, as in the Open MPC catalog) and keeps file32 / file64 only for the binaries that exist in
              PLUGIN_FOLDER (a --skin-only folder without any binary keeps both).
 tab-finding  prints the validator's tab-count finding when the skin has more tabs than the SDK states and no more than the proven count
              (scripts/validate_synthyboy_skin.py: SDK_MAX_TABS, PROVEN_MAX_TABS); prints nothing otherwise.
@@ -33,11 +33,11 @@ def manifest(args):
     source, folder = Path(args.source), Path(args.folder)
     version_xml = source.parent / "version.xml"
     data = json.loads(source.read_text(encoding="utf-8"))
-    m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\.(\d+)\s*</version>", version_xml.read_text(encoding="utf-8"))
+    m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\s*</version>", version_xml.read_text(encoding="utf-8"))
     if not m:
-        sys.exit("mpc-package-steps.py: no <version>major.minor.patch.build</version> in %s" % version_xml)
+        sys.exit("mpc-package-steps.py: no <version>major.minor.patch</version> in %s" % version_xml)
     data = {k: v for key, value in data.items() for k, v in (
-        [("version", m.group(1)), ("build", int(m.group(2))), (key, value)] if key == "description" else [(key, value)])}
+        [("version", m.group(1)), (key, value)] if key == "description" else [(key, value)])}
     missing = [k for k in ("file32", "file64") if k in data and not (folder / data[k]).is_file()]
     present = [k for k in ("file32", "file64") if k in data and k not in missing]
     if not present and not args.skin_only:

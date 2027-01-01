@@ -6,7 +6,7 @@
 
 ## Tests
 
-Follow the [alpha policy](../AGENTS.md#build-and-check) for components, bindings and skin edits.
+Follow the [pre-1.0 policy](../AGENTS.md#build-and-check) for components, bindings and skin edits.
 
 ## Style and distribution
 - Native colours come only from `components/colors.json`, sizes and local layouts only from `components/sizes.json`. Native builders and image generators read them through `components/style.py`. No copied hex/RGB/RGBA colour, hard-coded pixel size or fallback palette. Versions, parameter ids, sample counts and normalised ratios are not style data.
@@ -33,11 +33,11 @@ Follow the [alpha policy](../AGENTS.md#build-and-check) for components, bindings
 - Resolve each handle individually with `host_params.parameter("kTextEditKey")`, `parameters(...)`, `parameter_numbers(...)` or `offset(...)`. The C++ probe reads the headers and host list. Add missing handles first. Never hard-code indices or assume consecutive values.
 - Order: groups run from basic to extra, so a weaker device can leave out the tail: what every page needs, then macros 9-16 and oscillators C and D, and last the voice variation, steps and sequence
   with their UI and ARP / SEQ.
-- Until 1.0 the list may change freely: put a new entry into its group, delete one with its last consumer, then run `python3 scripts/host-list-lock.py renumber` (moves the bindings of the skin and writes `shell-mpc/host_list.lock`; test `synthyboy_py_host_list_lock`). From the [freeze at 1.0](../docs/RELEASE.md#parameter-freeze-at-10) on, append only.
+- Until 1.0 the list may change freely: put a new entry into its group, delete one with its last consumer, then run `python3 scripts/host-list-lock.py renumber` (moves the bindings of the skin and writes `shell-mpc/host_list.lock`; test `synthyboy_py_host_list_lock`) and `scripts/skin-archives-rebuild.sh` (the package build refuses archives with the old numbers). From the [freeze at 1.0](../docs/RELEASE.md#parameter-freeze-at-10) on, append only.
 - Remove obsolete entries with their consumers. `tools/host-param-map/host_param_map.py doc` generates `docs/dsp-knowledge/host-parameters.md`. The `host_parameters_doc` test checks every entry has a consumer. This keeps skin indices below the XL limit of 4096.
 
 ## Parameter type -> UI kit component
-- One function has one control and one name on every page: page power = the power button beside the title (`tabs.header_power`), timing = the HZ / BPM / KEY radio, trigger = MODE, voices of a random LFO = the VOICES radio, option words with the same spelling (upper case in a radio; `choice_names.h` gives the text of a list row). A dropdown stands for a radio only where the radio does not fit (MODE on Play, the output list of an oscillator or filter header); the screen's page in `docs/ui-components/screens/` says so.
+- One function has one control and one name on every page: page power = the power button beside the title (`tabs.header_power`), tempo sync = the text switch SYNC with every note length (straight, `1/8D`, `1/8T`) in the one RATE or time dial, an LFO also has the switch KEY, trigger = MODE, voices of a random LFO = the VOICES radio, option words with the same spelling (upper case in a radio; `choice_names.h` gives the text of a list row). A dropdown stands for a radio only where the radio does not fit (MODE on Play, the output list of an oscillator or filter header); the screen's page in `docs/ui-components/screens/` says so.
 - Two switches of which one leaves the other without effect are one radio of the states that differ.
 - Every dropdown face is 40 px high (`height.intermediate`), centred in its touch cell of at least 56 px where the page has the room; the boxes in one row with it have the same height (`mod_row.face_height`).
 - `int` / numeric (integer or continuous): never a dropdown (`selector_face` with an arrow is forbidden). Use a numeric value field (`name_value_box` / stepper, no arrow) or a dial (`dial`).

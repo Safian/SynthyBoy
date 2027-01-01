@@ -375,7 +375,7 @@ def action_cell_definition(row, pictures=None):
         child["bounds"]["boundsType"] = "Proportional"
     passive = row.get("passive", False)
     opens_list = _style_size("button.skin_action_variants")[row["variant"]].get("opens_list")
-    parts = [focus_ring_part(), list_opener_button(name=row["name"], on=pictures["on"][0], off=pictures["off"][0])] if opens_list else [child]
+    parts = [list_opener_button(name=row["name"], on=pictures["on"][0], off=pictures["off"][0]), focus_ring_part()] if opens_list else [child]
     return {"version": 2, "actions": list_open_actions() if opens_list else action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
             "ignoreMousePresses": passive, "disableCoarseDataWheel": passive or row.get("no_wheel", False), "componentsData": parts}
 
@@ -436,7 +436,7 @@ def label_cell_definition(variant, skins_dir):
     style = {"version": 1, "font": {"version": 1, "name": "Titillium Web", "style": "Bold", "height": look["font"]}, "colour": _style_argb(look["colour"]),
              "justification": look["justification"], "case": "Original"}
     label = part("name", "Label", {"version": 1, "textStyle": style, "type": "Name", "handleName": look["handle"]}, look["rect"])
-    parts = [focus_ring_part(), label]
+    parts = [label, focus_ring_part()]
     if look.get("list"):
         write_transparent_hit(skins_dir)
         parts.append(list_opener_button())
@@ -630,6 +630,28 @@ def radio_row_definition(row, *, hit_height=None):
             "ignoreMousePresses": row.get("pass_through", False), "disableCoarseDataWheel": False, "componentsData": parts}
 
 
+def switch_row_pictures(row):
+    """The pictures of a `switches` row: the text switches of `active_text.skin_cells`."""
+    from components.native.active_text.active_text import active_text_cell_pictures
+    width, height = row["size"]
+    return [(text, active_text_cell_pictures(f"active_text_{text.lower()}_{width}x{height}", text, row["size"])) for text in row["texts"]]
+
+
+def switch_row_definition(row):
+    """Text switches one under the other of which at most one is on: the value 0 = all off, n = the switch n. Every switch has one button per value, so exactly one takes the tap:
+    the lit one writes 0, the others n. The caller maps `Selected<value>` to the gate of the value on the parameter of Data."""
+    clear = {"version": 1, "colour": "0", "image": ""}
+    width, height = row["size"]
+    steps = len(row["texts"]) + 1
+    parts = []
+    for index, (text, pictures) in enumerate(switch_row_pictures(row)):
+        for value in range(steps):
+            lit = value == index + 1
+            parts.append(button(f"{text} {value}", (0, index * height, width, height), pictures["on" if lit else "off"][0], None, 0 if lit else index + 1, steps, gates=(f"Selected{value}",)))
+    return {"version": 2, "actions": action_button_actions(), "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
+            "ignoreMousePresses": row.get("pass_through", False), "disableCoarseDataWheel": False, "componentsData": parts}
+
+
 def disabled_radio_cell(enabled):
     """Only images and captions. Ignoring the parent does not block a native child button."""
     from components.native.active_text.active_text import state_images
@@ -652,10 +674,15 @@ def disabled_radio_cell(enabled):
 def radio_rows(skins_dir, file):
     """The radio rows of `button.skin_radio_rows` that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`. A row holds `file`, the `texts`,
     the `size` of one button, `tall` (the 40 px face), optionally `columns` to wrap the group or `led_layout` to choose a vertical or horizontal LED group,
-    `hit_twin` = {name, height} to derive transparent hit buttons over the same positions, and `disabled_twin` = the name of the dimmed copy without touch (shown while the group does not apply)."""
+    `switches` = a column of text switches (`switch_row_definition`), `hit_twin` = {name, height} to derive transparent hit buttons over the same positions, and `disabled_twin` = the name of the dimmed copy without touch (shown while the group does not apply)."""
     cells = {}
     for key, row in _style_size("button.skin_radio_rows").items():
         if row["file"] != file:
+            continue
+        if row.get("switches"):
+            for _, pictures in switch_row_pictures(row):
+                write_pictures(skins_dir, pictures)
+            cells[key] = switch_row_definition(row)
             continue
         cells[key] = radio_row_definition(row)
         for _, pictures in radio_row_pictures(row):

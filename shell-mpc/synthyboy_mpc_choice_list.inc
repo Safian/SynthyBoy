@@ -46,11 +46,13 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
         if (typeIdx >= 0)
             oscType = static_cast<int> (std::lround (paramMirror[typeIdx].load (std::memory_order_relaxed)));
     }
-    const bool spectral = oscType == synthyboy::kOscTypeSpectral;
+    current = std::clamp (static_cast<int> (std::lround (paramMirror[paramIndex].load (std::memory_order_relaxed) - info.min)),
+                          0, synthyboy::kNumWarpTypes - 1);
+    const bool currentSupported = current == 0 || synthyboy::synth::warpReads (oscType, current).amount;
     const nativeui::choicelist::CacheKey cacheKey {
-        nativeui::choicelist::CanonicalKind::WarpType, spectral ? 1 : 0, 0
+        nativeui::choicelist::CanonicalKind::WarpType, oscType, 0
     };
-    if (const auto* cached = choiceListCache.find (cacheKey))
+    if (const auto* cached = currentSupported ? choiceListCache.find (cacheKey) : nullptr)
     {
         nativeui::choicelist::ChoiceListCache::materialize (*cached, items, 0);
     }
@@ -62,16 +64,14 @@ bool PluginInstance::buildWarpItems (int paramIndex, nativeui::choicelist::Items
                 [&] (int idx) { return synthyboy::toNormalised (info, info.min + static_cast<float> (idx)); },
                 [&] (int idx)
                 {
-                    // Spectral warps (kFirstSpectralWarp and on) only act on the Spectral oscillator.
-                    if (idx >= synthyboy::kFirstSpectralWarp && ! spectral)
-                        return false;
-                    return true;
+                    if (idx == 0 || idx == current)
+                        return true;
+                    return synthyboy::synth::warpReads (oscType, idx).amount;
                 }))
             return false;
-        choiceListCache.put (cacheKey, items);
+        if (currentSupported)
+            choiceListCache.put (cacheKey, items);
     }
-    current = std::clamp (static_cast<int> (std::lround (paramMirror[paramIndex].load (std::memory_order_relaxed) - info.min)),
-                          0, synthyboy::kNumWarpTypes - 1);
     return true;
 }
 
@@ -403,7 +403,8 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
         }
         else
         {
-            choiceNames (n::kDestinationNames, n::kLastRoute + 1, state.destination());
+            const auto& destInfo = synthyboy::paramTable()[synthyboy::findParamIndex (synthyboy::hashKey ("osc1.destination"))];
+            choiceNames (destInfo.choices, static_cast<int> (synthyboy::choiceCount (destInfo)), state.destination());
             title ("Routing");
             choiceListCache.put (cacheKey, items);
             items.binding = state.bindingRevision();
@@ -473,6 +474,8 @@ bool PluginInstance::choiceItems (int hostIndex, nativeui::choicelist::Items& it
                 title ("ROOT");
                 return true;
             }
+            if (isWarpTypeParam (cell.target))
+                return buildWarpItems (cell.target, items, current);
 
             const auto& info = synthyboy::paramTable()[cell.target];
             if (info.choices == nullptr || info.numChoices < 2)
@@ -647,7 +650,7 @@ void PluginInstance::applyChoiceSelection (AEffect* e, int handle, float chosen,
             const auto cell = nativeOscSettings.at (field).cell();
             if (cell.target >= 0 && nativeOsc.snapshot().powered()
                 && cell.kind != nativeui::osc::SettingsSource && cell.kind != nativeui::osc::SettingsAction
-                && cell.kind != nativeui::osc::SettingsOctave)
+                && cell.kind != nativeui::osc::SettingsOctave && cell.kind != nativeui::osc::SettingsSemitone)
             {
                 if (cell.kind == nativeui::osc::SettingsType)
                 {

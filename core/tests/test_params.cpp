@@ -123,7 +123,7 @@ TEST (table_sanity)
         CHECK_EQ ((p.scale == Scale::stepped), (p.choiceSet != ChoiceSet::none));
         CHECK ((p.flags & kParamAutomatable) != 0);
         // only continuous / integer parameters are destinations, and the sequencer's division (a modulation moves it by whole entries)
-        CHECK ((p.flags & kParamModulatable) == 0 || p.scale != Scale::stepped || std::strcmp (p.key, "seq.division") == 0);
+        CHECK ((p.flags & kParamModulatable) == 0 || p.scale != Scale::stepped || std::strcmp (p.key, "seq.rate_beat") == 0);
         CHECK (p.decimals <= 4);
     }
     CHECK (findParam (12345u) == nullptr);
@@ -627,13 +627,13 @@ TEST (env_start_and_end_params)
     }
 }
 
-// The global swing sits behind the keys the matrix counts: straight by default, its range is the one the reference hears, the divisions run from 1/2 to 1/128 note.
+// The global swing sits behind the keys the matrix counts: straight by default, 25 and 75 are the dotted feel and its mirror, the divisions run from 1/2 to 1/128 note.
 TEST (master_swing_is_straight_by_default)
 {
     const auto& swing = byKey ("master.swing");
     CHECK (swing.key != nullptr);
-    CHECK_EQ (swing.min, 12.5f);
-    CHECK_EQ (swing.max, 87.5f);
+    CHECK_EQ (swing.min, 25.0f);
+    CHECK_EQ (swing.max, 75.0f);
     CHECK_EQ (swing.def, 50.0f);
     CHECK ((swing.flags & kParamModulatable) == 0);
     const auto& division = byKey ("master.swing_division");

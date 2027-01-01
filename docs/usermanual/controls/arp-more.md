@@ -18,14 +18,6 @@ Copies the 16 steps you see to the next 16.
 
 Draws new pitches from the scale of the Master page and keeps the rhythm.
 
-### 4. Selected MPC clip to SEQ
-
-Reads the clip you selected on the MPC. Needs the Clip Bridge.
-
-### 5. SEQ to selected MPC clip
-
-Appends one pass of the pattern to the clip. Needs the Clip Bridge.
-
-### 6. Undo
+### 4. Undo
 
 Takes back the last edit of the page.

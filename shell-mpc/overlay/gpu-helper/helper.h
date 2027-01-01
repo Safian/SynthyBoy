@@ -313,7 +313,6 @@ private:
     void ensureLayerBlock();
     LayerFields makePresentFields (uint32_t fb) const noexcept;
     LayerFields makeHideFields() const noexcept;
-    void releaseSurfaceBo (void* p);
     void hidePlane();
 
     struct Import { uint32_t key = 0, handle = 0, fb = 0; };

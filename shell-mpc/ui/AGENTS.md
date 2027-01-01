@@ -33,5 +33,5 @@ Header-only C++17, namespace `synthyboy_mpc::ui`. It holds only what the host ca
 - Tests: `shell-mpc/ui/tests/` (`ui_time_ruler_host`), `shell-mpc/overlay/tests/`.
 
 ## How changes are verified in this project
-- The [alpha policy](../../AGENTS.md#build-and-check) applies during editing and integration.
+- The [pre-1.0 policy](../../AGENTS.md#build-and-check) applies during editing and integration.
 - The matching documentation for this layer lives in [UI components](../../docs/ui-components/README.md).

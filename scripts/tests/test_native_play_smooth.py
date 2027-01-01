@@ -171,36 +171,32 @@ class TestNativePlaySmooth(unittest.TestCase):
             self.assertLessEqual(x + w, f_w)
             self.assertLessEqual(y + h, f_h)
 
-    def test_play_timing_stacks_led_options_beside_smooth(self):
+    def test_play_sync_and_key_stand_beside_the_rate(self):
         skin = Path(__file__).resolve().parents[2] / "skin"
         play = json.loads((skin / "defs_play.json").read_text())
         defs = {row["key"]: row["value"] for row in play["componentDefinitions"]["localComponentDefinitions"]}
-        timing = defs["playLfoTimingButtons"]
-        self.assertTrue(timing["ignoreMousePresses"])
-        buttons = [part for part in timing["componentsData"] if part["componentData"]["type"] == "Button"]   # beside the cursor ring
-        self.assertEqual([b["componentData"]["name"] for b in buttons], ["HZ", "BPM", "KEY"])
-        visible_rows = []
-        for index, button in enumerate(buttons):
+        cell = defs["playLfoSyncButtons"]
+        self.assertTrue(cell["ignoreMousePresses"])
+        buttons = [part for part in cell["componentsData"] if part["componentData"]["type"] == "Button"]   # beside the cursor ring
+        found = []
+        for button in buttons:   # one button per switch and value: the lit one writes 0
             data = button["componentData"]["data"]
-            self.assertEqual((data["buttonId"], data["numButtonsInGroup"], data["handleName"]), (index, 3, "Data"))
-            self.assertTrue(data["onImage"].startswith("btn_radio_led_vertical_large_"))
-            y = index * 38
-            self.assertEqual(button["bounds"]["bounds"], f"0 {y} 96 32")
-            with Image.open(skin / data["onImage"]) as face:
-                _, top, _, bottom = face.getchannel("A").point(lambda a: 255 if a >= 80 else 0).getbbox()
-            visible_rows.append((y + top, y + bottom))
-        self.assertEqual([bottom - top for top, bottom in visible_rows], [14, 14, 14])
-        for (_, bottom), (top, _) in zip(visible_rows, visible_rows[1:]):
-            self.assertEqual(top - bottom, 24)
+            gate, = button["bounds"]["additionalInvalidatingHandles"]
+            self.assertEqual((data["numButtonsInGroup"], data["handleName"]), (3, "Data"))
+            found.append((button["bounds"]["bounds"], gate, data["buttonId"], data["onImage"]))
+        self.assertEqual(found, [(f"0 {56 * n} 96 56", f"Selected{value}", 0 if value == n + 1 else n + 1, f"active_text_{name}_96x56_{'on' if value == n + 1 else 'off'}.png")
+                                 for n, name in enumerate(("sync", "key")) for value in range(3)])
 
         tabs = focus_order.strip_plain(json.loads((skin / "TUI.json").read_text()))["pageData"]["tabs"]
         tab = next(tab for tab in tabs if tab["tabName"] == "Play")
         children = {c["componentData"]["name"]: c for c in tab["componentDefinition"]["componentsData"]}
         row = children["Play Native EnvLfo TIMING 1-6"]
-        self.assertEqual([m for m in row["handle remapping"]["map"] if m["key"] != "QBank"], [{"key": "Data", "value": host_params.parameter("kPlayLfoStandardSync")}])
-        self.assertEqual(row["bounds"]["acceptsHWFocus"], "Yes")   # a row of radio buttons is one cursor stop (components/native/focus_stops)
+        self.assertEqual([m for m in row["handle remapping"]["map"] if m["key"] != "QBank"], [
+            {"key": "Data", "value": host_params.parameter("kPlayLfoStandardSync")},
+            *({"key": f"Selected{value}", "value": f"IndexedEnabling/{value}/3/{host_params.parameter('kPlayLfoStandardSync')}"} for value in range(3))])
+        self.assertEqual(row["bounds"]["acceptsHWFocus"], "Yes")   # the two switches are one cursor stop (components/native/focus_stops)
         x, y, width, height = map(int, row["bounds"]["bounds"].split())
-        self.assertEqual((width, height), (96, 108))
+        self.assertEqual((width, height), (96, 112))
         rate_x, _, rate_width, _ = map(int, children["Play Native EnvLfo RATE 1-6"]["bounds"]["bounds"].split())
         smooth_x, _, _, _ = map(int, children["Play LFO Smooth"]["bounds"]["bounds"].split())
         self.assertGreater(x, rate_x + rate_width)

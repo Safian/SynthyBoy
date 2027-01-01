@@ -302,6 +302,7 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
                 add ("gran+length" + std::to_string (m), cat (t, { { P + ".gran.length_mode", static_cast<float> (m) } }));
             add ("gran+rand", cat (t, { { P + ".gran.rand_offset", 50.0f }, { P + ".gran.rand_pitch", 7.0f }, { P + ".gran.rand_dir", 50.0f }, { P + ".gran.rand_length", 50.0f }, { P + ".gran.rand_pan", 50.0f } }));
             add ("gran+warp", cat (t, { { P + ".warp.type", 1.0f }, { P + ".gran.rand_warp", 50.0f }, { P + ".gran.rand_warp2", 50.0f }, { P + ".warp2.type", 1.0f } }));
+            add ("gran+loopmode", cat (t, { { P + ".sample.loop_mode", 1.0f }, { P + ".sample.loop_start", 20.0f }, { P + ".sample.loop_end", 45.0f } })); // LOOP GRAINS acts only while a loop mode runs
             add ("gran+loop", cat (t, { { P + ".gran.loop_grains", 1.0f }, { P + ".gran.rand_dir", 100.0f }, { P + ".sample.scan_keytrack", 1.0f }, { P + ".gran.jump_start", 0.0f } }));
         }
         else if (starts (sub, "spec."))
@@ -514,8 +515,8 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
             add (std::string ("lfo->") + dest + "+stereo", cat (o, { { "mod01.stereo", 1.0f } }));
         }
         add ("lfo+nosmooth", cat (cat (rate, lowCut), cat (routeOverrides (1, src, "osc1.level", 80.0f), { { L + ".smooth", 0.0f } })));
-        add ("lfo+smooth-slow", cat (cat (rate, lowCut), cat (routeOverrides (1, src, "osc1.level", 80.0f), { { L + ".smooth", 1.0f }, { L + ".smooth_time", 400.0f } })));
-        for (int sync = 1; sync <= 4; ++sync)
+        add ("lfo+smooth-slow", cat (cat (rate, lowCut), cat (routeOverrides (1, src, "osc1.level", 80.0f), random ? Ovs { { L + ".smooth", 1.0f } } : Ovs { { L + ".smooth", 1.0f }, { L + ".smooth_time", 400.0f } })));
+        for (int sync = 1; sync <= 2; ++sync)
             add ("lfo+sync" + std::to_string (sync), cat (cat (cat (rate, lowCut), routeOverrides (1, src, "osc1.level", 80.0f)), { { L + ".sync", static_cast<float> (sync) } }));
         if (! random)
         {
@@ -577,7 +578,7 @@ static std::vector<Context> contextsForBase (const ParamInfo& info)
         const Ovs on = { { G + ".on", 1.0f } };
         const Ovs effect = fxSlot (1, static_cast<int> (kFxTypeDistortion), { { "distortion.drive", 20.0f } });
         add (G, on);
-        add ("splitter+bypass", cat (on, { { G + ".low_bypass", 1.0f } }));
+        add ("splitter+bypass", cat (on, { { G + (G == "splitter_ms" ? ".mid_bypass" : ".low_bypass"), 1.0f } }));
         add (G + "+rack", cat (cat (on, effect), { { G + ".rack", 1.0f } }));
         add (G + "+order", cat (cat (on, effect), { { "fxi01.order", 500.0f } }));
         add (G + "+loud", cat (on, { { "master.volume", 0.0f }, { "osc1.level", 100.0f } }));
@@ -687,13 +688,13 @@ std::vector<Context> contextsFor (const ParamInfo& info)
 
     if (starts (k, "seq.") || starts (k, "master.swing"))
     {
-        const Ovs arp = { { "seq.on", 1.0f }, { "seq.division", 6.0f }, { "seq.gate", 60.0f } };
+        const Ovs arp = { { "seq.on", 1.0f }, { "seq.rate_beat", 19.0f }, { "seq.gate", 60.0f } };
         const Ovs pattern = both (arp, { { "seq.mode", 7.0f }, { "seq.steps", 8.0f } }), steps = both (arp, { { "seq.engine", 1.0f }, { "seq.steps", 8.0f } });
         if (starts (k, "master.swing"))
             add ("arp+swing", both (arp, { { "master.swing", 70.0f } }), "chord8");
         add ("arp", arp, "chord8");
         add ("arp-range", both (arp, { { "seq.range", 3.0f } }));
-        add ("arp-free", both (arp, { { "seq.timing", 0.0f }, { "seq.rate", 12.0f } }));
+        add ("arp-free", both (arp, { { "seq.sync", 0.0f }, { "seq.rate", 12.0f } }));
         add ("pattern", pattern, "chord8");
         add ("pattern-few-keys", pattern);
         add ("pattern-fold", both (pattern, { { "seq.fold", 1.0f } }));
@@ -807,7 +808,10 @@ std::vector<Context> contextsFor (const ParamInfo& info)
         add ("mpe-bend-to-x", { { "master.mpe.on", 1.0f }, { "master.mpe.bend_to_x", 1.0f }, { "master.mpe.xyz_macro", 1.0f }, { "master.mpe.bend_range", 2.0f } }, "mpe");
     }
     if (k == "master.voice_override")
+    {
         add ("override", { { "master.polyphony", 2.0f }, { "env1.release", 600.0f } }, "chord8");
+        add ("override-overlap", { { "master.polyphony", 1.0f }, { "env1.attack", 60.0f }, { "env1.release", 600.0f } }, "legato"); // a note over a held one: Kill starts a new voice, Steal retakes the old one
+    }
     if (starts (k, "mod") && k.size() > 6 && k[5] == '.' && ends (k, ".delay"))
         add ("delay-free", both (both ({ { "macro.1", 60.0f } }, lowCut), both (routeOverrides (std::atoi (k.c_str() + 3), macro1, "filter1.cutoff", 80.0f), { { k.substr (0, 6) + "delay", 300.0f } })), "long");
     if (k.size() > 5 && starts (k, "osc") && k[4] == '.' && k[3] >= '1' && k[3] <= '4')
@@ -877,7 +881,7 @@ std::vector<Context> contextsFor (const ParamInfo& info)
     {
         const std::string L = k.substr (0, k.find ('.'));
         const int src = sourceChoice (L.c_str());
-        for (int sync = 0; sync <= 4; ++sync)
+        for (int sync = 0; sync <= 2; ++sync)
             add ("rlfo-sync" + std::to_string (sync), both (both ({ { L + ".rate", 6.0f }, { L + ".sync", static_cast<float> (sync) }, { L + ".voices", 1.0f } }, lowCut), routeOverrides (1, src, "osc1.pan", 80.0f)));
     }
     if (starts (k, "rlfo") && ends (k, ".smooth")) // the glide belongs to Sample and hold

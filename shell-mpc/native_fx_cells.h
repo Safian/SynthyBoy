@@ -64,8 +64,7 @@ inline const synthyboy::ParamInfo* fxSourceInfo (int source) noexcept
 struct FxChoiceDomain { int id; const char* key; };
 constexpr FxChoiceDomain kFxChoiceDomains[] = {
     { kFxModel, "fxfilter.model" },
-    { kFxSync, "chorus.sync" }, { kFxSync, "delay.sync" }, { kFxSync, "flanger.sync" },
-    { kFxSync, "phaser.sync" }, { kFxSync, "bode.sync" }, { kFxSync, "convolve.sync" },
+
     { kFxDelayStyle, "delay.style" },
     { kFxDistortion, "distortion.type" }, { kFxFilterOrder, "distortion.filter_order" },
     { kFxLowMode, "eq.low.mode" }, { kFxMidMode, "eq.mid.mode" }, { kFxHighMode, "eq.high.mode" },
@@ -74,8 +73,12 @@ constexpr FxChoiceDomain kFxChoiceDomains[] = {
     { kFxMid2Mode, "eq.mid2.mode" },
 };
 
-/** A division of the tempo: a choice shown as a dial that moves in whole steps, in the place of the free rate or time. */
-inline bool fxIsDivision (const char* key) noexcept { return std::strstr (key, ".division") != nullptr; }
+/** A note value (its key ends with "_beat"): a choice shown as a dial that moves in whole steps, in the place of the free rate or time. */
+inline bool fxIsDivision (const char* key) noexcept
+{
+    const size_t length = std::strlen (key);
+    return length > 5 && std::strcmp (key + length - 5, "_beat") == 0;
+}
 
 inline int fxDomainKind (const synthyboy::ParamInfo& source, int styleModel) noexcept
 {
@@ -266,6 +269,18 @@ public:
         return validSlot (slot) && pending_[slot].load (std::memory_order_acquire) != 0;
     }
 
+    bool peekPending (Snapshot current, float& value) const noexcept
+    {
+        if (! validSlot (current.slot) || suspended_.load (std::memory_order_acquire))
+            return false;
+        const uint64_t pending = pending_[current.slot].load (std::memory_order_acquire);
+        if (pending == 0 || (pending & kRevisionMask) != (current.link & kRevisionMask))
+            return false;
+        const auto bits = static_cast<uint32_t> (pending);
+        std::memcpy (&value, &bits, sizeof bits);
+        return true;
+    }
+
     bool take (int slot, const FxCell& expected, float& value) noexcept
     {
         if (! validSlot (slot))
@@ -400,6 +415,7 @@ public:
     Snapshot at (int index) const noexcept { return bank_.at (index); }
     bool report (Snapshot current) noexcept { return bank_.report (current); }
     bool needsReport (Snapshot current) const noexcept { return bank_.needsReport (current); }
+    bool peekPending (Snapshot current, float& value) const noexcept { return bank_.peekPending (current, value); }
     void post (Snapshot current, float value) noexcept { bank_.post (current, value); }
     void postList (Snapshot current, float value) noexcept { bank_.postList (current, value); }
 

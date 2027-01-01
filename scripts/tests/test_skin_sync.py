@@ -359,7 +359,7 @@ class TestSkinSync(unittest.TestCase):
 ALLOWED_ROW_KEYS = {
     "selector.skin_list_cells": {"file", "variant", "width", "x", "y", "caption_text", "focus", "button", "button_id", "button_count", "inactive"},   # button: "cell" (the hit button covers the cell) or "self" (no hit button)
     "selector.skin_header_rows": {"file", "title_width", "title_kind", "route", "route_x", "targets", "slots"},   # slots: which cell stands where, its handles and views
-    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through", "columns", "led_layout", "disabled_twin", "caption", "tall"},
+    "button.skin_radio_rows": {"file", "texts", "icons", "joined", "size", "hit_twin", "pass_through", "columns", "led_layout", "disabled_twin", "caption", "tall", "switches"},
     "button.skin_label_cells": {"file", "variant"},
     "button.skin_faces": {"text", "icon", "size", "height", "top", "align", "frames", "active", "disabled", "colour"},   # the state pictures of hand-placed buttons, one row per file
     "fader.skin_level_faders": {"file", "height", "inactive"},
@@ -369,7 +369,7 @@ ALLOWED_ROW_KEYS = {
     "name_value.skin_readout_lists": {"file", "height", "name", "rows", "inactive"},
     "panel.skin_block_cards": {"file", "size", "title", "framed", "ruled", "group"},
     "panel.skin_page_titles": {"file", "title"},
-    "active_text.skin_cells": {"file", "text", "size", "inactive", "inverted"},
+    "active_text.skin_cells": {"file", "text", "size", "inactive", "inverted", "ring_height"},
     "level.skin_labelled_dials": {"file", "variant", "polarity", "knob", "name", "value", "width", "inactive", "number_menu", "nameless"},   # the three rects are the layout of the cell
     "level.skin_state_pairs": {"file", "active", "active_focus", "coarse", "gate", "inactive", "name"},   # which twin is which, and its gate: structure
     "level.skin_pair_panels": {"file", "size", "cells", "untitled", "cell_width", "content_y", "handle", "title", "vertical", "title_rect", "title_font", "value_font", "value_gap", "name_font", "name_gap", "name_height", "title_width", "polarities"},

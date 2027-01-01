@@ -47,4 +47,4 @@ python3 .agents/skills/mpc-open-screen/mpc-screen.py [--device xl] open "Osc A"
 - The host keeps a snapshot of the Q-Link map inside a project and the snapshot wins over the skin. After the parameter numbering or `Q-Links.json` changed, reset the project at install: `scripts/device-test-project.sh [--device k61|xl] reset <Q-Links.json>` (`check` only compares; `put <file.xpj>` writes a project as `Sbtest`). `Sbtest` is disposable. Dead Q-Link knobs or "PLUGIN PARAMETER <n>" on the XL's knob displays can indicate a stale snapshot. Compare the map before diagnosing the plugin.
 
 ## Test
-`python3 .agents/skills/mpc-open-screen/test_mpc_screen.py`: offline (device profiles, navigation against a simulated device, frame decoder, composer). Run only on request during alpha.
+`python3 .agents/skills/mpc-open-screen/test_mpc_screen.py`: offline (device profiles, navigation against a simulated device, frame decoder, composer). Run only on request before 1.0.

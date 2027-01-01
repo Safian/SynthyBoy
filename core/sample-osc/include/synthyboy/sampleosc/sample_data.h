@@ -35,9 +35,6 @@ public:
     /** Loads and decodes WAV from memory buffer. Returns true on success. */
     bool loadFromMemory (const void* data, size_t size, const char* filename = nullptr);
 
-    /** Loads and decodes WAV file from disk. Returns true on success. */
-    bool loadFromFile (const char* filePath);
-
     /**
      * Initializes from existing planar float channels.
      * If right is nullptr, sample is treated as mono (right duplicated from left).
@@ -59,10 +56,6 @@ public:
      * channel: 0 = left/mono, 1 = right.
      */
     std::vector<OverviewPoint> computeOverview (int numPixels, int channel = 0) const;
-
-    /** Computes both left and right waveform overviews in a single pass. */
-    void computeOverviewStereo (int numPixels, std::vector<OverviewPoint>& outLeft,
-                                std::vector<OverviewPoint>& outRight) const;
 
     bool isValid() const noexcept { return numFrames_ > 0 && sampleRate_ > 0.0; }
     int numChannels() const noexcept { return numChannels_; }

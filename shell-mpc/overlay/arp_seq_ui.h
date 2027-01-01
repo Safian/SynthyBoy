@@ -45,10 +45,10 @@ public:
     /** The parameters of the page, in the order of kKeys. */
     enum Param
     {
-        kOn, kEngine, kMode, kMotion, kHold, kTimingMode, kStartMode, kRate, kDivision, kGate, kChance, kRange, kShift, kTranspose, kLowKey, kHighKey, kSteps, kBeatRetrig, kWrap, kFold, kFoldKey,
+        kOn, kEngine, kMode, kMotion, kHold, kSync, kStartMode, kRate, kNote, kGate, kChance, kRange, kShift, kTranspose, kLowKey, kHighKey, kSteps, kBeatRetrig, kWrap, kFold, kFoldKey,
         kRetrig, kStepAction, kVelRamp, kVelTime, kVelTarget, kGlobalSwing, kSwingDivision, kParams
     };
-    static constexpr const char* kKeys[kParams] = { "seq.on", "seq.engine", "seq.mode", "seq.motion", "seq.hold", "seq.timing", "seq.start", "seq.rate", "seq.division", "seq.gate",
+    static constexpr const char* kKeys[kParams] = { "seq.on", "seq.engine", "seq.mode", "seq.motion", "seq.hold", "seq.sync", "seq.start", "seq.rate", "seq.rate_beat", "seq.gate",
                                                     "seq.chance", "seq.range", "seq.shift", "seq.transpose", "seq.key_low", "seq.key_high", "seq.steps", "seq.beat_retrig", "seq.wrap", "seq.fold", "seq.fold_key",
                                                     "seq.retrig", "seq.step_action", "seq.vel_ramp", "seq.vel_time", "seq.vel_target", "master.swing", "master.swing_division" };
 
@@ -65,12 +65,17 @@ public:
             changeState (inst, preset);
         readConfig (inst);
         pull (inst);
-        pollClip (inst);
 
         float x;
         for (int k = 0; k < nativeui::seqeditor::kNumKnobs; ++k)
             if (const int f = nativeui::seqeditor::kKnobs[k]; inst.takeQVirtual (QRouter::seqKnob (k), x) && state().allows (f))
                 applyDial (f, range (f).decode (x));
+        if (inst.takeQVirtual (QRouter::kSeqLane, x) && config_.stepped())
+            showLane (range (nativeui::seqeditor::kLane).decode (x));
+        if (inst.takeQVirtual (QRouter::kSeqPage, x) && config_.stepped())
+            showPage (static_cast<int> (std::lround (x * (nativeui::seqeditor::kPages - 1))));
+        if (inst.takeQVirtual (QRouter::kSeqSetup, x))
+            showSetup (x >= 0.5f);
         takeNative (inst, nowMs);
         follow (in.live);
         flush (inst, ! gesture_);
@@ -79,6 +84,9 @@ public:
         inst.setNativeSeqEditor (s);
         for (int k = 0; k < nativeui::seqeditor::kNumKnobs; ++k)
             inst.setQVirtual (QRouter::seqKnob (k), range (nativeui::seqeditor::kKnobs[k]).encode (dialValue (nativeui::seqeditor::kKnobs[k])));
+        inst.setQVirtual (QRouter::kSeqLane, range (nativeui::seqeditor::kLane).encode (lane_));
+        inst.setQVirtual (QRouter::kSeqPage, static_cast<float> (selected_ / kPageSteps) / (nativeui::seqeditor::kPages - 1));
+        inst.setQVirtual (QRouter::kSeqSetup, setup_ ? 1.0f : 0.0f);
         inst.setUiFullOpen (false);
         publishQGroup (inst);
 
@@ -283,16 +291,10 @@ private:
             if (ui::steps::plays (p, firstStep() + i))
                 s.buttons |= 1u << i;
         const auto offer = [&s] (int command, bool on) { if (on) s.commands |= 1u << command; };
-        const bool waiting = previewTicket_ != 0, idle = ! waiting && clipTicket_ == 0;
-        offer (n::kConfirmAppend, waiting);
-        offer (n::kCancelAppend, waiting);
         offer (n::kClear, config_.stepped() && ! p.empty());
         offer (n::kCopyPage, config_.stepped() && firstStep() + kPageSteps < config_.steps);
         offer (n::kRandomNotes, config_.stepped());
-        offer (n::kClipToSeq, idle);
-        offer (n::kSeqToClip, idle && ! patterns_[1].empty());
         offer (n::kUndoEdit, ! undo_.empty());
-        s.appendNotes = appendNotes_;
         return s;
     }
 
@@ -302,7 +304,6 @@ private:
         dirty_ = pendingFinal_ = 0;
         undo_.clear();
         message_.clear();
-        clipTicket_ = previewTicket_ = 0;
         owner_ = &inst;
         preset_ = preset;
         selected_ = focus_ = base_ = 0;
@@ -320,9 +321,9 @@ private:
         config_.engine = whole (kEngine);
         config_.mode = whole (kMode);
         config_.motion = whole (kMotion);
-        config_.timing = whole (kTimingMode);
+        config_.sync = value (kSync) >= 0.5f;
         config_.start = whole (kStartMode);
-        config_.division = whole (kDivision);
+        config_.note = whole (kNote);
         config_.rateHz = value (kRate);
         config_.gate = value (kGate);
 
@@ -440,6 +441,15 @@ private:
         return moved;
     }
 
+    void showLane (int lane) { lane_ = lane; fitView(); }
+    void showSetup (bool on)
+    {
+        setup_ = on;
+        activeGroup_ = 0;
+    }
+    /** Shows a page of steps, the selected step stays in its column. */
+    void showPage (int page) { select (std::clamp (page, 0, (config_.steps - 1) / kPageSteps) * kPageSteps + selected_ % kPageSteps); }
+
     void takeNative (IInstanceView& inst, double nowMs)
     {
         namespace n = nativeui::seqeditor;
@@ -449,15 +459,9 @@ private:
             if (inst.takeNativeSeqEditor (state(), f, x))
                 applyDial (f, range (f).decode (x));
         if (inst.takeNativeSeqEditor (state(), n::kSetup, x))
-        {
-            setup_ = x >= 0.5f;
-            activeGroup_ = 0;
-        }
+            showSetup (x >= 0.5f);
         if (inst.takeNativeSeqEditor (state(), n::kLane, x))
-        {
-            lane_ = range (n::kLane).decode (x);
-            fitView();
-        }
+            showLane (range (n::kLane).decode (x));
         if (inst.takeNativeSeqEditor (state(), n::kTab, x))
         {
             tab_ = range (n::kTab).decode (x);
@@ -473,9 +477,9 @@ private:
                 fitView();
             }
         if (inst.takeNativeSeqEditor (state(), n::kPrevious, x) && x >= 0.5f)
-            select (selected_ - kPageSteps);
+            showPage (selected_ / kPageSteps - 1);
         if (inst.takeNativeSeqEditor (state(), n::kNext, x) && x >= 0.5f)
-            select (firstStep() + kPageSteps + selected_ % kPageSteps);
+            showPage (selected_ / kPageSteps + 1);
         if (inst.takeNativeSeqEditor (state(), n::kMore, x))
             run (inst, static_cast<int> (std::lround (x * n::kCommands)), nowMs);
     }
@@ -510,20 +514,6 @@ private:
                 randomNotes (inst, nowMs);
                 changed (which());
                 break;
-            case n::kClipToSeq:
-                clipTicket_ = inst.requestClipShape();
-                clipWrites_ = false;
-                say (clipTicket_ != 0 ? "READING THE CLIP" : "CLIP BRIDGE BUSY");
-                break;
-            case n::kSeqToClip:
-            {
-                auto notes = ui::steps::toClip (config_, patterns_[1]);
-                appendNotes_ = static_cast<int> (notes.size());
-                clipTicket_ = notes.empty() ? 0 : inst.previewClipWrite (std::move (notes));
-                clipWrites_ = true;
-                say (clipTicket_ != 0 ? "READING THE CLIP" : appendNotes_ == 0 ? "NO NOTES" : "CLIP BRIDGE BUSY");
-                break;
-            }
             case n::kUndoEdit:
                 patterns_[0] = undo_.back().patterns[0];
                 patterns_[1] = undo_.back().patterns[1];
@@ -533,14 +523,7 @@ private:
                 changed (0);
                 changed (1);
                 break;
-            case n::kConfirmAppend:
-                clipTicket_ = inst.confirmClipWrite (previewTicket_);
-                previewTicket_ = 0;
-                say (clipTicket_ != 0 ? "WRITING THE CLIP" : "MPC CLIP CHANGED - RETRY");
-                break;
             default:
-                inst.cancelClipPreview();
-                previewTicket_ = 0;
                 break;
         }
         lastUndo_ = -1;
@@ -581,38 +564,6 @@ private:
                 p[i].note = choices[at];
             }
     }
-    void pollClip (IInstanceView& inst)
-    {
-        if (clipTicket_ == 0)
-            return;
-        const auto r = inst.clipShapeResult();
-        if (r == nullptr || r->ticket != clipTicket_)
-            return;
-        clipTicket_ = 0;
-        if (r->action == ClipAction::Preview && r->ok)
-        {
-            previewTicket_ = r->ticket;
-            char text[96];
-            std::snprintf (text, sizeof text, "MORE: APPEND %d NOTES TO TRACK %d ROW %d?", appendNotes_, r->plan.selection.col + 1, r->plan.selection.row + 1);
-            say (text);
-            return;
-        }
-        if (clipWrites_ || r->action != ClipAction::Import || r->notes.empty())
-        {
-            say (r->status);
-            return;
-        }
-        Pattern next;
-        const int need = ui::steps::fromClip (config_, r->notes, r->beats, next);
-        remember (-1);
-        patterns_[1] = std::move (next);
-        changed (1);
-        uibind::writePlain (inst, params_[kSteps], std::min (need, synthyboy::kMaxSequencerSteps));
-        uibind::writePlain (inst, params_[kEngine], synthyboy::seq::kSeq);
-        selected_ = focus_ = 0;
-        say (need > synthyboy::kMaxSequencerSteps ? "THE CLIP IS LONGER THAN 128 STEPS" : "CLIP LOADED, C3 IS THE KEY");
-    }
-
     // ---- the window
     /** Scrolls and scales the lanes to what the pattern holds; not while a finger draws. */
     void fitView() noexcept
@@ -984,13 +935,19 @@ private:
         pen.textCentered (box.inset (6), message_.c_str(), T.fLabel, pen.c (ink (T.text)), T.fMin, T.faceLabel);
     }
 
-    // ---- the Q-Links: TIME and, by the tab, NOTES or STEP; the two halves of FEEL; the two halves of SETUP
+    // ---- the Q-Links: TIME and, by the tab, NOTES or STEP; the two halves of FEEL; the two halves of SETUP; in every view the choices beside the window and the header from left to right
+    static_assert (QRouter::virtualStepsOf (QRouter::kSeqLane) == nativeui::seqeditor::kLanes && QRouter::virtualStepsOf (QRouter::kSeqPage) == nativeui::seqeditor::kPages);
     int groupTarget (int group, int slot) const noexcept
     {
         if (slot < 0 || slot > 3)
             return -1;
         namespace n = nativeui::seqeditor;
         const auto knob = [this] (int field) { return field >= 0 && state().allows (field) ? QRouter::encode (QRouter::seqKnob (n::knobOf (field)), QRouter::kVirtual) : -1; };
+        const auto view = [this] (int id) { return config_.stepped() ? QRouter::encode (id, QRouter::kVirtual) : -1; };
+        if (group == 2)
+            return slot == 3 ? view (QRouter::kSeqPage) : params_[slot == 0 ? kSync : slot == 1 ? (seq() ? kMotion : kMode) : kStartMode];
+        if (group == 3)
+            return slot == 1 ? view (QRouter::kSeqLane) : slot == 2 ? QRouter::encode (QRouter::kSeqSetup, QRouter::kVirtual) : params_[slot == 0 ? kEngine : kHold];
         if (setup_)
         {
             static constexpr int kSetupTargets[2][4] { { kBeatRetrig, kWrap, kFoldKey, -1 }, { kVelTime, kVelTarget, -1, -1 } };
@@ -1003,7 +960,7 @@ private:
             return knob (kFeel[group][slot]);
         }
         if (group == 0)
-            return params_[slot == 0 ? (config_.timing == synthyboy::seq::kHz ? kRate : kDivision) : slot == 1 ? kGate : slot == 2 ? kGlobalSwing : kChance];
+            return params_[slot == 0 ? (config_.sync ? kNote : kRate) : slot == 1 ? kGate : slot == 2 ? kGlobalSwing : kChance];
         if (config_.stepped() && tab_ == 1)
             return knob (slot);
         static constexpr int kArpNotes[] { kRange, kShift, kTranspose, kLowKey }, kPatternNotes[] { kSteps, kShift, kTranspose, kLowKey }, kSeqNotes[] { kSteps, kTranspose, kLowKey, kHighKey };
@@ -1012,9 +969,9 @@ private:
     void publishQGroup (IInstanceView& inst)
     {
         qSlots_.beginIgnored();
-        qSlots_.ignore (inst, nativeui::ignored::ArpStart, config_.timing == synthyboy::seq::kHz && ! config_.retrig);   // a rate in Hz has no beat to start on
+        qSlots_.ignore (inst, nativeui::ignored::ArpStart, ! config_.sync && ! config_.retrig, params_[kStartMode]);   // a rate in Hz has no beat to start on
         namespace g = nativeui::ignored;
-        const bool hz = config_.timing == synthyboy::seq::kHz, pattern = ! seq() && config_.stepped();
+        const bool hz = ! config_.sync, pattern = ! seq() && config_.stepped();
         const auto s = state();
         // Off the key a new key starts only what counts from it: the ramp and the order of the notes.
         qSlots_.ignore (inst, g::ArpRetrig, ! hz && config_.start != synthyboy::seq::kStartKey && ! config_.velRamp
@@ -1031,7 +988,7 @@ private:
         qSlots_.ignore (inst, g::ArpNote, ! s.hasNote);
         qSlots_.ignore (inst, g::ArpStrum, ! s.hasNote || seq());
         qSlots_.ignore (inst, g::ArpStrumRandom, ! s.hasNote || seq() || s.strum == 0.0f);
-        qSlots_.publish (inst, config_.on ? 2 : 0, [this] (int k, int* t)
+        qSlots_.publish (inst, config_.on ? QRouter::kGroups : 0, [this] (int k, int* t)
         {
             for (int s = 0; s < 4; ++s)
                 t[s] = groupTarget (k, s);
@@ -1057,9 +1014,6 @@ private:
     bool setup_ = false, gesture_ = false, clearing_ = false;
     int dragNote_ = -1;
 
-    uint64_t clipTicket_ = 0, previewTicket_ = 0;
-    bool clipWrites_ = false;
-    int appendNotes_ = 0;
     std::string message_;
 
     int liveStep_ = -1, liveCount_ = -1, numHeld_ = 0, chordLen_ = 0;

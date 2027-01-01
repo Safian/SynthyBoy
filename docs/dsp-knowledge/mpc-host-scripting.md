@@ -1,15 +1,26 @@
 # MPC host scripting (Lua) and control surface
 
-SynthyBoy uses the VST2 interface. Its release package leaves the device root filesystem and host scripts untouched.
+SynthyBoy uses the VST2 interface and runs cleanly without any companion script. Its optional MPC OS 3.11+ host bridge (`mpc-host-bridge/SynthyBoyHostBridge/`) uses the official user controller script directory and leaves the device root filesystem untouched.
 
-Source of the host facts below: the strings of the XL host executable (MPC OS 3.10.1) and the stock device script `mpkMiniMkIV.lua`, both read outside this repository.
+Sources of the host facts below: the strings of the XL host executable (MPC OS 3.10.1), the stock device script `mpkMiniMkIV.lua`, and the official MPC SDK 1.0 (MPC OS 3.11) controller scripting documentation (`inmusic-software/mpc-sdk`).
 
 ## Facts
 
-- The host embeds a **sol2 Lua scripting API** (Lua 5.4: search path `/usr/local/share/lua/5.4/?.lua`, sol2 type-name strings, `ScriptRunner::Impl::RunScriptNow(juce::File)` and `DriveAdded` run on a `ThreadPool`).
-- **API surface for Q-Links:** `mpc.controlSurface.qlinks`, described by the host's own doc strings as "16 Q-Link knobs, with Touch and Twist functionality"; members `GetNumQLinks`, `Touch` ("a single, instantaneous, on/off touch of the knob"), `Rotate` (rotate position by a delta -127..127, optional fine adjust), `SetPosition` (0-127), `GetPosition`, `SetValue` / `GetValue`, target name, `ValueString`. The stock script reads `mpc.controlSurface.qlinks[i]` and `.GetNumQLinks()` and registers CC mappings through `AddInfiniteCCToQLink`, `RemoveInfiniteCCToQLink` and `SetQLinkFineAdjust`.
-- **No route from a VST2 plugin to the host's Lua state**: the SDK host contract names none, so the Q-Link members above are reachable only from a device script.
-- **No path for a plugin to change the host tab or page**: the SDK names none. Skin action strings present in the host: `SubTab/`, `CurrentSubTab`, `PageIndex/Set/`, `PageIndex `.
+- The host embeds a **sol2 Lua scripting API** (Lua 5.4.7 in MPC 3.11; search path `/usr/local/share/lua/5.4/?.lua`, sol2 type-name strings, `ScriptRunner::Impl::RunScriptNow(juce::File)` and `DriveAdded` run on a `ThreadPool`). All scripts share one global interpreter on MPC's main UI thread; declare helpers `local`.
+- **MPC OS 3.11 user script installation (Scripting Interface 1.0):** unsigned `.ini` + `.lua` pairs live in `<User internal storage>/MPC Documents/Devices/<Folder>/` (no rootfs edits, no `LD_PRELOAD`, no `checksum` line) and run when **Preferences > Enhancements > Enable Enhancements** and **Unverified Controller Scripts** are on. Matching built-in MPC MIDI ports on `input=` with no `output=` line loads the script on startup without external hardware.
+- **MPC 3.11 Lua API surface relevant to UI and integration:**
+  - `mpc.ui`: `ShowTUIFeedback(primary, secondary)`; `mpc.ui.popups`: `ShowInfoPopup`, `GetButtons`, `PushButton`, `CloseCurrentPopup`.
+  - `mpc.engineMode`: `CurrentMode`, `CurrentPopup` (`"No Popup"` when clear), `RequestModeChange(name)` (modes and popups).
+  - `mpc.tui`: `MouseDown(x, y)`, `MouseUp(x, y)`, `MouseDrag(x, y)` in upright UI coordinates.
+  - `mpc.controlSurface`: `fKey1`–`fKey6`, `dataDial`, `cursor*`, `enter`, `qlinks[index]` (`TargetName`, `ValueString`, `Touch`, `Twist`, `SetPosition`, `GetPosition`, `SetValue`, `GetValue`), `pads` (`CurrentBank`, `Colour`). No API reads or sets the Q-Link mode.
+  - `mpc.tracks`: `normalTracks[i]` (`Volume`, `Pan`, `Send1`–`Send4`, `Mute`, `Solo`, `RecArm`, `Type`, `Name`), `currentTrack` (`PluginPresetName`, `PluginPresetIndex`, `NextPluginPreset`, `PrevPluginPreset`).
+  - `mpc.clipMatrix` / `mpc.masterClipMatrix`: clip query, create/copy/delete, `selectedClip.events.CreateNoteEvent(...)` (no note-listing reader in interface 1.0).
+  - `mpc.commandManager`: `Undo`, `Redo`; `mpc.engine`: `Version`, `SetUserSetting`, `SyncThreads`.
+  - `mpc.filesystem`: documented as `Read`, `Write`, `Delete`, `FileSizeMB` in SDK 1.0, but **measured on MPC OS 3.11.0.12 (XL)**: `mpc.filesystem` exposes only `{Help:function}` (methods `Read`/`Write`/`Delete` are `nil`) and `/usr/bin/MPC` exports zero `lua_*` C API symbols (`io` and `os` standard libraries are disabled, while `_G.loadfile` and `package.loadlib` are present).
+- **SynthyBoy host bridge (`mpc-host-bridge/SynthyBoyHostBridge/`, `shell-mpc/host_bridge.h`):** uses `/tmp/synthyboy-host-cmd.lua` (written atomically by `synthyboy_mpc.so` and read via `_G.loadfile`) plus seven zero-arg `extern "C"` callbacks (`sb_bridge_heartbeat`, `sb_bridge_os_311`, `sb_bridge_mode_*`, `sb_bridge_popup_*`) exported by `synthyboy_mpc.so` and bound via `package.loadlib(so_path, name)` to update in-process atomics without `lua_*` symbols (retaining the JSON state/reply parser as fallback). When live, the overlay hides immediately on `CurrentMode != "Track Edit"` or covering host popups (ignoring `"Q-Links"`), dismisses list popups via `CloseCurrentPopup` / `mpc.tui` before falling back to evdev taps, and emits `ShowTUIFeedback` on display errors.
+- **No direct route from a VST2 plugin to the host's Lua state** without a user controller script; the SDK VST2 host contract names none.
+- **No skin-tab selector API:** Lua cannot name or switch `TUI.json` tabs directly (only physical `fKey1`–`fKey6` presses can be simulated). Skin action strings present in the host: `SubTab/`, `CurrentSubTab`, `PageIndex/Set/`, `PageIndex `. HYPOTHESIS: `SubTab/<n>` is reached only by a host touch; `PageIndex/Set/1,N` is the Q-Link bank selector (it matches the skin generator's use).
+- The installed XL script path is confirmed by [device inspection](#live-factory-pad-perform-dependencies-read-only-device-inspection). The XL control surface may use ALSA rawmidi `hw:0,0,1`. The host links `snd_rawmidi_*`, but no log identifies the node.
 
 ## Pad Perform data on MPC OS 3.10.1.12
 
@@ -42,3 +53,9 @@ The plugin suppresses a captured note and its release. The release lookup uses t
 In a developer build, enable `key_mode=info` before arming to log the first forwarded and first selected note-on per arming. Check forwarding during playback and selection after stopping for both values of `live_flag`.
 
 Oscillator Setup also uses the note values the host resolves. With From Akai Hardware on, real-time Note On events, or Note On events while transport is stopped, toggle the current oscillator’s Transpose Snap pitch class. The events continue through the sound path. The note bits are combined on the MIDI thread and applied on the UI thread, preserving Snap Note and cancelling the input session when the oscillator or editor changes.
+## Open questions
+
+- `mpc.ui.popups.CloseCurrentPopup()` closes a skin `MenuOverlay` popup on MPC OS 3.11.0.12 XL (`popup_close_bridge: 1`, `popup_close_taps: 0`).
+- Does `mpc.engine.SetUserSetting("ShowQLinksStatusOverlay", ...)` suppress and restore the Key 61 Q-Link status panel live without a host restart? Needs device verification.
+- Does any `audioMaster` opcode switch the host tab or page? The SDK describes none.
+- Which node is the XL control surface, and does the host act on controller messages injected there? No log exists.

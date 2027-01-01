@@ -4,9 +4,9 @@ See the [release stage and project compatibility](VERSIONS.md) for user expectat
 
 ## Product versioning
 
-`mpc-package/version.xml` defines `major.minor.patch.build` for CMake, `scripts/product_version.py`, MPC packaging and the built manifest. VST2 reports `major * 1000 + minor * 100 + patch * 10 + build`. [State](ARCHITECTURE.md#42-state-and-preset-format) and [packs](CONTENT-PACKS.md) have independent versions.
+`mpc-package/version.xml` defines `major.minor.patch` for CMake, `scripts/product_version.py`, MPC packaging and the built manifest (the same three-part version as the Open MPC catalog). VST2 reports `major * 1000 + minor * 100 + patch * 10`. [State](ARCHITECTURE.md#42-state-and-preset-format) and [packs](CONTENT-PACKS.md) have independent versions.
 
-Version lines: the main line (`develop`) carries the version that follows the last tag (`vMAJOR.MINOR.PATCH`). A side branch keeps the major.minor.patch of the tag it left; its fourth number is the id of the branch, not a counter, so a device build or a stamped screen photo names the branch it came from. A side branch writes its id into `mpc-package/version.xml` when it starts, and that change is not merged into the main line.
+Version lines: the main line (`develop`) carries the version that follows the last tag (`vMAJOR.MINOR.PATCH`). A side branch has the same version as the tag it left. A device build or a stamped screen photo names its source through the git revision printed with the version, not through the version number.
 
 ## Parameter freeze at 1.0
 
@@ -79,7 +79,8 @@ The packager performs strict verification of the plugin folder before creating t
   - `--arch all`: requires both binaries.
 * **Manifest & Metadata**: `plugin.json` must declare the matching binary (`file32` for armv7, `file64` for aarch64); the resulting archive includes a clean single-architecture `plugin.json` without dangling references. `version.xml` must exist.
 * **Skins**: `Plugin Skins/` must contain `TUI.json` and `Q-Links.json`.
-* **Content**: Run `python3 scripts/check-xpl-set.py content` to compare each browser state with its native preset, including the master gain. `Content/presets/`, every `Content/packs/<pack id>/` and `Presets/*.xpl` must be the content of `--content-root` (default: `content/` of the repository): the same `contentpack.json`, every listed file with its size and checksum, no unlisted file, and the browser presets of `browser-presets.sha256`. A folder built with `--xpl-presets off` is refused.
+* **Preset order**: Run `python3 scripts/sync-browser-presets.py --lock` and commit `content/preset-order.txt`. It gives new presets their fixed places after the released ones. Never remove a released preset or move its line: projects store the position, and the PRESET field would show another name ([why](dsp-knowledge/skin-host-behaviour.md)).
+* **Content**: Run `python3 scripts/check-xpl-set.py --release content` to check the fixed places and compare each browser state with its native preset, including the master gain. `Content/presets/`, every `Content/packs/<pack id>/` and `Presets/*.xpl` must be the content of `--content-root` (default: `content/` of the repository): the same `contentpack.json`, every listed file with its size and checksum, no unlisted file, and the browser presets of `browser-presets.sha256`. A folder built with `--xpl-presets off` is refused.
 * **No other file**: a file outside the binaries named by `plugin.json`, the GPU helpers, `Plugin Skins/` (`.json`, `.png`), `Content/colors.json`, `Content/sizes.json`, `Content/screen-photo-build.json` and the checked content is refused.
 
 On any verification failure, the script aborts with a descriptive error message and exit code 1.

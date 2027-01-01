@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 
 FOLDER = "Safian - VST - SynthyBoy"
+USER_DATA = "Content/SynthyBoy"   # the player's own wavetables and LFO shapes on a device without an SD card: kept on upgrade and removal
 ARCHES = {"armv7": "file32", "aarch64": "file64"}
 
 
@@ -45,7 +46,8 @@ def main():
             entry.write_text(f'<PLUGIN name="SynthyBoy" file="{Path(so).name}" format="VST" category="Synth" manufacturer="Safian" '
                              f'version="{version}" uid="{uid}" isInstrument="1" numInputs="0" numOutputs="2" />\n')
             subprocess.run([sys.executable, str(a.tools / "release.py"), "--so", str(stage / so), "--skin", str(stage), "--entry", str(entry),
-                            "--version", version, "--repo", a.repo, "--license", manifest["license"], "--so-path", so, "-o", str(a.out)], check=True)
+                            "--version", version, "--repo", a.repo, "--license", manifest["license"], "--so-path", so,
+                            "--user-data", USER_DATA, "-o", str(a.out)], check=True)
         packed = a.out / f"SynthyBoy-{version}-mpc-{arch}.zip"
         subprocess.run([sys.executable, str(a.tools / "catalog_check.py"), str(packed), "--catalog", "--expect-id", "synthyboy",
                         "--expect-repo", a.repo], check=True)

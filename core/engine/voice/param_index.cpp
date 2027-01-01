@@ -73,7 +73,7 @@ ParamIndex build()
     {
         LfoIdx& l = p.lfo[n - 1];
 #define K(field, key) l.field = find ("lfo%d." key, n)
-        K (shape, "shape"); K (rate, "rate"); K (sync, "sync"); K (division, "division"); K (syncType, "sync_type"); K (phase, "phase");
+        K (shape, "shape"); K (rate, "rate"); K (sync, "sync"); K (division, "rate_beat"); K (syncType, "sync_type"); K (phase, "phase");
         K (fadeIn, "fade_in"); K (delay, "delay"); K (smooth, "smooth"); K (smoothTime, "smooth_time"); K (stereo, "stereo");
         K (keyTranspose, "keytrack_transpose"); K (keyTune, "keytrack_tune"); K (mono, "mono"); K (direction, "direction"); K (host, "host"); K (swing, "swing");
 #undef K
@@ -82,7 +82,7 @@ ParamIndex build()
     {
         RlfoIdx& l = p.rlfo[n - 1];
 #define K(field, key) l.field = find ("rlfo%d." key, n)
-        K (style, "style"); K (rate, "rate"); K (sync, "sync"); K (division, "division"); K (syncType, "sync_type"); K (voices, "voices");
+        K (style, "style"); K (rate, "rate"); K (sync, "sync"); K (division, "rate_beat"); K (syncType, "sync_type"); K (voices, "voices");
         K (keyTranspose, "keytrack_transpose"); K (keyTune, "keytrack_tune"); K (fadeIn, "fade_in"); K (smooth, "smooth");
 #undef K
     }

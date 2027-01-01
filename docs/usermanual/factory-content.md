@@ -192,18 +192,24 @@ Presets marked † in [Factory sounds](factory-sounds.md) use these files. Wavet
 
 | Preset | Files |
 |---|---|
-| Break Dealer | `drum_loop_120bpm.wav`, `small_room.wav` (sample, impulse) |
-| Cliff Diver | Kick Chirp, Shark Fin (wavetables) |
+| Bowed Mist Strings | `bowed_tone.wav` (sample) |
+| Cabinet Growl | `cabinet_colour.wav` (impulse) |
 | CyberShark | Shark Fin (wavetable) |
 | CyberShark Frenzy | Shark Fin (wavetable) |
 | Dentist Says Ahh | Saw Lowpass Sweep (wavetable) |
 | Glass Monastery | Choir Blend, Glass Harmonica (wavetables) |
 | Haunted Carousel | Organ Drawbars 16 (wavetable) |
-| Paper Shredder | Shark Fin (wavetable) |
-| Robot Gossip | Kick Chirp (wavetable) |
-| Skipping Record | `drum_loop_120bpm.wav` (sample) |
+| Hoover Dam | PWM Saw Blend (wavetable) |
+| Liquid Chord Cloud | `chord_pad_sections.wav`, `plate.wav` (sample, impulse) |
+| Midnight Marimba | `mallet_marimba.sfz`, `small_room.wav` (instrument, impulse) |
+| Nylon Sunset | `pluck_nylon.sfz`, `small_room.wav` (instrument, impulse) |
+| Rising Grain | `rising_texture.wav` (sample) |
+| Spectral Choir Drift | `vowel_pad.wav`, `plate.wav` (sample, impulse) |
+| Spectral Gong Drone | `gong_metal.wav`, `plate.wav` (sample, impulse) |
 | Sunday Slippers | `cabinet_colour.wav`, `plate.wav`, `small_room.wav` (impulses for a Convolve you add) |
 | Swamp Boss | Vowel Cycle Men (wavetable) |
+| Vacuum Cleaner | Cymbal Cloud (wavetable) |
+| Yawning Lion | Shark Fin (wavetable) |
 
 ## Load content on the oscillator screens
 

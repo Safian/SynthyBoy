@@ -82,8 +82,7 @@ class MpcDocTests(unittest.TestCase):
         for word in ("Unison cap", "Unison decimation", "Spectral morph", "tanh", "sin and cos", "Moving filters", "wavetable-synth filters", "Economy modulators", "Granular", "Noise",
                      "Stolen voices", "Events", "Effects"):  # (effect racks on silence: every tier; the section says so below its list)
             self.assertIn("**%s" % word, body, "the tier low list lacks %s" % word)
-        self.assertIn("at most 3 unison voices", body)
-        self.assertNotIn("unison at 4 voices", body)
+        self.assertIn("at most 4 unison voices per oscillator for even counts and 3 for odd counts", body)
 
     def test_benchmark_switches_documented(self):
         body = section("Benchmark switches") or ""

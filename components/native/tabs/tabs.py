@@ -517,7 +517,7 @@ def build_arp_tab(row):
     from components.native.host_params import host_params as host
     from components.native.button.button import action_face  # noqa: F401  (the pictures come from the registered cells)
     view = row["view"]
-    keys = ("on", "engine", "mode", "motion", "hold", "timing", "start", "rate", "division", "gate", "chance", "range", "shift", "transpose", "key_low", "key_high", "steps",
+    keys = ("on", "engine", "mode", "motion", "hold", "sync", "start", "rate", "rate_beat", "gate", "chance", "range", "shift", "transpose", "key_low", "key_high", "steps",
             "retrig", "beat_retrig", "step_action", "wrap", "fold", "fold_key", "vel_ramp", "vel_time", "vel_target")
     keys = {**{key: f"seq.{key}" for key in keys}, "global_swing": "master.swing", "swing_division": "master.swing_division"}
     resolved = host.engine_parameters(*keys.values())
@@ -567,7 +567,7 @@ def build_arp_tab(row):
     steps, tabbed, step, feel, play = views(3, 10), views(3, 8), views(5, 6), views(7, 8), views(2, 6)   # play: the group TIME
     setup = f"IndexedEnabling/1/2/{native['Setup']}"
     is_arp, is_seq = (f"IndexedEnabling/{i}/2/{engine['engine']}" for i in range(2))
-    timing_block, start_block = (976, 64, 120, 150), (976, 218, 120, 120)
+    timing_block, start_block = (976, 64, 120, 92), (976, 172, 120, 120)
     power = header_power()
     components = [
         _layer("Arp Header", "arpHeader", [("Data", handle("static")), ("HdrTitle", handle("static"))], rect="0 0 142 56"),
@@ -578,7 +578,7 @@ def build_arp_tab(row):
         cell("more", "arpMoreButton", places["More"], "FromGesture/" + native["More"], extra=[("ListOpen", more_open)]),
         cell("lane", "arpLaneButtons", face(places["Lane"]), native["Lane"], [steps]), cell("lane hit", "arpLaneHit", places["Lane"], native["Lane"], [steps], hw="No"),
         cell("setup", "arpActive_setup", places["Setup"], native["Setup"]), cell("hold", "arpActive_hold", places["Hold"], engine["hold"]),
-        block("timing block", "timing", timing_block), cell("timing", "arpTimingButtons", places["Timing"], engine["timing"]),
+        block("timing block", "timing", timing_block), cell("sync", "arpActive_sync", places["Sync"], engine["sync"]),
         block("start block", "start", start_block), cell("start", "arpStartButtons", places["Start"], engine["start"]),
         block("mode block", "mode", (1112, 64, 160, 270), [is_arp]), cell("mode", "arpModeButtons", places["Mode"], engine["mode"], [is_arp]),
         block("motion block", "motion", (1112, 64, 160, 150), [is_seq]), cell("motion", "arpMotionButtons", (*places["Mode"][:3], 114), engine["motion"], [is_seq]),
@@ -594,8 +594,7 @@ def build_arp_tab(row):
         label("page text", places["PageText"], 21, "Value", native["PageText"], [steps], colour="text.value"),
         label("step count", places["StepCount"], 13, "Value", native["StepCountText"], [steps]),
         block("time block", "time", places["TimeBlock"], [play]), block("notes block", "notes", places["NotesBlock"], [arp]), block("steps block", "steps", places["NotesBlock"], [tabbed]),
-        time_dial(0, "RATE", engine["rate"], [play, f"IndexedEnabling/0/4/{engine['timing']}"]),
-        *(time_dial(0, "RATE", engine["division"], [play, f"IndexedEnabling/{i}/4/{engine['timing']}"]) for i in (1, 2, 3)),
+        time_dial(0, "RATE", engine["rate"], [play, f"IndexedEnabling/0/2/{engine['sync']}"]), time_dial(0, "RATE", engine["rate_beat"], [play, f"IndexedEnabling/1/2/{engine['sync']}"]),
         time_dial(1, "GATE", engine["gate"]), time_dial(2, "SWING", engine["global_swing"]),
         time_dial(3, "DIVISION", engine["swing_division"], name="swing division"), time_dial(4, "CHANCE", engine["chance"]),
         dial(4, "RANGE", engine["range"], [arp]), dial(4, "STEPS", engine["steps"], [notes]),
@@ -606,7 +605,7 @@ def build_arp_tab(row):
         dial(6, "VELOCITY", native["Velocity"], [step]), dial(7, "LENGTH", native["Length"], [step]),
         dial(5, "STRUM", native["Strum"], [feel], True), dial(6, "STRUM RND", native["StrumRandom"], [feel]),
         block("retrig block", "retrig", places["RetrigBlock"], [setup]), cell("retrig", "arpActive_retrig", places["Retrig"], engine["retrig"], [setup]),
-        cell("beat retrig", "arpBeatButtons", places["BeatRetrig"], engine["beat_retrig"], [setup]),
+        cell("beat retrig", "arpDialSetup", places["BeatRetrig"], engine["beat_retrig"], [setup], caption="BEATS"),
         block("pattern block", "pattern", places["PatternBlock"], [setup]), dial(2, "WRAP", engine["wrap"], [setup]), cell("chord", "arpActive_chord", places["Chord"], engine["step_action"], [setup]),
         cell("fold", "arpActive_fold", places["Fold"], engine["fold"], [setup]), cell("fold key", "arpKeyField", places["FoldKey"], engine["fold_key"], [setup], caption="KEY"),
         block("ramp block", "ramp", places["RampBlock"], [setup]), cell("ramp", "arpRampButtons", places["VelRamp"], engine["vel_ramp"], [setup]),

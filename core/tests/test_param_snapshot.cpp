@@ -483,7 +483,7 @@ void patchHeavyPoly (Pair& p, std::vector<std::string>& missing)
         std::snprintf (key, sizeof key, "lfo%d.sync_type", l);
         setChoice (p, key, l % 3 == 0 ? 4 : 1, missing);
         std::snprintf (key, sizeof key, "lfo%d.sync", l);
-        setChoice (p, key, l == 2 ? 4 : 0, missing);
+        setChoice (p, key, l == 2 ? 2 : 0, missing);
         std::snprintf (key, sizeof key, "lfo%d.mono", l);
         setChoice (p, key, l == 4 ? 1 : 0, missing);
     }
@@ -517,7 +517,7 @@ void patchMonoLegato (Pair& p, std::vector<std::string>& missing)
     setChoice (p, "filter1.on", 1, missing);
     setFrac (p, "filter1.cutoff", 0.4f, missing);
     setFrac (p, "filter1.keytrack", 0.5f, missing);
-    setChoice (p, "lfo1.sync", 4, missing);
+    setChoice (p, "lfo1.sync", 2, missing);
     setChoice (p, "lfo1.sync_type", 1, missing);
     setChoice (p, "master.tuning.scale", 3, missing);
     slot (p, 1, "lfo1", "osc1.tune", 0.3f, missing);

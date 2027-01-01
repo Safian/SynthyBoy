@@ -16,6 +16,7 @@ import hashlib
 from pathlib import Path
 
 from components.style import (
+    focus_ring_part,
     toggle_actions,
     host_font_height,
     argb as _style_argb,
@@ -431,14 +432,19 @@ def active_text_cell_pictures(key, text, size, inverted=False):
     return {state: (f"{key}_{state}.png", render_active_text_art(text, (state == "on") != inverted, size[0], size[1], font_size=font, anchor="mm", dot=False)) for state in ("on", "off")}
 
 
-def active_text_cell_definition(key, size):
+def active_text_cell_definition(key, size, ring_height=None):
     """One toggle cell of the skin (`active_text.skin_cells`, components/sizes.json): the whole `size` is one Button on handle Data whose pictures are `<key>_on.png` / `<key>_off.png`;
-    Enter Pressed toggles the switch."""
+    Enter Pressed toggles the switch. `ring_height`: the focus ring is lower than the touch target and stands in its middle, like the faces beside it (else focus_stops adds one over the whole cell)."""
     child = active_text_child("button", f"{key}_on.png", f"{key}_off.png", (0, 0) + tuple(size), handle="Data")
     clear = {"version": 1, "colour": "0", "image": ""}
+    parts = [child]
+    if ring_height:
+        ring = focus_ring_part()
+        ring["bounds"].update(boundsType="Absolute", bounds=f"0 {(size[1] - ring_height) // 2} {size[0]} {ring_height}")
+        parts.insert(0, ring)
     return {"version": 2, "actions": toggle_actions(),
             "backgroundData": {"version": 1, "focussed": dict(clear), "unfocussed": dict(clear)},
-            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": [child]}
+            "ignoreMousePresses": False, "disableCoarseDataWheel": False, "componentsData": parts}
 
 
 def named_active_text_cell_definition(size):
@@ -496,7 +502,7 @@ def state_images(button, prefix, gates):
 
 
 def active_text_cells(skins_dir, file):
-    """The toggle cells of `active_text.skin_cells` (key -> file, text, size, inactive) that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`.
+    """The toggle cells of `active_text.skin_cells` (key -> file, text, size, inactive, ring_height) that live in skin/`file`: {definition key: definition}, the pictures drawn into `skins_dir`.
     `inverted` lights the text while the parameter is 0 (a BYPASS shown as ON); `inactive` names the disabled twin, derived from the enabled cell with StateOff and StateOn gates on Data."""
     from components.native.button.button import write_pictures, write_transparent_hit
     cells = {}
@@ -509,7 +515,7 @@ def active_text_cells(skins_dir, file):
             continue
         pictures = active_text_cell_pictures(key, row["text"], row["size"], row.get("inverted", False))
         write_pictures(skins_dir, pictures)
-        cells[key] = active_text_cell_definition(key, row["size"])
+        cells[key] = active_text_cell_definition(key, row["size"], row.get("ring_height"))
         if row.get("inactive"):
             write_pictures(skins_dir, pictures, disabled=True)
             cells[row["inactive"]] = disabled_active_text_cell(cells[key])

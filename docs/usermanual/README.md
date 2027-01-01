@@ -2,7 +2,7 @@
 
 [Play your first bass](quick-start.md) · [Find a control](controls/functions.md) · [No sound?](en/support.md#no-sound)
 
-**Alpha** — Work in a disposable project. Saving a project with SynthyBoy can make it unusable in a later version. [Check compatibility before saving](../VERSIONS.md#presets-and-projects).
+**Public beta** — Small corrections are still possible before 1.0. Keep the exact plugin version you used for saved test presets and MPC projects. [Presets and projects](../VERSIONS.md#presets-and-projects).
 
 ## 01 · Welcome
 

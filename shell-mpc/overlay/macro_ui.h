@@ -508,7 +508,7 @@ private:
         const int slot = row >= 0 && row < kPerPage ? targetRows_[row].slot : -1;
         if (slot < 0)
             return;
-        uibind::resetModSlot (v, slot);
+        uibind::removeSourceSlot (v, slot, targetRows_[row].source);
         modsDirty_ = true;
         loadTargets (v);
     }

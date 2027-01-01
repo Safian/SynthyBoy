@@ -27,6 +27,7 @@
 
 namespace synthyboy
 {
+struct ContentLfoShape;
 struct LiveValues;
 struct StateContent;
 
@@ -44,6 +45,7 @@ public:
         int lfo = 1;                          // 1 .. 10
         double bpm = 120.0;                   // tempo for the synced rates
         const float* sources = nullptr;       // source values by source id as the voice sees them (0 .. 1, LFOs as 0.5 + 0.5 value), kNumSourceIds entries; null: none
+        const ContentLfoShape* customOverride = nullptr;   // live editor shape override (bypasses content lookup when present)
     };
 
     /** Writes n (>= 2) values of the left lane (-1 .. 1) at x = i / (n - 1). false (and zeros) for a bad lfo number, null output or n < 2. `content` may be null (a custom

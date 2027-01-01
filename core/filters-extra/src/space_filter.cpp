@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <iterator>
+#include <type_traits>
 
 #include "filter_lanes.h"
 #include "half_band.h"
@@ -121,6 +124,26 @@ float sallenTuning (float hz) noexcept
 
 template <class V, class L> V load (const L& a) noexcept { return V::set (a.v[0], a.v[1]); }
 template <class V, class L> void store (L& a, V x) noexcept { a.v[0] = x.get (0); a.v[1] = x.get (1); }
+inline ScalarLanes loadPair (const float* p, ScalarLanes) noexcept { return { { p[0], p[1] } }; }
+inline void storePair (float* p, ScalarLanes x) noexcept { p[0] = x.v[0]; p[1] = x.v[1]; }
+#if SYNTHYBOY_FILTER_NEON
+inline NeonLanes loadPair (const float* p, NeonLanes) noexcept { return { vld1_f32 (p) }; }
+inline void storePair (float* p, NeonLanes x) noexcept { vst1_f32 (p, x.v); }
+#endif
+inline bool sameBits (float a, float b) noexcept
+{
+    uint32_t ua, ub;
+    std::memcpy (&ua, &a, sizeof (ua));
+    std::memcpy (&ub, &b, sizeof (ub));
+    return ua == ub;
+}
+inline bool sameParams (const StageFilterParams& a, const StageFilterParams& b) noexcept
+{
+    return sameBits (a.cutoffHz[0], b.cutoffHz[0]) && sameBits (a.cutoffHz[1], b.cutoffHz[1])
+        && sameBits (a.resonance, b.resonance) && sameBits (a.var, b.var)
+        && sameBits (a.drive, b.drive) && sameBits (a.mix, b.mix)
+        && a.clean == b.clean && sameBits (a.x, b.x) && sameBits (a.y, b.y);
+}
 constexpr int kLongest = 8192;   // a longer delay starts again at the short end (cutoffs below 14 Hz)
 int lengthOf (int line, float period) noexcept
 {
@@ -211,6 +234,8 @@ void SpaceFilter::reset() noexcept
     held_[0] = held_[1] = 0.0f;
     wait_ = effect_ ? 0 : static_cast<int> ((kind_ == sHold ? kHoldWaitSeconds : kRingWaitSeconds) * rate_ + 0.5f);
     haveBands_ = false;
+    setValid_ = false;
+    followed_ = false;
     snap();
 }
 
@@ -316,7 +341,10 @@ void SpaceFilter::draw (const PoleZeroGraphs* graphs) noexcept
     graphs_ = serial != 0 ? *graphs : PoleZeroGraphs {};
     haveBands_ = false;
     if (kind_ == sPoleZero)
+    {
         type_ = -1;   // the sections change place: set () starts again
+        setValid_ = false;
+    }
 }
 
 /** The drawn sections in use at the cutoff `hz`. */
@@ -338,6 +366,8 @@ void SpaceFilter::drawnSections (float hz, Section* s) const noexcept
 
 void SpaceFilter::set (int type, const StageFilterParams& p, int rampSamples) noexcept
 {
+    if (setValid_ && type == type_ && left_ == 0 && ! followed_ && sameParams (p, set_))
+        return;
     using FT = FilterType;
     const auto t = static_cast<FT> (type);
     if (type != type_)
@@ -354,6 +384,9 @@ void SpaceFilter::set (int type, const StageFilterParams& p, int rampSamples) no
         reset();
         rampSamples = 0;
     }
+    set_ = p;
+    setValid_ = true;
+    followed_ = false;
     const float r = std::max (0.0f, std::min (p.resonance, 1.0f)), v = std::max (0.0f, std::min (p.var, 1.0f)), mix = std::max (0.0f, std::min (p.mix, 1.0f));
     const float knee = kStageDriveKnee * (p.clean ? kStageCleanScale : 1.0f), out = 1.0f / knee;
     resonance_ = r;
@@ -615,21 +648,11 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
     float held[2] = { held_[0], held_[1] };
     int wait = wait_;
     bool running = true;   // the carrier of the Ring Mod
-    auto at = [&] (const Line& l, int s, int age) noexcept   // the value written `age` ticks ago
-    {
-        if (age > filled)
-            return 0.0f;
-        int p = l.write - age;
-        p += p < 0 ? l.frames : 0;
-        return l.memory[2 * p + s];
-    };
-    auto read = [&] (int i) noexcept { return V::set (at (lines_[i], 0, d[i][0]), at (lines_[i], 1, d[i][1])); };
     auto write = [&] (int i, V x) noexcept
     {
         Line& l = lines_[i];
         x = V::sanitized (x);
-        l.memory[2 * l.write] = x.get (0);
-        l.memory[2 * l.write + 1] = x.get (1);
+        storePair (&l.memory[2 * l.write], x);
         l.write = l.write + 1 == l.frames ? 0 : l.write + 1;
     };
     const int lows = K == sDist2 && ! bandOut_ ? 1 : 0;   // of the Dist.Combs
@@ -646,7 +669,54 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
         grown *= std::exp (kRingGrowth * step);
         return s * grown / std::sqrt (1.0f + grown * grown);
     };
-    auto tick = [&] (V x) noexcept -> V
+
+    int left = left_;
+    V inc[cCount];
+    if (left > 0)
+        for (int i = 0; i < cCount; ++i)
+            inc[i] = load<V> (inc_[i]);
+    V diffusorKg {}, diffusorTwoK {};
+    if constexpr (K == sDiffusor)
+    {
+        diffusorKg = c[cDamping] + c[cStep];
+        diffusorTwoK = c[cDamping] + c[cDamping];
+    }
+    place();
+
+    auto runSamples = [&] (auto allFilledTag, auto sameDelayTag) noexcept
+    {
+        constexpr bool kAllFilled = decltype (allFilledTag)::value;
+        constexpr bool kSameDelay = decltype (sameDelayTag)::value;
+        auto at = [&] (const Line& l, int s, int age) noexcept   // the value written `age` ticks ago
+        {
+            if constexpr (! kAllFilled)
+                if (age > filled)
+                    return 0.0f;
+            int p = l.write - age;
+            p += p < 0 ? l.frames : 0;
+            return l.memory[2 * p + s];
+        };
+        auto read = [&] (int i) noexcept -> V
+        {
+            const Line& l = lines_[i];
+            if constexpr (kAllFilled && kSameDelay)
+            {
+                int p = l.write - d[i][0];
+                p += p < 0 ? l.frames : 0;
+                return loadPair (&l.memory[2 * p], V {});
+            }
+            else if constexpr (kAllFilled)
+            {
+                if (d[i][0] == d[i][1])
+                {
+                    int p = l.write - d[i][0];
+                    p += p < 0 ? l.frames : 0;
+                    return loadPair (&l.memory[2 * p], V {});
+                }
+            }
+            return V::set (at (l, 0, d[i][0]), at (l, 1, d[i][1]));
+        };
+        auto tick = [&] (V x) noexcept -> V
     {
         if constexpr (K == sPoleZero)
         {
@@ -896,14 +966,13 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
         }
         else if constexpr (K == sDiffusor)
         {
-            const V kg = c[cDamping] + c[cStep], twoK = c[cDamping] + c[cDamping];
             for (int i = 0; i < sections; ++i)
             {
-                const V high = (y - kg * sa[i] - sb[i]) * c[cInv], d1 = c[cStep] * high, band = d1 + sa[i];
+                const V high = (y - diffusorKg * sa[i] - sb[i]) * c[cInv], d1 = c[cStep] * high, band = d1 + sa[i];
                 sa[i] = band + d1;
                 const V d2 = c[cStep] * band;
                 sb[i] = sb[i] + d2 + d2;
-                y = y - twoK * band;
+                y = y - diffusorTwoK * band;
             }
         }
         else
@@ -911,12 +980,6 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
         return c[cWet] * y + c[cDry] * x;
     };
 
-    int left = left_;
-    V inc[cCount];
-    if (left > 0)
-        for (int i = 0; i < cCount; ++i)
-            inc[i] = load<V> (inc_[i]);
-    place();
     for (int i = 0; i < n; ++i)
     {
         const bool moving = left > 0;
@@ -946,7 +1009,11 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
                 c[cInv] = V::all (1.0f) / (V::all (1.0f) - V::smaller (c[cStep] * c[cSecond] * V::all (1.0f - sallenLate_), V::all (1.0f - kSallenRoom)));
             }
             if constexpr (K == sDiffusor) // from the g of this sample: with a value of its own ramp the sections are no all passes and build up
+            {
                 c[cInv] = V::all (1.0f) / (V::all (1.0f) + c[cStep] * (c[cStep] + c[cDamping]));
+                diffusorKg = c[cDamping] + c[cStep];
+                diffusorTwoK = c[cDamping] + c[cDamping];
+            }
             place();
         }
         const V x = V::sanitized (V::set (inL[i], inR[i]));
@@ -971,7 +1038,54 @@ void SpaceFilter::loop (const float* inL, const float* inR, float* outL, float* 
         outL[i] = y.get (0);
         outR[i] = y.get (1);
     }
+    };
 
+    if constexpr (lines)
+    {
+        int maxDelay = 0;
+        bool sameDelay = true;
+        if (left == 0 && cutL == nullptr)
+        {
+            if constexpr (K == sComb2)
+            {
+                for (int j = 0; j < 2; ++j)
+                    for (int s = 0; s < 2; ++s)
+                        maxDelay = std::max (maxDelay, whole[j][s] + 2);
+                sameDelay = false;
+            }
+            else
+            {
+                const int first = combs || K == sFrench || isDist (K) ? 0 : kCombs;
+                const int last = allpasses ? kLines : (K == sFrench ? 1 : (isDist (K) ? 2 : kCombs));
+                for (int i = first; i < last; ++i)
+                {
+                    maxDelay = std::max (maxDelay, std::max (d[i][0], d[i][1]));
+                    sameDelay = sameDelay && d[i][0] == d[i][1];
+                }
+            }
+        }
+        else
+        {
+            const int first = combs || K == sComb2 || K == sFrench || isDist (K) ? 0 : kCombs;
+            const int last = allpasses ? kLines : (K == sComb2 || K == sFrench ? 1 : (isDist (K) ? 2 : kCombs));
+            for (int i = first; i < last; ++i)
+                maxDelay = std::max (maxDelay, lines_[i].frames - 1);
+            sameDelay = false;
+        }
+        if (filled >= maxDelay)
+        {
+            if (sameDelay)
+                runSamples (std::true_type {}, std::true_type {});
+            else
+                runSamples (std::true_type {}, std::false_type {});
+        }
+        else
+            runSamples (std::false_type {}, std::false_type {});
+    }
+    else
+        runSamples (std::true_type {}, std::false_type {});
+
+    followed_ = cutL != nullptr;
     left_ = left;
     filled_ = filled;
     phase_[0] = phase[0];

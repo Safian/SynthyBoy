@@ -286,6 +286,7 @@ void LibOsc::stopAll() noexcept
     for (auto& s : noteStarted)
         s = true; // a stopped player is not restarted before the next note
     from = -1;
+    periodValid_ = false;
     std::fill_n (&postFilter[0][0][0], sizeof (postFilter) / sizeof (float), 0.0f);
 }
 
@@ -319,6 +320,7 @@ void LibOsc::resetForNote (bool goesOn) noexcept
         extStale[e] = false;
     }
     std::fill_n (&postFilter[0][0][0], sizeof (postFilter) / sizeof (float), 0.0f);
+    periodValid_ = false;
 }
 
 void LibOsc::setType (int newType, bool fresh) noexcept
@@ -328,6 +330,7 @@ void LibOsc::setType (int newType, bool fresh) noexcept
     {
         cur = newType;
         from = -1;
+        periodValid_ = false;
         return;
     }
     if (newType == cur)
@@ -336,6 +339,7 @@ void LibOsc::setType (int newType, bool fresh) noexcept
     cur = newType;
     fadePos = 0;
     noteStarted[cur] = false;
+    periodValid_ = false;
 }
 
 void LibOsc::wavetableWeights (int /*t0*/, int n, float& w0, float& w1) const noexcept
@@ -458,15 +462,8 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
     }
     {
         // Classic unison law matching wt_osc.h for Sample/Granular and measured MultiSample scaling.
-        using namespace classicunison;
-        const float own = interp (kOwn, kSpreadAt, 7, clamp01 (tick.spread));
-        const float other = interp (kOther, kSpreadAt, 7, clamp01 (tick.spread));
-        const float total = own + other;
-        const float sa = own / total, sb = other / total;
-        const float centreG = U == 2 ? 1.0f : interp (kCentre, kBlendAt, 11, blend);
-        const float outerG = interp (kOuter, kBlendAt, 11, blend);
+        const auto ug = classicunison::voiceGains (std::min (U, 16), blend, clamp01 (tick.spread), type == kOscTypeMultisample);
         const bool odd = (U & 1) != 0;
-        const float gBase = voiceGain (std::min (U, 16), type == kOscTypeMultisample);
         for (int u = 0; u < U; ++u)
         {
             Unison& un = uni[u];
@@ -479,15 +476,15 @@ void LibOsc::update (const OscTick& t, const LibParams& p, const ContentSet* con
             {
                 if (odd && u == (U - 1) / 2)
                 {
-                    amp = gBase * centreG;
+                    amp = ug.ac;
                 }
                 else
                 {
                     const bool inner = (!odd) && (u == U / 2 - 1 || u == U / 2);
-                    amp = gBase * (inner ? centreG : outerG) * total;
+                    amp = inner ? ug.ac : ug.ad;
                     const bool leftLane = u < (U / 2);
-                    wl = leftLane ? sa : sb;
-                    wr = leftLane ? sb : sa;
+                    wl = leftLane ? ug.sa : ug.sb;
+                    wr = leftLane ? ug.sb : ug.sa;
                 }
             }
             un.gL = amp * wl * panL * tick.level * typeGain * gNorm;
@@ -1318,6 +1315,44 @@ bool LibOsc::render (int t0, int n, float* L, float* R, const float* const* cros
     if (fadePos >= fadeTotal)
         from = -1;
     return finish();
+}
+
+void LibOsc::renderModulatedChunk (int t0, int rampPos, int n, int spanEnd, float* L, float* R, float* spread,
+                                   const float* const* cross, float invP, bool preRender) noexcept
+{
+    const int periodEnd = periodValid_ ? static_cast<int> (periodStart_) + static_cast<int> (periodLen_) : 0;
+    if (periodValid_ && t0 >= static_cast<int> (periodStart_) && t0 + n <= periodEnd)
+    {
+        const int off = t0 - static_cast<int> (periodStart_);
+        std::copy_n (periodL_ + off, n, L);
+        std::copy_n (periodR_ + off, n, R);
+        std::copy_n (periodMod_ + off, n, spread);
+        // past the end of the period the last line goes on, as in a period rendered whole (a piece of one sample does not know that line)
+        const float following = t0 + n < periodEnd ? periodMod_[off + n] : 2.0f * periodMod_[periodLen_ - 1] - periodMod_[periodLen_ - 2];
+        WtOsc::spreadModulator (spread, n, &following);
+        if (t0 + n >= periodEnd)
+            periodValid_ = false;
+        return;
+    }
+    if (preRender && from < 0 && t0 + n < spanEnd)
+    {
+        const int len = spanEnd - t0;
+        static constexpr const float* kNoCross[6] = {};
+        if (! render (rampPos, len, periodL_, periodR_, kNoCross, invP, periodMod_))
+            simd::halfSum (periodMod_, periodL_, periodR_, len);
+        periodStart_ = static_cast<uint8_t> (t0);
+        periodLen_ = static_cast<uint8_t> (len);
+        periodValid_ = true;
+        std::copy_n (periodL_, n, L);
+        std::copy_n (periodR_, n, R);
+        std::copy_n (periodMod_, n, spread);
+        WtOsc::spreadModulator (spread, n, &periodMod_[n]);
+        return;
+    }
+    periodValid_ = false;
+    if (! render (rampPos, n, L, R, cross, invP, spread))
+        simd::halfSum (spread, L, R, n);
+    WtOsc::spreadModulator (spread, n);
 }
 } // namespace synth
 } // namespace synthyboy

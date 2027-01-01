@@ -380,7 +380,7 @@ TEST (pad_pressure_preset_audio_does_not_double)
 {
     // A factory sound with a Poly Aftertouch -> Filter 1 Cutoff row added in a free slot.
     // When rendered with padPressureToCutoff = 1.0f vs 0.0f, the output must be identical because the row already does it.
-    std::ifstream in (std::string (SYNTHYBOY_TEST_SOURCE_DIR) + "/content/presets/Bass/rubber_hammer.sbpreset", std::ios::binary);
+    std::ifstream in (std::string (SYNTHYBOY_TEST_SOURCE_DIR) + "/content/presets/Midbass/rubber_hammer.sbpreset", std::ios::binary);
     CHECK (in.is_open());
     if (! in)
         return;

@@ -4,8 +4,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
+
+#include "synthyboy/preset.h"
 
 #include "oracle.h"
 #include "osc/wavetable_bank.h"
@@ -553,13 +558,14 @@ TEST (filter_cutoff_and_resonance_modulation_matches_the_moved_knobs)
 
 TEST (unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
 {
-    // An oscillator with 7 unison voices at the tier low cap of 3 is as loud as the uncapped one (the lead osc2: -1.25 dB before, within 0.4 dB after, at 3 / 4 / 5 / 6 / 7 voices)
+    // An oscillator at tier low cap 3 (4 -> 2, 5/7 -> 3, 6 -> 2) or default cap 4 (4/6 -> 4, 5/7 -> 3) is as loud as the uncapped one
     auto level = [&] (int voices, Tier tier, int cap)
     {
         auto e = createEngine();
         e->setParam (kParamMasterPolyphony, 32.0f);
         e->prepare (48000.0, 256, qualityForTier (tier));
-        static_cast<synth::SynthEngine*> (e.get())->setLowTierUnisonCap (cap);
+        if (cap >= 0)
+            static_cast<synth::SynthEngine*> (e.get())->setLowTierUnisonCap (cap);
         set (*e, "osc1.destination", 0.0f);
         set (*e, "osc1.level", 60.0f);
         set (*e, "osc1.random_phase", 100.0f);
@@ -581,7 +587,7 @@ TEST (unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
         return 10.0 * std::log10 (std::max (power / 8.0, 1.0e-18));
     };
     // The reference at the same oscillator (Super mode, detune knob 0.1585 of range 3, blend 75, spread 100, random phase): level of U voices over the 3 voice level (left channel RMS)
-    // 2 / 4 / 5 / 6 / 7 voices +1.60 / +2.68 / +1.97 / +3.71 / +2.58 dB; the capped level of an even count (two voices under the cap) follows it as the odd counts do
+    // 2 / 4 / 5 / 6 / 7 voices +1.60 / +2.68 / +1.97 / +3.71 / +2.58 dB; the capped level follows the uncapped law at both cap 3 and default cap 4
     struct RefStep { int voices; double over3; };
     const RefStep reference[] = { { 4, 2.68 }, { 5, 1.97 }, { 6, 3.71 }, { 7, 2.58 } };
     const double three = level (3, Tier::high, 0);
@@ -589,18 +595,22 @@ TEST (unison_at_the_tier_low_cap_takes_the_gain_of_the_uncapped_law)
     for (const int voices : { 3, 4, 5, 6, 7 })
     {
         const double uncapped = level (voices, Tier::high, 0);
-        const double capped = level (voices, Tier::low, 3);
-        std::printf ("    %d voices: uncapped %.2f dB, capped at 3 %.2f dB\n", voices, uncapped, capped);
-        CHECK_NEAR (capped, uncapped, 0.4);
+        const double capped3 = level (voices, Tier::low, 3);
+        const double capped4 = level (voices, Tier::low, -1);
+        std::printf ("    %d voices: uncapped %.2f dB, cap 3 %.2f dB, default cap 4 %.2f dB\n", voices, uncapped, capped3, capped4);
+        CHECK_NEAR (capped3, uncapped, 0.4);
+        CHECK_NEAR (capped4, uncapped, 0.4);
     }
     for (const auto& step : reference)
     {
         CHECK_NEAR (level (step.voices, Tier::high, 0) - three, step.over3, 0.6);
         CHECK_NEAR (level (step.voices, Tier::low, 3) - three, step.over3, 0.6);
+        CHECK_NEAR (level (step.voices, Tier::low, -1) - three, step.over3, 0.6);
     }
     // the gain itself: the power ratio of the law
     CHECK_NEAR (20.0 * std::log10 (synth::classicunison::capGain (7, 3, 0.75f, 1.0f)), 3.12, 0.05);
     CHECK_NEAR (20.0 * std::log10 (synth::classicunison::capGain (5, 3, 0.75f, 1.0f)), 2.03, 0.05);
+    CHECK_EQ (synth::classicunison::capGain (4, 4, 0.75f, 1.0f), 1.0f);
     CHECK_EQ (synth::classicunison::capGain (3, 3, 0.75f, 1.0f), 1.0f);
 }
 
@@ -2062,8 +2072,7 @@ TEST (arp_repeated_notes_are_alike_and_a_strum_spreads_the_keys_that_play)
 TEST (arp_beat_retrigger_starts_the_order_and_the_velocity_ramp_again)
 {
     seq::Config c;
-    c.timing = seq::kBpm;
-    c.division = 5;                 // 1/16 at 5: a quarter of a beat
+    c.note = seq::noteOf (5, seq::kStraight);   // 1/16: a quarter of a beat
     const double step = c.stepBeats();
     c.beatRetrig = 3.0 * step;
     for (int64_t k = 0; k < 7; ++k)
@@ -2107,6 +2116,143 @@ TEST (arp_octaves_rate_dotted_hz_and_keyzone)
     CHECK_EQ (detectStepMidi (oh.l, 0.100, 0.03), 52);
 }
 
+TEST (imported_arp_launch_retrig_false_waits_for_song_grid)
+{
+    auto renderAtOffset = [] (StateContent c, const std::vector<int>& keys)
+    {
+        auto e = makeArpEngine (c);
+        std::vector<float> l (28800), r (28800);
+        constexpr int kBlock = 160;
+        const double beatsPerFrame = 2.0 / 48000.0;   // 120 BPM
+        std::vector<Event> ons;
+        for (int key : keys)
+            ons.push_back (sbtest::noteOn (0, key));
+        for (int pos = 0; pos + kBlock <= 28800; pos += kBlock)
+        {
+            TransportInfo transport;
+            transport.bpm = 120.0;
+            transport.songPosBeats = 0.4 * 0.25 + pos * beatsPerFrame;
+            transport.playing = true;
+            e->setTransport (transport);
+            e->process (ons.data(), pos == 0 ? static_cast<int> (ons.size()) : 0, l.data() + pos, r.data() + pos, kBlock);
+        }
+        return l;
+    };
+
+    // launchRetrig = false: even the first chord waits for the next song grid line (0.075 s, step 1)
+    StateContent c = makeBasicArp (ContentArpMode::up);
+    c.arp.launchRetrig = false;
+    const auto l = renderAtOffset (c, { 48, 52, 55 });
+    CHECK (rmsOf (l, 0, 3500) < 1.0e-5);
+    CHECK_EQ (detectStepMidi (l, 0.075, 0.035), 52);
+    CHECK_EQ (detectStepMidi (l, 0.200, 0.035), 55);
+    CHECK_EQ (detectStepMidi (l, 0.325, 0.035), 48);
+
+    // default launchRetrig = true: first note starts immediately at key-on
+    StateContent d = makeBasicArp (ContentArpMode::up);
+    const auto ld = renderAtOffset (d, { 48, 52, 55 });
+    CHECK (rmsOf (ld, 240, 2400) > 1.0e-3);
+    CHECK_EQ (detectStepMidi (ld, 0.0, 0.035), 48);
+
+    // pattern mode with launchRetrig = false also waits for the song grid and follows song step numbers
+    StateContent p = makeBasicArp (ContentArpMode::pattern);
+    p.arp.launchRetrig = false;
+    p.arp.noteRetrig = true;
+    p.arp.regionEndBeats = 1.0f;
+    p.arp.pattern = { { 0.0f, 0.25f, 0.8f, 0 }, { 0.25f, 0.25f, 0.8f, 1 } };
+    const auto lp = renderAtOffset (p, { 48, 52 });
+    CHECK (rmsOf (lp, 0, 3500) < 1.0e-5);
+    CHECK_EQ (detectStepMidi (lp, 0.075, 0.035), 52);
+    CHECK_EQ (detectStepMidi (lp, 0.200, 0.035), -1);
+    CHECK_EQ (detectStepMidi (lp, 0.450, 0.035), 48);
+}
+
+TEST (imported_free_rate_pattern_plays_every_note_at_hz_timing)
+{
+    // 1/32 pattern notes (0.125 beat step) at rate = 0.5 (10 Hz per 0.25 beat -> 20 Hz = 0.050 s per step), ignoring BPM
+    {
+        StateContent c = makeBasicArp (ContentArpMode::pattern);
+        c.arp.beatSync = false;
+        c.arp.rate = 0.5f;
+        c.arp.gatePercent = 80.0f;
+        c.arp.regionEndBeats = 0.5f;
+        c.arp.pattern = {
+            { 0.000f, 0.125f, 0.8f, 0 },
+            { 0.125f, 0.125f, 0.8f, 1 },
+            { 0.250f, 0.125f, 0.8f, 2 },
+            { 0.375f, 0.125f, 0.8f, 3 },
+        };
+        auto e = makeArpEngine (c);
+        TransportInfo slow;
+        slow.bpm = 60.0;
+        e->setTransport (slow);
+        const auto o = renderKeys (*e, { { 0.0, 60, true }, { 0.0, 65, true }, { 0.0, 72, true }, { 0.0, 79, true },
+                                         { 0.25, 60, false }, { 0.25, 65, false }, { 0.25, 72, false }, { 0.25, 79, false } }, 0.26);
+        const int expected[4] = { 60, 65, 72, 79 };
+        for (int s = 0; s < 4; ++s)
+            CHECK_EQ (detectStepMidi (o.l, s * 0.050, 0.025), expected[s]);
+    }
+
+    // High rate knob (0.7 -> 1000/36 = 27.778 Hz = 0.036 s per 0.25 beat) does not clamp to BPM divisions
+    {
+        StateContent c = makeBasicArp (ContentArpMode::pattern);
+        c.arp.beatSync = false;
+        c.arp.rate = 0.7f;
+        c.arp.gatePercent = 80.0f;
+        c.arp.regionEndBeats = 1.0f;
+        c.arp.pattern = {
+            { 0.00f, 0.25f, 0.8f, 0 },
+            { 0.25f, 0.25f, 0.8f, 1 },
+            { 0.50f, 0.25f, 0.8f, 2 },
+            { 0.75f, 0.25f, 0.8f, 3 },
+        };
+        StateContent adopted = c;
+        ParamValues pv = ParamValues::defaults();
+        CHECK (adoptImportedArp (adopted, pv));
+        CHECK (pv.plain[findParamIndex (hashKey ("seq.sync"))] < 0.5f);
+        CHECK_EQ (static_cast<int> (std::lround (pv.plain[findParamIndex (hashKey ("seq.steps"))])), 4);
+        CHECK_NEAR (pv.plain[findParamIndex (hashKey ("seq.rate"))], 1000.0f / 36.0f, 0.05f);
+
+        auto e = makeArpEngine (c);
+        const auto o = renderKeys (*e, { { 0.0, 60, true }, { 0.0, 65, true }, { 0.0, 72, true }, { 0.0, 79, true },
+                                         { 0.20, 60, false }, { 0.20, 65, false }, { 0.20, 72, false }, { 0.20, 79, false } }, 0.22);
+        const int expected[4] = { 60, 65, 72, 79 };
+        for (int s = 0; s < 4; ++s)
+            CHECK_EQ (detectStepMidi (o.l, s * 0.036, 0.016), expected[s]);
+    }
+
+    // Extreme rate knob (1.0 -> clamped to 250 Hz = 4 ms per step) keeps all 16 steps of a 4-beat pattern instead of clamping to 2-bar BPM divisions
+    {
+        StateContent c = makeBasicArp (ContentArpMode::pattern);
+        c.arp.beatSync = false;
+        c.arp.rate = 1.0f;
+        c.arp.gatePercent = 50.0f;
+        c.arp.regionEndBeats = 1.0f;
+        c.arp.pattern = {
+            { 0.00f, 0.25f, 0.8f, 0 },
+            { 0.25f, 0.25f, 0.8f, 1 },
+            { 0.50f, 0.25f, 0.8f, 2 },
+            { 0.75f, 0.25f, 0.8f, 3 },
+        };
+        StateContent adopted = c;
+        ParamValues pv = ParamValues::defaults();
+        CHECK (adoptImportedArp (adopted, pv));
+        CHECK (pv.plain[findParamIndex (hashKey ("seq.sync"))] < 0.5f);
+        CHECK_EQ (static_cast<int> (std::lround (pv.plain[findParamIndex (hashKey ("seq.steps"))])), 4);
+        CHECK_NEAR (pv.plain[findParamIndex (hashKey ("seq.rate"))], 250.0f, 0.01f);
+
+        auto e = makeArpEngine (c);
+        set (*e, "env1.release", 1.0f);
+        const auto o = renderKeys (*e, { { 0.0, 48, true }, { 0.0, 52, true }, { 0.0, 55, true }, { 0.0, 60, true },
+                                         { 0.02, 48, false }, { 0.02, 52, false }, { 0.02, 55, false }, { 0.02, 60, false } }, 0.03);
+        for (int s = 0; s < 4; ++s)
+        {
+            const size_t start = static_cast<size_t> (s * 192);
+            CHECK (rmsOf (o.l, start + 24, start + 96) > 1.0e-3);
+        }
+    }
+}
+
 TEST (sequencer_steps_start_at_the_same_sample_at_every_block_size)
 {
     // the triplet steps lie on whole samples (4000) that the beat positions only reach up to a rounding error
@@ -2114,7 +2260,7 @@ TEST (sequencer_steps_start_at_the_same_sample_at_every_block_size)
     for (size_t block : { 256, 97, 480 })
     {
         auto e = makeArpEngine (makeBasicArp (ContentArpMode::up));
-        set (*e, "seq.timing", 3.0f);
+        set (*e, "seq.rate_beat", static_cast<float> (seq::noteOf (5, seq::kTriplet)));
         std::vector<float> l (48000), r (48000);
         const Event on = sbtest::noteOn (0, 48, 0.8f);
         for (size_t pos = 0; pos < l.size(); pos += block)
@@ -2648,4 +2794,71 @@ TEST (oscillator_pan_follows_the_measured_gain_table)
     CHECK_NEAR (cu::panRight (1.0f), 1.6557f, 1.0e-4f);
     CHECK_NEAR (cu::panLeft (-0.5f), 1.3709f, 1.0e-4f);   // the mirror image
     CHECK_NEAR (cu::panRight (-0.5f), 0.5430f, 1.0e-4f);
+}
+
+TEST (mono_chord_at_full_control_has_single_note_level)
+{
+    const auto presetPath = std::filesystem::path (__FILE__).parent_path().parent_path().parent_path() / "content" / "presets" / "Midbass" / "rubber_hammer.sbpreset";
+    std::ifstream in (presetPath, std::ios::binary);
+    CHECK (in.is_open());
+    if (!in)
+        return;
+    const std::string data ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    PresetMeta meta;
+    ParamValues vals = ParamValues::defaults();
+    StateContent content;
+    const LoadResult lr = loadPreset (data.data(), data.size(), meta, vals, content);
+    CHECK (lr.status == LoadStatus::ok);
+
+    Quality lowFull = qualityForTier (Tier::low);
+    lowFull.economy = kEconomyMorph | kEconomyMath;
+
+    constexpr double kSr = 48000.0;
+    constexpr int kBlock = 256;
+    constexpr size_t kTotal = 4800; // 100 ms (covers first 50 ms RMS and peak)
+    constexpr size_t kWindow50ms = 2400;
+
+    auto renderEvents = [&] (const Quality& q, const std::vector<Event>& events)
+    {
+        auto e = createEngine();
+        e->prepare (kSr, kBlock, q);
+        for (size_t i = 0; i < paramCount(); ++i)
+            e->setParam (paramTable()[i].id, vals.plain[i]);
+        e->setContent (content);
+        return sbtest::render (*e, events, static_cast<int> (kTotal), kBlock);
+    };
+
+    auto measure = [&] (const sbtest::Rendered& buf)
+    {
+        double peak = 0.0;
+        for (size_t i = 0; i < kTotal; ++i)
+        {
+            peak = std::max (peak, static_cast<double> (std::fabs (buf.left[i])));
+            peak = std::max (peak, static_cast<double> (std::fabs (buf.right[i])));
+        }
+        const double rmsL = rmsOf (buf.left, 0, kWindow50ms);
+        const double rmsR = rmsOf (buf.right, 0, kWindow50ms);
+        const double rms = std::sqrt (0.5 * (rmsL * rmsL + rmsR * rmsR));
+        return std::pair<double, double> { peak, rms };
+    };
+
+    const Quality profiles[] = { Quality {}, lowFull };
+    for (const Quality& q : profiles)
+    {
+        const auto single = measure (renderEvents (q, { sbtest::noteOn (0, 52, 0.9f) }));
+        const auto simultaneous = measure (renderEvents (q, {
+            sbtest::noteOn (0, 36, 0.9f), sbtest::noteOn (0, 43, 0.9f), sbtest::noteOn (0, 48, 0.9f), sbtest::noteOn (0, 52, 0.9f)
+        }));
+        const auto staggered = measure (renderEvents (q, {
+            sbtest::noteOn (0, 36, 0.9f), sbtest::noteOn (2, 43, 0.9f), sbtest::noteOn (4, 48, 0.9f), sbtest::noteOn (6, 52, 0.9f)
+        }));
+        CHECK (single.first > 0.01 && single.second > 0.005);
+        for (const auto& chord : { simultaneous, staggered })
+        {
+            const double peakDb = 20.0 * std::log10 (chord.first / single.first);
+            const double rmsDb = 20.0 * std::log10 (chord.second / single.second);
+            CHECK (std::fabs (peakDb) < 0.5);
+            CHECK (std::fabs (rmsDb) < 0.5);
+        }
+    }
 }

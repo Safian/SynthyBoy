@@ -38,6 +38,13 @@ public:
         return NativeCellBank<kFields>::take (field, expected, value);
     }
 
+    bool peekPending (Snapshot current, float& value) const noexcept
+    {
+        if (suspended_.load (std::memory_order_acquire))
+            return false;
+        return NativeCellBank<kFields>::peekPending (current, value);
+    }
+
 private:
     std::atomic<bool> suspended_ { false };
 };

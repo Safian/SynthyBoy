@@ -42,8 +42,8 @@ int main (int argc, char** argv)
         Profile p;
         check (parseProfile ("low", p) && p == profileLow(), "'low' is the base profile");
         const synthyboy::Quality q = profileQuality (p);
-        check (q.maxVoices == low.maxVoices && q.maxUnison == 3 && q.oversampling == low.oversampling && q.interpolation == low.interpolation && q.fxMask == low.fxMask,
-               "low: the voices, the oversampling, the interpolation and the effect mask of tier low, and the engine's unison cap of 3 as maxUnison");
+        check (q.maxVoices == low.maxVoices && q.maxUnison == 4 && q.oversampling == low.oversampling && q.interpolation == low.interpolation && q.fxMask == low.fxMask,
+               "low: the voices, the oversampling, the interpolation and the effect mask of tier low, and the engine's unison cap of 4 as maxUnison");
         check (q.economy == static_cast<int> (synthyboy::kEconomyAll) && synthyboy::economyOf (q) == synthyboy::economyOf (low), "low: every economy group, as tier low");
         check (! q.realtime, "the profile does not decide realtime (the shell sets it)");
 
@@ -78,7 +78,7 @@ int main (int argc, char** argv)
             Profile a, b;
             check (parseProfile (text, a) && parseProfile (describeProfile (a), b) && a == b, std::string ("the description of '") + text + "' reads back to the same profile: " + describeProfile (a));
         }
-        check (describeProfile (profileLow()) == "low,voices=8,unison=3,morph=half,math=fast,control=economy,start=stagger,fx=low,samples=low,grains=256", "the description of low names every setting");
+        check (describeProfile (profileLow()) == "low,voices=8,unison=4,morph=half,math=fast,control=economy,start=stagger,fx=low,samples=low,grains=256", "the description of low names every setting");
     }
 
     // ---- the Spectral start stagger --------------------------------------------------------------------------------------

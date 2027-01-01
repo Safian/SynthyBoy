@@ -4,7 +4,7 @@
 
 ![Numbered Random LFO controls](images/rnd.jpg)
 
-The capture shows RND 1 in Perlin and Hz modes.
+The capture shows RND 1 in Perlin mode with a free rate.
 
 ### 1. Source
 
@@ -22,34 +22,30 @@ Opens the modulation routes driven by this random LFO.
 
 Sets how rapidly the random modulation changes.
 
-### 5. Hz
+### 5. SYNC
 
-Uses a free rate measured in hertz.
+Ties the rate to the project tempo. With SYNC and KEY both off, the rate is free in Hz.
 
-### 6. BPM
-
-Sets the rate from the project tempo. Dotted and Triplet are the same divisions with dotted and triplet lengths.
-
-### 7. Key
+### 6. KEY
 
 Makes the rate follow the note you play. Transpose and Tune take the place of Rate.
 
-### 8. Per voice
+### 7. Per voice
 
 Gives every voice a random movement of its own, the same on the left and the right.
 
-### 9. Stereo
+### 8. Stereo
 
 Gives every voice a random movement of its own, and the right channel another one.
 
-### 10. Mono
+### 9. Mono
 
 Runs one random movement for all voices.
 
-### 11. Mode
+### 10. Mode
 
 Chooses whether the random LFO retriggers or runs freely.
 
-### 12. Smooth
+### 11. Smooth
 
 Rounds the steps of the random movement.

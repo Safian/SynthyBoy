@@ -20,6 +20,7 @@
 #include "test_runner.h"
 #include "test_util.h"
 #include "../engine/osc/content_set.h"
+#include "synthyboy/notes.h"
 
 using namespace synthyboy;
 
@@ -247,7 +248,7 @@ TEST (osc_display_granular_window)
 
     // Mode 1: Beat sync (BPM 120 -> 1 beat = 0.5s; 1/4 note division = index 11 -> 1 beat -> 0.5s / 2.0s = 0.25)
     setv (v, "osc1.gran.length_mode", 1.0f);
-    setv (v, "osc1.gran.length_sync", 11.0f); // 1/4 note = 1 beat
+    setv (v, "osc1.gran.length_beat", static_cast<float> (synthyboy::notes::at (synthyboy::notes::kQuarter) - synthyboy::notes::kGrain.first)); // 1 beat
     req.bpm = 120.0;
     res = oc.computeDisplay (v, req, minBuf.data(), maxBuf.data(), 64);
     CHECK_NEAR (res.grainSize, 0.25f, 1e-3f);

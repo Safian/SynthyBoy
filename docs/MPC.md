@@ -71,7 +71,7 @@ quit
 The output folder is named `Safian - VST - SynthyBoy` and contains:
 
 - `plugin.json` — the MPC manifest with `file32` (`VST/synthyboy-arm32.so`) and `file64` (`VST/synthyboy-arm64.so`); a key is written only for a binary that exists.
-- `version.xml` — four-part product version and skin `uiversion`. See [product versioning](RELEASE.md#product-versioning).
+- `version.xml` — three-part product version and skin `uiversion`. See [product versioning](RELEASE.md#product-versioning).
 - `VST/synthyboy-arm32.so` — the stripped 32-bit ARMv7 shared object that exports only `VSTPluginMain`.
 - `VST/synthyboy-arm64.so` — the stripped 64-bit AArch64 shared object that exports only `VSTPluginMain`.
 - `VST/synthyboy-overlay-gpu-arm32` / `VST/synthyboy-overlay-gpu-arm64` — stripped helper for each built architecture. The plugin starts it directly, so the manifest omits it.
@@ -79,7 +79,7 @@ The output folder is named `Safian - VST - SynthyBoy` and contains:
 - `Content/colors.json` and `Content/sizes.json` — [theme tokens](ui-components/theme.md) from the selected palette and component tables. A missing file or required token blocks package validation and instance creation. The plugin loads both at startup.
 - `Presets` — the prepared `content/browser-presets` files for the host’s Sounds browser. The host groups the three-digit numbered `NNN-<Category>-<Name>.xpl` files by category. The Key 61 loads the same set as the XL. [Host preset lists](dsp-knowledge/skin-host-behaviour.md)
 - `Content/packs/<pack id>/` — the factory content packs `content/factory-wavetables` and `content/factory-samples` (12 samples, 3 multisample instruments with their SFZ files, 3 impulse responses for Convolve) (CC0-1.0) and referenced by pack id + file + SHA-256 from the presets of sound set batch 2 (`content.wavetables / samples / impulses / instruments`). The plugin's content store reads them from there (`addPackRoot (contentDir + "/packs")` in `shell-mpc/synthyboy_mpc_lifecycle.inc`); a missing file is skipped on load (a wavetable becomes the saw, a sample, granular, spectral or multisample oscillator is silent, Convolve is bypassed).
-- `Plugin Skins` — touch UI, Q-Link map and Sounds browser tile (`Plugin Skins/browser_images/soundsmode.png`). Follow the [skin editing rules](../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#skin-editing) for source changes.
+- `Plugin Skins` — touch UI, Q-Link map, Sounds browser tile (`Plugin Skins/browser_images/soundsmode.png`) and Main Mode Track Edit icon (`Plugin Skins/browser_images/trackedit.png`). Follow the [skin editing rules](../.agents/skills/synthyboy-skin-lists-ui/SKILL.md#skin-editing) for source changes.
 
 Skin install checks (`scripts/validate_synthyboy_skin.py`, run by `scripts/install-mpc-package.sh` before every install):
 - Every `Parameter N` in `TUI.json` and every Q-Link index in `Q-Links.json` must be below `hostmap::hostParamCount()`. The `components/native/host_params` probe reads `shell-mpc/host_list.inc` with `c++`, without loading a binary.
@@ -101,7 +101,7 @@ The plugin finds its own folder by walking up from the binary's path (obtained v
 
 ## Install on the MPC
 
-Follow the [installation guide](usermanual/INSTALL.md) for the `VST2 Plugins` folder, `Safian - VST - SynthyBoy` package name, **Enable Enhancements**, and **External Plugin Support**. It also covers updating and removing a package without replacing a loaded binary. Use the hardware install scripts above only for development builds.
+Follow the [installation guide](usermanual/INSTALL.md) for the `VST2 Plugins` folder, `Safian - VST - SynthyBoy` package name, **Enable Enhancements**, and **External Plugin Support**. It also covers updating and removing a package without replacing a loaded binary and installing the optional MPC OS 3.11 host bridge (`mpc-host-bridge/SynthyBoyHostBridge/`). Use the hardware install scripts above only for development builds (pass `--with-bridge` to deploy the companion Lua script).
 
 ## Repeatable developer sessions
 
@@ -135,7 +135,7 @@ On Key 61 the data wheel does not reach list rows in panel or popup mode ([m-167
 
 `Tier::low` (`core/include/synthyboy/quality.h`, profile `low`) keeps saved parameter values and chunks bit-identical to `high`, while reducing CPU cost on Gen 1 hardware:
 
-- **Unison cap**: at most 3 unison voices per oscillator on the Key 61 (`setLowTierUnisonCap`).
+- **Unison cap**: at most 4 unison voices per oscillator for even counts and 3 for odd counts on the Key 61 (`setLowTierUnisonCap`).
 - **Unison decimation**: the unison voices of a warped oscillator share their decimator like at the other tiers; the output differs from per-voice decimators by rounding only ([m-109](measurements/README.md#m-109)).
 - **Spectral morph**: morph cycles rebuild at half rate (`morph=half`, every 512 samples) from a half-size transform; the cross-fade to the new cycle fills the whole period.
 - **tanh**: fast approximation (`core/engine/dsp/fastmath.h`, `math=fast`).

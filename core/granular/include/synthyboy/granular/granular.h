@@ -10,6 +10,7 @@
 
 #include <cstdint>
 
+#include "synthyboy/notes.h"
 #include "synthyboy/sampleosc/sample_types.h"
 
 namespace synthyboy
@@ -47,19 +48,8 @@ float windowValue (WindowShape shape, float x, float amount, float skew) noexcep
     test does): the same bits for every normal sample (NEON on 32 bit ARM flushes subnormals, as the other vector forms of the engine do). */
 void clampFinite (float* a, int n, bool neon) noexcept;
 
-/** The musical divisions of oscN.gran.density_sync / length_sync in quarter notes: 32, 16, 8, 4, 2 bars, 1/1 to 1/128 straight, triplet and dotted, 1/256, 1/512. */
-constexpr int kNumGrainDivisions = 31;
-inline float grainDivisionBeats (int idx) noexcept
-{
-    idx = idx < 0 ? 0 : (idx >= kNumGrainDivisions ? kNumGrainDivisions - 1 : idx);
-    if (idx < 5)
-        return static_cast<float> (128 >> idx);
-    if (idx >= 29)
-        return idx == 29 ? 1.0f / 64.0f : 1.0f / 128.0f;
-    const float whole = 4.0f / static_cast<float> (1 << ((idx - 5) / 3));
-    const int m = (idx - 5) % 3;
-    return whole * (m == 1 ? 2.0f / 3.0f : (m == 2 ? 1.5f : 1.0f));
-}
+/** The note value of oscN.gran.density_beat / length_beat (notes::kGrain) in quarter notes. */
+inline float grainDivisionBeats (int idx) noexcept { return notes::beats<float> (notes::kGrain.first + (idx < 0 ? 0 : (idx >= notes::kGrain.count ? notes::kGrain.count - 1 : idx))); }
 
 /** The keys oscN.gran.density_* and length_* and what they give together: grains per second and the length of a grain. */
 struct GrainRates
@@ -175,7 +165,8 @@ private:
         int windowLine = 0;      // samples between two computed values of the window (0: every sample is computed)
     };
 
-    void spawn (const GrainParams& p, int delay, int age, double headFraction) noexcept;
+    void spawn (const GrainParams& p, int delay, int age, double headFraction, bool wrapped = false) noexcept;
+    bool isLooping (const GrainParams& p) const noexcept { return p.loopMode != LoopMode::none && ! (p.loopMode == LoopMode::tailed && released_); }
     /** Renders the playing ones of `count` grains into left / right (added). Returns true if any grain was playing. The kernel and the reference loop give the same bits. */
     bool renderGrains (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept;
     bool renderGrainsReference (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept;
@@ -183,7 +174,7 @@ private:
     struct HeadStep
     {
         double step = 0.0, lo = 0.0, hi = 0.0, l0 = 0.0, l1 = 0.0;
-        bool looping = false, pingPong = false;
+        bool looping = false, pingPong = false, reverseLoop = false;
     };
     HeadStep headStep (const GrainParams& p) const noexcept;
     void advanceHead (const GrainParams& p, const HeadStep& hs) noexcept;
@@ -194,7 +185,7 @@ private:
     bool reference_ = false;
     bool vectors_ = true;
     bool grainsLive_ = false;   // a grain may be active (set by spawn, cleared by reset): reset has nothing to clear while it is false
-    bool active_ = false, released_ = false, headDone_ = false;
+    bool active_ = false, released_ = false, headDone_ = false, reverseEntered_ = false;
     double head_ = 0.0;         // play head, fraction of the file
     int headDirection_ = 1;     // ping pong state
     double spawnTimer_ = 0.0;   // samples until the next spawn

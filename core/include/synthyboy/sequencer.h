@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "content_state.h"
+#include "notes.h"
 
 namespace synthyboy
 {
@@ -19,20 +20,27 @@ constexpr double kBeatRetrigs[] = { 0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 3.
 
 enum Engine { kArp = 0, kSeq = 1 };
 enum Motion { kForward = 0, kReverse = 1, kPingPong = 2, kRandom = 3 };
-enum Timing { kHz = 0, kBpm = 1, kDotted = 2, kTriplet = 3 };
+using notes::kStraight;
+using notes::kDotted;
+using notes::kTriplet;
 /** Key: the steps count from the first key. Song: they sit on the grid of the song and have its numbers. Grid: they sit on that grid too (on a beat clock that runs on while the host stands still); a pattern
     has the numbers of the song, the other modes play their first step with the key and count from there. */
 enum Start { kStartKey = 0, kStartSong = 1, kStartGrid = 2 };
 
 constexpr int kNumDivisions = 10;   // 2 bars, 1 bar, 1/2 .. 1/256
+constexpr int kNumNotes = 3 * kNumDivisions;   // seq.rate_beat: every division straight, dotted and triplet, from the longest to the shortest
+/** The place of a division with its feel in seq.rate_beat. */
+constexpr int noteOf (int division, int feel) noexcept { return notes::noteOf (division, feel, kNumDivisions); }
+constexpr int feelOf (int note) noexcept { return notes::feelOf (note, kNumDivisions); }
+constexpr int divisionOf (int note) noexcept { return notes::divisionOf (note, kNumDivisions); }
 constexpr int kMaxHeld = 64;        // keys under the hand
 constexpr int kMaxChord = kMaxHeld;
 
 /** The settings (parameters seq.*) in plain values. */
 struct Config
 {
-    bool on = false, hold = false;
-    int engine = kArp, mode = 0, motion = kForward, timing = kBpm, start = kStartKey, division = 5;
+    bool on = false, hold = false, sync = true;
+    int engine = kArp, mode = 0, motion = kForward, start = kStartKey, note = noteOf (5, kStraight);
     float rateHz = 8.0f, gate = 100.0f, chance = 100.0f;
     int range = 0, shift = 12, transpose = 0, keyLow = 0, keyHigh = 127, steps = 16;
     bool retrig = false, chordSteps = false, fold = false, velRamp = false, velRetrig = false;
@@ -42,26 +50,26 @@ struct Config
 
     bool stepped() const noexcept { return engine == kSeq || mode == static_cast<int> (ContentArpMode::pattern); }
     bool inZone (int key) const noexcept { return key >= std::min (keyLow, keyHigh) && key <= std::max (keyLow, keyHigh); }
-    bool songGrid() const noexcept { return timing != kHz && (start != kStartKey || cycleSteps() > 0.0); }
+    bool songGrid() const noexcept { return sync && (start != kStartKey || cycleSteps() > 0.0); }
     /** The first step plays with its key and the count starts there, the others follow on the grid. */
     bool countsFromKey() const noexcept { return start == kStartKey ? cycleSteps() <= 0.0 : start == kStartGrid && ! stepped(); }
-    /** Length of one step in quarter notes (not for the timing HZ). */
+    /** Length of one step in quarter notes (not without the sync). */
     double stepBeats() const noexcept
     {
-        const double beats = 4.0 * std::exp2 (1 - std::clamp (division, 0, kNumDivisions - 1));
-        return timing == kDotted ? beats * 1.5 : timing == kTriplet ? beats * (2.0 / 3.0) : beats;
+        const double beats = 4.0 * std::exp2 (1 - divisionOf (note));
+        return feelOf (note) == kDotted ? beats * 1.5 : feelOf (note) == kTriplet ? beats * (2.0 / 3.0) : beats;
     }
     double stepSeconds (double bpm) const noexcept
     {
-        return timing == kHz ? 1.0 / std::max (0.1, static_cast<double> (rateHz)) : stepBeats() * 60.0 / std::max (20.0, bpm);
+        return ! sync ? 1.0 / std::max (0.1, static_cast<double> (rateHz)) : stepBeats() * 60.0 / std::max (20.0, bpm);
     }
     /** The steps between two beat retriggers, 0 = none. A pattern with them that starts with its key sits on the grid from the first retrigger on. */
-    double cycleSteps() const noexcept { return beatRetrig > 0.0 && stepped() && timing != kHz ? beatRetrig / stepBeats() : 0.0; }
+    double cycleSteps() const noexcept { return beatRetrig > 0.0 && stepped() && sync ? beatRetrig / stepBeats() : 0.0; }
     /** The beat retrigger starts the count again with step k: how many quarter notes before the step its beat lies, below 0 when it does not. It is the first step of a cycle of a pattern, and in the
         other modes the first one at or after a multiple of the beats. */
     double restartedAgo (int64_t k) const noexcept
     {
-        if (beatRetrig <= 0.0 || timing == kHz)
+        if (beatRetrig <= 0.0 || ! sync)
             return -1.0;
         if (stepped())
             return inCycle (k) == 0 ? 0.0 : -1.0;

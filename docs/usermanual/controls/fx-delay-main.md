@@ -4,7 +4,7 @@
 
 ![Numbered FX · Delay · Main controls](images/fx-delay-main.jpg)
 
-This view uses Free (ms). In the Tempo modes TIME L and TIME R show note values. Mono has no second time.
+SYNC is off here. With SYNC, TIME L and TIME R show note values. Mono has no second time.
 
 ### 1. STYLE
 
@@ -12,7 +12,7 @@ Chooses the echo routing style and whether it uses a second delay.
 
 ### 2. SYNC
 
-Chooses free timing or a beat division synchronized to the project tempo.
+Ties the time or rate of the effect to the project tempo. Off, it is free.
 
 ### 3. FEEDBACK
 
@@ -32,7 +32,7 @@ Balances the original signal with the processed signal.
 
 ### 7. TIME L
 
-Sets the left delay: up to 501 ms in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.
+Sets the left delay: up to 501 ms, or with SYNC a note length from 4 bars to 1/64, also dotted (D) and triplet (T).
 
 ### 8. TIME R
 

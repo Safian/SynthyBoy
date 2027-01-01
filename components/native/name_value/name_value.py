@@ -282,7 +282,7 @@ def build_name_value_definition(
         "bounds": dict(_bounds((bx, by, bw, bh)), whenVisible="WhenFocussed"),
     }
 
-    children = [focus_ring]
+    children = []
 
     # Optional antialiased background face image decoration for the number box only
     if skins_dir and with_face_art:
@@ -338,7 +338,7 @@ def build_name_value_definition(
         "horizontallyCentred verticallyCentred",
     )
 
-    children.extend([label_comp, value_comp])
+    children.extend([label_comp, value_comp, focus_ring])
 
     return {
         "version": 2,

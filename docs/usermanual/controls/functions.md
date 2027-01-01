@@ -12,7 +12,6 @@
 | Bode blur | [FX · Bode · Delay 3](fx-bode-delay.md#3-blur) |
 | Bus send | [Filter 1, 2 16](filter.md#16-bus-1), [Filter 1, 2 17](filter.md#17-bus-2) |
 | Chorus delay | [FX · Chorus 3](fx-chorus.md#3-delay), [FX · Chorus 4](fx-chorus.md#4-delay-2) |
-| Clip exchange | [ARP / SEQ commands 4](arp-more.md#4-selected-mpc-clip-to-seq), [ARP / SEQ commands 5](arp-more.md#5-seq-to-selected-mpc-clip) |
 | Compressor align | [FX · Compressor · Main 3](fx-compressor-main.md#3-align-dry) |
 | Compressor bands | [FX · Compressor · Main 1](fx-compressor-main.md#1-multiband), [FX · Compressor · Main 2](fx-compressor-main.md#2-band), [FX · Compressor · Band 1](fx-compressor-bands.md#1-band) |
 | Compressor ratio | [FX · Compressor · Main 5](fx-compressor-main.md#5-ratio), [FX · Compressor · Band 4](fx-compressor-bands.md#4-ratio) |
@@ -95,13 +94,14 @@
 | Keyboard layer | [Name Macro 3](macro-rename.md#3-shift), [Name Macro 5](macro-rename.md#5-123--abc) |
 | Keyboard space | [Name Macro 7](macro-rename.md#7-space) |
 | Legato | [Note curve 10](note.md#10-legato), [Velocity curve 10](velo.md#10-legato), [Master 26](master.md#26-voice) |
-| LFO delay | [LFO 11](lfo.md#11-delay) |
-| LFO direction | [LFO 13](lfo.md#13-direction) |
+| LFO delay | [LFO 12](lfo.md#12-delay) |
+| LFO direction | [LFO 14](lfo.md#14-direction) |
 | LFO display | [Play 15](play.md#15-lfo-display) |
 | LFO fade in | [Play 20](play.md#20-fade-in), [LFO 5](lfo.md#5-fade-in) |
-| LFO host clock | [LFO 12](lfo.md#12-song-sync) |
-| LFO mono | [LFO 16](lfo.md#16-mono), [Random LFO 10](rnd.md#10-mono) |
-| LFO phase | [LFO 10](lfo.md#10-phase), [LFO Shape Editor 28](lfo-shape-editor.md#28-phase), [LFO Shape Editor 30](lfo-shape-editor.md#30-start-marker) |
+| LFO host clock | [LFO 13](lfo.md#13-song-sync) |
+| LFO key follow | [LFO 9](lfo.md#9-key), [Random LFO 6](rnd.md#6-key) |
+| LFO mono | [LFO 17](lfo.md#17-mono), [Random LFO 9](rnd.md#9-mono) |
+| LFO phase | [LFO 11](lfo.md#11-phase), [LFO Shape Editor 28](lfo-shape-editor.md#28-phase), [LFO Shape Editor 30](lfo-shape-editor.md#30-start-marker) |
 | LFO point modulation target | [LFO Point Modulation 1](lfo-point-modulation.md#1-modulate) |
 | LFO rate | [Play 18](play.md#18-rate), [LFO 4](lfo.md#4-rate), [Random LFO 4](rnd.md#4-rate) |
 | LFO select | [Play 14](play.md#14-lfo-selector), [Random LFO 1](rnd.md#1-source) |
@@ -132,15 +132,13 @@
 | LFO shape snap | [LFO Shape Editor 15](lfo-shape-editor.md#15-snap) |
 | LFO shape soft tool | [LFO Shape Editor 7](lfo-shape-editor.md#7-soft) |
 | LFO smoothing | [Play 21](play.md#21-smooth), [LFO 6](lfo.md#6-smooth) |
-| LFO smoothing time | [LFO 7](lfo.md#7-smooth-time), [Random LFO 12](rnd.md#12-smooth) |
-| LFO stereo phase | [LFO 15](lfo.md#15-stereo) |
-| LFO swing | [LFO 14](lfo.md#14-swing) |
-| LFO sync BPM | [Random LFO 6](rnd.md#6-bpm) |
-| LFO sync hz | [Random LFO 5](rnd.md#5-hz) |
-| LFO sync key | [Random LFO 7](rnd.md#7-key) |
+| LFO smoothing time | [LFO 7](lfo.md#7-smooth-time), [Random LFO 11](rnd.md#11-smooth) |
+| LFO stereo phase | [LFO 16](lfo.md#16-stereo) |
+| LFO swing | [LFO 15](lfo.md#15-swing) |
+| LFO tempo sync | [LFO 8](lfo.md#8-sync), [Random LFO 5](rnd.md#5-sync) |
 | LFO time scaling | [Voice 12](voice.md#12-lfo-time), [Voice 13](voice.md#13-lfo-mode) |
-| LFO timing | [Play 19](play.md#19-lfo-timing), [LFO 8](lfo.md#8-timing) |
-| LFO trigger mode | [Play 17](play.md#17-mode), [LFO 9](lfo.md#9-mode), [Random LFO 11](rnd.md#11-mode), [LFO Shape Editor 27](lfo-shape-editor.md#27-mode) |
+| LFO timing | [Play 19](play.md#19-lfo-timing) |
+| LFO trigger mode | [Play 17](play.md#17-mode), [LFO 10](lfo.md#10-mode), [Random LFO 10](rnd.md#10-mode), [LFO Shape Editor 27](lfo-shape-editor.md#27-mode) |
 | List dismiss | [Macro Target Groups 3](macro-target-groups.md#3-outside-the-drawer), [Macro Target Parameters 4](macro-target-parameters.md#4-outside-the-drawer) |
 | List page | [Macro Target Groups 2](macro-target-groups.md#2-list-page-selector), [Macro Target Parameters 3](macro-target-parameters.md#3-list-page-selector) |
 | Macro level | [Macros 1](macros.md#1-macro-knob) |
@@ -224,9 +222,9 @@
 | PZ open editor | [Filter · PZ SVF 6](filter-pz-svf.md#6-pz-curve-button) |
 | PZ reset | [Filter · PZ curve editor 2](filter-pz-editor.md#2-reset) |
 | Quantize oscillator transpose to a scale | [Oscillator Setup: Snap 2](osc-setup-snap.md#2-piano), [Oscillator Setup: Snap 3](osc-setup-snap.md#3-scale), [Oscillator Setup: Snap 4](osc-setup-snap.md#4-play-the-scale), [Oscillator Setup: Snap 5](osc-setup-snap.md#5-snap-played-notes), [Oscillator Setup: Snap 6](osc-setup-snap.md#6-root) |
-| Random LFO stereo | [Random LFO 9](rnd.md#9-stereo) |
+| Random LFO stereo | [Random LFO 8](rnd.md#8-stereo) |
 | Random LFO style | [Random LFO 2](rnd.md#2-style) |
-| Random LFO voices | [Random LFO 8](rnd.md#8-per-voice) |
+| Random LFO voices | [Random LFO 7](rnd.md#7-per-voice) |
 | Redo | [LFO Shape Editor 13](lfo-shape-editor.md#13-redo) |
 | Remove an effect | [FX rack 7](fx-rack.md#7-remove), [FX Distortion 7](fx.md#7-remove-effect), [FX · Splitter L/M/H 7](fx-splitter.md#7-remove-effect) |
 | Repeated note | [Master 7](master.md#7-same-note) |
@@ -279,11 +277,11 @@
 | Stereo | [Noise 9](noise.md#9-stereo) |
 | Stereo routing | [Master 16](master.md#16-width), [FX · Bode · Delay 5](fx-bode-delay.md#5-swap), [FX · Bode · Delay 6](fx-bode-delay.md#6-mono-in) |
 | Stereo width | [Master 17](master.md#17-uni-spread), [FX · Reverb · Mod 7](fx-reverb-mod.md#7-width), [FX · Hyper/Dimension 6](fx-hyper-dimension.md#6-dim-size), [FX · Utility 1](fx-utility.md#1-width), [FX · Bode · Delay 4](fx-bode-delay.md#4-width) |
-| Tempo sync | [Arpeggiator 7](arp.md#7-timing), [FX · Chorus 1](fx-chorus.md#1-sync), [FX · Delay · Main 2](fx-delay-main.md#2-sync), [FX · Flanger 1](fx-flanger.md#1-sync), [FX · Phaser 1](fx-phaser.md#1-sync), [FX · Bode · Delay 1](fx-bode-delay.md#1-sync), [FX · Convolve · Main 2](fx-convolve-main.md#2-sync) |
+| Tempo sync | [Arpeggiator 7](arp.md#7-sync), [FX · Chorus 1](fx-chorus.md#1-sync), [FX · Delay · Main 2](fx-delay-main.md#2-sync), [FX · Flanger 1](fx-flanger.md#1-sync), [FX · Phaser 1](fx-phaser.md#1-sync), [FX · Bode · Delay 1](fx-bode-delay.md#1-sync), [FX · Convolve · Main 2](fx-convolve-main.md#2-sync) |
 | Text entry | [Name Macro 1](macro-rename.md#1-name-field) |
 | Transpose | [Arpeggiator 17](arp.md#17-transpose), [Step sequencer 10](seq.md#10-transpose), [Master 19](master.md#19-transpose) |
 | Tuning | [Master 18](master.md#18-tune), [Tuning 5](tuning.md#5-a4-hz), [Tuning 6](tuning.md#6-tuning) |
-| Undo | [ARP / SEQ commands 6](arp-more.md#6-undo), [LFO Shape Editor 12](lfo-shape-editor.md#12-undo) |
+| Undo | [ARP / SEQ commands 4](arp-more.md#4-undo), [LFO Shape Editor 12](lfo-shape-editor.md#12-undo) |
 | Unison voices, detune and spread | [Oscillator 15](osc.md#15-detune), [Oscillator 16](osc.md#16-blend), [Oscillator 17](osc.md#17-voices), [Oscillator Setup: Unison 2](osc-setup-unison.md#2-voice-window), [Oscillator Setup: Unison 3](osc-setup-unison.md#3-detune), [Oscillator Setup: Unison 4](osc-setup-unison.md#4-repeat), [Oscillator Setup: Unison 5](osc-setup-unison.md#5-stack), [Oscillator Setup: Unison 6](osc-setup-unison.md#6-range), [Oscillator Setup: Unison 7](osc-setup-unison.md#7-width), [Oscillator Setup: Unison 8](osc-setup-unison.md#8-curve), [Oscillator Setup: Unison 12](osc-setup-unison.md#12-span), [Multisample root 12](osc-multi-root.md#12-detune), [Multisample root 13](osc-multi-root.md#13-blend), [Multisample root 14](osc-multi-root.md#14-voices), [Sample root 12](osc-sample-root.md#12-detune), [Sample root 13](osc-sample-root.md#13-blend), [Sample root 14](osc-sample-root.md#14-voices), [Granular root 12](osc-grain-root.md#12-voices), [Spectral root 12](osc-spectral-root.md#12-detune), [Spectral root 13](osc-spectral-root.md#13-blend), [Spectral root 14](osc-spectral-root.md#14-voices), [FX · Hyper/Dimension 1](fx-hyper-dimension.md#1-voices) |
 | Velocity ramp | [ARP / SEQ setup 8](arp-setup.md#8-velocity-ramp), [ARP / SEQ setup 9](arp-setup.md#9-time), [ARP / SEQ setup 10](arp-setup.md#10-target) |
 | Velocity random | [Feel of a step 4](arp-feel.md#4-random) |

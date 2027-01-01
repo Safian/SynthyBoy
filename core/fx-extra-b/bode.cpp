@@ -145,6 +145,7 @@ void Bode::reset() noexcept
     m_dryR.fill (0.0f);
     m_dryPos = 0;
     m_carrierPhase = 0.0;
+    m_smooth = {};
 }
 
 void Bode::retrig() noexcept
@@ -158,19 +159,25 @@ void Bode::process (float* l, float* r, int n) noexcept
     if (l == nullptr || r == nullptr || n <= 0 || size == 0)
         return;
 
-    const double phaseInc = kTwoPi * realShift (static_cast<double> (std::clamp (params.shift, -1.0f, 1.0f)) * std::clamp (params.range, 0.0f, 5000.0f)) / m_sampleRate;
-    float upL, upR;
-    upShares (params.outMix, params.width, params.swap, upL, upR);
-    const float feedback = std::clamp (params.feedback, 0.0f, 1.0f), upBack = 0.5f * (1.0f + std::clamp (params.balance, -1.0f, 1.0f));
-    const float mix = std::clamp (params.mix, 0.0f, 1.0f), dryMix = 1.0f - mix;
-    const float level = params.level == 0.0f ? 1.0f : std::pow (10.0f, std::clamp (params.level, -60.0f, 24.0f) * 0.05f);
+    const double phaseIncTarget = kTwoPi * realShift (static_cast<double> (std::clamp (params.shift, -1.0f, 1.0f)) * std::clamp (params.range, 0.0f, 5000.0f)) / m_sampleRate;
+    float upLTarget, upRTarget;
+    upShares (params.outMix, params.width, params.swap, upLTarget, upRTarget);
+    const float feedbackTarget = std::clamp (params.feedback, 0.0f, 1.0f), upBackTarget = 0.5f * (1.0f + std::clamp (params.balance, -1.0f, 1.0f));
+    const float mixTarget = std::clamp (params.mix, 0.0f, 1.0f);
+    const float levelTarget = params.level == 0.0f ? 1.0f : std::pow (10.0f, std::clamp (params.level, -60.0f, 24.0f) * 0.05f);
     const bool monoInput = params.monoInput;
 
     double seconds = params.bpm && params.tempoBpm > 10.0 ? params.delayBeats * (60.0 / params.tempoBpm) : static_cast<double> (params.delay);
     seconds = std::clamp (seconds, 0.0, 5.0);
-    const double rate = m_sampleRate / 48000.0, samples = std::max (kShortestDelay * rate, seconds * m_sampleRate - kDelayOffset * rate);
-    const int whole = static_cast<int> (samples);
-    const float frac = static_cast<float> (samples - whole);
+    const double rate = m_sampleRate / 48000.0, samplesTarget = std::max (kShortestDelay * rate, seconds * m_sampleRate - kDelayOffset * rate);
+    if (! m_smooth.valid)
+    {
+        m_smooth = { feedbackTarget, upBackTarget, upLTarget, upRTarget, mixTarget, levelTarget, samplesTarget, phaseIncTarget, true };
+    }
+    const SmoothState start = m_smooth;
+    const double invN = 1.0 / static_cast<double> (n);
+    const bool phaseRamping = start.phaseInc != phaseIncTarget;
+    const bool anyFeedback = start.feedback != 0.0f || feedbackTarget != 0.0f;
     float* const delay = m_delay.data();
     int w = m_delayWritePos;
 
@@ -179,12 +186,30 @@ void Bode::process (float* l, float* r, int n) noexcept
 
     // the carrier as a rotating phasor in doubles, set again from the phase every 64 samples
     double phase = m_carrierPhase, c = std::cos (phase), s = std::sin (phase);
-    const bool moves = phaseInc != 0.0;
-    const double stepC = std::cos (phaseInc), stepS = std::sin (phaseInc);
+    const bool staticMoves = ! phaseRamping && phaseIncTarget != 0.0;
+    const double stepC = staticMoves ? std::cos (phaseIncTarget) : 1.0, stepS = staticMoves ? std::sin (phaseIncTarget) : 0.0;
 
     for (int i = 0; i < n; ++i)
     {
-        if (moves && i != 0 && (i & 63) == 0)
+        const double alpha = static_cast<double> (i + 1) * invN;
+        const float af = static_cast<float> (alpha);
+        const float feedback = start.feedback + (feedbackTarget - start.feedback) * af;
+        const float upBack = start.upBack + (upBackTarget - start.upBack) * af;
+        const float upL = start.upL + (upLTarget - start.upL) * af;
+        const float upR = start.upR + (upRTarget - start.upR) * af;
+        const float mix = start.mix + (mixTarget - start.mix) * af, dryMix = 1.0f - mix;
+        const float level = start.level + (levelTarget - start.level) * af;
+        const double samples = start.samples + (samplesTarget - start.samples) * alpha;
+        const double phaseInc = phaseRamping ? start.phaseInc + (phaseIncTarget - start.phaseInc) * alpha : phaseIncTarget;
+        const int whole = static_cast<int> (samples);
+        const float frac = static_cast<float> (samples - whole);
+
+        if (! phaseRamping && staticMoves && i != 0 && (i & 63) == 0)
+        {
+            c = std::cos (phase);
+            s = std::sin (phase);
+        }
+        else if (phaseRamping)
         {
             c = std::cos (phase);
             s = std::sin (phase);
@@ -200,7 +225,7 @@ void Bode::process (float* l, float* r, int n) noexcept
         if (monoInput)   // the shifters only: the dry signal stays stereo
             inL = inR = 0.5f * (inL + inR);
 
-        if (feedback != 0.0f)
+        if (anyFeedback && feedback != 0.0f)
         {
             int a = w - whole;
             if (a < 0) a += size;
@@ -221,14 +246,17 @@ void Bode::process (float* l, float* r, int n) noexcept
             m_pair[1].flushTiny();
         }
         const float down = static_cast<float> (i0 * c + q0 * s), up = static_cast<float> (i1 * c - q1 * s);
-        if (moves)
+        if (phaseInc != 0.0)
         {
             phase += phaseInc;
             if (phase >= kTwoPi) phase -= kTwoPi;
             if (phase < 0.0) phase += kTwoPi;
-            const double next = c * stepC - s * stepS;
-            s = s * stepC + c * stepS;
-            c = next;
+            if (! phaseRamping)
+            {
+                const double next = c * stepC - s * stepS;
+                s = s * stepC + c * stepS;
+                c = next;
+            }
         }
         delay[w] = sanitize (down + (up - down) * upBack);
         if (++w == size)
@@ -236,6 +264,7 @@ void Bode::process (float* l, float* r, int n) noexcept
         l[i] = sanitize ((dryMix * dryL + mix * (down + (up - down) * upL)) * level);
         r[i] = sanitize ((dryMix * dryR + mix * (down + (up - down) * upR)) * level);
     }
+    m_smooth = { feedbackTarget, upBackTarget, upLTarget, upRTarget, mixTarget, levelTarget, samplesTarget, phaseIncTarget, true };
     m_delayWritePos = w;
     m_carrierPhase = phase;
 }

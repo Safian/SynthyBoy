@@ -174,7 +174,7 @@ grep -q "catch (...)" shell-mpc/synthyboy_mpc.cpp shell-mpc/synthyboy_mpc_*.inc 
 # a second package with fewer presets (a later version whose list differs): chunks of the first are loaded into it
 P2="$B/pkg2/Safian - VST - SynthyBoy"
 stage_mpc_plugin_package . "$P2" "$LIB"
-cp -R content/presets "$P2/Content/presets"; rm -rf "$P2/Content/presets/Bass"
+cp -R content/presets "$P2/Content/presets"; rm -rf "$P2/Content/presets/Neuro"
 $B/programs_host "$PLIB" content/presets "$P2/VST/$(basename "$LIB")" "$P2/Content/presets" > $B/programs-pkg.log 2>&1 || { grep -E "^FAIL|^      " $B/programs-pkg.log | head -20; echo "ACCEPT FAIL: programs_host (library in a plugin folder with Content/presets)"; exit 1; }
 $B/host_sim "$PLIB" dump > $B/dump-pkg.json 2> $B/dump-pkg.err || { tail -20 $B/dump-pkg.err; echo "ACCEPT FAIL: host_sim dump of the packaged library"; exit 1; }
 python3 - $B/dump-pkg.json content/presets <<'PY' || { echo "ACCEPT FAIL: program list in the host_sim dump"; exit 1; }
@@ -213,7 +213,7 @@ cp -R content/presets "$TPK/Content/presets"
 c++ -std=c++17 -O1 -g -fsanitize=thread $INC -o $T/programs_host shell-mpc/tests/programs_host.cpp $(core_archives "$T") || { echo "ACCEPT FAIL: tsan programs_host build"; exit 1; }
 T2="$T/pkg2/Safian - VST - SynthyBoy"
 stage_mpc_plugin_package . "$T2" "$TLIB"
-cp -R content/presets "$T2/Content/presets"; rm -rf "$T2/Content/presets/Bass"
+cp -R content/presets "$T2/Content/presets"; rm -rf "$T2/Content/presets/Neuro"
 run_tsan "$T/programs.log" $T/programs_host "$TPK/VST/$(basename "$TLIB")" content/presets "$T2/VST/$(basename "$TLIB")" "$T2/Content/presets"
 if grep -q "WARNING: ThreadSanitizer" $T/programs.log; then
     echo "ThreadSanitizer reports in programs_host: $(grep -c 'WARNING: ThreadSanitizer' $T/programs.log); innermost frames:"

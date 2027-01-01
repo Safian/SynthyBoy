@@ -327,13 +327,6 @@ bool fxInitSlot (const float* plain, int slot, std::vector<FxWrite>& writes)
     return true;
 }
 
-void fxNormalise (const float* plain, std::vector<FxWrite>& writes)
-{
-    const FxRacks racks = fxRacks (plain);
-    for (int r = 0; r < kNumFxRacks; ++r)
-        placeList (plain, racks.rack[static_cast<size_t> (r)], writes);
-}
-
 FxRackClip fxCopyRack (const float* plain, int rack)
 {
     FxRackClip clip;

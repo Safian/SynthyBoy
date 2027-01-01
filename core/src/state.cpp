@@ -803,6 +803,7 @@ private:
                     if (std::strcmp (k, "step_chord") == 0) return readBool (a.stepChord, vd);
                     if (std::strcmp (k, "note_retrig") == 0) return readBool (a.noteRetrig, vd);
                     if (std::strcmp (k, "first_note_retrig") == 0) return readBool (a.firstNoteRetrig, vd);
+                    if (std::strcmp (k, "launch_retrig") == 0) return readBool (a.launchRetrig, vd);
                     if (std::strcmp (k, "beat_retrig_beats") == 0) return readFloat (a.beatRetrigBeats, vd);
                     if (std::strcmp (k, "velocity_decay") == 0) return readBool (a.velocityDecay, vd);
                     if (std::strcmp (k, "velocity_decay_s") == 0) return readFloat (a.velocityDecaySeconds, vd);
@@ -1475,6 +1476,7 @@ void putContent (std::string& s, const StateContent& c)
         if (a.stepChord) { s += "\"step_chord\":true,"; }
         if (a.noteRetrig) { s += "\"note_retrig\":true,"; }
         if (a.firstNoteRetrig) { s += "\"first_note_retrig\":true,"; }
+        if (! a.launchRetrig) { s += "\"launch_retrig\":false,"; }
         if (a.beatRetrigBeats > 0.0f) { putKey (s, "beat_retrig_beats"); putJsonFloat (s, a.beatRetrigBeats); s += ','; }
         if (a.velocityDecay)
         {

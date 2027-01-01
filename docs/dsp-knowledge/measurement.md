@@ -75,7 +75,7 @@ Moving all existing test helpers to a different core ([Key](../measurements/READ
 
 The [Key 61 ranking](../measurements/README.md#m-1131) repeatedly points to the overlap of EMS Ladder and Phaser under polyphony, plus a note retrigger. The [XL ranking](../measurements/README.md#m-1132) is less concentrated there. The model labels come from an earlier aligned trace with identical PCM. They identify a workload, not an individual culprit. The [EMS loop](../../core/filters-extra/src/stage_filter.cpp) and [Phaser pair](../../core/engine/voice/classic_filters.h) carry feedback state across samples. Removing stages or updating that state less often would change the sound. The slow Key blocks execute substantially more instructions and reads. Scheduling adds variability, but the thread CPU cost persists even when time off CPU is excluded.
 
-Keep the [Key limitation](../VERSIONS.md#known-limitation-on-mpc-key-61) visible during alpha. Verify the packaged plugin in a busy project before publishing. Measure both filters separately inside the same blocks before changing either algorithm.
+Keep the [Key limitation](../VERSIONS.md#known-limitation-on-mpc-key-61) visible before 1.0. Verify the packaged plugin in a busy project before publishing. Measure both filters separately inside the same blocks before changing either algorithm.
 
 ### Multiple instances
 

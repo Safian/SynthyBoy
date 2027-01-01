@@ -4,7 +4,7 @@
 
 ![Numbered Filter · Formant controls](images/filter-formant.jpg)
 
-Filter 1 with the Formant model. Choose a style of the Formant group in the Style list of Filter 1 or Filter 2; the display shows the XY pad and the response of the formants, and F1+F2 is hidden. The dials of the Formant model stand in place of Cutoff, Reso, Drive, Blend and Var. Keytrack and Env 1 do not act on this model, so they are dimmed.
+Filter 1 with the Formant model. Choose a style of the Formant group in the Style list of Filter 1 or Filter 2; the display shows the XY pad and the response of the formants, and F1+F2 is hidden. The dials of the Formant model stand in place of Cutoff, Reso, Drive, Blend and Var. Keytrack does not act on this model, so it is dimmed. ENV 1 gates the output of the filter as with every model.
 
 ### 1. Power
 

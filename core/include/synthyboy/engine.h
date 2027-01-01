@@ -215,7 +215,7 @@ double sectionClockCostNs() noexcept;
     about one in the time of the section around it, so a section with many small sections inside looks dearer than it is by childCalls x half the cost of a scope. */
 unsigned long long sectionChildCalls (int index) noexcept;
 
-/** SynthEngine only: the unison voices per oscillator at tier low (see SynthEngine::setLowTierUnisonCap; 0 = no cap, default 3). */
+/** SynthEngine only: the unison voices per oscillator at tier low (see SynthEngine::setLowTierUnisonCap; 0 = no cap, default 4). */
 void setLowTierUnisonCap (IEngine& engine, int voices) noexcept;
 /** SynthEngine only: pad pressure to Filter 1 cutoff modulation depth (0 = off, 1 = +36 semitones at full pressure). */
 void setPadPressureToCutoff (IEngine& engine, float amount01) noexcept;

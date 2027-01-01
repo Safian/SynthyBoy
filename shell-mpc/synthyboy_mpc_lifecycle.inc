@@ -271,7 +271,8 @@
                 MPCKIT_LOG ("startup", info, "%zu programs from %s", programs.size(), source.c_str());
             }
         }
-        synthyboy_mpc::startupTimes().setProgramCount (numPrograms());
+        presetFiles = synthyboy_mpc::hasMpcPresetFiles (pluginFolder);
+        synthyboy_mpc::startupTimes().setProgramCount (hostNumPrograms());
         synthyboy_mpc::startupTimes().mark (synthyboy_mpc::StartupTimes::kScanPresets);
 
         // Apply default values to engine and mirror
@@ -324,7 +325,6 @@
         }
         displayWake.wake();
         programLoadWake.notify_all();
-        clipShapeImport.invalidate();
         synthyboy_mpc::LocalModBus::detach(localModNode);
         externalMatrix.invalidate();
         stopOverlay (deadline);

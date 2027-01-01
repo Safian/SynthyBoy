@@ -601,3 +601,24 @@ TEST (bode_classic_tail_decays_with_the_source_rate)
     std::printf ("BODE-CLASSIC-TAIL early %.2f dB late %.2f dB, %.1f dB per second\n", early, late, (early - late) / 0.4);
     CHECK ((early - late) / 0.4 > 60.0);
 }
+
+TEST (bode_parameter_steps_ramp_smoothly_across_block)
+{
+    Bode bode;
+    bode.prepare (48000.0, 32);
+    bode.params.mix = 0.0f;
+    bode.params.level = 0.0f;
+    std::vector<float> l (32, 1.0f), r (32, 1.0f);
+    bode.process (l.data(), r.data(), 32);
+
+    bode.params.level = 6.0f;
+    std::fill (l.begin(), l.end(), 1.0f);
+    std::fill (r.begin(), r.end(), 1.0f);
+    bode.process (l.data(), r.data(), 32);
+    float maxStep = 0.0f;
+    for (size_t i = 1; i < l.size(); ++i)
+        maxStep = std::max (maxStep, std::fabs (l[i] - l[i - 1]));
+    CHECK (l.front() < 1.1f);
+    CHECK (l.back() > 1.9f);
+    CHECK (maxStep < 0.06f);
+}

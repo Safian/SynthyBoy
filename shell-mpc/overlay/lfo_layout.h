@@ -18,7 +18,7 @@ constexpr int kGap = 4, kLedRowH = 56, kMargin = 6;
 /** The compact view (the right third of the Play page): the rectangle `third`. */
 struct Compact
 {
-    ui::Rect instance, shape, retrig, style, rateKnob, modeCells, rise, smoothTime, voices, display;
+    ui::Rect instance, shape, retrig, style, rateKnob, modeCells, rise, smoothTime, voices, display;   // modeCells: the switches SYNC and KEY
 };
 inline Compact compact (const ui::Rect& third, bool random) noexcept
 {
@@ -31,11 +31,11 @@ inline Compact compact (const ui::Rect& third, bool random) noexcept
     c.retrig = { x + w - cw, y, cw, pr::kCompactRowH };
     c.rateKnob = { x, dialY, pr::kDialW, pr::kDialH };
     const int step = (w - pr::kDialW) / 3;
-    c.modeCells = { x + step, dialY + (pr::kDialH - 108) / 2, pr::kDialW, 108 };
+    c.modeCells = { x + step, dialY + (pr::kDialH - 112) / 2, pr::kDialW, 112 };
     if (random)
     {
         c.style = { x, y, cw, pr::kCompactRowH };
-        c.voices = { c.retrig.x, c.modeCells.y, cw, c.modeCells.h };
+        c.voices = { c.retrig.x, dialY + (pr::kDialH - 108) / 2, cw, 108 };
     }
     else
     {
@@ -87,7 +87,7 @@ inline Full full (const ui::Rect& tab, bool random, bool keyActive) noexcept
         const auto smooth = slot (6);
         f.smoothArea = { smooth.x + 22, smooth.y - 6, 100, 40 };
         f.smoothTime = { smooth.x, smooth.y + 36, smooth.w, smooth.h - 36 };
-        f.syncMode = { colX, y0 + 100, 96, 144 };
+        f.syncMode = { colX, y0 + 100, 96, 112 };
         f.mode = { colX + 136, y0 + 100, 160, 174 };
         f.host = { colX + 136, y0 + 352, 160, 40 };
         f.keyTranspose = { colX, y0 + 276, 146, 40 };
@@ -101,7 +101,7 @@ inline Full full (const ui::Rect& tab, bool random, bool keyActive) noexcept
         // and RATE with SMOOTH on the line of the dials of the LFO page. The skin cells of `rndNativeControls` stand on these rectangles (tab coordinates + tab.y).
         const int y0 = tab.y;
         constexpr int colX = 976, rightX = 1128, dialW = 144, dialY = 452;
-        f.syncMode = { colX, y0 + 100, 96, 144 };
+        f.syncMode = { colX, y0 + 100, 96, 112 };
         f.modeList = { colX + 136, y0 + 100, 160, 54 };
         f.voices = { colX, y0 + 352, 160, 84 };
         f.rate = { colX, y0 + dialY, dialW, ui::playrows::kDialH };

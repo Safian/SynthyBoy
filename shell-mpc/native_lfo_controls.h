@@ -22,19 +22,8 @@ enum Field
 constexpr int kInstances = 14, kStandard = 10, kLayoutLast = 6;
 constexpr int kShapeLast = 12;
 /** kView is a two-way radio (PLAY 0, EDIT 1). Replayed gestures keep the requested view. */
-/** kTiming is the five-row radio of the LFO and RND tabs: HZ, BPM, BPM dotted, BPM triplet, KEY (the sync values 0 .. 4; the normalised value is the sync over four). */
-/** The native BPM LED has a single face; expose the actual timing in the division readout. */
-inline const char* divisionVariantSuffix (float syncNorm, int division) noexcept
-{
-    const int sync = static_cast<int> (std::lround (syncNorm * 4.0f));
-    return division == 0 ? "" : sync == 2 ? " D" : sync == 3 ? " T" : "";
-}
-/** The value of the RATE dial in BPM timing, short enough for the narrowest dial: "1/16 D" for the choice "1/16 note" with dotted timing. */
-inline void divisionText (char* buf, size_t size, const char* choice, float syncNorm, int division) noexcept
-{
-    const char* note = std::strstr (choice, " note");
-    std::snprintf (buf, size, "%.*s%s", static_cast<int> (note != nullptr ? note - choice : static_cast<std::ptrdiff_t> (std::strlen (choice))), choice, divisionVariantSuffix (syncNorm, division));
-}
+/** kTiming holds the switches SYNC and KEY of the LFO and RND tabs, one at a time: the sync value (0 both off: the rate in Hz, 1 SYNC, 2 KEY) over kTimingLast. */
+constexpr int kTimingLast = 2;
 /** kRandomVoices is the three-row radio VOICES of the RND tabs: every voice moves on its own, the same with a right channel of its own, one movement for all voices. */
 constexpr int kVoicesLast = 2;   // the last choice of rlfoN.voices
 constexpr const char* kNames[kCount] = {
@@ -45,7 +34,7 @@ constexpr const char* kNames[kCount] = {
 // The host reads metadata from instance 1. The overlay binds the same suffix to its selected instance.
 constexpr const char* kKeys[] = {
     "lfo1.shape", "rlfo1.style", "lfo1.smooth", "lfo1.smooth_time", nullptr,
-    "lfo1.rate", "lfo1.division", "lfo1.fade_in", "lfo1.sync", "lfo1.sync_type", "rlfo1.sync_type",
+    "lfo1.rate", "lfo1.rate_beat", "lfo1.fade_in", "lfo1.sync", "lfo1.sync_type", "rlfo1.sync_type",
     "lfo1.phase", "lfo1.delay", "lfo1.host", "lfo1.direction", "lfo1.swing", "lfo1.stereo",
     "lfo1.mono", "rlfo1.voices", "lfo1.keytrack_transpose", "lfo1.keytrack_tune", nullptr, nullptr, "rlfo1.smooth"
 };

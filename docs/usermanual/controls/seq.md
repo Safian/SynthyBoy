@@ -4,7 +4,7 @@
 
 ![Numbered Step sequencer controls](images/seq.jpg)
 
-SEQ is selected, the tab NOTES is open and the pattern has 16 steps. TIMING, START, HOLD, the power button, MORE and the group TIME work as on the [Arpeggiator](arp.md) page.
+SEQ is selected, the tab NOTES is open and the pattern has 16 steps. SYNC, START, HOLD, the power button, MORE and the group TIME work as on the [Arpeggiator](arp.md) page.
 
 ### 1. ARP / SEQ
 

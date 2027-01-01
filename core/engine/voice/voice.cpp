@@ -43,13 +43,12 @@ inline float movedTranspose (float transpose, float octaves) noexcept
     return transpose + 12.0f * steppedMove (octave + 4.0f, octaves * 0.1f, 8.0f);
 }
 
-/** The unison voices of a wavetable oscillator under the cap of the tier. An imported (classic law) oscillator with an even count keeps an even count under an odd cap: the
-    pairs carry the stereo width, and the centre voice of the odd layout has none of it (low tier, even count over cap 3: side / mid -14.2 dB with three voices, -0.8 dB with two
-    against -1.4 dB uncapped). */
+/** The unison voices of a wavetable oscillator under the cap of the tier. An imported (classic law) oscillator keeps its parity when capped above two: even counts
+    stay even (paired stereo voices with intra-channel beating at wide spread) and odd counts stay odd (preserving the centre voice without extra CPU under cap 4). */
 inline int cappedUnisonVoices (int raw, int maxUnison, bool classicLaw) noexcept
 {
     int v = std::clamp (raw, 1, std::max (1, maxUnison));
-    if (classicLaw && v < raw && v > 2 && (raw & 1) == 0 && (v & 1) == 1)
+    if (classicLaw && v < raw && v > 2 && ((raw ^ v) & 1) != 0)
         --v;
     return v;
 }
@@ -328,7 +327,11 @@ void Voice::reset() noexcept
     declickPos = 0;
     killFading = false;
     killElapsed = 0.0f;
+    renderedSinceStart_ = false;
     lastLevel = 0.0f;
+    for (auto& l : lib)
+        if (l)
+            l->invalidatePeriod();
 }
 
 void Voice::clearMod() noexcept
@@ -453,6 +456,7 @@ void Voice::start (const NoteStart& n, float lastOutL, float lastOutR) noexcept
     classicAmpFiltered = false;
     killFading = false;
     killElapsed = 0.0f;
+    renderedSinceStart_ = false;
     keyNum = n.key;
     played = n.playedKey >= 0 ? n.playedKey : n.key;
     tunedKey = tuneTrack = n.tunedNote;
@@ -724,7 +728,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         st.keyTranspose = P (li.keyTranspose);
         st.keyTune = P (li.keyTune);
         // Key sync derives the rate from the live pitch below on every tick.
-        if (st.sync != 4)
+        if (st.sync != kLfoKey)
         {
             const float rateModNorm = (li.rate >= 0 && modP[li.rate] != 0.0f && laws[li.rate].width > 0.0f) ? modP[li.rate] / laws[li.rate].width : 0.0f;
             st.rate = vc.lfoFactor * lfoRateHzClassic (st.sync, st.rateKnob, st.division, g.base[li.rate], rateModNorm, g.bpm, g.concertA, lastSemis, st.keyTranspose, st.keyTune);
@@ -739,9 +743,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         st.swing = li.swing >= 0 ? clamp01 (P (li.swing) * 0.01f) : 0.0f;
         st.dir = static_cast<int> (P (li.direction) + 0.5f);
         st.custom = (st.shape == 12 && g.lfoContent != nullptr && g.lfoContent->lfo[static_cast<size_t> (l)].present) ? &g.lfoContent->lfo[static_cast<size_t> (l)] : nullptr;
-        const float rawSmoothMs = P (li.smoothTime);
-        const float effSmoothMs = rawSmoothMs > 800.0f ? 800.0f * std::exp2 (3.20f * clamp01 ((rawSmoothMs - 800.0f) * 0.005f)) : rawSmoothMs;
-        const float half = st.smooth ? 0.2f * effSmoothMs * 0.001f : 0.0f;
+        const float half = st.smooth ? lfoSmoothHalfLife (P (li.smoothTime)) : 0.0f;
         const float period = static_cast<float> (kControlPeriod / g.sampleRate);
         // Only the half life and tick duration enter the two smoothing coefficients.
         if (half != st.half || period != st.dt)
@@ -770,7 +772,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
     const int shape = st.shape;
     const int sync = st.sync;
     const int syncType = st.syncType;
-    const float rate = sync == 4 ? vc.lfoFactor * lfoRateHz (sync, st.rateKnob, st.division, g.bpm, g.concertA, lastSemis, st.keyTranspose, st.keyTune) : st.rate;
+    const float rate = sync == kLfoKey ? vc.lfoFactor * lfoRateHz (sync, st.rateKnob, st.division, g.bpm, g.concertA, lastSemis, st.keyTranspose, st.keyTune) : st.rate;
     const float knob = st.knob;
     const float delay = st.delay, fade = st.fade;
     const float delayScale = lfoDelayClockScale (sync, g.bpm);
@@ -783,12 +785,12 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
     {
         // free-run: every voice reads the same clock (the engine's, or the host song position with the HOST lock)
         float clock;
-        if (host && g.playing && sync != 4)
+        if (host && g.playing && sync != kLfoKey)
         {
             const double c = static_cast<double> (rate) * g.songSeconds;
             clock = static_cast<float> (c - std::floor (c));
         }
-        else if (sync == 4)
+        else if (sync == kLfoKey)
         {
             lfoCore[l].advance (0, 0.0f, rate, 0.0f, dt, true);
             clock = lfoCore[l].offset;
@@ -805,7 +807,7 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
         pos = clock + knob;
         pos -= ffloor (pos);
         pos0 = knob - ffloor (knob);
-        lfoReadPos[l] = clock; // display only: the free-running clock (the offset of the core does not move for it)
+        lfoReadPos[l] = clock - ffloor (clock); // display only: the free-running clock (the offset of the core does not move for it)
     }
     else
     {
@@ -819,7 +821,8 @@ float Voice::lfoValue (int l, const TickGlobals& g, float& valueRight, int steps
             pos = lfoCore[l].position (syncType, knob);
         }
         pos0 = syncType == 0 ? knob - ffloor (knob) : (syncType == 2 ? std::min (knob, 1.0f) : 0.0f);
-        lfoReadPos[l] = mono ? g.monoCore[l].offset : lfoCore[l].offset; // display only
+        const float rawRead = mono ? g.monoCore[l].offset : lfoCore[l].offset;
+        lfoReadPos[l] = syncType <= 1 ? (rawRead - ffloor (rawRead)) : clamp01 (rawRead); // display only
     }
     const bool firstEval = (lfoAge[l] == 0.0f);
     const float gateAge = lfoGateAge (lfoAge[l], delay, delayScale, dt);
@@ -904,12 +907,12 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
     {
         // free-run: every voice reads the same clock (the engine's, or the host song position with the HOST lock)
         float clock;
-        if (host && g.playing && sync != 4)
+        if (host && g.playing && sync != kLfoKey)
         {
             const double c = static_cast<double> (rate) * g.songSeconds;
             clock = static_cast<float> (c - std::floor (c));
         }
-        else if (sync == 4)
+        else if (sync == kLfoKey)
         {
             lfoCore[l].advance (0, 0.0f, rate, 0.0f, dt, true);
             clock = lfoCore[l].offset;
@@ -926,7 +929,7 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
         pos = clock + knob;
         pos -= ffloor (pos);
         pos0 = knob - ffloor (knob);
-        lfoReadPos[l] = clock; // display only: the free-running clock (the offset of the core does not move for it)
+        lfoReadPos[l] = clock - ffloor (clock); // display only: the free-running clock (the offset of the core does not move for it)
     }
     else
     {
@@ -940,7 +943,8 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
             pos = lfoCore[l].position (syncType, knob);
         }
         pos0 = syncType == 0 ? knob - ffloor (knob) : (syncType == 2 ? std::min (knob, 1.0f) : 0.0f);
-        lfoReadPos[l] = mono ? g.monoCore[l].offset : lfoCore[l].offset; // display only
+        const float rawRead = mono ? g.monoCore[l].offset : lfoCore[l].offset;
+        lfoReadPos[l] = syncType <= 1 ? (rawRead - ffloor (rawRead)) : clamp01 (rawRead); // display only
     }
     const bool firstEval = (lfoAge[l] == 0.0f);
     const float gateAge = lfoGateAge (lfoAge[l], delay, delayScale, dt);
@@ -969,9 +973,7 @@ float Voice::lfoValueReference (int l, const TickGlobals& g, float& valueRight, 
         float v = 2.0f * shapeAt (pos + sign * stereo, wrap) - 1.0f;
         if (smooth)
         {
-            const float rawSmoothMs = P (li.smoothTime);
-            const float effSmoothMs = rawSmoothMs > 800.0f ? 800.0f * std::exp2 (3.20f * clamp01 ((rawSmoothMs - 800.0f) * 0.005f)) : rawSmoothMs;
-            const float half = 0.2f * effSmoothMs * 0.001f; // half life of the one pole
+            const float half = lfoSmoothHalfLife (P (li.smoothTime)); // half life of the one pole
             if (half >= 0.0002f && !seedSmooth)
                 smoothed += (v - smoothed) * (1.0f - std::exp2 (-dt / half));
             else
@@ -1141,7 +1143,7 @@ void Voice::planLfoSpan (const TickGlobals& g, int periodPos) noexcept
         const LfoIdx& li = pidx->lfo[l];
         const float delayMs = P (li.delay);
         const int sync = static_cast<int> (P (li.sync) + 0.5f);
-        if (delayMs <= 0.0f || sync < 1 || sync > 3)
+        if (delayMs <= 0.0f || sync != kLfoTempo)
             continue;
         spanStart = static_cast<uint8_t> (periodPos);
         const float delay = delayMs * 0.001f;
@@ -1167,6 +1169,9 @@ void Voice::planLfoSpan (const TickGlobals& g, int periodPos) noexcept
 void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
 {
     SB_SECTION (sections::tickOther);
+    for (auto& l : lib)
+        if (l)
+            l->invalidatePeriod();
     nextControlSample = static_cast<uint8_t> (periodPos);
     gl = &g;
     index = voiceIndex;
@@ -1315,21 +1320,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     {
         clearMod();
         std::fill (std::begin (src), std::end (src), 0.0f);
-        for (int m = 0; m < kNumMacros; ++m)
-            src[srcMacro (m)] = g.macro[m];
-        src[kSrcVelocity] = curvedSource (velocityTarget, nullptr, velCurved, velGlide, fdt, portSeconds);
-        src[kSrcNote] = curvedSource (std::clamp ((lastSemis + bend) * (1.0f / 127.0f), 0.0f, 1.0f), noteCurve, noteCurved, noteGlide, fdt, portSeconds);
-        src[kSrcAftertouch] = g.channelAftertouch != nullptr ? g.channelAftertouch[chan & 15] : 0.0f;
-        src[kSrcModWheel] = g.channelModWheel != nullptr ? g.channelModWheel[chan & 15] : 0.0f;
-        src[kSrcRandom] = randomPerNote;
-        src[kSrcSlide] = slide;
-        src[kSrcVoiceIndex] = vc.index;
-        src[kSrcVoiceMod1] = vcStep >= 0 ? 0.5f + 0.5f * vc.mod1 : 0.0f;
-        src[kSrcVoiceMod2] = vcStep >= 0 ? 0.5f + 0.5f * vc.mod2 : 0.0f;
-        src[kSrcNoteOnAlt] = altParity ? 1.0f : 0.0f;
-        src[kSrcNoteOnRand2] = rand2;
-        src[kSrcNoteOnRandDiscrete] = randDiscrete;
-        src[kSrcFixed] = 1.0f;
+        fillStaticModSources (g, bend, velocityTarget, noteCurve, velGlide, noteGlide, fdt, portSeconds);
         EvalContext ctx;
         ctx.src = src;
         // Both preview passes read identical lanes. A null srcR follows src, including the envelope preview.
@@ -1541,7 +1532,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             rs.division = static_cast<int> (P (ri.division) + 0.5f);
             rs.keyTranspose = P (ri.keyTranspose);
             rs.keyTune = P (ri.keyTune);
-            if (rs.sync != 4)
+            if (rs.sync != kLfoKey)
                 rs.rate = vc.lfoFactor * lfoRateHz (rs.sync, rs.rateKnob, rs.division, g.bpm, g.concertA, lastSemis, rs.keyTranspose, rs.keyTune);
             rs.style = static_cast<int> (P (ri.style) + 0.5f);
             rs.stereo = static_cast<int> (g.base[ri.voices] + 0.5f) == kRlfoStereo;
@@ -1558,7 +1549,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         }
         else
         {
-            const float rate = rs.sync == 4 ? vc.lfoFactor * lfoRateHz (rs.sync, rs.rateKnob, rs.division, g.bpm, g.concertA, lastSemis, rs.keyTranspose, rs.keyTune) : rs.rate;
+            const float rate = rs.sync == kLfoKey ? vc.lfoFactor * lfoRateHz (rs.sync, rs.rateKnob, rs.division, g.bpm, g.concertA, lastSemis, rs.keyTranspose, rs.keyTune) : rs.rate;
             if (fresh || !rlfoStarted[r])
                 startRandomLfo (r, rs.style, rs.syncType, g);
             rlfoSeen[r] = g.rlfoCycles != nullptr ? g.rlfoCycles[r] : 0.0;
@@ -1590,22 +1581,8 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
         src[srcRlfo (r)] = (0.5f + 0.5f * rlfoOut[r]) * fade;
         src[srcRlfoY (r)] = (0.5f + 0.5f * rlfoOutY[r]) * fade;
     }
-    for (int m = 0; m < kNumMacros; ++m)
-        src[srcMacro (m)] = g.macro[m];
-    src[kSrcVelocity] = curvedSource (velocityTarget, nullptr, velCurved, velGlide, fdt, portSeconds);
-    src[kSrcNote] = curvedSource (std::clamp ((lastSemis + bend) * (1.0f / 127.0f), 0.0f, 1.0f), noteCurve, noteCurved, noteGlide, fdt, portSeconds);
+    fillStaticModSources (g, bend, velocityTarget, noteCurve, velGlide, noteGlide, fdt, portSeconds);
     curveFresh = false;
-    src[kSrcAftertouch] = g.channelAftertouch != nullptr ? g.channelAftertouch[chan & 15] : 0.0f;
-    src[kSrcPitchWheel] = 0.5f + 0.5f * (g.channelWheel != nullptr ? g.channelWheel[chan & 15] : 0.0f);
-    src[kSrcModWheel] = g.channelModWheel != nullptr ? g.channelModWheel[chan & 15] : 0.0f;
-    src[kSrcRandom] = randomPerNote;
-    src[kSrcReleaseVelocity] = released ? releaseVel : 0.5f;
-    src[kSrcSlide] = slide;
-    { const float n12 = (lastSemis + bend) * (1.0f / 12.0f); src[kSrcOctNote] = n12 - ffloor (n12); }
-    src[kSrcPolyAftertouch] = polyPressure;
-    src[kSrcVoiceIndex] = vc.index;
-    src[kSrcVoiceMod1] = vcStep >= 0 ? 0.5f + 0.5f * vc.mod1 : 0.0f;
-    src[kSrcVoiceMod2] = vcStep >= 0 ? 0.5f + 0.5f * vc.mod2 : 0.0f;
     src[kSrcOscA] = srcLevel[0];
     src[kSrcOscB] = srcLevel[1];
     src[kSrcOscC] = srcLevel[2];
@@ -1613,13 +1590,6 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
     src[kSrcNoise] = srcLevel[4];
     src[kSrcFilter1] = srcLevel[5];
     src[kSrcFilter2] = srcLevel[6];
-    src[kSrcStereo] = 1.0f;
-    src[kSrcActiveVoices] = static_cast<float> (g.activeVoices) * (1.0f / 32.0f);
-    src[kSrcNoteOnAlt] = altParity ? 1.0f : 0.0f;
-    src[kSrcNoteOnRand2] = rand2;
-    src[kSrcNoteOnRandDiscrete] = randDiscrete;
-    src[kSrcExpressionX] = 0.5f + 0.5f * exprX;
-    src[kSrcFixed] = 1.0f;
     }
 
     // ---- matrix
@@ -2051,7 +2021,7 @@ void Voice::tick (const TickGlobals& g, int voiceIndex, int periodPos) noexcept
             t.semis = subNote + octSemis + op.rawCoarseSemis + (vcApplies ? vc.detuneSemis[o] : 0.0f);
             pitchTap[tapIdx] = t.semis;
             pitchTapOn[tapIdx] = true;
-            const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (clamp01 (g.base[static_cast<size_t> (oi.frame)] * 0.01f) * 5.0f)), 0, 5) : 0;
+            const int subWf = oi.frame >= 0 ? std::clamp (static_cast<int> (std::round (op.frame * 5.0f)), 0, 5) : 0;
             t.frame = static_cast<float> (subWf) * 0.2f;
             t.frameSpread = 0.0f;
             const float lowestGate = (oi.lowestOnly >= 0 && g.base[static_cast<size_t> (oi.lowestOnly)] >= 0.5f && tunedKey > g.lowestNote + 0.5f) ? 0.0f : 1.0f;
@@ -2500,6 +2470,33 @@ inline void firstAdd (float* d, const float* b, int n) noexcept
 }
 } // namespace
 
+/** The sources that do not depend on the envelopes, the LFOs or the audio: read by the preview pass of a fresh note and by every period. */
+void Voice::fillStaticModSources (const TickGlobals& g, float bend, float velocityTarget, const CompiledModCurve* noteCurve, bool velGlide, bool noteGlide, float fdt, float portSeconds) noexcept
+{
+    for (int m = 0; m < kNumMacros; ++m)
+        src[srcMacro (m)] = g.macro[m];
+    src[kSrcVelocity] = curvedSource (velocityTarget, nullptr, velCurved, velGlide, fdt, portSeconds);
+    src[kSrcNote] = curvedSource (std::clamp ((lastSemis + bend) * (1.0f / 127.0f), 0.0f, 1.0f), noteCurve, noteCurved, noteGlide, fdt, portSeconds);
+    src[kSrcAftertouch] = g.channelAftertouch != nullptr ? g.channelAftertouch[chan & 15] : 0.0f;
+    src[kSrcPitchWheel] = 0.5f + 0.5f * (g.channelWheel != nullptr ? g.channelWheel[chan & 15] : 0.0f);
+    src[kSrcModWheel] = g.channelModWheel != nullptr ? g.channelModWheel[chan & 15] : 0.0f;
+    src[kSrcRandom] = randomPerNote;
+    src[kSrcReleaseVelocity] = released ? releaseVel : 0.5f;
+    src[kSrcSlide] = slide;
+    { const float n12 = (lastSemis + bend) * (1.0f / 12.0f); src[kSrcOctNote] = n12 - ffloor (n12); }
+    src[kSrcPolyAftertouch] = polyPressure;
+    src[kSrcVoiceIndex] = vc.index;
+    src[kSrcVoiceMod1] = vcStep >= 0 ? 0.5f + 0.5f * vc.mod1 : 0.0f;
+    src[kSrcVoiceMod2] = vcStep >= 0 ? 0.5f + 0.5f * vc.mod2 : 0.0f;
+    src[kSrcStereo] = 1.0f;
+    src[kSrcActiveVoices] = static_cast<float> (g.activeVoices) * (1.0f / 32.0f);
+    src[kSrcNoteOnAlt] = altParity ? 1.0f : 0.0f;
+    src[kSrcNoteOnRand2] = rand2;
+    src[kSrcNoteOnRandDiscrete] = randDiscrete;
+    src[kSrcExpressionX] = 0.5f + 0.5f * exprX;
+    src[kSrcFixed] = 1.0f;
+}
+
 /** The order in which the oscillators are rendered: one that another reads as its warp modulator (the _OSC, _OSC2 and Sub entries) comes before its reader, which then hears the
     modulator's current samples. A warp of amount 0 reads nothing. Oscillators that read each other in a circle cannot be sorted: the voice then renders sample by sample (sourceCycle)
     and the first of the circle hears the others one sample late; a reader outside the circle still comes after it. */
@@ -2554,6 +2551,8 @@ void Voice::orderSources() noexcept
 
 void Voice::render (const MixOut& out, int n, int t0) noexcept
 {
+    if (n > 0)
+        renderedSinceStart_ = true;
     if (t0 + n <= spanEnd && !sourceCycle)
     {
         renderSpan (out, n, t0, 0);
@@ -2629,7 +2628,7 @@ const float* Voice::lfoLevelTargets (int o, int pos, int n, float* targets) cons
     const auto& shape = gl->lfoContent->lfo[route.lfo];
     const float* base = gl->base;
     const int sync = static_cast<int> (base[li.sync] + 0.5f);
-    if (!shape.present || shape.anyMod || base[li.shape] != 12 || base[li.syncType] != 0 || sync < 1 || sync > 3
+    if (!shape.present || shape.anyMod || base[li.shape] != 12 || base[li.syncType] != 0 || sync != kLfoTempo
         || base[li.smooth] >= 0.5f || base[li.fadeIn] > 0 || base[li.direction] != 0 || (li.swing >= 0 && base[li.swing] > 0) || base[li.stereo] != 0)
         return nullptr;
     const double beatStep = gl->bpm / (120.0 * gl->sampleRate);
@@ -3044,18 +3043,22 @@ void Voice::renderSpan (const MixOut& out, int n, int t0, int outOffset) noexcep
                         hostRate[cs][i] = cross2[cs][2 * i];
                     cross[cs] = hostRate[cs];
                 }
-            float spread[2 * kControlPeriod + 1];
-            bool ownModulator;   // false: the oscillator is silent
-            { SB_SECTION (sections::oscLib); ownModulator = lib[o]->render (rampPos, n, tl, tr, cross, invP, modulates ? spread : nullptr); }
-            simd::addTo (oscL[o], tl, n);
-            simd::addTo (oscR[o], tr, n);
             if (modulates)
             {
-                if (! ownModulator)
-                    simd::halfSum (spread, tl, tr, n);
-                WtOsc::spreadModulator (spread, n);
+                float spread[2 * kControlPeriod + 1];
+                const bool preRender = !sourceCycle && sourceReads[o] == 0u
+                    && warpCrossSource (oscPart[o].warp[0]) < 0 && warpCrossSource (oscPart[o].warp[1]) < 0
+                    && spectralCrossSource (oscPart[o].warp[0]) < 0 && spectralCrossSource (oscPart[o].warp[1]) < 0;
+                { SB_SECTION (sections::oscLib); lib[o]->renderModulatedChunk (t0, rampPos, n, spanEnd, tl, tr, spread, cross, invP, preRender); }
                 simd::addTo (mono, spread, 2 * n + 1);
             }
+            else
+            {
+                lib[o]->invalidatePeriod();
+                { SB_SECTION (sections::oscLib); lib[o]->render (rampPos, n, tl, tr, cross, invP, nullptr); }
+            }
+            simd::addTo (oscL[o], tl, n);
+            simd::addTo (oscR[o], tr, n);
         }
         // The optional ungated carrier belongs only to the meter; control/voice state must not depend on display requests.
         simd::halfSum (oscMono[o] + t0, oscL[o], oscR[o], n);

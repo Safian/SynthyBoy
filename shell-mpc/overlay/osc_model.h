@@ -190,35 +190,6 @@ inline int partMinHeight (const PanelItem& it, bool warpSingle) noexcept
         default: return 56;
     }
 }
-inline int panelMinHeight (const PanelPreset& p, bool warpSingle) noexcept
-{
-    if (p.numBlocks == 0)
-    {
-        int rowH = 0;
-        for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
-            rowH = std::max (rowH, (partMinHeight (p.items[i], warpSingle) - (p.items[i].rowSpan - 1) * kGap + p.items[i].rowSpan - 1) / p.items[i].rowSpan);
-        return rowH * p.rows + kGap * (p.rows - 1) + 2 * kPanelMargin;
-    }
-    const int nb = std::min (p.numBlocks, kMaxBlocks);
-    int rowH = 0;
-    for (int b = 0; b < nb; ++b)
-    {
-        const PanelBlock& bl = p.blocks[b];
-        int ich = 0;
-        for (int i = 0; i < p.numItems && i < kMaxItems; ++i)
-        {
-            const PanelItem& it = p.items[i];
-            if (it.block != b)
-                continue;
-            if (! (bl.firstRowH > 0 && it.row == 0))
-                ich = std::max (ich, (partMinHeight (it, warpSingle) - (it.rowSpan - 1) * kQLane + it.rowSpan - 1) / it.rowSpan);
-        }
-        const int rowsH = (bl.firstRowH > 0 ? bl.firstRowH + std::max (1, bl.innerRows - 1) * ich : bl.innerRows * ich) + (bl.innerRows - 1) * (bl.innerRows > 1 ? kQLane : kGap);
-        const int bh = rowsH + kBlockTitleH + kBlockPad;
-        rowH = std::max (rowH, (bh - (bl.rowSpan - 1) * kBlockGap + bl.rowSpan - 1) / bl.rowSpan);
-    }
-    return rowH * p.rows + kBlockGap * (p.rows - 1);
-}
 
 // =============================================================================================================================================================
 // the compact view (the oscillator third of the Play page)

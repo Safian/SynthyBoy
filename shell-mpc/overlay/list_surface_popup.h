@@ -10,13 +10,19 @@ namespace synthyboy_mpc { namespace overlay {
 
 inline double PopupSurface::limitWait (double wait) const noexcept
 {
-    return popupTapDown_ ? std::min (wait, Controller::kMinFrameGapMs) : wait;   // a closing tap is held: the next step (the loop's shortest) releases it
+    if (popupTapDown_)
+        return std::min (wait, Controller::kMinFrameGapMs);   // a closing tap is held: the next step (the loop's shortest) releases it
+    if (graceView_ >= 0)
+        return std::min (wait, Controller::kTouchPollMs);
+    return wait;
 }
 
 /** Screen-owned lists publish a leaf from the overlay thread. Confirm marker loss again
     before injecting: a stale page check must never direct a closing tap onto a graph. */
 inline void PopupSurface::service (Controller& c, double nowMs)
 {
+    if (graceView_ >= 0)
+        c.nextDetectMs_ = nowMs;
     if (popupView_ >= 0)
     {
         std::lock_guard g (c.mu_);
@@ -33,7 +39,8 @@ inline void PopupSurface::service (Controller& c, double nowMs)
 
 inline void PopupSurface::closeIfDue (Controller& c, const Detection& d, int view, double nowMs)
 {
-    if (! d.readable || c.touchIn_ == nullptr || c.nativeParameterModal_)
+    const bool haveBridgeClose = c.hostBridge_ != nullptr && c.hostBridge_->live();
+    if (! d.readable || (! haveBridgeClose && c.touchIn_ == nullptr) || c.nativeParameterModal_)
         return;
     {
         std::lock_guard g (c.mu_);
@@ -45,9 +52,18 @@ inline void PopupSurface::closeIfDue (Controller& c, const Detection& d, int vie
         if (view >= 0 || d.partialView >= 0 || d.rightView >= 0 || (! screenClose && ! v->takeNativePopupClose()))
             return;
     }
-    c.touchIn_->configure (c.presenter_.panelWidth(), c.presenter_.panelHeight(), c.rotation_);
     int tapX = 0, tapY = 0;
     hostpopup::tapPoint (c.presenter_.panelWidth(), c.presenter_.panelHeight(), c.rotation_, tapX, tapY);
+    if (haveBridgeClose && c.hostBridge_->closePopup (tapX, tapY))
+    {
+        if (popupView_ >= 0 && popupMarkersLost_)
+            returningUntilMs_ = nowMs + listcontainer::kPopupOpenGuardMs;
+        ++popupCloseBridge_;
+        return;
+    }
+    if (c.touchIn_ == nullptr)
+        return;
+    c.touchIn_->configure (c.presenter_.panelWidth(), c.presenter_.panelHeight(), c.rotation_);
     if (c.touchIn_->injectTapDown (tapX, tapY))
     {
         // The final row can leave the published board visible for one more update.
@@ -70,8 +86,8 @@ inline bool PopupSurface::afterCheck (Controller& c, const Detection& d, int vie
     closeIfDue (c, d, view, nowMs);
     bool holdPopupStack = false;
     std::lock_guard g (c.mu_);
-    int candView = popupView_ >= 0 ? popupView_ : c.current_;
-    int candSlot = popupView_ >= 0 ? popupSlot_ : c.activeSlot();
+    int candView = popupView_ >= 0 ? popupView_ : (c.current_ >= 0 ? c.current_ : graceView_);
+    int candSlot = popupView_ >= 0 ? popupSlot_ : (c.activeSlot() >= 0 ? c.activeSlot() : graceSlot_);
     if (view < 0)
     {
         if ((candView < 0 || candSlot < 0) && c.screenView_ >= 0 && c.screenSlot_ >= 0)
@@ -92,15 +108,34 @@ inline bool PopupSurface::afterCheck (Controller& c, const Detection& d, int vie
                     popupSlot_ = candSlot;
                     popupOpenedAtMs_ = nowMs;
                 }
+                endGraceLocked (c, false);
                 popupMarkersLost_ = true;
                 holdPopupStack = true;
             }
+            else if (popupView_ < 0 && v != nullptr)
+            {
+                if (graceView_ < 0)
+                {
+                    graceView_ = candView;
+                    graceSlot_ = candSlot;
+                    graceUntilMs_ = nowMs + kOpenerGraceMs;
+                    holdPopupStack = true;
+                }
+                else if (nowMs < graceUntilMs_)
+                {
+                    holdPopupStack = true;
+                }
+            }
         }
+        if (! holdPopupStack && graceView_ >= 0)
+            endGraceLocked (c, true);
         if (! holdPopupStack && popupView_ >= 0)
             closePopupListLocked (c);
     }
     else
     {
+        if (graceView_ >= 0)
+            endGraceLocked (c, graceView_ != view || graceSlot_ != slot);
         if (popupView_ >= 0)
         {
             const mpckit::IInstance* pv = c.screenInstanceLocked();
@@ -125,7 +160,27 @@ inline bool PopupSurface::afterCheck (Controller& c, const Detection& d, int vie
 
 inline bool PopupSurface::keepsView (const Controller& c, int view, bool holdStack) const noexcept
 {
-    return view < 0 && holdStack && popupView_ == c.current_ && popupSlot_ == c.activeSlot_;   // the view stays: the host popup is over it
+    if (view >= 0 || ! holdStack)
+        return false;
+    return (popupView_ == c.current_ && popupSlot_ == c.activeSlot_)
+        || (graceView_ == c.current_ && graceSlot_ == c.activeSlot_);
+}
+
+inline void PopupSurface::endGraceLocked (Controller& c, bool hideView)
+{
+    if (graceView_ < 0)
+        return;
+    if (hideView && graceView_ != c.current_)
+    {
+        if (graceSlot_ >= 0 && c.viewSlot_[graceView_] == graceSlot_ && c.slots_.at (graceSlot_) != nullptr
+            && c.viewGeneration_[graceView_] == c.slots_.generation (graceSlot_))
+            c.views_[static_cast<size_t> (graceView_)]->onHidden();
+        c.views_[static_cast<size_t> (graceView_)]->setHostBackground (false);
+        c.needFrame_ = true;
+    }
+    graceView_ = -1;
+    graceSlot_ = -1;
+    graceUntilMs_ = 0.0;
 }
 
 /** No page is on screen and a list popup of a view is open: the page keeps running (its rows are published), until the popup closes. */
@@ -139,7 +194,8 @@ inline bool PopupSurface::serviceAbsent (Controller& c, double nowMs)
 
 inline void PopupSurface::status (std::ostream& out) const
 {
-    out << "\npopup_close_taps: " << popupCloseTaps_;
+    out << "\npopup_close_taps: " << popupCloseTaps_
+        << "\npopup_close_bridge: " << popupCloseBridge_;
 }
 
 inline void PopupSurface::closePopupListLocked (Controller& c)

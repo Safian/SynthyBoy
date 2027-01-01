@@ -36,15 +36,20 @@ def decode_state(encoded):
     return output
 
 
-def verify(content):
+def verify(content, release=False):
     index = json.loads((content / "presets/index.json").read_bytes())
     indexed = {entry["name"]: entry for entry in index["presets"]}
     if not indexed or len(indexed) != index["count"] or len(indexed) != len(index["presets"]):
         raise ValueError("invalid preset count or duplicate names in the native index")
 
+    # The MPC splits the browser file name NNN-[Group-]Folder-Name.xpl at every "-".
+    dashed = sorted(v for e in indexed.values() for v in (e["name"], e["group"]) if "-" in v)
+    if dashed:
+        raise ValueError(f'hyphen in a preset or group name (the MPC splits the file name at it): {", ".join(dashed)}')
+
     browser = content / "browser-presets"
     files = sorted(browser.iterdir())
-    if len(files) != len(indexed):
+    if len(files) != len(indexed) + 1:   # and Init
         raise ValueError("browser preset count differs from the native index")
     names = set()
     for number, path in enumerate(files):
@@ -57,7 +62,9 @@ def verify(content):
             root = ET.fromstring(raw)
             name = root.findtext("preset")
             group = indexed.get(name, {}).get("group")
-            if not group or path.name != f"{number:03d}-{group}-{name}.xpl" or name in names:
+            init = number == 0 and name == "Init"
+            if not (init or group) or name in names or path.name != (
+                    "000-Init.xpl" if init else f"{number:03d}-{group}-{name}.xpl"):
                 raise ValueError("preset name, group or number differs from the native index")
             plugin = root.find("PLUGIN")
             if plugin is None or plugin.get("file") != PLUGIN_PATH or plugin.get("uid") != "53665342":
@@ -65,13 +72,18 @@ def verify(content):
             data = decode_state(root.findtext("state", "").strip())
             if data[:4] != b"CcnK" or data[8:12] != b"FBCh" or data[16:20] != b"SfSB":
                 raise ValueError("invalid bank header")
-            if struct.unpack_from(">I", data, 24)[0] != len(files) + 1:
+            if struct.unpack_from(">I", data, 24)[0] != len(files):
                 raise ValueError("invalid bank program count")
             if struct.unpack_from(">I", data, 156)[0] != len(data) - 160:
                 raise ValueError("invalid chunk length")
             state = json.loads(data[160:])
             if state.get("mpcProgramName") != name or state.get("format") != "synthyboy-state":
                 raise ValueError("invalid native program state")
+            if init:
+                if state.get("mpcProgram") != 0 or state.get("params") != {}:
+                    raise ValueError("Init is not program 0 with the default values")
+                names.add(name)
+                continue
             native = json.loads((content / "presets" / indexed[name]["path"]).read_bytes())
             if native["meta"]["name"] != name or any(
                     key not in state or state[key] != value for key, value in native["state"].items()):
@@ -79,6 +91,15 @@ def verify(content):
             names.add(name)
         except (ValueError, KeyError, ET.ParseError) as exc:
             raise ValueError(f"{path.name}: {exc}") from exc
+
+    # A project finds the name of its preset by position: the released order must stand, and a release fixes every preset.
+    order = [line for line in (content / "preset-order.txt").read_text(encoding="utf-8").splitlines()
+             if line and not line.startswith("#")]
+    shown = [path.stem.split("-")[-1] for path in files[1:]]
+    if shown[:len(order)] != order:
+        raise ValueError("the browser presets do not start with the order of preset-order.txt")
+    if release and len(order) != len(shown):
+        raise ValueError(f"presets without a fixed place (sync-browser-presets.py --lock): {', '.join(shown[len(order):])}")
 
     # The published receipt binds the checked browser states to the native pack they came with.
     paths = sorted([*files, content / "presets/contentpack.json"])
@@ -92,8 +113,10 @@ def verify(content):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("content", type=Path)
+    parser.add_argument("--release", action="store_true", help="also require a fixed place for every preset")
+    args = parser.parse_args()
     try:
-        count = verify(parser.parse_args().content)
+        count = verify(args.content, args.release)
     except (OSError, ValueError, KeyError) as exc:
         print(exc, file=sys.stderr)
         return 1

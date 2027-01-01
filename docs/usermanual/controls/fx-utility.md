@@ -4,7 +4,7 @@
 
 ![Numbered FX · Utility controls](images/fx-utility.jpg)
 
-MONO FREQ appears while MONO BASS is on.
+MONO FREQ works while MONO BASS is on and is dimmed otherwise.
 
 ### 1. WIDTH
 

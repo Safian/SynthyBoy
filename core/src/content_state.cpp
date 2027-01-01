@@ -138,7 +138,7 @@ bool operator== (const StateContent& a, const StateContent& b) noexcept
         && a.arp.keyZoneMax == b.arp.keyZoneMax && a.arp.chancePercent == b.arp.chancePercent && a.arp.wrapRange == b.arp.wrapRange
         && a.arp.wrapTranspose == b.arp.wrapTranspose && a.arp.wrapPhantom == b.arp.wrapPhantom && a.arp.wrapPhantomNote == b.arp.wrapPhantomNote
         && a.arp.stepChord == b.arp.stepChord && a.arp.regionEndBeats == b.arp.regionEndBeats && a.arp.noteRetrig == b.arp.noteRetrig
-        && a.arp.firstNoteRetrig == b.arp.firstNoteRetrig && a.arp.beatRetrigBeats == b.arp.beatRetrigBeats && a.arp.velocityDecay == b.arp.velocityDecay
+        && a.arp.firstNoteRetrig == b.arp.firstNoteRetrig && a.arp.launchRetrig == b.arp.launchRetrig && a.arp.beatRetrigBeats == b.arp.beatRetrigBeats && a.arp.velocityDecay == b.arp.velocityDecay
         && a.arp.velocityDecaySeconds == b.arp.velocityDecaySeconds && a.arp.velocityTarget == b.arp.velocityTarget && a.arp.velocityRetrig == b.arp.velocityRetrig
         && sameVector (a.arp.pattern, b.arp.pattern, [] (const ContentClipNote& x, const ContentClipNote& y)
                        { return x.beat == y.beat && x.length == y.length && x.velocity == y.velocity && x.note == y.note

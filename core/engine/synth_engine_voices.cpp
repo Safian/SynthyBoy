@@ -214,10 +214,32 @@ int SynthEngine::killExcess() noexcept
 
 void SynthEngine::killOverflowVoice (Voice& v) noexcept
 {
+    if (!v.hasRendered())
+    {
+        v.kill();
+        return;
+    }
     if ((economyMask.load (std::memory_order_relaxed) & kEconomyControl) != 0)
+    {
         ghostKill (v); // tier low: the voice stops, a ramp of its last output fades on the buses
-    else
-        v.startKill(); // the envelopes fade to zero in 50 ms
+        return;
+    }
+    if (polyphonyLimit() <= 1)
+    {
+        bool anyKilling = false;
+        for (const auto& other : voices)
+            if (other.get() != &v && other->isActive() && other->killing())
+            {
+                anyKilling = true;
+                break;
+            }
+        if (v.ageSeconds() < 0.005f || anyKilling)
+        {
+            ghostKill (v);
+            return;
+        }
+    }
+    v.startKill(); // the envelopes fade to zero in 50 ms
 }
 
 void SynthEngine::removePressed (int playedKey, int channel) noexcept

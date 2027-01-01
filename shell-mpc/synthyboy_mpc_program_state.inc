@@ -149,7 +149,6 @@ static uint64_t applyStateImpl (PluginInstance* inst, const synthyboy::ParamValu
                                bool audible, CommitShellState commitShellState, bool fromProgram = false)
 {
     inst->externalMatrix.invalidate();
-    inst->clipShapeImport.invalidate();
     inst->ensureUserWavetableRootsFor (content);   // a file of the user wavetable folders: the drives are pack roots before the engine reads the reference (the lock below is not held yet)
     std::lock_guard<std::mutex> contentGuard (inst->contentMutex);
     struct LocalTransition { std::atomic<bool>& flag; explicit LocalTransition(std::atomic<bool>& f):flag(f){flag.store(true,std::memory_order_release);} ~LocalTransition(){flag.store(false,std::memory_order_release);} } transition(inst->localModTransition);
@@ -194,8 +193,18 @@ static uint64_t applyStateImpl (PluginInstance* inst, const synthyboy::ParamValu
     // Linux evdev timestamps use CLOCK_REALTIME by default. A project restore disarms preset-menu input.
     inst->programAppliedUs.store (publishProgram ? static_cast<uint64_t> (std::chrono::duration_cast<std::chrono::microseconds>
         (std::chrono::system_clock::now().time_since_epoch()).count()) : 0, std::memory_order_release);
-    inst->clipShapeImport.invalidate();
     return serial;
+}
+
+/** The trim of program `program` for the low tier (output_stage.h "tierTrimDb"), from its preset file; 0 for Init, an unknown program and a file that cannot be read. */
+static float programTierTrimDb (const PluginInstance* inst, int program)
+{
+    float trimDb = 0.0f;
+    std::string data;
+    if (program >= 1 && program < inst->numPrograms()
+        && synthyboy_mpc::safefile::readWholeBounded (inst->programs[static_cast<size_t> (program - 1)].path.c_str(), data, kMaxPresetFileBytes))
+        synthyboy_mpc::tierTrimDbFromPreset (data.data(), data.size(), trimDb);
+    return trimDb;
 }
 
 /** The state of effSetProgram, with the output stage settings of its preset. When the engine says the content is not ready and the use is real-time, the content is built on a job's thread and the audible part

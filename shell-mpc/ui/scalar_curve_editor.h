@@ -30,13 +30,21 @@ constexpr float kMinGap = 0.01f;        // the smallest distance a dragged point
 constexpr int kKeys = 127;              // x = key / 127 (NOTE) and x = velocity / 127 (VELO): the engine's scale
 
 // Plain numeric domains shared by the editor fields and the MPC number popup.
-// Point has one stable host range; the editor clamps selection to its current point count.
+// Point ends at the present number of points (numericDomain), so that its dial runs over them in its whole turn.
 struct NumericDomain { int min, max; float step; };
 inline constexpr NumericDomain kNumericDomains[] {
     { 1, kMaxPoints, 1.0f }, { 0, kKeys, 1.0f }, { 0, 100, 1.0f },
     { -static_cast<int> (kMaxPower), static_cast<int> (kMaxPower), 0.5f },
     { lfo::kMinGrid, lfo::kMaxGrid, 1.0f }, { lfo::kMinGrid, lfo::kMaxGrid, 1.0f }
 };
+/** The domain of a field on a curve of `points` points (0: no curve is shown). */
+inline NumericDomain numericDomain (int field, int points) noexcept
+{
+    NumericDomain d = kNumericDomains[field];
+    if (field == 0 && points > 1)
+        d.max = std::min (points, kMaxPoints);
+    return d;
+}
 
 struct Pt
 {
@@ -830,8 +838,9 @@ protected:
         graphRect_ = { rect_.x + m, top + 60, 956, 452 };
         canvas.place (graphRect_);
         NumberFieldModel* edit[4] = { &point, &xField, &yField, &curveField };
+        static constexpr int kEditX[4] { 60, 318, 494, 670 };   // POINT stands between its two steppers
         for (int i = 0; i < 4; ++i)
-            edit[i]->place ({ rect_.x + m + i * 242, top + fieldY, 230, 56 });
+            edit[i]->place ({ rect_.x + kEditX[i], top + fieldY, 160, 56 });
         legato.place ({ rect_.x + colX, top + 98, 146, 56 });
         glideRect_ = { rect_.x + colX, top + 158, 146, 40 };
         gridX.place ({ rect_.x + rightX, top + 98, 140, 56 });

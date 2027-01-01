@@ -1,19 +1,19 @@
 [
   {
-    "id": "lfo.sync.dotted-triplet",
+    "id": "lfo.sync.switch-over",
     "view": "lfo1",
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "lfo1.sync", "value": 0},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/DOTTED"},
-      {"op": "expect", "target": "lfo1.sync", "value": 2},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/SYNC 0"},
+      {"op": "expect", "target": "lfo1.sync", "value": 1},
       {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/TRIPLET"},
-      {"op": "expect", "target": "lfo1.sync", "value": 3},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/KEY 1"},
+      {"op": "expect", "target": "lfo1.sync", "value": 2},
       {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/HZ", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/KEY 2", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },

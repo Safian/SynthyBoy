@@ -72,6 +72,6 @@ Tap the expand button in the upper-right of the graph to open the [editor](../co
 
 The Note tab opens NOTE CURVE for key position. The Velo tab opens VELOCITY CURVE for strike velocity.
 
-Use **Note** to change how pitch drives a target or **Velo** to shape its response to playing strength. Turn the data wheel on a number field, or tap it and drag the ring of the number menu. **POINT** selects a point of the curve. **X** sets the note or velocity position within its neighbouring points. The end positions stay fixed. **Y** sets the output percentage and **CURVE** bends the segment after the selected point. **GRID X** and **GRID Y** set the number of grid divisions. **TARGETS** opens the routes fed by this curve.
+Use **Note** to change how pitch drives a target or **Velo** to shape its response to playing strength. Turn the data wheel on a number field, or tap it and drag the ring of the number menu. **POINT** selects a point of the curve and shows its number and how many there are. The arrows on its two sides step to the previous and the next point. **X** sets the note or velocity position within its neighbouring points. The end positions stay fixed. **Y** sets the output percentage and **CURVE** bends the segment after the selected point. **GRID X** and **GRID Y** set the number of grid divisions. **TARGETS** opens the routes fed by this curve.
 
 [Envelopes](envelopes.md) · [Modulation](modulation.md) · [FX Filter](../effects/fx-filter.md) · [Touch and Q-Links](controls.md) · [User manual](../README.md)

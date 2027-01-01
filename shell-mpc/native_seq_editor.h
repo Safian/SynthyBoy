@@ -36,7 +36,7 @@ static_assert (kViewLast == kViewCount && kValues == 0 && kView == kValues + kCo
 static_assert (choicelist::kSlotTable[choicelist::kSlots - 4].offset == kSeqEditor + kMore, "the fourth slot from the end lists MORE");
 enum Lane { kLaneNote, kLaneVelocity, kLaneLength, kLanes };
 /** The rows of MORE. The value of a row is command / kCommands. */
-enum Command { kNoCommand, kClear, kCopyPage, kRandomNotes, kClipToSeq, kSeqToClip, kUndoEdit, kConfirmAppend, kCancelAppend, kCommands };
+enum Command { kNoCommand, kClear, kCopyPage, kRandomNotes, kUndoEdit, kCommands };
 
 constexpr int kPages = synthyboy::kMaxSequencerSteps / kButtons;
 constexpr int kSemitones = 127;        // the widest NOTE of the step sequencer (content_state.h)
@@ -55,7 +55,6 @@ struct State
     float offset = 0.0f, chance = 1.0f, random = 0.0f, strum = 0.0f, strumRandom = 0.0f;
     uint32_t buttons = 0;            // bit i: step i of the shown page plays
     uint32_t commands = 0;           // bit c: MORE offers command c
-    int appendNotes = 0;             // the size of the append that waits for a confirmation
 
     bool seq() const noexcept { return isSeq (view); }
     static constexpr bool isSeq (View v) noexcept { return v == kSeqNotes || v == kSeqStep || v == kSeqFeel || v == kSeqSetup; }
@@ -144,7 +143,6 @@ public:
             cells[static_cast<size_t> (field)] = s.cell (field);
         }
         commands_.store (s.commands, std::memory_order_relaxed);
-        appendNotes_.store (s.appendNotes, std::memory_order_relaxed);
         note_.store (s.note, std::memory_order_relaxed);
         display_.store (static_cast<uint32_t> (s.view) | static_cast<uint32_t> (s.page()) << 4 | static_cast<uint32_t> (s.steps) << 8, std::memory_order_release);
         publishPreset (s.preset, s.view == kHidden ? 0 : 1, cells.data());
@@ -157,8 +155,14 @@ public:
         return { view, State::isSeq (view), static_cast<int> (bits >> 4 & 15u), (steps + kButtons - 1) / kButtons, steps, note_.load (std::memory_order_relaxed) };
     }
     uint32_t commands() const noexcept { return commands_.load (std::memory_order_relaxed); }
-    int appendNotes() const noexcept { return appendNotes_.load (std::memory_order_relaxed); }
     float value (int field) const noexcept { return values_[field].load (std::memory_order_relaxed); }
+    float displayValue (int field) const noexcept
+    {
+        float pending = 0.0f;
+        if (field >= 0 && field < kHandles && ! isReadout (field) && knobOf (field) >= 0 && peekPending (at (field), pending))
+            return pending;
+        return value (field);
+    }
 
     /** The value of a read-only handle (kView ..). */
     float readout (int handle) const noexcept
@@ -201,7 +205,7 @@ private:
     }
 
     std::atomic<uint32_t> display_ { 16u << 8 }, commands_ { 0 };
-    std::atomic<int> appendNotes_ { 0 }, note_ { 0 };
+    std::atomic<int> note_ { 0 };
     std::atomic<float> values_[kHandles] {};
 };
 
@@ -209,7 +213,7 @@ private:
 inline void formatValue (int field, const Bank& bank, char* out, size_t cap) noexcept
 {
     const Bank::Display d = bank.display();
-    const int plain = rangeOf (field, d.seq, d.steps).decode (bank.value (field));
+    const int plain = rangeOf (field, d.seq, d.steps).decode (bank.displayValue (field));
     if (field == kNote && d.seq)
         std::snprintf (out, cap, plain != 0 ? "%+d" : "%d", plain);
     else if (field == kNote && d.note >= synthyboy::kStepFixedKey)
@@ -228,11 +232,7 @@ inline void commandName (int command, const Bank& bank, char* out, size_t cap) n
         case kClear: std::snprintf (out, cap, "Clear pattern"); break;
         case kCopyPage: std::snprintf (out, cap, "Copy steps %d-%d to %d-%d", first, first + kButtons - 1, first + kButtons, first + 2 * kButtons - 1); break;
         case kRandomNotes: std::snprintf (out, cap, "Random notes in scale"); break;
-        case kClipToSeq: std::snprintf (out, cap, "Selected MPC clip to SEQ"); break;
-        case kSeqToClip: std::snprintf (out, cap, "SEQ to selected MPC clip"); break;
         case kUndoEdit: std::snprintf (out, cap, "Undo"); break;
-        case kConfirmAppend: std::snprintf (out, cap, "Append %d notes to the clip", bank.appendNotes()); break;
-        case kCancelAppend: std::snprintf (out, cap, "Do not append"); break;
         default: if (cap > 0) out[0] = '\0'; break;
     }
 }

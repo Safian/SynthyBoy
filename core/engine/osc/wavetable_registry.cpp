@@ -375,12 +375,6 @@ void WavetableRegistry::setCacheDirectory (const std::string& dir)
         impl_->pruneCache();
 }
 
-std::string WavetableRegistry::cacheDirectory() const
-{
-    std::lock_guard<std::mutex> lock (impl_->cacheMutex);
-    return impl_->cacheDir;
-}
-
 void WavetableRegistry::setCacheMaxBytes (uint64_t maxBytes) noexcept
 {
     impl_->maxCacheBytes.store (maxBytes, std::memory_order_relaxed);

@@ -421,13 +421,6 @@ public:
         if (lfo_ != nullptr) lfo_->forgetQGroup();
     }
 
-    uint32_t oscUiHash()
-    {
-        gpu::SceneBuilder sb (*scratch_);
-        sb.begin (gpu::kKindPlay, 0, play::kRegionW, play::kRegionH);
-        osc_->draw (sb);
-        return page::sceneHash (*scratch_) ^ static_cast<uint32_t> (osc_->displayRect().x * 31 + osc_->displayRect().w);
-    }
     void render (uint32_t* cv, int w, int h) override
     {
         // the CPU draws the same scene the GPU helper gets (scene_cpu.h is the reference of its meaning): transparent where nothing is drawn

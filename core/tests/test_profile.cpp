@@ -49,7 +49,7 @@ void morphed (IEngine& e)
     bench::setParamByKey (e, "osc1.morph.amount", 50.0f);
 }
 
-/** The plain patch with five unison voices: a profile with unison 3 plays three of them. */
+/** The plain patch with five unison voices: a profile with unison 4 plays three of them. */
 void unison5 (IEngine& e)
 {
     plain (e);
@@ -180,11 +180,11 @@ TEST (economy_of_a_quality_follows_the_tier_unless_it_is_given)
 
 TEST (all_groups_given_explicitly_are_tier_low_to_the_last_bit)
 {
-    // what the MPC build runs: tier low with the engine's unison cap of 3, against the same quality spelled out (the profile "low" of shell-mpc/device_profile.h)
+    // what the MPC build runs: tier low with the engine's unison cap of 4, against the same quality spelled out (the profile "low" of shell-mpc/device_profile.h)
     for (const Patch patch : { &heavy, &plain, &warped, &morphed, &unison5 })
     {
         const auto tier = render (patch, qualityForTier (Tier::low));
-        const auto spelled = render (patch, quality (8, 3, 1, kLowFx, kEconomyAll, kFxBudgetLowPct));
+        const auto spelled = render (patch, quality (8, 4, 1, kLowFx, kEconomyAll, kFxBudgetLowPct));
         CHECK (finite (tier));
         CHECK (same (tier, spelled));
     }
@@ -245,7 +245,7 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
 {
     // The same parameter values at the profile the MPC ships ("low") and at the full quality: the engine never writes a value back, so the saved state is the same
     // bytes, whatever profile played it. (The shell saves the values the host set and the content: shell-mpc buildStateChunk.)
-    const Quality low = quality (8, 3, 1, kLowFx, kEconomyAll, kFxBudgetLowPct);
+    const Quality low = quality (8, 4, 1, kLowFx, kEconomyAll, kFxBudgetLowPct);
     const Quality high = qualityForTier (Tier::high);
     for (const Patch patch : { &heavy, &plain, &warped, &morphed, &unison5 })
     {
@@ -277,17 +277,17 @@ TEST (a_state_is_the_same_state_at_every_profile_and_sounds_within_the_bounds)
     const uint32_t all = kEconomyAll;
     const Case cases[] = {
         // the approximations alone on a saw through the resonant ladder: the same waveform far below audibility (measured -138 dB)
-        { "plain: math fast against exact", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.05, -100.0, 0 },
+        { "plain: math fast against exact", &plain, low, quality (8, 4, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.05, -100.0, 0 },
         // the control economy alone, no voice stolen: the same samples
-        { "plain: control economy against full", &plain, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
-        { "heavy: control economy against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
+        { "plain: control economy against full", &plain, low, quality (8, 4, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
+        { "heavy: control economy against full", &heavy, low, quality (8, 4, 1, kLowFx, all & ~kEconomyControl, kFxBudgetLowPct), 0.001, -250.0, 0 },
         // the approximations on the patch with everything (distortion, compressor, phaser, modulated filters): the same level, the waveform drifts (measured -26 dB)
-        { "heavy: math fast against exact", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.2, -15.0, 0 },
+        { "heavy: math fast against exact", &heavy, low, quality (8, 4, 1, kLowFx, all & ~kEconomyMath, kFxBudgetLowPct), 0.2, -15.0, 0 },
         // Math economy and exact mode: approximation noise is allowed, but a delay between the two paths is not.
-        { "warped: math fast against exact", &warped, quality (8, 3, 1, kLowFx, kEconomyMath), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
+        { "warped: math fast against exact", &warped, quality (8, 4, 1, kLowFx, kEconomyMath), quality (8, 4, 1, kLowFx, 0), 0.05, -100.0, 0 },
         // the morph at half rate from the half size transform: a static morph is the same cycle (measured -137 dB), a moving one lags (heavy: measured -88 dB)
-        { "morphed: morph half against full", &morphed, quality (8, 3, 1, kLowFx, kEconomyMorph), quality (8, 3, 1, kLowFx, 0), 0.05, -100.0, 0 },
-        { "heavy: morph half against full", &heavy, low, quality (8, 3, 1, kLowFx, all & ~kEconomyMorph, kFxBudgetLowPct), 0.05, -60.0, 0 },
+        { "morphed: morph half against full", &morphed, quality (8, 4, 1, kLowFx, kEconomyMorph), quality (8, 4, 1, kLowFx, 0), 0.05, -100.0, 0 },
+        { "heavy: morph half against full", &heavy, low, quality (8, 4, 1, kLowFx, all & ~kEconomyMorph, kFxBudgetLowPct), 0.05, -60.0, 0 },
         // the unison cap: the level law holds (measured +0.45 dB with 5 instead of 3 voices), the waveform is another one (more voices beating)
         { "unison5: unison 3 against 5", &unison5, quality (8, 3, 1, kLowFx, 0), quality (8, 5, 1, kLowFx, 0), 1.5, 6.0, 0 },
         // (every further unison voice draws its own start phase: with more of them the waveform is another one)

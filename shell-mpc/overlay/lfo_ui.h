@@ -36,6 +36,7 @@
 #include "../native_lfo_editor.h"
 #include "../native_lfo_pick.h"
 #include "../native_play_env_lfo.h"
+#include "synthyboy/notes.h"
 #include "../ui/binding.h"
 #include "../ui/lfo_names.h"
 #include "../ui/native_apertures.h"
@@ -109,7 +110,7 @@ public:
     struct RowSpec { int id; const char* standard; const char* random; T type; };
     static constexpr RowSpec kRows[] = {
         { kShape, "shape", "", T::Choice },           { kStyle, "", "style", T::Choice },             { kRate, "rate", "rate", T::Dial },
-        { kDivision, "division", "division", T::Choice }, { kRise, "fade_in", "", T::Dial },             { kSmoothTime, "smooth_time", "smooth", T::Dial },
+        { kDivision, "rate_beat", "rate_beat", T::Choice }, { kRise, "fade_in", "", T::Dial },             { kSmoothTime, "smooth_time", "smooth", T::Dial },
         { kSync, "sync", "sync", T::Choice },               { kPicker, "shape", "style", T::Picker },
         { kPagePicker, "shape", "style", T::Choice }, { kSmoothPick, "smooth", "", T::Toggle },
         { kMode, "sync_type", "", T::Choice },        { kModeList, "", "sync_type", T::List },         { kPhase, "phase", "", T::Dial },
@@ -173,7 +174,6 @@ public:
             setActiveGroup (0);
         stackDepth_ = open ? stack.depth() : 0;
         syncPages (open ? stack : idle_, inst);
-        if(!open||!(canvasLive()&&editMode_))clipImportTicket_=0;
         const bool shapePending = inst.lfoShapePending (lfoNum_);
         content_ = inst.content();
         bpm_ = inst.bpm();
@@ -231,7 +231,7 @@ public:
             case n::kView: return f.view;
             case n::kSmooth: return f.smoothArea;
             case n::kSmoothTime: case n::kRandomSmooth: return f.smoothTime;
-            case n::kRate: case n::kDivision: return f.rate;   // one RATE dial: the rate in HZ, the division in BPM
+            case n::kRate: case n::kDivision: return f.rate;   // one RATE dial: the rate in Hz, or with SYNC the note
             case n::kRise: return f.rise;
             case n::kSync: case n::kTiming: return f.syncMode;
             case n::kMode: return f.mode;
@@ -490,7 +490,7 @@ public:
         {
             if (syncMode_ == ui::lfo::SyncMode::Key)
                 return -1;
-            return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("division") : paramOf ("rate");
+            return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("rate_beat") : paramOf ("rate");
         }
         const Item* it = item (compactItemOf (field));
         return it != nullptr && it->type != T::Inert ? it->param : -1;
@@ -512,8 +512,7 @@ public:
         if (field == n::Timing)
         {
             const int target = paramOf ("sync");
-            const int mode = static_cast<int> (std::lround (value * 2.0f));
-            const int next = nextSync (SyncPart::Mode, mode);
+            const int next = std::clamp (static_cast<int> (std::lround (value * 2.0f)), 0, 2);
             if (target < 0 || static_cast<float> (next) == v.param (target))
                 return false;
             uibind::writePlain (v, target, next);
@@ -679,7 +678,7 @@ public:
 private:
     using ModRow = uibind::ModRow;
     enum class Gesture : uint8_t { None, Canvas, Ground };
-    enum class SyncPart : uint8_t { Mode, Trip, Dot };
+
 
     // ======================================================================================================================================================================
     // building: the selected LFO (the type and the number) decides the parameters behind the ids
@@ -708,18 +707,6 @@ private:
             case n::Retrig: return random() ? kModeList : kMode;
             default: return 0;
         }
-    }
-    /** The sync value after a change of the mode (HZ / BPM / KEY: `index`) or of TRIP / DOT: the mode keeps the switches, a switch excludes the other. */
-    int nextSync (SyncPart part, int index) const noexcept
-    {
-        using M = ui::lfo::SyncMode;
-        M m = ui::lfo::syncModeOf (sync_);
-        bool tr = ui::lfo::syncTrip (sync_), dt = ui::lfo::syncDot (sync_);
-        if (part == SyncPart::Mode)
-            m = static_cast<M> (std::clamp (index, 0, 2));
-        else if (part == SyncPart::Trip) { tr = index != 0; if (tr) dt = false; }
-        else { dt = index != 0; if (dt) tr = false; }
-        return ui::lfo::syncOf (m, tr, dt);
     }
 
     /** Recomputes the rectangles of the pages when something that decides them changed (the type, the sync, the page mode, the editor button). */
@@ -757,7 +744,6 @@ private:
             syncNativeTargets (inst, stack);
         nativePage_ = useNative();
         const auto changes = stack.changes();
-        pollClipExport(inst,stack);
         updateNativeEditor (inst, stack);
         updateNativeDetail (inst, stack);
         updateNativePick (inst, stack);
@@ -861,7 +847,7 @@ private:
 
             if (target < 0 || ! nativeFieldVisible (field, key, beats))
                 continue;
-            state.values[field] = field == n::kTiming ? std::clamp (inst.param (target), 0.0f, 4.0f) / 4.0f : uibind::normOf (target, inst.param (target));
+            state.values[field] = uibind::normOf (target, inst.param (target));
             if (nativeFieldEnabled (field, key))
                 state.fields |= n::bit (field);
         }
@@ -926,7 +912,7 @@ private:
         if (field == n::kTiming)
         {
             const int syncTarget = nativeTargets_[n::kSync];
-            const int next = std::clamp (static_cast<int> (std::lround (value * 4.0f)), 0, 4);   // the five rows are the sync values: Hz, tempo, dotted, triplet, key
+            const int next = std::clamp (static_cast<int> (std::lround (value * n::kTimingLast)), 0, n::kTimingLast);
             if (syncTarget < 0 || static_cast<float> (next) == inst.param (syncTarget))
                 return false;
             selectNativeQGroup (field);
@@ -975,7 +961,7 @@ private:
             const char* dot = key ? std::strchr (key, '.') : nullptr;
             nativeTargets_[field] = dot ? uibind::indexOfKey (prefix_ + (dot + 1)) : -1;
         }
-        nativeTargets_[nativeui::lfo::kTiming] = nativeTargets_[nativeui::lfo::kSync];   // the HZ / BPM / KEY radio writes the sync parameter
+        nativeTargets_[nativeui::lfo::kTiming] = nativeTargets_[nativeui::lfo::kSync];   // SYNC and KEY write the sync parameter
         buildItems();
         // the parameters of the display
         values_ = synthyboy::ParamValues::defaults();
@@ -1077,8 +1063,6 @@ public:
     void leftTab (IInstanceView& v)
     {
         closeEditorList (v);
-        if(clipPreviewTicket_||(clipExportTicket_&&!clipExportWriting_))v.cancelClipPreview();
-        clipImportTicket_=0;clipExportTicket_=0;clipPreviewTicket_=0;
         if ((shapeDirty_ || shapeCommitPending_) && ! editorContentExternal_)
             flushShape (v);
         closeKeyboard (v);
@@ -1183,7 +1167,7 @@ private:
         if (r.slot < 0)
             return;
         (modulations ? modsView_ : targetsView_).selectRow (rc.row);
-        if (uibind::editRow (v, r.slot, rc.cell, c) == uibind::RowEdit::Removed)
+        if (uibind::editRow (v, r.slot, rc.cell, c, r.source) == uibind::RowEdit::Removed)
             modulations ? loadMods (v) : loadTargets (v, true);
         modsDirty_ = true;
     }
@@ -1209,8 +1193,7 @@ private:
     {
         // ---- what depends on the sync, the mode and the smoothing
         const int syncP = paramOf ("sync");
-        sync_ = syncP >= 0 ? static_cast<int> (std::lround (v.param (syncP))) : 0;
-        syncMode_ = ui::lfo::syncModeOf (sync_);
+        syncMode_ = ui::lfo::syncModeOf (syncP >= 0 ? static_cast<int> (std::lround (v.param (syncP))) : 0);
         const bool key = syncMode_ == ui::lfo::SyncMode::Key;
         if (key != keyActive_)
         {
@@ -1235,23 +1218,16 @@ private:
 
     // ======================================================================================================================================================================
     // the display: the shape of one cycle (the engine's own picture), the lead-in, the loop point, the cursors of the voices; the trace of a random LFO
-    static float beatsOf (int division) noexcept
-    {
-        static const float kBeats[13] = { 0.0f, 128.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f };
-        return kBeats[std::clamp (division, 0, 12)];
-    }
+
     /** The rate of the LFO in Hz as the engine reads it (0: frozen or not known: the key follow). */
     double rateHz (const IInstanceView& v) const noexcept
     {
-        const int sync = static_cast<int> (std::lround (v.param (paramOf ("sync"))));
-        if (sync == 0)
+        const auto mode = ui::lfo::syncModeOf (static_cast<int> (std::lround (v.param (paramOf ("sync")))));
+        if (mode == ui::lfo::SyncMode::Hz)
             return v.param (paramOf ("rate"));
-        if (sync == 4)
+        if (mode == ui::lfo::SyncMode::Key)
             return 0.0;
-        const float b = beatsOf (static_cast<int> (std::lround (v.param (paramOf ("division")))));
-        if (! (b > 0.0f))
-            return 0.0;
-        return std::max (0.0, bpm_) / 60.0 / static_cast<double> (b) * (sync == 2 ? 1.0 / 1.5 : (sync == 3 ? 1.5 : 1.0));
+        return std::max (0.0, bpm_) / 60.0 * synthyboy::notes::perBeat<double> (static_cast<int> (std::lround (v.param (paramOf ("rate_beat")))));
     }
     void updateDisplay (IInstanceView& v, const synthyboy::LiveValues* live, double nowMs)
     {
@@ -1280,16 +1256,33 @@ private:
                 dirty = dirty || x != seen_[k];
             }
             using LfoDisplay = synthyboy::LfoDisplay;
+            const bool editingLive = canvasLive();
+            const bool modelDirty = editingLive && (! editorCurveValid_ || ! (editor_.model == editorCurveModel_));
+            dirty = dirty || modelDirty || (editingLive != editorCurveLive_);
             const bool livePreview = pageSlot_ < 0 && std::lround (values_.plain[paramOf ("shape")]) == LfoDisplay::kCustomShape;
             const auto curveSources = LfoDisplay::pointSources (livePreview ? live : nullptr, content_.get(), lfoNum_);
             dirty |= curveSources != curveSources_;
-            if (dirty && (nowMs - curveAtMs_ >= 30.0 || ! haveCurve_))
+            if (dirty && (nowMs - curveAtMs_ >= 30.0 || ! haveCurve_ || modelDirty))
             {
                 synthyboy::LfoDisplay::Request req;
                 req.lfo = lfoNum_;
                 req.bpm = bpm_;
                 req.sources = curveSources ? curveSources->data() : nullptr;
+                std::optional<synthyboy::ContentLfoShape> liveCustom;
+                if (editingLive)
+                {
+                    liveCustom = contentOf (lfoNum_, editor_.model, editor_.canvas.state.gridX, editor_.canvas.state.gridY);
+                    req.customOverride = &*liveCustom;
+                }
                 synthyboy::LfoDisplay::compute (values_, content_.get(), req, curve_, kCurvePoints);
+                if (editingLive)
+                {
+                    editorCurveModel_ = editor_.model;
+                    editorCurveValid_ = true;
+                }
+                else
+                    editorCurveValid_ = false;
+                editorCurveLive_ = editingLive;
                 curveSources_ = curveSources;
                 for (size_t k = 0; k < dispIdx_.size(); ++k)
                     seen_[k] = values_.plain[dispIdx_[k]];
@@ -1307,6 +1300,11 @@ private:
             const float phase = std::clamp (v.param (paramOf ("phase")) / 360.0f, 0.0f, 1.0f);
             d.phase = phase;
             d.loopX = syncType_ >= 3 ? phase : -1.0f;
+            const int stereoP = paramOf ("stereo");
+            const float stereo = stereoP >= 0 ? v.param (stereoP) : 0.0f;
+            const bool hasModifier = phase > 1.0e-4f || swing_ > 1.0e-4f || direction_ != 0 || smoothOn_ || std::fabs (stereo) > 1.0e-4f;
+            editor_.canvas.state.processedY = (editingLive && hasModifier) ? curve_ : nullptr;
+            editor_.canvas.state.processedN = (editingLive && hasModifier) ? kCurvePoints : 0;
             const double hz = rateHz (v);
             if (hz > 0.0)
             {
@@ -1325,7 +1323,8 @@ private:
             if (live != nullptr)
             {
                 const bool mono = syncType_ >= 2 && v.param (paramOf ("mono")) >= 0.5f;
-                const int n = mono ? std::min (1, live->numLfoVoices) : std::min (live->numLfoVoices, ui::lfodisplay::kMaxCursors);
+                const bool singleCursor = mono || (syncType_ == 1 && ! keyActive_);
+                const int n = singleCursor ? std::min (1, live->numLfoVoices) : std::min (live->numLfoVoices, ui::lfodisplay::kMaxCursors);
                 for (int i = 0; i < n; ++i)
                 {
                     const float x = synthyboy::LfoDisplay::cursorX (live->lfoVoicePhase[lfoNum_ - 1][i]);
@@ -1341,6 +1340,10 @@ private:
         }
         else
         {
+            editorCurveValid_ = false;
+            editorCurveLive_ = false;
+            editor_.canvas.state.processedY = nullptr;
+            editor_.canvas.state.processedN = 0;
             // ---- a random LFO: the trace of its output over the last moments
             d.kind = ui::lfodisplay::Data::Kind::Random;
             // Silence freezes the last trace. An active midpoint is a real zero sample.
@@ -1849,16 +1852,6 @@ private:
 
     void updateEditor (IInstanceView& v)
     {
-        if(clipImportTicket_)
-        {
-            if(gestureDown_||clipImportGeneration_!=v.stateGeneration()||clipImportLfo_!=lfoNum_||editor_.model!=clipImportBefore_)clipImportTicket_=0;
-            else if(auto r=v.clipShapeResult();r&&r->ticket==clipImportTicket_)
-            {
-                clipImportTicket_=0;
-                if(r->ok){char label[48];std::snprintf(label,sizeof label,"MPC CLIP %.3g BEATS",r->beats);adoptShape(modelOf(r->shape),label,v);}
-                else setStatusText(r->status);
-            }
-        }
         for (int id = 0; id < kVirtEditorCount; ++id)
         {
             float x;
@@ -2067,11 +2060,11 @@ private:
         syncEditor (v);
     }
     // ---- the lists of the editor: SHAPES (the shapes, saving), MORE (the actions), shown in the host list popup (nativeui::choicelist); the editor stays the page beneath
-    enum class Ed : uint8_t { None, ShapesRoot, ShapesFactory, ShapesMine, Confirm, ClipWait, ActionsRoot, ActionsGroup, CopyLfo };
+    enum class Ed : uint8_t { None, ShapesRoot, ShapesFactory, ShapesMine, Confirm, ActionsRoot, ActionsGroup, CopyLfo };
     enum class Verb : uint8_t { Load, Overwrite, Rename, Delete };
     enum class Kb : uint8_t { SaveAs, Rename };
-    enum class Pending : uint8_t { OverwriteItem, DeleteItem, ClipAppend };
-    enum class Act : uint8_t { SelectAll, FlipH, FlipV, ShiftL, ShiftR, ResetCurves, ClearLoop, Grid4, Grid8, Grid12, Grid16, Grid32, GridHalve, GridDouble, GridFollow, CopyToLfo, FromOscA, FromOscB, FromOscC, FromOscD, ToOscA, ToOscB, ToOscC, ToOscD, FromMpcClip, ToMpcClip };
+    enum class Pending : uint8_t { OverwriteItem, DeleteItem };
+    enum class Act : uint8_t { SelectAll, FlipH, FlipV, ShiftL, ShiftR, ResetCurves, ClearLoop, Grid4, Grid8, Grid12, Grid16, Grid32, GridHalve, GridDouble, GridFollow, CopyToLfo, FromOscA, FromOscB, FromOscC, FromOscD, ToOscA, ToOscB, ToOscC, ToOscD };
     struct ActionRow { int group; const char* text; Act act; };
     static constexpr int kActionGroups = 3;
     static const char* actionGroupName (int g) noexcept { static const char* const n[kActionGroups] = { "EDIT", "GRID", "COPY" }; return n[std::clamp (g, 0, kActionGroups - 1)]; }
@@ -2084,7 +2077,7 @@ private:
             { 1, "GRID 4 x 4", Act::Grid4 }, { 1, "GRID 8 x 8", Act::Grid8 }, { 1, "GRID 12 x 12", Act::Grid12 }, { 1, "GRID 16 x 16", Act::Grid16 }, { 1, "GRID 32 x 32", Act::Grid32 },
             { 1, "HALVE THE GRID", Act::GridHalve }, { 1, "DOUBLE THE GRID", Act::GridDouble }, { 1, "GRID FOLLOWS THE POINTS", Act::GridFollow },
             { 2, "COPY TO LFO ...", Act::CopyToLfo }, { 2, "OSC A CYCLE TO THIS LFO", Act::FromOscA }, { 2, "OSC B CYCLE TO THIS LFO", Act::FromOscB }, { 2, "OSC C CYCLE TO THIS LFO", Act::FromOscC }, { 2, "OSC D CYCLE TO THIS LFO", Act::FromOscD },
-            { 2, "THIS SHAPE TO OSC A", Act::ToOscA }, { 2, "THIS SHAPE TO OSC B", Act::ToOscB }, { 2, "THIS SHAPE TO OSC C", Act::ToOscC }, { 2, "THIS SHAPE TO OSC D", Act::ToOscD }, { 2, "SELECTED MPC CLIP TO SHAPE", Act::FromMpcClip }, { 2, "PRESET NOTES TO MPC CLIP", Act::ToMpcClip } };
+            { 2, "THIS SHAPE TO OSC A", Act::ToOscA }, { 2, "THIS SHAPE TO OSC B", Act::ToOscB }, { 2, "THIS SHAPE TO OSC C", Act::ToOscC }, { 2, "THIS SHAPE TO OSC D", Act::ToOscD } };
         return rows;
     }
     static std::vector<std::string> userRootsOf (const IInstanceView& v)
@@ -2133,17 +2126,10 @@ private:
         edLeaving_ = true;
         v.requestScreenListClose();
     }
-    /** The list is gone; a clip append that was not confirmed is dropped. */
+    /** The list is gone. */
     void closeEditorList (IInstanceView& v)
     {
         listCells_.hide (v);
-        if (ed_ == Ed::None)
-            return;
-        if (! clipExportWriting_ && (clipExportTicket_ != 0 || clipPreviewTicket_ != 0))
-        {
-            v.cancelClipPreview();
-            clipExportTicket_ = clipPreviewTicket_ = 0;
-        }
         ed_ = Ed::None;
     }
 
@@ -2191,10 +2177,6 @@ private:
                 edRows_.push_back (edYes_);
                 edRows_.push_back ("CANCEL");
                 break;
-            case Ed::ClipWait:
-                header = "CHECKING MPC CLIP";
-                edRows_.push_back ("CANCEL");
-                break;
             case Ed::ActionsRoot:
                 header = "MORE";
                 for (int g = 0; g < kActionGroups; ++g)
@@ -2204,7 +2186,7 @@ private:
                 header = actionGroupName (edGroup_);
                 back = true;
                 for (size_t i = 0; i < actionRows().size(); ++i)
-                    if (actionRows()[i].group == edGroup_ && (actionRows()[i].act!=Act::ToMpcClip||(content_&&!content_->clip.notes.empty())))
+                    if (actionRows()[i].group == edGroup_)
                     {
                         edRows_.push_back (actionRows()[i].text);
                         edMap_.push_back (static_cast<int> (i));
@@ -2362,33 +2344,12 @@ private:
         setStatusText ("LOADED " + shown);
         syncEditor (v);
     }
-    void pollClipExport(IInstanceView& v,UiStack& stack)
-    {
-        if(!clipExportTicket_)return;
-        if(stack.element()!=kElementLfo||stack.depth()!=1||!editMode_||clipExportGeneration_!=v.stateGeneration()||clipExportLfo_!=lfoNum_)
-        {if(!clipExportWriting_)v.cancelClipPreview();clipExportTicket_=0;clipPreviewTicket_=0;return;}
-        auto r=v.clipShapeResult();if(!r||r->ticket!=clipExportTicket_)return;
-        clipExportTicket_=0;
-        if(!r->ok||r->action==ClipAction::Write){setStatusText(r->status);if(ed_==Ed::ClipWait)leaveEditorList(v);return;}
-        if(r->action!=ClipAction::Preview)return;
-        if(ed_!=Ed::ClipWait){v.cancelClipPreview();return;}
-        clipPreviewTicket_=r->ticket;
-        char title[96];std::snprintf(title,sizeof title,"APPEND %zu NOTES TO TRACK %d ROW %d?",r->plan.notes.size(),r->plan.selection.col+1,r->plan.selection.row);
-        askConfirm(title,"APPEND",Pending::ClipAppend);
-    }
     void runPending (IInstanceView& v)
     {
         (void) v;
         const int n = lib_.count();
         switch (pending_)
         {
-            case Pending::ClipAppend:
-                if(clipPreviewTicket_&&clipExportGeneration_==v.stateGeneration()&&clipExportLfo_==lfoNum_)
-                    clipExportTicket_=v.confirmClipWrite(clipPreviewTicket_);
-                clipExportWriting_=clipExportTicket_!=0;
-                clipPreviewTicket_=0;
-                setStatusText(clipExportTicket_?"WRITING MPC CLIP":"CLIP APPEND CANCELLED");
-                break;
             case Pending::OverwriteItem: if (pendingItem_ >= 0 && pendingItem_ < n) doSave (lib_.items()[static_cast<size_t> (pendingItem_)].name, true); break;
             case Pending::DeleteItem:
                 if (pendingItem_ >= 0 && pendingItem_ < n)
@@ -2456,16 +2417,6 @@ private:
             case Ed::Confirm:
                 if (index == 0)
                     runPending (v);
-                else if (pending_ == Pending::ClipAppend)
-                {
-                    v.cancelClipPreview();
-                    clipPreviewTicket_ = 0;
-                }
-                leaveEditorList (v);
-                break;
-            case Ed::ClipWait:
-                v.cancelClipPreview();
-                clipExportTicket_ = 0;
                 leaveEditorList (v);
                 break;
             case Ed::ActionsRoot:
@@ -2484,13 +2435,7 @@ private:
                         break;
                     }
                     runAction (a, v);
-                    if (a == Act::ToMpcClip && clipExportTicket_ != 0)
-                    {
-                        ed_ = Ed::ClipWait;   // the list stays until the clip bridge answers: the question comes into it
-                        fillEditorList();
-                    }
-                    else
-                        leaveEditorList (v);
+                    leaveEditorList (v);
                 }
                 break;
             case Ed::CopyLfo:
@@ -2546,20 +2491,6 @@ private:
             case Act::GridFollow: { const int g = ui::lfo::inferGrid (m); setGridBoth (g, g); break; }
             case Act::FromOscA: case Act::FromOscB: case Act::FromOscC: case Act::FromOscD: shapeFromOsc (static_cast<int> (a) - static_cast<int> (Act::FromOscA) + 1, v); return;
             case Act::ToOscA: case Act::ToOscB: case Act::ToOscC: case Act::ToOscD: shapeToOsc (static_cast<int> (a) - static_cast<int> (Act::ToOscA) + 1, v); return;
-            case Act::ToMpcClip:
-                if(!content_||content_->clip.notes.empty()){setStatusText("NO PRESET CLIP NOTES");return;}
-                clipPreviewTicket_=0;
-                clipExportGeneration_=v.stateGeneration();clipExportLfo_=lfoNum_;
-                clipExportWriting_=false;clipExportTicket_=v.previewClipWrite(content_->clip.notes);
-                setStatusText(clipExportTicket_?"CHECKING MPC CLIP":"CLIP BRIDGE BUSY");
-                return;
-            case Act::FromMpcClip:
-                clipImportTicket_=v.requestClipShape();
-                clipImportGeneration_=v.stateGeneration();
-                clipImportLfo_=lfoNum_;
-                clipImportBefore_=editor_.model;
-                setStatusText(clipImportTicket_?"READING MPC CLIP":"CLIP IMPORT UNAVAILABLE OR BUSY");
-                return;
             case Act::CopyToLfo: return;
         }
         if (changed)
@@ -3148,9 +3079,9 @@ private:
     int paramOfMember (int id) const noexcept
     {
         if (id == kMemberRate)
-            return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("division") : paramOf ("rate");   // the rate is the division in the BPM sync
+            return syncMode_ == ui::lfo::SyncMode::Bpm ? paramOf ("rate_beat") : paramOf ("rate");   // the rate is the division in the BPM sync
         if (id == kMemberSync)
-            return paramOf ("sync");   // the HZ / BPM / KEY row is the member: a knob step moves the selection (the sync values: Free, Tempo, dotted, triplet, Key follow)
+            return paramOf ("sync");   // SYNC and KEY are the member: a knob step moves through Free, Tempo and Key follow
 
         if (id == kMono && syncType_ < 2)
             return -1;
@@ -3205,6 +3136,9 @@ private:
             const int act = std::clamp (editor_.activeGroup(), 0, ui::ShapeEditorModel::kGroups - 1);
             const bool mod = inlineMod();
             name = act == 0 ? "Edit" : (act == 1 ? "Grid" : (mod ? "Modulation" : "Mode"));
+            const bool one = editor_.canvas.selection().count() == 1;   // else a step starts at point 1
+            v.setIgnored (nativeui::ignored::PointPrevious, ! one || editor_.canvas.state.selected <= 0);
+            v.setIgnored (nativeui::ignored::PointNext, one && editor_.canvas.state.selected >= editor_.model.n - 1);
             // EDIT = the virtual targets 0 .. 3 (POINT, X, Y, CURVE), GRID = 4 .. 6 (GRID X, GRID Y, SNAP), TRIGGER = MODE and PHASE (the parameters of the table) and the virtual 7 (BEND ALL)
             const int modeP = paramOf ("sync_type"), phaseP = paramOf ("phase");
             qSlots_.publishTouched (v, ui::ShapeEditorModel::kGroups, act, [this, mod, modeP, phaseP] (int g, int* t)
@@ -3277,18 +3211,12 @@ private:
     uint32_t nativeFields_ = 0;
     bool nativePublished_ = false;
     bool compactNativeKey_ = false;
-    int sync_ = 0;
+
     ui::lfo::SyncMode syncMode_ = ui::lfo::SyncMode::Hz;
     uint64_t nativeEditorShape_ = 0;
     nativeui::lfoeditor::State nativeEditorState_ {};
     nativeui::lfodetail::View nativeDetailView_ = nativeui::lfodetail::Hidden;
     bool pickShown_ = false;
-    uint64_t clipImportTicket_=0,clipImportGeneration_=0;
-    uint64_t clipExportTicket_=0,clipExportGeneration_=0,clipPreviewTicket_=0;
-    int clipExportLfo_=0;
-    bool clipExportWriting_=false;
-    int clipImportLfo_=0;
-    ui::lfo::ShapeModel clipImportBefore_;
     // the editor: the lists (SHAPES, MORE), the name keyboard, the modulation page
     Ed ed_ = Ed::None;
     Verb verb_ = Verb::Load;
@@ -3329,6 +3257,8 @@ private:
     std::shared_ptr<const synthyboy::StateContent> content_, contentSeen_;
     std::shared_ptr<const synthyboy::StateContent> editorContent_;
     ui::lfo::ShapeModel editorSentModel_;
+    ui::lfo::ShapeModel editorCurveModel_;
+    bool editorCurveValid_ = false, editorCurveLive_ = false;
     ui::lfo::ShapeModel linkedSnapshot_;
     bool linkedSnapshotValid_ = false;
     float curve_[kCurvePoints] = {};

@@ -51,6 +51,21 @@ inline void sortPrograms (std::vector<ProgramEntry>& result)
     });
 }
 
+/** True when the package has at least one MPC preset file (<plugin folder>/Presets/NNN-Group-Name.xpl): the host then lists those, grouped, instead of the VST2 programs. */
+inline bool hasMpcPresetFiles (const std::string& pluginFolder) noexcept
+{
+    try
+    {
+        std::error_code ec;
+        if (! pluginFolder.empty())
+            for (std::filesystem::directory_iterator it (pluginFolder + "/Presets", ec), end; ! ec && it != end; it.increment (ec))
+                if (it->path().extension() == ".xpl")
+                    return true;
+    }
+    catch (...) {}
+    return false;
+}
+
 /** Never throws: a file system error or an allocation failure gives an empty list (the plugin then has only "Init"). */
 inline std::vector<ProgramEntry> scanPrograms (const std::string& presetsDir) noexcept
 {

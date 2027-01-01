@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include "../dsp/util.h"
+#include "synthyboy/notes.h"
 #include "synthyboy/params.h"
 
 namespace synthyboy
@@ -42,30 +43,27 @@ inline float lfoShape (int shape, float p, uint32_t stepSeed) noexcept
     }
 }
 
-/** The rate in Hz of an LFO or random LFO from its sync mode: 0 free, 1 tempo, 2 dotted, 3 triplet, 4 key follow. */
-inline float lfoRateHz (int sync, float rateHz, int division, double bpm, float concertA, float keyNote, float keyTranspose, float keyTuneCents) noexcept
+/** lfoN.sync and rlfoN.sync. */
+enum LfoSync { kLfoFree = 0, kLfoTempo = 1, kLfoKey = 2 };
+
+/** The rate in Hz of an LFO or random LFO from its sync mode; `note`: the place in notes::kLfo (0 = Freeze). */
+inline float lfoRateHz (int sync, float rateHz, int note, double bpm, float concertA, float keyNote, float keyTranspose, float keyTuneCents) noexcept
 {
-    // Exact IEEE-754 power-of-two reciprocals of { 0, 128 .. 0.0625 }: bit-identical to dividing by kBeats without FP divide.
-    static constexpr float kInvBeats[13] = { 0.0f, 1.0f / 128.0f, 1.0f / 64.0f, 1.0f / 32.0f, 1.0f / 16.0f, 0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
-    if (sync == 0)
+    if (sync == kLfoFree)
         return rateHz;
-    if (sync == 4)
+    if (sync == kLfoKey)
         return concertA * std::exp2 ((keyNote + keyTranspose + keyTuneCents * 0.01f - 69.0f) * (1.0f / 12.0f));
-    const float invB = kInvBeats[std::clamp (division, 0, 12)];
-    if (invB == 0.0f)
-        return 0.0f; // Freeze
-    const float bps = static_cast<float> (std::max (bpm, 0.0) / 60.0);
-    return (bps * invB) * (sync == 2 ? 1.0f / 1.5f : (sync == 3 ? 1.5f : 1.0f));
+    return static_cast<float> (std::max (bpm, 0.0) / 60.0) * notes::perBeat<float> (std::min (note, notes::kLfo.count - 1));
 }
 
 /** Imported rate modulation: Free Hz adds normalized modulation along the fourth-root dial (pos^4 * 100 Hz);
     BeatSync shifts along the 42-step division table across tempo, dotted and triplet entries. */
-inline float lfoRateHzClassic (int sync, float rateHz, int division, float baseRateHz, float modNorm,
+inline float lfoRateHzClassic (int sync, float rateHz, int note, float baseRateHz, float modNorm,
                                double bpm, float concertA, float keyNote, float keyTranspose, float keyTuneCents) noexcept
 {
     if (modNorm == 0.0f)
-        return lfoRateHz (sync, rateHz, division, bpm, concertA, keyNote, keyTranspose, keyTuneCents);
-    if (sync == 0)
+        return lfoRateHz (sync, rateHz, note, bpm, concertA, keyNote, keyTranspose, keyTuneCents);
+    if (sync == kLfoFree)
     {
         const float maxHz = baseRateHz > 100.0f ? 1000.0f : 100.0f;
         const float basePos = std::pow (std::max (0.0f, std::min (1.0f, baseRateHz / maxHz)), 0.25f);
@@ -73,22 +71,23 @@ inline float lfoRateHzClassic (int sync, float rateHz, int division, float baseR
         const float p2 = pos * pos;
         return std::max (0.005f, maxHz * p2 * p2);
     }
-    if (sync >= 1 && sync <= 3)
+    if (sync == kLfoTempo)
     {
+        const int feel = note > 0 ? notes::feel (note) : notes::kStraight, division = note > 0 ? notes::division (note) + 1 : 0;
         static constexpr float kInvBeats[13] = { 0.0f, 1.0f / 128.0f, 1.0f / 64.0f, 1.0f / 32.0f, 1.0f / 16.0f, 0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
-        const int baseStep = sync == 2 ? std::max (0, 3 * (division - 2) + 1) : (sync == 3 ? 3 * (division - 1) + 2 : 3 * (division - 1));
+        const int baseStep = feel == notes::kDotted ? std::max (0, 3 * (division - 2) + 1) : (feel == notes::kTriplet ? 3 * (division - 1) + 2 : 3 * (division - 1));
         const int step = std::clamp (static_cast<int> (std::lround ((static_cast<float> (baseStep) * (1.0f / 42.0f) + modNorm) * 42.0f)), 0, 42);
         int effDiv = 1 + step / 3;
-        int effSync = 1;
-        if (sync == 3 && step % 3 == 2) effSync = 3;
-        else if (sync == 2 && step % 3 != 0) { effSync = 2; ++effDiv; }
+        int effFeel = notes::kStraight;
+        if (feel == notes::kTriplet && step % 3 == 2) effFeel = notes::kTriplet;
+        else if (feel == notes::kDotted && step % 3 != 0) { effFeel = notes::kDotted; ++effDiv; }
         const float invB = effDiv <= 0 ? 0.0f : (effDiv <= 12 ? kInvBeats[effDiv] : 16.0f * std::exp2 (static_cast<float> (effDiv - 12)));
         if (invB == 0.0f)
             return 0.0f;
         const float bps = static_cast<float> (std::max (bpm, 0.0) / 60.0);
-        return (bps * invB) * (effSync == 2 ? 1.0f / 1.5f : (effSync == 3 ? 1.5f : 1.0f));
+        return (bps * invB) * (effFeel == notes::kDotted ? 1.0f / 1.5f : (effFeel == notes::kTriplet ? 1.5f : 1.0f));
     }
-    return lfoRateHz (sync, rateHz, division, bpm, concertA, keyNote, keyTranspose, keyTuneCents);
+    return lfoRateHz (sync, rateHz, note, bpm, concertA, keyNote, keyTranspose, keyTuneCents);
 }
 
 /** Swing: the cycle is four pairs of slots; inside a pair the boundary between the two halves moves from 1/2 to 1/2 + sw / 4. */
@@ -104,11 +103,20 @@ inline float lfoSwing (float u, float sw) noexcept
     return (k + w2) * 0.25f;
 }
 
+/** One-pole smoothing half life in seconds, with nonlinear extension above 800 ms. */
+inline float lfoSmoothHalfLife (float rawSmoothMs) noexcept
+{
+    const float effSmoothMs = rawSmoothMs > 800.0f
+        ? 800.0f * std::exp2 (3.20f * clamp01 ((rawSmoothMs - 800.0f) * 0.005f))
+        : rawSmoothMs;
+    return 0.2f * effSmoothMs * 0.001f;
+}
+
 /** The BeatSync delay uses the delay dial's 120 BPM coordinate. Advance that clock
     in musical time up to the boundary, then count the fade in real seconds. */
 inline float lfoDelayClockScale (int sync, double bpm) noexcept
 {
-    return sync >= 1 && sync <= 3 ? static_cast<float> (bpm / 120.0) : 0.0f;
+    return sync == kLfoTempo ? static_cast<float> (bpm / 120.0) : 0.0f;
 }
 
 inline float advanceLfoDelayClock (float& age, float delay, float scale, float dt) noexcept

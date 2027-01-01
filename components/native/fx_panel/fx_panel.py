@@ -197,7 +197,7 @@ def _dropdown_cell(width, height, face, size_token):
     cell = dropdown_definition(width, height, actions=list_open_actions(), value_name="value", filename=face, size=size_token)
     face_part, value = cell["componentsData"]
     face_part["componentData"]["data"]["image"] = face
-    cell["componentsData"] = [focus_ring_part(), face_part, value, list_opener_button()]
+    cell["componentsData"] = [face_part, value, focus_ring_part(), list_opener_button()]
     return cell
 
 

@@ -47,9 +47,9 @@ python3 scripts/xl-ui-test/run.py --device xl --suite quick \
   --tui /path/to/packaged/TUI.json --out build/ui-run-xl
 ```
 
-For Note and Velocity, the first capture must show all six numeric fields. Noise also needs its left header title, since the power button may appear before the title. These contrast checks detect a blank region without validating text.
+For Note and Velocity, the first capture must show the six numeric fields that do not depend on LEGATO. Noise also needs its left header title, since the power button may appear before the title. These contrast checks detect a blank region without validating text.
 
-For ENV, LFO and Filter on either device, `quick` checks the lower row of native dials in the first primary capture alongside OCR. It uses the packaged TUI positions and checks contrast in each inner quadrant, including dimmed dials. The Filter check infers the layout from the visible dials and titles. A Comb layout missing both its last dial and title can resemble a standard layout.
+For ENV, LFO and Filter on either device, `quick` checks the lower row of native dials in the first primary capture alongside OCR. It uses the packaged TUI positions and checks contrast in each inner quadrant, including dimmed dials.
 
 A missing dial fails the case even if it appears in the follow-up capture. Compare `quick.<view>.png` with `failed.<view>.png` and their `native_row` events in `events.jsonl`. Each event records contrast by horizontal position, missing rectangles and elapsed time from the navigation request through primary image retrieval. This includes host confirmation and transfer time. The captures do not establish exact pixel onset or first-touch response.
 

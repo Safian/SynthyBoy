@@ -1243,7 +1243,7 @@ private:
                 uibind::writePlain (inst, sp.bypass, c.index != 0 ? 0.0 : 1.0);   // the switch says ON (active): bypassed is its opposite
             else if (what == 3 && c.kind == K::Request)
             {
-                clearSlot (inst, slot);
+                uibind::removeSourceSlot (inst, slot, targetsSource_);
                 loadTargets (inst, true);
             }
             return;

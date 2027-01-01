@@ -124,6 +124,13 @@ public:
         return { points, selected, (bits & 1u) != 0, selected > 1 };
     }
     float value (int field) const noexcept { return values_[field].load (std::memory_order_relaxed); }
+    float displayValue (int field) const noexcept
+    {
+        float pending = 0.0f;
+        if (field >= 0 && field < kCount && kFields[field].type != kAction && peekPending (at (field), pending))
+            return pending;
+        return value (field);
+    }
 
     bool take (const State& expected, int field, float& value) noexcept
     {

@@ -40,7 +40,7 @@ constexpr PositionPresentation positionPresentation (int view) noexcept
 constexpr float positionPolarity (int view) noexcept { return static_cast<float> (positionPresentation (view).face) / BiPosition; }
 
 enum SettingsKind { SettingsDial = 1, SettingsToggle, SettingsMenu, SettingsNumber, SettingsPhase,
-                    SettingsSource, SettingsAction, SettingsOctave, SettingsType };
+                    SettingsSource, SettingsAction, SettingsOctave, SettingsSemitone, SettingsType };
 enum AbcSetting { AbcType, AbcSource, AbcOctave, AbcFine, AbcUnisonDetail, AbcUnisonCount, AbcDetune,
                   AbcWarp1Type, AbcWarp1Amount, AbcWarp2Type, AbcWarp2Amount, AbcPosition,
                   AbcDensity, AbcLength, AbcOffset, AbcDirection, AbcPitch,
@@ -70,9 +70,6 @@ constexpr const char* kNames[kCount] = { "Osc Source", "Osc Routing", "Osc Nativ
 constexpr const char* kSourceNames[kLastSource] = { "Osc A", "Osc B", "Osc C", "Osc D", "Noise" };
 constexpr const char* kRoutingNames[kLastSource] = { "Osc A Routing", "Osc Routing", "Osc C Routing", "Osc D Routing", "Osc Noise Routing" };
 constexpr const char* kPowerNames[kLastSource] = { "Osc A Power", "Osc Power", "Osc C Power", "Osc D Power", "Osc Noise Power" };
-constexpr const char* kDestinationNames[kLastRoute + 1] = {
-    "Filter 1", "Filter 2", "Filter 1+2", "Effects", "Direct Out", "Filter blend", "None"
-};
 
 struct ViewState
 {

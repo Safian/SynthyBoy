@@ -143,7 +143,6 @@ public:
     bool enabled() const noexcept { return enabled_; }
     virtual void setEnabled (bool e) { enabled_ = e; }
     bool visible() const noexcept { return visible_; }
-    virtual void setVisible (bool v) { visible_ = v; }
     /** The INACTIVE look (a switched-off oscillator): still operable when enabled. */
     bool inactive() const noexcept { return inactive_; }
     virtual void setInactive (bool i) { inactive_ = i; }

@@ -43,7 +43,7 @@ Play uses the [shared list container](../../../.agents/skills/synthyboy-skin-lis
 
 The codes are `ChoiceList::PlayCode` (`shell-mpc/native_choice_list.h`); each list has its own opener handle (`nativeui::screenlist`, `kScreenOpener`). The division of an LFO in BPM mode has no list: the RATE dial sets it (`LfoUi::applyCompactNative`, Rate).
 
-`PlayView::fieldListParam` opens lists only for active fields. `OscUi::compactFieldParam` requires power for Source (A–D), Route (A–D and Noise) and Noise sound. TIMING and VOICES are radios (`playLfoTimingButtons`, `playRndVoicesButtons`); MODE is a dropdown, since six rows do not fit beside the dials. Style requires RND, Shape requires a standard LFO. `playoscui::Bank::listOnly` and `playenvlfo::listOnly` reject direct host writes. Selecting a leaf applies the choice and closes the list. Back restores the parent page. An outside tap, preset change, oscillator or LFO selection change, or tab change closes the list.
+`PlayView::fieldListParam` opens lists only for active fields. `OscUi::compactFieldParam` requires power for Source (A–D), Route (A–D and Noise) and Noise sound. SYNC and KEY are switches (`playLfoSyncButtons`, see [lfo.md](lfo.md)), VOICES is a radio (`playRndVoicesButtons`); MODE is a dropdown, since six rows do not fit beside the dials. Style requires RND, Shape requires a standard LFO. `playoscui::Bank::listOnly` and `playenvlfo::listOnly` reject direct host writes. Selecting a leaf applies the choice and closes the list. Back restores the parent page. An outside tap, preset change, oscillator or LFO selection change, or tab change closes the list.
 
 ## Tab exit and page loading
 

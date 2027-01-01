@@ -37,7 +37,9 @@ The points are CONTENT (`StateContent::velocityCurve` / `noteCurve`, `kMaxCurveP
 `ScalarCurveEditor::apply (Change)` turns a change of any part into a `ScalarCurveEvent` { Curve (final?), Legato (value), Targets }. Buttons: INIT (identity), UNDO (16 steps, one gesture = one step), DELETE POINT; a number field edit is one undo step.
 
 ## Q groups
-Q1 EDIT [POINT, X, Y, CURVE], Q2 [LEGATO, GRID X, GRID Y, SNAP] (`groups[]`, `qMember (g, slot)`, `ScalarCurveUi::qTargets (g, t)`): POINT, X, Y, CURVE, GRID X, GRID Y, SNAP are virtual targets 0 to 6 (`virtualValue` / `applyVirtual` / `updateVirtuals`), LEGATO is the parameter.
+Q1 EDIT [POINT, X, Y, CURVE], Q2 [LEGATO, GRID X, GRID Y, SNAP] (`groups[]`, `qMember (g, slot)`, `ScalarCurveUi::qTargets (g, t)`): POINT, X, Y, CURVE, GRID X, GRID Y, SNAP are virtual targets 0 to 6, each over its whole range (POINT: the points the curve has, for the dial of its number menu too) (`virtualValue` / `applyVirtual` / `updateVirtuals`), LEGATO is the parameter.
+
+POINT reads `3 / 8` and stands between two steppers, which the LFO shape editor has too: `actionbutton::kPointPrevious` / `kPointNext` (`nativeStepPoint`, one tap = one point). `ignored::PointPrevious` / `PointNext` dim a stepper at the end of the curve. With no or several LFO points selected, the next one selects point 1.
 
 ## Geometry
 The window is 8 60 956 452 of the tab. GLIDE and USED BY stand in the side column, POINT and GRID under the window, one Q group each.

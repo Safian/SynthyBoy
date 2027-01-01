@@ -43,7 +43,7 @@ public:
     // Page-local editors share the low IDs. Selectors with host-visible text need distinct
     // slot codes so a page switch also invalidates pending writes and requests a new name.
     static constexpr int kLocalVirtualCount = 10;
-    enum VirtualSelector : int { kPlayOsc = kLocalVirtualCount, kPlayEnv, kPlayLfo, kVoiceStep, kVoiceRow, kSeqStep, kSeqNote, kSeqVelocity, kSeqLength, kSeqOffset, kSeqChance, kSeqRandom, kSeqStrum, kSeqStrumRandom, kNumVirtual };
+    enum VirtualSelector : int { kPlayOsc = kLocalVirtualCount, kPlayEnv, kPlayLfo, kVoiceStep, kVoiceRow, kSeqStep, kSeqNote, kSeqVelocity, kSeqLength, kSeqOffset, kSeqChance, kSeqRandom, kSeqStrum, kSeqStrumRandom, kSeqLane, kSeqPage, kSeqSetup, kNumVirtual };
     /** The virtual id of dial k of the step editor (nativeui::seqeditor::kKnobs), and back (-1: another id). */
     static constexpr int seqKnob (int k) noexcept { return k < 4 ? kSeqStep + k : kSeqOffset + k - 4; }
     static constexpr int seqKnobOf (int id) noexcept { return id >= kSeqStep && id <= kSeqLength ? id - kSeqStep : id >= kSeqOffset && id <= kSeqStrumRandom ? id - kSeqOffset + 4 : -1; }
@@ -134,7 +134,7 @@ public:
     static int targetOfCode (int e) noexcept { return modeOf (e) == kVirtual ? kNone : indexOf (e); }
     static int virtualIdOfCode (int e) noexcept { return e >= 0 && modeOf (e) == kVirtual && indexOf (e) < kNumVirtual ? indexOf (e) : -1; }
     /** The number of values of a virtual target that is a short choice, driven in steps as a stepped parameter (kStepTravelDefault); 0: absolute. */
-    static constexpr int virtualStepsOf (int id) noexcept { return id == kPlayOsc ? 5 : id == kPlayEnv ? 6 : id == kPlayLfo ? 14 : 0; }
+    static constexpr int virtualStepsOf (int id) noexcept { return id == kPlayOsc ? 5 : id == kPlayEnv ? 6 : id == kPlayLfo ? 14 : id == kSeqLane ? 3 : id == kSeqPage ? 8 : id == kSeqSetup ? 2 : 0; }
     /** The virtual id of the target of Q q (0 .. kNumVirtual - 1), -1 when it has none or a real one. */
     int virtualId (int q) const noexcept { return virtualIdOfCode (encoded (q)); }
     /** The page: the value (0 .. 1) virtual id has now; the host is told when it differs from what it last heard (the poll). */

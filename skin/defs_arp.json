@@ -7,7 +7,15 @@
     "key": "arpEngineButtons",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -256,7 +264,15 @@
     "key": "arpLaneButtons",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -589,177 +605,18 @@
     }
    },
    {
-    "key": "arpTimingButtons",
-    "value": {
-     "version": 2,
-     "actions": [],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "focus",
-        "type": "Focus",
-        "data": {
-         "version": 1,
-         "backgroundColour": "19ffffff",
-         "outlineColour": "ff19c6e0",
-         "backgroundInset": 2.0,
-         "outlineThickness": 1.0
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "WhenFocussed",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "HZ",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_hz_120x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_hz_120x24_off.png",
-         "buttonId": 0,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 120 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "BPM",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_bpm_120x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_bpm_120x24_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 30 120 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "DOTTED",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_dotted_120x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_dotted_120x24_off.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 60 120 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "TRIPLET",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_triplet_120x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_triplet_120x24_off.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 4,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 90 120 24"
-       }
-      }
-     ]
-    }
-   },
-   {
     "key": "arpStartButtons",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -897,7 +754,15 @@
     "key": "arpModeButtons",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1180,7 +1045,15 @@
     "key": "arpMotionButtons",
     "value": {
      "version": 2,
-     "actions": [],
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
      "backgroundData": {
       "version": 1,
       "focussed": {
@@ -1617,6 +1490,13 @@
        "handler": "Toggle Switch",
        "handleName": "Data",
        "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
       }
      ],
      "backgroundData": {
@@ -1757,6 +1637,13 @@
        "onAction": "Enter Pressed",
        "handler": "Toggle Switch",
        "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
        "additionalData": ""
       }
      ],
@@ -3049,6 +2936,13 @@
        "handler": "Toggle Switch",
        "handleName": "Data",
        "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
       }
      ],
      "backgroundData": {
@@ -3090,8 +2984,8 @@
         "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
+        "boundsType": "Absolute",
+        "bounds": "0 8 160 40"
        }
       },
       {
@@ -3294,355 +3188,6 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "72 8 72 40"
-       }
-      }
-     ]
-    }
-   },
-   {
-    "key": "arpBeatButtons",
-    "value": {
-     "version": 2,
-     "actions": [
-      {
-       "version": 1,
-       "onAction": "Mouse Down",
-       "handler": "Q-Link",
-       "handleName": "QBank",
-       "additionalData": ""
-      }
-     ],
-     "backgroundData": {
-      "version": 1,
-      "focussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      },
-      "unfocussed": {
-       "version": 1,
-       "colour": "0",
-       "image": ""
-      }
-     },
-     "ignoreMousePresses": true,
-     "disableCoarseDataWheel": false,
-     "componentsData": [
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "focus",
-        "type": "Focus",
-        "data": {
-         "version": 1,
-         "backgroundColour": "19ffffff",
-         "outlineColour": "ff19c6e0",
-         "backgroundInset": 2.0,
-         "outlineThickness": 1.0
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Show",
-        "whenVisible": "WhenFocussed",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "OFF",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_off_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_off_89x24_off.png",
-         "buttonId": 0,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 0 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/16",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_16_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_16_89x24_off.png",
-         "buttonId": 1,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "95 0 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/8",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_8_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_8_89x24_off.png",
-         "buttonId": 2,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 30 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/8 D",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_8_d_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_8_d_89x24_off.png",
-         "buttonId": 3,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "95 30 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/4",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_4_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_4_89x24_off.png",
-         "buttonId": 4,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 60 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/4 D",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_4_d_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_4_d_89x24_off.png",
-         "buttonId": 5,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "95 60 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/2",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_2_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_2_89x24_off.png",
-         "buttonId": 6,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 90 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/2 D",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_2_d_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_2_d_89x24_off.png",
-         "buttonId": 7,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "95 90 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1/2 DD",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_2_dd_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_2_dd_89x24_off.png",
-         "buttonId": 8,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "0 120 89 24"
-       }
-      },
-      {
-       "version": 2,
-       "componentData": {
-        "version": 1,
-        "name": "1 BAR",
-        "type": "Button",
-        "data": {
-         "version": 2,
-         "onImage": "btn_radio_led_vertical_large_1_bar_89x24_on.png",
-         "offImage": "btn_radio_led_vertical_large_1_bar_89x24_off.png",
-         "buttonId": 9,
-         "numButtonsInGroup": 10,
-         "handleName": "Data",
-         "gestureBehaviour": "Instant"
-        }
-       },
-       "handle remapping": {
-        "version": 1,
-        "map": []
-       },
-       "bounds": {
-        "version": 1,
-        "acceptsHWFocus": "No",
-        "showWhenDataModelInvalid": "Hide",
-        "whenVisible": "Always",
-        "boundsType": "Absolute",
-        "bounds": "95 120 89 24"
        }
       }
      ]
@@ -4149,6 +3694,13 @@
        "handler": "Toggle Switch",
        "handleName": "Data",
        "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
       }
      ],
      "backgroundData": {
@@ -4190,8 +3742,8 @@
         "acceptsHWFocus": "No",
         "showWhenDataModelInvalid": "Show",
         "whenVisible": "WhenFocussed",
-        "boundsType": "Proportional",
-        "bounds": "0 0 1 1"
+        "boundsType": "Absolute",
+        "bounds": "0 8 160 40"
        }
       },
       {
@@ -4677,6 +4229,101 @@
         "whenVisible": "Always",
         "boundsType": "Absolute",
         "bounds": "0 140 124 28"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "arpActive_sync",
+    "value": {
+     "version": 2,
+     "actions": [
+      {
+       "version": 1,
+       "onAction": "Enter Pressed",
+       "handler": "Toggle Switch",
+       "handleName": "Data",
+       "additionalData": ""
+      },
+      {
+       "version": 1,
+       "onAction": "Mouse Down",
+       "handler": "Q-Link",
+       "handleName": "QBank",
+       "additionalData": ""
+      }
+     ],
+     "backgroundData": {
+      "version": 1,
+      "focussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      },
+      "unfocussed": {
+       "version": 1,
+       "colour": "0",
+       "image": ""
+      }
+     },
+     "ignoreMousePresses": false,
+     "disableCoarseDataWheel": false,
+     "componentsData": [
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "focus",
+        "type": "Focus",
+        "data": {
+         "version": 1,
+         "backgroundColour": "19ffffff",
+         "outlineColour": "ff19c6e0",
+         "backgroundInset": 2.0,
+         "outlineThickness": 1.0
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "WhenFocussed",
+        "boundsType": "Proportional",
+        "bounds": "0 0 1 1"
+       }
+      },
+      {
+       "version": 2,
+       "componentData": {
+        "version": 1,
+        "name": "button",
+        "type": "Button",
+        "data": {
+         "version": 2,
+         "onImage": "arpActive_sync_on.png",
+         "offImage": "arpActive_sync_off.png",
+         "buttonId": 1,
+         "numButtonsInGroup": 1,
+         "handleName": "Data",
+         "gestureBehaviour": "Instant"
+        }
+       },
+       "handle remapping": {
+        "version": 1,
+        "map": []
+       },
+       "bounds": {
+        "version": 1,
+        "acceptsHWFocus": "No",
+        "showWhenDataModelInvalid": "Show",
+        "whenVisible": "Always",
+        "boundsType": "Absolute",
+        "bounds": "0 0 120 56"
        }
       }
      ]

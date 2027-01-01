@@ -7,141 +7,41 @@
   "attribution": "Safian Szabolcs",
   "kind": "presets",
   "requires_plugin": ">=0.1.0",
-  "description": "40 factory presets covering Bass, Lead, Pad, Pluck, Keys and FX under CC0-1.0 license.",
+  "description": "70 factory presets covering Bass, Lead, Pad, Pluck, Keys and FX under CC0-1.0 license.",
   "files": [
     {
-      "path": "Bass/acid_puddle.sbpreset",
-      "sha256": "d678b3f7fe14b946d04b41dd3141092aff315ba4c6832b8c60dc834834d7890e",
-      "size": 3215
+      "path": "Arp/liquid.sbpreset",
+      "sha256": "30d0f4533b6ceb91f91c7996c6401d3d0dff50aa3e333bd23d149b169b800ab0",
+      "size": 2756
     },
     {
-      "path": "Bass/angry_goose.sbpreset",
-      "sha256": "60ee5267c73490f42a05d66a05191d45dddb1fee742405eb4331453227b69de3",
-      "size": 3918
+      "path": "Arp/mist_drift.sbpreset",
+      "sha256": "b1bf29ec7b1d136ed8d3d89d4bf999e1ed0bf84008cfc6593502e7c31915253e",
+      "size": 2681
     },
     {
-      "path": "Bass/broken_elevator.sbpreset",
-      "sha256": "274263f0ee493d1abc2507aef1d2b1b42ca1ddcd4033475c70640afcf58bb586",
-      "size": 3766
+      "path": "Arp/rave_stab.sbpreset",
+      "sha256": "34b2c0e66c37517792a888db04d427db6ea535ebee0cd2c6fa79e1a54be6f5f8",
+      "size": 3266
     },
     {
-      "path": "Bass/cliff_diver.sbpreset",
-      "sha256": "70b702376d4ccd93f2313e1bf2092b5bc091ccd6eda9e606cc2336f7981ab60d",
-      "size": 4630
-    },
-    {
-      "path": "Bass/cybershark.sbpreset",
-      "sha256": "734e9f942d2810dc835c36dcb0ed0c666cfcf3c46457b6a3a4de3c0818a0927e",
-      "size": 6703
-    },
-    {
-      "path": "Bass/cybershark_frenzy.sbpreset",
-      "sha256": "7754cd3947f7f33ef46523d20a649c32914acb28c7860409083dc806c5e07259",
-      "size": 6851
-    },
-    {
-      "path": "Bass/dentist_says_ahh.sbpreset",
-      "sha256": "ac96176da760f542d53b6834cc74682f16030ea80bb232d796b9d107ac7f70c7",
-      "size": 5956
-    },
-    {
-      "path": "Bass/elephant_walk.sbpreset",
-      "sha256": "ce22f81a1f7a8a1e07025240d54037a4a6b0a1fc3410b337540750e1e0c28887",
-      "size": 2559
-    },
-    {
-      "path": "Bass/evacuate_now.sbpreset",
-      "sha256": "896274b5e99111bc12e487abc77334a195292e9312b8e14d658c3c6ccad01d3d",
-      "size": 4188
-    },
-    {
-      "path": "Bass/ghost_tanker.sbpreset",
-      "sha256": "b8ea54e595d728ae96d52840c778621c9659727ed45f1ff440efcc5703b94ee5",
-      "size": 3910
-    },
-    {
-      "path": "Bass/hungry_vacuum.sbpreset",
-      "sha256": "68150226307ec702292a9ce1ed215cd0b4a5eb082894ab5f7918400a1a6a4a1a",
-      "size": 3431
-    },
-    {
-      "path": "Bass/loose_bolts.sbpreset",
-      "sha256": "44c05cc04447d18a0420305c3fd6eeb69b2695bf4728f935db9e972ea5537780",
-      "size": 3430
-    },
-    {
-      "path": "Bass/night_bus.sbpreset",
-      "sha256": "4a1d5be3957d93665978c8fa685a129653b6fcc93a5867a9f89b08b63dae7db6",
-      "size": 2258
-    },
-    {
-      "path": "Bass/robot_gossip.sbpreset",
-      "sha256": "9df4cbc9a9c5bd954b53f13079b35165a9857d6cce26f7c4181b7a0ea6938c9e",
-      "size": 4347
-    },
-    {
-      "path": "Bass/rubber_hammer.sbpreset",
-      "sha256": "252e0cdd33a05c18542cb3dcb625ef36d46544dfca632426a80960d9f7d66773",
-      "size": 2305
-    },
-    {
-      "path": "Bass/rusty_corkscrew.sbpreset",
-      "sha256": "f125b2acdb4bc4f56cfe1673651e00100ba540f4b710e7c64284b3253e07d0e3",
-      "size": 3971
-    },
-    {
-      "path": "Bass/snake_wrestler.sbpreset",
-      "sha256": "d5ff5d88c7ae7da72d5532feddc96c89ef8504bfeb1e338e8633685d64a2f7f6",
-      "size": 3678
-    },
-    {
-      "path": "Bass/swamp_boss.sbpreset",
-      "sha256": "159111db617a5e63a616fe0d56ca193ac2ced016f87d278c338f54ddd40a7072",
-      "size": 3646
-    },
-    {
-      "path": "Bass/sweaty_basement.sbpreset",
-      "sha256": "7424e5b71b262081490bfb79b43222a0a1dde1a3eab2ea3fc01d17a2efcc3c0b",
-      "size": 3413
-    },
-    {
-      "path": "Bass/tar_pit_reese.sbpreset",
-      "sha256": "accd19edc6239f774def86a88a18c4a0e1eaa142df2fb2461465e99b265c4862",
-      "size": 2995
-    },
-    {
-      "path": "Bass/three_legged_frog.sbpreset",
-      "sha256": "89dad5a4055a4de3412c3ec4f51fe7befd5e13e991846d27a1b3516cbf3fe680",
-      "size": 2927
-    },
-    {
-      "path": "Bass/whale_breath.sbpreset",
-      "sha256": "5b2a7282529c109fbd0a76f0ac6f8ef53f9773b13b5d948c89bc55b71a1eb1fc",
-      "size": 3772
-    },
-    {
-      "path": "Bass/wobo_wam.sbpreset",
-      "sha256": "bad5c0ac1e9127626effe03a4f5942718cb7120748e14666922bbc048e010739",
-      "size": 4478
+      "path": "Arp/subway_runner.sbpreset",
+      "sha256": "4063867efc04b5be1c631085ee938ddee22e4f55b4a4c0676d5eedca5ee91d31",
+      "size": 5094
     },
     {
       "path": "FX/pirate_radio.sbpreset",
-      "sha256": "c6359fe81dead2e45d22f6fcbbb7033dcb2e3241d4d5733dff987ae2430f4079",
-      "size": 2506
+      "sha256": "70ebe364db0b4cbd952fe28ee31bf2463a3eb0e3843641c98c88f7340a52da7c",
+      "size": 2508
     },
     {
-      "path": "FX/steam_rocket.sbpreset",
-      "sha256": "bfbed1a7c6fc616fe25734540bfbac94313e336745613f8d9c5a7f2062c14c75",
-      "size": 2855
-    },
-    {
-      "path": "Keys/break_dealer.sbpreset",
-      "sha256": "3cdcb6cbbed7e8b94a2c0c7c9e99bd10fb3539f17b1ee1632ebc1fb308f20efb",
-      "size": 3822
+      "path": "FX/spectral_gong_drone.sbpreset",
+      "sha256": "3c9415cfa2116505fd4dfe817e34d833bc16885abacc680e6c83d6e86dfbffe4",
+      "size": 3326
     },
     {
       "path": "Keys/funky_raccoon.sbpreset",
-      "sha256": "362e0fcd78107ffd330f840f0c7cf2b6186b4329f2164d3637aa666698bf1ebd",
+      "sha256": "546e32eb6b8cb47ba14db9a12c0ad51733cd0e214c2027215eddab78928d1e76",
       "size": 2680
     },
     {
@@ -151,68 +51,318 @@
     },
     {
       "path": "Keys/sunday_slippers.sbpreset",
-      "sha256": "395ca6d9455141b7e37d221ff3bc21adf92e0e2141f59575c31fba235bf06aa7",
-      "size": 4232
+      "sha256": "7176cd8766391ff2575378999ec527e10c6d4bf6d31cb3cb5b2998893c119e99",
+      "size": 4247
     },
     {
       "path": "Lead/hands_up_sunrise.sbpreset",
-      "sha256": "537a48fa4ccefda9a6b855011ca5cb1e5121f1ac7de200cefab8340f76663f48",
-      "size": 3738
-    },
-    {
-      "path": "Lead/hornet_rave.sbpreset",
-      "sha256": "098acb3faa8e464d77899875c4f1dbb1cab6fac3bc5e37bbb1fae548d4a36486",
-      "size": 3357
+      "sha256": "b4442b60afb18c5f5f661a1ce111f34cb458b5f39ec726c252603a4c4b1c19e1",
+      "size": 3742
     },
     {
       "path": "Lead/lonely_lighthouse.sbpreset",
-      "sha256": "59370717b366b3b2f9d5b3a6972f33d99191ff6c26708e2abac52384d9cc56ff",
-      "size": 3527
-    },
-    {
-      "path": "Lead/paper_shredder.sbpreset",
-      "sha256": "9d121d039ed693bfd8205c7583c59323a2a382067ef8c64ca1c39d39445764c9",
-      "size": 3219
+      "sha256": "46618f67d468bd2b3e74c9b4497ed765184439e4d69622750c28d9f9fe5fd14a",
+      "size": 3517
     },
     {
       "path": "Lead/zipper_teeth.sbpreset",
-      "sha256": "e4ef8dc7ffaeddc35f50ce6896b00e3598c59a1cbba75a74d525451cda2bb86c",
-      "size": 3291
+      "sha256": "f3a9254219746f91901b15a07d665070226efa909826632bb5e503b4c6c14ee4",
+      "size": 3289
+    },
+    {
+      "path": "Midbass/acid_puddle.sbpreset",
+      "sha256": "324b3669da0aa27e9688d0e77cb7b56fe727a074032ae950792c89c07a09faca",
+      "size": 3220
+    },
+    {
+      "path": "Midbass/angry_goose.sbpreset",
+      "sha256": "8fceada0865fc15ea1f0faa5205f84ac09ca5a5d0e0075134ce5ea76b3e10a8e",
+      "size": 3921
+    },
+    {
+      "path": "Midbass/dentist_says_ahh.sbpreset",
+      "sha256": "3b79e6d09567dde21b72769d343ad9252539128d66c4a53542e8563829477dc6",
+      "size": 6408
+    },
+    {
+      "path": "Midbass/evacuate_now.sbpreset",
+      "sha256": "e7c3bebf581461f21b75b476c9e4199ca7c5c19981a359f0280756832a138ff4",
+      "size": 4188
+    },
+    {
+      "path": "Midbass/ghost_tanker.sbpreset",
+      "sha256": "baa3b4d17ec00d3a91e7d42a3d8c852a7bda201078861b5b656251171d27cb2e",
+      "size": 3913
+    },
+    {
+      "path": "Midbass/jumpup_roller.sbpreset",
+      "sha256": "a8e885c4d94901b9f991ade115beea8c06581d3de95f837821ac1e666d6abfac",
+      "size": 3546
+    },
+    {
+      "path": "Midbass/jumpup_triplet.sbpreset",
+      "sha256": "5f3117df978a43fc509493c675d3fe8533c74503b700991a58e2ca47f89d8f25",
+      "size": 3024
+    },
+    {
+      "path": "Midbass/loose_bolts.sbpreset",
+      "sha256": "8ff51fc870914b80d908fab1e90689db29e039402ae3726d8f0f29f7b420b8e0",
+      "size": 3427
+    },
+    {
+      "path": "Midbass/rubber_hammer.sbpreset",
+      "sha256": "49cd0582428debef0fb51f0adc8f77ad595b49877130578723b48a2268ddd158",
+      "size": 2308
+    },
+    {
+      "path": "Neuro/diesel_serpent.sbpreset",
+      "sha256": "4fe99903f2683df314a06ecc21c6c2fad1250b8b377ec71ec521a13f92d5b7a0",
+      "size": 5078
+    },
+    {
+      "path": "Neuro/rusty_corkscrew.sbpreset",
+      "sha256": "b023616ee31e19607bd97f4fb28689d6ec423454ea0dd6732b8098d6c4f94d41",
+      "size": 4674
+    },
+    {
+      "path": "Neuro/steel_tunnel.sbpreset",
+      "sha256": "81a53b9e5177539985478f0a97c7e304d35740ae3c11ecc66065a3c74c4d64a7",
+      "size": 5076
+    },
+    {
+      "path": "Neuro/venom_bite.sbpreset",
+      "sha256": "a91b3865c56c1a8e50fc8b9cf9ecb1637fdc7e387bd30e690a30bca26714dfba",
+      "size": 4847
     },
     {
       "path": "Pad/blanket_fort.sbpreset",
-      "sha256": "f7b7855c5ac7116c19c44a4e057133f6368413b27d9ef423e7293f63d7ab76b9",
-      "size": 3165
+      "sha256": "f69767c591e008b04c7dc91785abd4ae97c9c023b627a1ad599319223c203a40",
+      "size": 3589
+    },
+    {
+      "path": "Pad/bowed_mist_strings.sbpreset",
+      "sha256": "803c46158089a558f41576933e4085455a2ba1d3be838efa9cdaff70c719fd86",
+      "size": 2814
     },
     {
       "path": "Pad/glass_monastery.sbpreset",
-      "sha256": "2ee84ea6ac1e84a09b01dfdceea9c5cbd771426d6b16f9937ab2e196406340ba",
-      "size": 3644
+      "sha256": "43d2628ec1ada9b55af4da64f3e9c9cd02217af10e3f2ca745229177ab417359",
+      "size": 4067
     },
     {
       "path": "Pad/jungle_at_5_am.sbpreset",
-      "sha256": "ed0251811efdcea393df56ae890580a16a3edf3285ae0aba054359b8680baf1d",
-      "size": 2845
+      "sha256": "8698a51fad988a3cb7fedb9cd780287f3d901f799f2a8700576882d2b735f99d",
+      "size": 3290
+    },
+    {
+      "path": "Pad/liquid_chord_cloud.sbpreset",
+      "sha256": "8ae755858a44956f2d4e8b964bc59bd4ba8b35f5cf3da72ac9c4b23b68527fff",
+      "size": 3095
+    },
+    {
+      "path": "Pad/spectral_choir_drift.sbpreset",
+      "sha256": "f6dbfcdb858124578c99c03f6bf96e036b2988ce7bd9c85395a42760e455fed2",
+      "size": 3021
     },
     {
       "path": "Pad/submarine_window.sbpreset",
-      "sha256": "1a61c54a1002109f8e7aa737986858f9c959375c7963ecbfd648aea05762293a",
-      "size": 2412
+      "sha256": "1a9a07ffa9415e7284578efb83a3c2d2fa49cd118ac35b67f6000dc205f8dc0d",
+      "size": 2845
+    },
+    {
+      "path": "Pluck/midnight_marimba.sbpreset",
+      "sha256": "2316063281adeb1139ac0724d9828af7d1813fccfb2ab8594875ea4ab3dcf154",
+      "size": 2917
+    },
+    {
+      "path": "Pluck/nylon_sunset.sbpreset",
+      "sha256": "872cd289d065300f6a01cb1ecb5428d38013c20ceebb290bd703c229d4d49307",
+      "size": 2925
     },
     {
       "path": "Pluck/pinball_rain.sbpreset",
-      "sha256": "b721baa4e9b03a459fcb14fa210cc40512d2199216b1ea4a099766c9ebf2dfe4",
-      "size": 3576
+      "sha256": "d798051a423c005add41bb77e96d8ccd2d7dfd55292256bcac2fd762376d0ec8",
+      "size": 3601
     },
     {
-      "path": "Pluck/skipping_record.sbpreset",
-      "sha256": "dcb6ab788fe74d2c63ba0bc6d545198367bdeb153933df59938371154cf43614",
-      "size": 2711
+      "path": "Reese/bode_drift.sbpreset",
+      "sha256": "b1aa4d2cb4a879fe3f2b8ddc3eb0bd5e7fe373a5ff5a86ac3c8417554346fbba",
+      "size": 3353
+    },
+    {
+      "path": "Reese/cabinet_growl.sbpreset",
+      "sha256": "fbf991c3b533aaa228766776b4f504384cb21f673d4abdaef36fa8fe09fb5911",
+      "size": 3068
+    },
+    {
+      "path": "Reese/deep_sea.sbpreset",
+      "sha256": "b22e60a91b48d86de15db45a2e5b6e964bf407f397582f0dd9878ffbc5a047a8",
+      "size": 3300
+    },
+    {
+      "path": "Reese/hoover_dam.sbpreset",
+      "sha256": "35842940765add5ddf9d35e4f0135cb2fc9a49c5c89ffba9ab7b904a4235807a",
+      "size": 4451
+    },
+    {
+      "path": "Reese/midnight_highway.sbpreset",
+      "sha256": "7f864b291da842556ab4be0a34f9e15c96021c06a228499f7b78568b09a8388b",
+      "size": 3357
+    },
+    {
+      "path": "Reese/notch_runner.sbpreset",
+      "sha256": "5806f32410829b8cc16df642f05b36924d335b1372f470e9dade08ef1b1d778b",
+      "size": 3697
+    },
+    {
+      "path": "Reese/ping_pong.sbpreset",
+      "sha256": "7ba07533c02fc25bfd8810754b93a104054cd82305413470e825c7b6eb8a5e48",
+      "size": 3186
+    },
+    {
+      "path": "Reese/snake_wrestler.sbpreset",
+      "sha256": "32d5b107eab498c31261ed5cca8d538bfea0c0f3e6daffc9f8f80b732b2da00d",
+      "size": 3683
+    },
+    {
+      "path": "Reese/sync_tension.sbpreset",
+      "sha256": "9865ccd577f12a90290a4222362ecfd0d7260a0ae4ac3dfdff5b99827b7fabc4",
+      "size": 2678
+    },
+    {
+      "path": "Reese/talking.sbpreset",
+      "sha256": "03bb8f01fd00295795c9d58134f0a29521b150ede8c259d612638e4c80da27ee",
+      "size": 2916
+    },
+    {
+      "path": "Reese/tar_pit.sbpreset",
+      "sha256": "353e60d09149250078ffed10aa1c928c3f07733d72db6779604bc417119555c7",
+      "size": 2987
+    },
+    {
+      "path": "Riser/angry_kettle.sbpreset",
+      "sha256": "1d09616976db521833787b559984dbdccfe46440fc4f06f8244a4190e72231cf",
+      "size": 2892
+    },
+    {
+      "path": "Riser/endless_stairs.sbpreset",
+      "sha256": "bd1a8ca52552dea9714c5004abb53d351e81b1e6ef97ea7a9cbf2943dc07a778",
+      "size": 3734
+    },
+    {
+      "path": "Riser/hamster_wheel.sbpreset",
+      "sha256": "3b258d9baf356315513e5727a1c2656d14c255b57bb92bfff19ab6753f8a6748",
+      "size": 3903
+    },
+    {
+      "path": "Riser/rising_grain.sbpreset",
+      "sha256": "03eca4b0020ff6053a3714530378130548d3f3f6827c79e370e136ebe493915c",
+      "size": 3157
+    },
+    {
+      "path": "Riser/steam_rocket.sbpreset",
+      "sha256": "f23f3d2b2dc919dec2a174adb6672cfb663b9976f50b93d4f868cbc6c7dcd653",
+      "size": 2858
+    },
+    {
+      "path": "Riser/vacuum_cleaner.sbpreset",
+      "sha256": "ab7bbbfd47adbd8456fefab081e4b4cc6b0685d3534d7482633b49aaa038b766",
+      "size": 3048
+    },
+    {
+      "path": "Riser/waking_beast.sbpreset",
+      "sha256": "40d18a40047e6e7b83321f38515368aee6bc910741633fc2b5d493d15778d39e",
+      "size": 3502
+    },
+    {
+      "path": "Sub/bounce.sbpreset",
+      "sha256": "79b2a4867b751181c0be85ad3fccd1f9975d53c27089a56bd5684eab496ea6a5",
+      "size": 2674
+    },
+    {
+      "path": "Sub/deep.sbpreset",
+      "sha256": "e64c0bc949d0686cd7e1dbc3d00f7d04c45941ee5f8028033f2fe1480e59c61f",
+      "size": 2495
+    },
+    {
+      "path": "Sub/night_bus.sbpreset",
+      "sha256": "c087502475f6405b72466e97e4b1cdfe7620003b08e2766065f1c07816722a63",
+      "size": 2259
+    },
+    {
+      "path": "Sub/whale_breath.sbpreset",
+      "sha256": "e61fe91c00374bfb8c21031c6bbc54bb36e66104d27f050e85d8c440e8ae1b38",
+      "size": 3788
+    },
+    {
+      "path": "Wobble/broken_elevator.sbpreset",
+      "sha256": "abd3411f70ff41b25d02d1998caea8b4180e76e7bb5a37394df40935fceffdfa",
+      "size": 3771
+    },
+    {
+      "path": "Wobble/cybershark.sbpreset",
+      "sha256": "842fe807de81ae737e9a8ccd57c252a1ef4f638c9860a9f2ad6d4df3af660da6",
+      "size": 7158
+    },
+    {
+      "path": "Wobble/cybershark_frenzy.sbpreset",
+      "sha256": "23afbdd157feaa5bf1e4bcc189f18e5e44b53a48f6ac00aa10a100a44c925586",
+      "size": 7306
+    },
+    {
+      "path": "Wobble/elephant_walk.sbpreset",
+      "sha256": "f428a42ec7eeb43a0b707126e248c6678c7259a60bbd6d7256ff3d8d70acd21f",
+      "size": 2577
+    },
+    {
+      "path": "Wobble/swamp_boss.sbpreset",
+      "sha256": "c78c07482ee8e75bc3b76e951a17ce58a1af26454625601a74c070dd66c737b8",
+      "size": 3650
+    },
+    {
+      "path": "Wobble/sweaty_basement.sbpreset",
+      "sha256": "fc66674ecefe5754ae1f1d77e7d140cfc7d6c9396122bb38168bcac465891d30",
+      "size": 3415
+    },
+    {
+      "path": "Wobble/three_legged_frog.sbpreset",
+      "sha256": "a1855238774e159cca9a6df3f227d4a9c78102dbd0a8ba3e7dff9297f88af294",
+      "size": 2931
+    },
+    {
+      "path": "Wobble/wam_bite.sbpreset",
+      "sha256": "7256ab03e47318802a0b043c63599eaefb0817e243434a1f59d3771b8014a9c5",
+      "size": 3127
+    },
+    {
+      "path": "Wobble/wam_wam.sbpreset",
+      "sha256": "29060c740cce07187cfcef2445a628e9cd2ac8486e0381b1bf76ae52aa3234e2",
+      "size": 3975
+    },
+    {
+      "path": "Wobble/wobo_wam.sbpreset",
+      "sha256": "4a76172ff908ba369a424729cb789ea6b76bf37e7a50da3d4c3553f09f7666b1",
+      "size": 4484
+    },
+    {
+      "path": "Wobble/wobo_wobo.sbpreset",
+      "sha256": "2625b66a2f2222c780463d02a45faedd41485ee0130df755a96fd4c0b54dca76",
+      "size": 4167
+    },
+    {
+      "path": "Wobble/wum_wum.sbpreset",
+      "sha256": "c66454674a09cf37faa627a6fa6e0beacf3f923b1203b5c4e8275728ae2b3715",
+      "size": 3176
+    },
+    {
+      "path": "Wobble/yawning_lion.sbpreset",
+      "sha256": "444cd38cb7fdf7ff3a33905ba7859e03590389c3f8654becad07d8e90e2e493d",
+      "size": 6859
     },
     {
       "path": "index.json",
-      "sha256": "4889ef3db82f893065e4d8256976cd922721425a8c11b8592534e1dc40840ae5",
-      "size": 6908
+      "sha256": "7d79e9aa070a12e9d059282e814fabd6bbc126746988dd8b32fa59acc6490371",
+      "size": 12129
     }
   ]
 }

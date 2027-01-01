@@ -24,6 +24,7 @@
 #include <dlfcn.h>
 #include <sched.h>
 #endif
+#include "../host_bridge.h"
 #include "../kit/branding.h"
 #include "../kit/page_set.h"
 #include "../output_peak.h"
@@ -257,6 +258,7 @@ private:
         pointer_ = std::make_unique<LinuxPointerSource> (display_);   // the host's pointer plane: where the pointer is (drm_linux.h)
 #endif
         controller_ = std::make_unique<Controller> (*backend_, *frames_, shippedPaths(), shippedTiming (deviceModel), gpu_.get(), touch_.get(), *pages_, *factory_, true);   // true: the views are built by the overlay thread's first tick, not here (the host's thread)
+        controller_->setHostBridge (&FileHostBridge::instance());
 #if defined(__linux__)
         controller_->setMouse (mouse_.get(), pointer_.get());
         controller_->setExtraStatus ([this] { return cpuStatus(); });

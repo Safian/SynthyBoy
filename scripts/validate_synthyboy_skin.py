@@ -1205,13 +1205,11 @@ def check_choice_lists(page, definitions, findings):
                     expect = "ListOpen" if mapping[data] == "Data" else mapping[data] + "List"
                     if value != expect:
                         findings.error(where, f"{owner} / {name}: {key} routes to {value!r} but {data} routes to {mapping[data]!r} (expected {expect!r})")
-    header = (ROOT / "shell-mpc/native_choice_list.h").read_text(encoding="utf-8")
+    from components.native.choice_strings import expected_replacement_strings
     replacements = {r.get("key"): r.get("value") for r in page.get("replacementStrings", [])}
-    for name, handle in (("kModSourceGroupNames", _navigation_handle("SourceGroup")), ("kModDestinationGroupNames", _navigation_handle("DestinationGroup"))):
-        found = re.search(name + r"\[\]\s*=\s*\{(.*?)\};", header, re.S)
-        names = re.findall(r'"([^"]*)"', found[1]) if found else None
-        if names != replacements.get(handle):
-            findings.error("$.pageData.replacementStrings", f"shell-mpc/native_choice_list.h {name} {names} differs from the replacementStrings of {handle} {replacements.get(handle)}")
+    for handle, expected in expected_replacement_strings().items():
+        if replacements.get(handle) != expected:
+            findings.error("$.pageData.replacementStrings", f"skin replacementStrings of {handle} ({replacements.get(handle)}) differs from C++ source ({expected})")
     for s, handle in enumerate(table):
         if handle >= 0 and s not in used:
             findings.error("$", f"choice list slot {s} (Parameter {handle}) has no opener in the skin")

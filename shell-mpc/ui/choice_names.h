@@ -3,7 +3,7 @@
 //   oscN.sample.loop_mode 3  the loop plays forward, then backward, and on                                                         -> "Ping pong" (the engine's "Forward/reverse loop" is 20 characters: it did not fit its box)
 //   oscN.sample.slice_play 0 / 1  the slice plays on to the end of the sample / only the slice                                          -> "Slice to end" / "One slice"
 //   lfoN.sync_type 3 / 5  the names of the MODE radio of the LFO page                                                                   -> "Sustain env" / "Loop + hold"
-//   delay / bode / convolve .sync 0  the free time of a delay is in milliseconds                                                        -> "Free (ms)"
+
 // and the label of the parameter where the engine's name says nothing to a player (Reverb Type -> ALGORITHM).
 //   every choice that names an oscillator ("FM from Osc 2")  the tabs letter the oscillators (osc_names.h)                              -> "FM from Osc B"
 // Copyright (C) 2026 Safian Szabolcs
@@ -17,7 +17,7 @@
 namespace synthyboy_mpc { namespace ui {
 
 namespace choicenames {
-/** Which law the key is: 0 none, 4 reverb.type, 6 oscN.sample.loop_mode, 7 oscN.sample.slice_play, 8 lfoN.sync_type, 10 the sync of a delay time. */
+/** Which law the key is: 0 none, 4 reverb.type, 6 oscN.sample.loop_mode, 7 oscN.sample.slice_play, 8 lfoN.sync_type. */
 inline int lawOf (const char* key) noexcept
 {
     if (key == nullptr)
@@ -30,8 +30,7 @@ inline int lawOf (const char* key) noexcept
         return 7;
     if (std::strncmp (key, "lfo", 3) == 0 && std::strstr (key, ".sync_type") != nullptr)
         return 8;
-    if (std::strcmp (key, "delay.sync") == 0 || std::strcmp (key, "bode.sync") == 0 || std::strcmp (key, "convolve.sync") == 0)
-        return 10;
+
     return 0;
 }
 }
@@ -44,7 +43,7 @@ inline const char* shownChoice (const char* key, int index, const char* engineNa
         case 6: return index == 3 ? "Ping pong" : engineName;
         case 7: return index == 0 ? "Slice to end" : (index == 1 ? "One slice" : engineName);
         case 8: return index == 3 ? "Sustain env" : (index == 5 ? "Loop + hold" : engineName);
-        case 10: return index == 0 ? "Free (ms)" : engineName;
+
         default: return engineName != nullptr ? shownOscName (engineName) : "---";
     }
 }

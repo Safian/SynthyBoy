@@ -89,13 +89,14 @@ bool finite (const std::vector<float>& a)
 
 TEST (unison_cap_at_tier_low_sounds_like_a_patch_with_that_many_voices)
 {
-    // tier low also caps the unison at 4 (the quality), so 1 .. 4 are the values that can be compared with a patch value
+    // tier low also caps the unison at 4 (the quality), so 1 .. 4 are the values that can be compared with a patch value (odd cap 3 uses odd patch 7; even caps 2 and 4 use even patch 8)
     for (int n = 1; n <= 4; ++n)
     {
-        auto capped = make (7, n);
+        const int patchVoices = (n & 1) != 0 ? 7 : 8;
+        auto capped = make (patchVoices, n);
         auto plain = make (n, 0);
-        // the capped oscillator takes the power of the 7 voices of the patch: the same gain on the level knob of the plain one (its gain is the square of the knob)
-        const float level = 35.0f * std::sqrt (synth::classicunison::capGain (7, n, 0.75f, 1.0f));
+        // the capped oscillator takes the power of the patch voices: the same gain on the level knob of the plain one (its gain is the square of the knob)
+        const float level = 35.0f * std::sqrt (synth::classicunison::capGain (patchVoices, n, 0.75f, 1.0f));
         for (const auto& e : { capped.get(), plain.get() })
             bench::setParamByKey (*e, "mod05.amount", 0.0f); // the velocity route on a level adds on the knob, under the cap gain
         for (int i = 1; i <= 3; ++i)
@@ -107,7 +108,7 @@ TEST (unison_cap_at_tier_low_sounds_like_a_patch_with_that_many_voices)
         play (*capped, a);
         play (*plain, b);
         CHECK (finite (a));
-        // one voice: the plain patch reads its unmorphed table at the exact harmonic count, the capped one keeps the tier's choice for 7 voices; the effects of the patch raise that difference
+        // one voice: the plain patch reads its unmorphed table at the exact harmonic count, the capped one keeps the tier's choice for the patch; the effects of the patch raise that difference
         CHECK (near (a, b, n == 1 ? 2.0e-3f : 1.0e-6f));
     }
 }
@@ -306,4 +307,50 @@ TEST (unison_cap_odd_over_an_even_count_keeps_the_pairs)
     play (*plain, b);
     CHECK (finite (a));
     CHECK (same (a, b));
+}
+
+TEST (unison_cap_four_preserves_parity_for_odd_and_even_counts)
+{
+    const Quality low = qualityForTier (Tier::low);
+    // odd 5 under cap 4 drops to 3 (same sound as cap 3)
+    {
+        auto capped4 = make (5, 4);
+        auto capped3 = make (5, 3);
+        capped4->prepare (44100.0, 128, low);
+        capped3->prepare (44100.0, 128, low);
+        std::vector<float> a, b;
+        play (*capped4, a);
+        play (*capped3, b);
+        CHECK (finite (a));
+        CHECK (same (a, b));
+    }
+    // even 4 under cap 4 keeps all 4 voices
+    {
+        auto capped = make (4, 4);
+        auto uncapped = make (4, 0);
+        capped->prepare (44100.0, 128, low);
+        uncapped->prepare (44100.0, 128, low);
+        std::vector<float> a, b;
+        play (*capped, a);
+        play (*uncapped, b);
+        CHECK (finite (a));
+        CHECK (same (a, b));
+    }
+    // even 16 under cap 4 keeps 4 voices (with capGain 16 -> 4)
+    {
+        auto capped = make (16, 4);
+        auto plain = make (4, 0);
+        const float level = 35.0f * std::sqrt (synth::classicunison::capGain (16, 4, 0.75f, 1.0f));
+        for (const auto& e : { capped.get(), plain.get() })
+            bench::setParamByKey (*e, "mod05.amount", 0.0f);
+        for (int i = 1; i <= 3; ++i)
+            bench::setParamByKey (*plain, ("osc" + std::to_string (i) + ".level").c_str(), level);
+        capped->prepare (44100.0, 128, low);
+        plain->prepare (44100.0, 128, low);
+        std::vector<float> a, b;
+        play (*capped, a);
+        play (*plain, b);
+        CHECK (finite (a));
+        CHECK (near (a, b, 1.0e-6f));
+    }
 }

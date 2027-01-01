@@ -87,12 +87,14 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     const float swing = li.swing >= 0 ? synth::clamp01 (P (li.swing) * 0.01f) : 0.0f;
     const int dir = static_cast<int> (P (li.direction) + 0.5f);
     const bool smooth = P (li.smooth) >= 0.5f;
-    const float half = 0.2f * P (li.smoothTime) * 0.001f;
+    const float half = synth::lfoSmoothHalfLife (P (li.smoothTime));
     const double bpm = (std::isfinite (r.bpm) && r.bpm >= 1.0) ? r.bpm : 120.0;
     const float rate = synth::lfoRateHz (sync, P (li.rate), static_cast<int> (P (li.division) + 0.5f), bpm, 440.0f, 60.0f, P (li.keyTranspose), P (li.keyTune));
 
     synth::CompiledShape custom;
-    const auto* authored = shape == kCustomShape ? customShape (content, r.lfo) : nullptr;
+    const auto* authored = (r.customOverride != nullptr && r.customOverride->points.size() >= 2)
+        ? r.customOverride
+        : (shape == kCustomShape ? customShape (content, r.lfo) : nullptr);
     if (authored != nullptr)
         synth::ContentHub::compileLfoShape (*authored, custom);
     const bool haveCustom = authored != nullptr;
@@ -116,9 +118,9 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
         return std::isfinite (v) ? v : 0.0f;
     };
 
-    // the smoothing runs in time: the picture of it needs the rate. In the key follow sync (4) the rate is the note's (the engine computes it per voice from the key), so there is no rate the picture could be drawn at:
+    // the smoothing runs in time: the picture of it needs the rate. In the key follow sync the rate is the note's (the engine computes it per voice from the key), so there is no rate the picture could be drawn at:
     // it shows the SHAPE (the picture used to apply the smoothing at the rate of a made-up note, which rounded a cycle of a few ms into a small shifted wave at 45 % of the height)
-    const bool filtered = smooth && half >= 0.0002f && std::isfinite (rate) && rate > 0.0f && sync != 4;
+    const bool filtered = smooth && half >= 0.0002f && std::isfinite (rate) && rate > 0.0f && sync != synth::kLfoKey;
     if (! filtered)
     {
         const float invN = 1.0f / static_cast<float> (n - 1);
@@ -132,8 +134,8 @@ bool LfoDisplay::compute (const ParamValues& values, const StateContent* content
     const float dt = invSteps / rate;
     const float k = 1.0f - std::exp2 (-dt / half);
     const int cycles = wrap ? kCycles : 1;
-    float state = 0.0f;
-    float prevY = 0.0f;
+    float state = wrap ? 0.0f : laneAt (0.0f);
+    float prevY = state;
     int outIdx = 0;
     for (int c = 0; c < cycles; ++c)
         for (int s = 0; s <= stepsPerCycle; ++s)

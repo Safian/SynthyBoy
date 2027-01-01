@@ -452,7 +452,7 @@ def opener_definition(definition):
     face = next((part["componentData"] for part in definition["componentsData"] if part["componentData"]["type"] == "Button"), None)
     pictured = face and face["data"]["onImage"] != TRANSPARENT_HIT
     opener = list_opener_button(name=face["name"], on=face["data"]["onImage"], off=face["data"]["offImage"]) if pictured else list_opener_button()
-    return {**definition, "actions": list_open_actions(), "componentsData": [focus_ring_part(), *parts, opener]}
+    return {**definition, "actions": list_open_actions(), "componentsData": [*parts, opener, focus_ring_part()] if pictured else [*parts, focus_ring_part(), opener]}
 
 
 def build_skin_definitions(skins_dir=None):

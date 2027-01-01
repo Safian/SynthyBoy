@@ -2,7 +2,7 @@
 
 ## Contract
 
-- The laws (order, swing, step length, chord copies) are pure functions in [sequencer.h](../../core/include/synthyboy/sequencer.h). The engine and the ARP / SEQ page call the same ones.
+- The laws (order, step length, chord copies) are pure functions in [sequencer.h](../../core/include/synthyboy/sequencer.h). The engine and the ARP / SEQ page call the same ones.
 - One step clock drives both. ARP plays the held keys in the order of the mode, or a pattern over them. SEQ plays the pattern on every held key.
 - START KEY counts steps from the first key. START SONG aligns steps to the song position at every block while the transport runs. A stopped transport and HZ count from the key.
 - START GRID sits on the same grid, and on a beat clock that runs on from the last position while the host stands still. A pattern has the step numbers of the song. The other modes count from the key. The first chord after a reset plays its first step with the key and the second one on the next grid line; every later chord waits for the next grid line, however long the pause was ([m-1208](../measurements/README.md#m-1208)).
@@ -10,7 +10,7 @@
 - BEAT RETRIGGER (`seq.beat_retrig`) starts a pattern again on every multiple of that many beats and cuts the step that is under way. They are multiples of the song position, or of the beat clock while the host stands still, also under START KEY.
   - The other modes keep their steps. Their order starts again with the first step at or after such a multiple, the velocity ramp at the multiple itself ([m-1240](../measurements/README.md#m-1240)); under START KEY the beats count from the key.
 - START SONG follows the MPC's clock: the position jitters by up to 0.0009 beat, steps back about 0.07 beat when the tempo changes, and the block with the end of the loop still reports the position before it ([Open MPC timing notes](https://github.com/open-mpc/mpc-vst-plugins/blob/cc3b0e575319f07e0b210dcc6e4e7f46ddeda515/docs/MIDI_TIMING.md)). The waiting step keeps its number and the position corrects its time. A step on the end of the loop (`cycleStartPos`, `cycleEndPos`) is the first step of the loop. A position a beat or more away is a jump and finds its step anew. Without a reported loop the step on its end keeps the number after it.
-- SWING delays odd steps by 0–50% of a step.
+- SWING is the [global swing](#global-swing).
 - A note lasts step × GATE × the length of the pattern note, at least 1 ms.
 - Keys outside KEYS LOW / HIGH play directly.
 - HOLD keeps the released chord until the first key of a new one.
@@ -48,18 +48,21 @@ Measured on the reference with a macro at 100 %:
 
 - GATE: straight over its 0 .. 200 %; 25 % depth on 0 % equals GATE 50 %.
 - RATE without the beat: the knob r = 0 .. 1 sets the time of a step, 100 + 900 (1 - 2r)² ms below the middle and 100 (2 - 2r)² ms above it (1000, 676, 424, 244, 136, 100, 64, 36, 16 ms at r = 0 .. 0.8, each within 0.1 ms). The depth moves r. Ours stops at 250 Hz (4 ms), the reference goes on to 0 ms.
-- RATE on the beat: nine divisions over the full depth, counted here from the middle of the division that is set.
+- RATE on the beat: nine divisions over the full depth, counted here from the middle of the division that is set. A dotted or triplet rate keeps its feel.
 - RANGE: nine equal parts for 0 .. 8 (20, 30, 60 and 100 % depth on 0 give 1, 2, 5 and 8). The other whole numbers follow the same rule, not measured alone.
 
 ## Global swing
 
-`master.swing` (12.5 .. 87.5, 50 is straight) and `master.swing_division` u (1/2 .. 1/128 note) warp the time of the arpeggiator and the clip player: what lies at beat q sounds at q + (swing - 50) / 50 times the distance of q to the nearest even multiple of u. Starts and ends of the notes and the clock of the arpeggiator follow it. Without the beat a step counts as a 1/16 ([m-1292](../measurements/README.md#m-1292)).
+`master.swing` (25 .. 75, 50 is straight) and `master.swing_division` u (1/2 .. 1/128 note) warp the time of the arpeggiator and the clip player: what lies at beat q sounds at q + (swing - 50) / 50 times the distance of q to the nearest even multiple of u. Starts and ends of the notes and the clock of the arpeggiator follow it. Without the beat a step counts as a 1/16 ([m-1292](../measurements/README.md#m-1292)).
+
+- The arpeggiator takes the longer one of u and its step: with a shorter u every step would lie on an even multiple and stay where it is.
+- Steps that count from the key (START KEY, HZ, START SONG with a stopped transport) swing on their own beats from the key on, so the first one is straight and the second one moves. All others swing on the beats of the song.
 
 ## Imported arpeggiator
 
-- `adoptImportedArp` turns it into `seq.*` and a pattern at load. The modes get START GRID. A pattern gets START GRID, or START KEY when it starts with the note.
-- The rate knob of a pattern sets its speed: `2^(floor (14 rate + 0.16) - 7)`, 1 in the middle. Its loop is `region_end_beats` long, 4 beats when that is 0; notes behind its end do not play.
-- The steps are 1/16 of the pattern, or as much finer as every note needs to lie on one. A note that lies on none keeps its offset.
+- `adoptImportedArp` turns it into `seq.*` and a pattern at load. When `launch_retrig` is `false`, `seq.start` becomes START SONG so the first chord waits for the song grid; otherwise the modes get START GRID, and a pattern gets START GRID or START KEY when it starts with the note.
+- In BPM-synced patterns (`beat_sync = true`), the rate knob sets speed `2^(floor (14 rate + 0.16) - 7)`, 1 in the middle. In free-rate patterns (`beat_sync = false`), `seq.sync` is off and `seq.rate` scales `hzOfRateKnob (rate) × (0.25 / step)` so the step grid follows the Hz knob without clamping to BPM divisions. The loop is `region_end_beats` long, 4 beats when that is 0; notes behind its end do not play.
+- The steps are 1/16 of the pattern, or as much finer as every note needs to lie on one (or coarser if needed to fit within 128 steps). A note that lies on none keeps its offset.
 - The strum note (`kArpStrumNote`, -26) makes no sound. While it lasts it spreads the keys that begin together by velocity × length / 4 beats a key ([m-1239](../measurements/README.md#m-1239)). Its own chance does not matter.
 
 - **Key up and retrigger:** the last key up stops a pattern, but the notes that sound play to their end; the arpeggiator modes cut them. A pattern that the beat retrigger starts again cuts them too ([m-1282](../measurements/README.md#m-1282)).

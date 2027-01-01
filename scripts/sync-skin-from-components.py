@@ -34,6 +34,7 @@ for path in (ROOT, ROOT / "scripts"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
+from components.native import choice_strings  # noqa: E402
 from components.native.focus_stops import focus_order, focus_stops  # noqa: E402
 from components.native.ignored import ignored  # noqa: E402
 from components.native.qlink import qlink  # noqa: E402
@@ -242,12 +243,20 @@ def run(skin_dir, check, tmp):
             else:
                 shutil.copyfile(image, current)
                 wrote.append(image.name)
+    tui_target = skin_dir / "TUI.json"
+    if tui_target not in targets:
+        targets[tui_target] = (tui_target.read_text(encoding="utf-8"), load_skin(tui_target))
+    apply_choice_strings(targets[tui_target][1])
     for entry, module, _, _ in generated(registry, tmp):
         if "gate_strings" in entry:
             target = skin_dir / Path(entry["gate_strings"]["in"]).name
             if target not in targets:
                 targets[target] = (target.read_text(encoding="utf-8"), load_skin(target))
             apply_gate_strings(entry, module, targets[target][1])
+    tui_target = skin_dir / "TUI.json"
+    if tui_target not in targets:
+        targets[tui_target] = (tui_target.read_text(encoding="utf-8"), load_skin(tui_target))
+    apply_choice_strings(targets[tui_target][1])
     for entry, module, _, _ in generated(registry, tmp):
         if "opener_definitions" in entry:
             for path in sorted(skin_dir.glob("defs_*.json")):
@@ -292,6 +301,18 @@ def set_opener_definitions(data, spec, definition_of):
         if get(item, "key") in spec["keys"]:
             value = get(item, "value")
             value[:] = to_obj(definition_of(json.loads(text_of(value), object_pairs_hook=dict)))
+
+
+def apply_choice_strings(data):
+    """Sync mirrored choice-list replacementStrings in TUI.json from C++ single sources."""
+    strings = get(get(data, "pageData"), "replacementStrings")
+    expected = choice_strings.expected_replacement_strings()
+    by_key = {get(item, "key"): item for item in strings}
+    for key, value in expected.items():
+        if key in by_key:
+            get(by_key[key], "value")[:] = value
+        else:
+            strings.append(to_obj({"key": key, "value": value}))
 
 
 def apply_gate_strings(entry, module, data):

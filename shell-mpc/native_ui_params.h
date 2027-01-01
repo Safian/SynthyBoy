@@ -35,7 +35,7 @@ constexpr int kFxStyleModels = 29;   // the filter models (native_fx_cells.h che
 constexpr int kFxHidden = 0, kFxDial = 1, kFxToggle = 2, kFxFirstDomain = 3;
 enum FxDomain
 {
-    kFxModel, kFxSync, kFxDelayStyle, kFxDistortion, kFxFilterOrder, kFxLowMode, kFxMidMode, kFxHighMode,
+    kFxModel, kFxDelayStyle, kFxDistortion, kFxFilterOrder, kFxLowMode, kFxMidMode, kFxHighMode,
     kFxConvolveIr, kFxReverbType, kFxPassMode, kFxMid2Mode,
     kFxStyleBase,
 };
@@ -331,6 +331,7 @@ enum Control
     FxBandBypass,
     PlayLfoRate,   // KEY timing: the note sets the rate
     LfoSwing, FilterEnv1, FilterRouting, ArpShift,
+    PointPrevious, PointNext,   // the steppers of POINT (curve page, LFO shape editor) at the first and the last point
     kControls
 };
 }
@@ -354,7 +355,9 @@ enum Button { CurveInit, CurveUndo, CurveDelete, CurveTargets, FilterDual, Filte
 /** The sources on the board of the Mod page (the numbers of the engine's source table), in the order of their buttons. */
 inline constexpr int kSources[] = { 1, 2, 3, 7, 8, 9, 10, 19, 20, 21, 22, 27, 23, 25, 24, 26, 55 };
 constexpr int kSourceButtons = static_cast<int> (sizeof (kSources) / sizeof (kSources[0]));
-constexpr int kButtons = FirstSource + kSourceButtons;
+/** The steppers beside POINT on the curve page and in the LFO shape editor. */
+constexpr int kPointPrevious = FirstSource + kSourceButtons, kPointNext = kPointPrevious + 1;
+constexpr int kButtons = kPointNext + 1;
 }
 constexpr int kActionButton = kScreenOpener + screenlist::kOpeners;
 constexpr int kCount = kActionButton + actionbutton::kButtons;

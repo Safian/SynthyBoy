@@ -25,12 +25,18 @@ esac
 shift
 
 usage() {
-    printf 'Usage: %s-install.sh PACKAGE_DIR | --cache-status | --check-restart\n' "$device"
+    printf 'Usage: %s-install.sh [--with-bridge] PACKAGE_DIR | --cache-status | --check-restart\n' "$device"
     printf 'Install the supplied SynthyBoy package and restart acvs without opening a project.\n'
+    printf '  --with-bridge also copies mpc-host-bridge/SynthyBoyHostBridge into MPC Documents/Devices/.\n'
     printf '  --cache-status reads host and cache diagnostics without installing or restarting.\n'
     printf '  --check-restart checks space for a timing run without restarting.\n'
     printf 'The device address comes from the shared SSH configuration (see scripts/device-env.sh).\n'
 }
+with_bridge=0
+while [[ $# -gt 0 && "${1-}" == --with-bridge ]]; do
+    with_bridge=1
+    shift
+done
 if [[ "${1-}" == --help || "${1-}" == -h ]]; then
     usage
     exit 0
@@ -191,6 +197,10 @@ if [ ! -s "$candidate/VST/synthyboy-$arch.so" ]; then
     echo "No $arch SynthyBoy binary in the package or installed VST folder." >&2
     exit 1
 fi
+# The player's own wavetables and LFO shapes, on a device without an SD card.
+if [ -d "$target/Content/SynthyBoy" ] && [ ! -e "$candidate/Content/SynthyBoy" ]; then
+    cp -R "$target/Content/SynthyBoy" "$candidate/Content/SynthyBoy"
+fi
 # Keep the installed binary and helper for the other architecture when a
 # development package only builds this device's architecture.
 for name in "synthyboy-$other_arch.so" "synthyboy-overlay-gpu-$other_arch"; do
@@ -277,6 +287,19 @@ remote=$(< "$scratch/remote.sh")
 # Acquire the shared per-device lock before touching the device or stopping acvs
 # (or verify it exists when SB_DEVICE_LOCK_HELD=1 is exported by a caller that holds it).
 device_lock_acquire "$device"
+
+if [[ "$with_bridge" == 1 ]]; then
+    repo_root=$(cd "$(dirname "$0")/.." && pwd)
+    bridge_src="$repo_root/mpc-host-bridge/SynthyBoyHostBridge"
+    if [[ ! -f "$bridge_src/synthyboyHostBridge.ini" || ! -f "$bridge_src/synthyboyHostBridge.lua" ]]; then
+        echo "Missing host bridge files under $bridge_src." >&2
+        exit 2
+    fi
+    bridge_dst="${plugin_root%/VST2 Plugins}/MPC Documents/Devices/SynthyBoyHostBridge"
+    COPYFILE_DISABLE=1 tar --format=ustar --exclude '._*' --exclude '.DS_Store' -cf - -C "$bridge_src" . | \
+        device_run "rm -rf '$bridge_dst' && mkdir -p '$bridge_dst' && tar -xf - -C '$bridge_dst'"
+    echo "host bridge installed to $bridge_dst"
+fi
 
 # The test project always holds the plugin as this package defines it: a Q-Link map it stored from an earlier parameter numbering
 # is emptied (scripts/device-test-project.sh). The emptied copy is staged beside the project here and moved into place by the remote

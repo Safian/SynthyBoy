@@ -210,8 +210,8 @@ std::vector<Page> pages()
         const std::string s = source;
         const Ovs route = voice + routeOverrides (1, modSource (source), "osc1.level", 80) + Ovs { { s + ".rate", 6 } };
         std::vector<Base> bases;
-        for (int sync : { 0, 1, 4 })
-            bases.push_back ({ s + ".sync" + std::to_string (sync), route + Ovs { { s + ".sync", static_cast<float> (sync) }, { s + ".smooth_time", 20 }, { s + ".smooth", 1 }, { s + ".phase", 90 }, { s + ".division", 10 } } });
+        for (int sync : { 0, 1, 2 })
+            bases.push_back ({ s + ".sync" + std::to_string (sync), route + Ovs { { s + ".sync", static_cast<float> (sync) }, { s + ".smooth_time", 20 }, { s + ".smooth", 1 }, { s + ".phase", 90 }, { s + ".rate_beat", static_cast<float> (synthyboy::notes::at (synthyboy::notes::kSixteenth)) } } });
         out.push_back ({ s, "^" + s + "\\.", bases, pageOf<LfoUi> (s == "lfo1" ? 1 : 11) });
         out.push_back ({ "play." + s, "^(osc1\\.type|env1\\.units|" + s + "\\..*)$", bases, playPage (s == "lfo1" ? 1 : 11) });
     }

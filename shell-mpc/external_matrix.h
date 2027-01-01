@@ -65,7 +65,7 @@ inline std::vector<BridgeEntry> bridgeEntries (const std::string& response, bool
         if(++count>4096)return {};
         BridgeEntry e; e.id=bridgeNumber(bridgeField(line,tracks?"n":plugin?"index":"id"));
         if(e.id < (tracks?1:0) || (!tracks&&e.id>65535)) continue;
-        if(tracks) { e.type=bridgeField(line,"type"); e.name=(e.type=="plugin"||e.type=="local")?bridgeField(line,"plugin"):e.type; if(e.type=="none" || e.type=="other" || (e.id>128)!=(e.type=="local")) continue; }
+        if(tracks) { e.type=bridgeField(line,"type"); const auto trackName=bridgeField(line,"name"); e.name=(e.type=="plugin"||e.type=="local")?bridgeField(line,"plugin"):(!trackName.empty()?trackName:e.type); if(e.type=="none" || e.type=="other" || (e.id>128)!=(e.type=="local")) continue; }
         else { e.name=bridgeField(line,"name"); if(plugin && bridgeField(line,"automatable")!="1") continue; }
         if(e.name.empty() || e.name.size()>255) continue;
         if(std::none_of(out.begin(),out.end(),[&](const auto& v){return v.id==e.id;})) out.push_back(std::move(e));

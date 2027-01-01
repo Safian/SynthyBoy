@@ -689,12 +689,8 @@ private:
     int redoHead_ = 0, redoCount_ = 0;
 };
 
-// ---- the sync state of an LFO (lfoN.sync: 0 Free (Hz), 1 Tempo, 2 Tempo dotted, 3 Tempo triplet, 4 Key follow) as the UI shows it: a mode (HZ, BPM, KEY) and the two switches TRIP and DOT
+// ---- the sync state of an LFO (lfoN.sync: 0 Free (Hz), 1 Tempo, 2 Key follow)
 enum class SyncMode : uint8_t { Hz, Bpm, Key };
-inline SyncMode syncModeOf (int sync) noexcept { return sync <= 0 ? SyncMode::Hz : (sync >= 4 ? SyncMode::Key : SyncMode::Bpm); }
-inline bool syncDot (int sync) noexcept { return sync == 2; }
-inline bool syncTrip (int sync) noexcept { return sync == 3; }
-/** The sync value of a mode and the two switches (only the tempo mode has them; dot and triplet exclude each other, dot wins). */
-inline int syncOf (SyncMode mode, bool trip, bool dot) noexcept { return mode == SyncMode::Hz ? 0 : (mode == SyncMode::Key ? 4 : (dot ? 2 : (trip ? 3 : 1))); }
+inline SyncMode syncModeOf (int sync) noexcept { return sync <= 0 ? SyncMode::Hz : (sync >= 2 ? SyncMode::Key : SyncMode::Bpm); }
 
 }}} // namespace synthyboy_mpc::ui::lfo

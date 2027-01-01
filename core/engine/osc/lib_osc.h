@@ -35,8 +35,8 @@ namespace synth
     X (sScanToBpm, "sample.scan_to_bpm") X (sLengthBeats, "sample.length_beats") \
     X (sUniSpan, "sample.uni_span") X (sManual, "sample.manual") X (sPosition, "sample.position") X (sScanKeytrack, "sample.scan_keytrack") \
     X (gWindowAmount, "gran.window_amount") X (gWindowSkew, "gran.window_skew") X (gWindowShape, "gran.window_shape") X (gDensityMode, "gran.density_mode") \
-    X (gDensity, "gran.density") X (gDensitySync, "gran.density_sync") X (gDensityGrains, "gran.density_grains") X (gLengthMode, "gran.length_mode") \
-    X (gLength, "gran.length") X (gLengthSync, "gran.length_sync") X (gLengthPercent, "gran.length_percent") X (gJumpStart, "gran.jump_start") \
+    X (gDensity, "gran.density") X (gDensitySync, "gran.density_beat") X (gDensityGrains, "gran.density_grains") X (gLengthMode, "gran.length_mode") \
+    X (gLength, "gran.length") X (gLengthSync, "gran.length_beat") X (gLengthPercent, "gran.length_percent") X (gJumpStart, "gran.jump_start") \
     X (gMaxGrains, "gran.max_grains") X (gLoopGrains, "gran.loop_grains") \
     X (gRandOffset, "gran.rand_offset") X (gRandDir, "gran.rand_dir") \
     X (gRandPitch, "gran.rand_pitch") X (gRandLength, "gran.rand_length") X (gRandPan, "gran.rand_pan") X (gRandLevel, "gran.rand_level") \
@@ -140,6 +140,7 @@ public:
     void setType (int newType, bool fresh) noexcept;
     int type() const noexcept { return cur; }
     bool fadingFromWavetable() const noexcept { return from == 0; }
+    bool isFading() const noexcept { return from >= 0; }
     /** Weights of the wavetable oscillator (which the voice runs alongside during a type crossfade) at the start and end of the chunk. */
     void wavetableWeights (int t0, int n, float& w0, float& w1) const noexcept;
     bool libraryRunning() const noexcept { return cur != 0 || from > 0; }
@@ -172,6 +173,10 @@ public:
     /** Renders samples t0 .. t0 + n - 1 of the period into L / R (overwritten). `cross` = the signals of the other two oscillators (may be null).
         `modulator` (optional, n samples): what another oscillator's warp reads of this one, in front of the output filter that L and R go through. False: this oscillator is silent and wrote none. */
     bool render (int t0, int n, float* L, float* R, const float* const* cross, float invP = 1.0f / kControlPeriod, float* modulator = nullptr) noexcept;
+    void invalidatePeriod() noexcept { periodValid_ = false; }
+    /** Renders samples t0 .. t0 + n - 1 of [spanStart, spanEnd), pre-rendering the rest of the span when `preRender` is true and t0 + n < spanEnd so `spread` has the exact `following` sample. */
+    void renderModulatedChunk (int t0, int rampPos, int n, int spanEnd, float* L, float* R, float* spread,
+                               const float* const* cross, float invP, bool preRender) noexcept;
     float pitchTap() const noexcept { return tapSemis; }
     /** The first zone and the key of the last note of the multisample type (-1 before one was played): the read-out of the display. */
     int lastZone() const noexcept { return lastZone_; }
@@ -281,6 +286,12 @@ private:
     int extSamples[3] = { 0, 0, 0 };
     bool extValid[3] = { false, false, false };
     bool extStale[3] = { false, false, false };
+    float periodL_[kControlPeriod] = {};
+    float periodR_[kControlPeriod] = {};
+    float periodMod_[kControlPeriod] = {};
+    uint8_t periodStart_ = 0;
+    uint8_t periodLen_ = 0;
+    bool periodValid_ = false;
 };
 } // namespace synth
 } // namespace synthyboy

@@ -6,11 +6,11 @@
 
 ### 1. SYNC
 
-Chooses free timing or a beat division synchronized to the project tempo.
+Ties the time or rate of the effect to the project tempo. Off, it is free.
 
 ### 2. DELAY
 
-Sets the feedback delay: milliseconds in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.
+Sets the feedback delay: milliseconds, or with SYNC a note length from 4 bars to 1/64, also dotted (D) and triplet (T).
 
 ### 3. BLUR
 

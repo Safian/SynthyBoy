@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 #include "../voice/filter_setup.h"
 #include "fx_effects.h"
@@ -19,6 +20,7 @@
 #include "bode.h"
 #include "convolve.h"
 #include "synthyboy/fx_types.h"
+#include "synthyboy/notes.h"
 #include "fx_makeup.h"
 
 namespace synthyboy
@@ -101,23 +103,14 @@ namespace
 /** The row of the key in the schema of its type: the index of its value in the array a module reads. */
 int K (const char* key) noexcept { return fxModuleKeyIndex (key); }
 
-// Exact power-of-two reciprocals of { 0, 128 .. 0.0625 } (bit-identical to dividing by beats).
-constexpr float kInvDivisionBeats[13] = { 0.0f, 1.0f / 128.0f, 1.0f / 64.0f, 1.0f / 32.0f, 1.0f / 16.0f, 0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
-// Exact power-of-two beats for delay/bode/convolve divisions 0 .. 8 (16 / 2^i).
-constexpr float kDelayDivBeats[9] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f };
-
-inline float delayDivisionBeats (const float* base, int idx) noexcept
-{
-    if (idx < 0)
-        return 1.0f;
-    const float v = std::clamp (base[idx], 0.0f, 8.0f);
-    const int iv = static_cast<int> (v);
-    return (static_cast<float> (iv) == v) ? kDelayDivBeats[iv] : 16.0f / std::exp2 (v);
-}
 
 float V (const float* base, int idx) noexcept { return fxValue (base, idx); }
 float pct (const float* base, int idx) noexcept { return fxValue (base, idx) * 0.01f; }
 int choice (const float* base, int idx) noexcept { return idx >= 0 ? static_cast<int> (base[idx] + 0.5f) : 0; }
+/** The note of a synced rate (notes::kFxRate) and the length in quarter notes of a synced time (notes::kFxTime). */
+int rateNote (const float* base, int idx) noexcept { return std::clamp (choice (base, idx), 0, notes::kFxRate.count - 1); }
+template <typename T>
+T timeBeats (const float* base, int idx) noexcept { return notes::beats<T> (notes::kFxTime.first + std::clamp (choice (base, idx), 0, notes::kFxTime.count - 1)); }
 
 /** The loudness models of the modules (FxModule::makeupPower) are cheap but run every control period for a bypassed module: the result is kept while the keys they read are the same. */
 template <int N>
@@ -147,12 +140,7 @@ struct MakeupCache
 
 float lfoRate (const float* base, int rateIdx, int syncIdx, int divIdx, double bpm) noexcept
 {
-    const int sync = choice (base, syncIdx);
-    if (sync == 0)
-        return V (base, rateIdx);
-    const float invBeats = kInvDivisionBeats[std::clamp (choice (base, divIdx), 0, 12)];
-    const float r = invBeats > 0.0f ? static_cast<float> (bpm / 60.0) * invBeats : 0.0f;
-    return sync == 2 ? r * (1.0f / 1.5f) : (sync == 3 ? r * 1.5f : r);
+    return choice (base, syncIdx) == 0 ? V (base, rateIdx) : static_cast<float> (bpm / 60.0) * notes::perBeat<float> (rateNote (base, divIdx));
 }
 
 /** Aligns an LFO phase (in cycles [0, 1)) to the host song position when sync != 0 and transport/sync changed. */
@@ -167,18 +155,15 @@ struct LfoSyncAlign
     template <typename Fx>
     void apply (Fx& fx, const float* base, int syncIdx, int divIdx, double songBeats) noexcept
     {
-        const int sync = choice (base, syncIdx);
-        if (sync == 0)
+        if (choice (base, syncIdx) == 0)
         {
             prevSync = false;
             return;
         }
-        const int div = std::clamp (choice (base, divIdx), 0, 12);
+        const int div = rateNote (base, divIdx);
         if (!prevSync || div != prevDiv || songBeats != prevBeats)
         {
-            const double invBeats = static_cast<double> (kInvDivisionBeats[div]);
-            const double cyclesPerBeat = sync == 2 ? invBeats * (1.0 / 1.5) : (sync == 3 ? invBeats * 1.5 : invBeats);
-            const double cyc = songBeats * cyclesPerBeat;
+            const double cyc = songBeats * notes::perBeat<double> (div);
             fx.setPhase (static_cast<float> (cyc - std::floor (cyc)));
             prevSync = true;
             prevDiv = div;
@@ -193,7 +178,7 @@ class ChorusModule final : public FxModule
 public:
     ChorusModule() : FxModule (K ("chorus.level"))
     {
-        mix = K ("chorus.mix"); rate = K ("chorus.rate"); sync = K ("chorus.sync"); division = K ("chorus.division"); depth = K ("chorus.depth");
+        mix = K ("chorus.mix"); rate = K ("chorus.rate"); sync = K ("chorus.sync"); division = K ("chorus.rate_beat"); depth = K ("chorus.depth");
         feedback = K ("chorus.feedback"); d1 = K ("chorus.delay1"); d2 = K ("chorus.delay2");
         cutoff = K ("chorus.filter_cutoff"); startPhase = K ("chorus.start_phase"); filterMode = K ("chorus.filter_mode");
     }
@@ -288,7 +273,7 @@ public:
     DelayModule() : FxModule (K ("delay.level"))
     {
         mix = K ("delay.mix"); feedback = K ("delay.feedback"); time = K ("delay.time"); time2 = K ("delay.time2"); sync = K ("delay.sync");
-        division = K ("delay.division"); division2 = K ("delay.division2"); style = K ("delay.style"); cutoff = K ("delay.filter_cutoff");
+        division = K ("delay.time_beat"); division2 = K ("delay.time2_beat"); style = K ("delay.style"); cutoff = K ("delay.filter_cutoff");
         spread = K ("delay.filter_spread"); offset = K ("delay.offset"); offsetLeft = K ("delay.offset_left"); hq = K ("delay.hq");
     }
     int moduleIndex() const noexcept override { return 2; }
@@ -309,11 +294,9 @@ public:
         }
         else
         {
-            // 9 divisions from 4 bars to 1/64 note: beats = 16 / 2^i
-            const float sc = s == 2 ? 1.5f : (s == 3 ? 2.0f / 3.0f : 1.0f);
             const float spb = 60.0f / static_cast<float> (std::max (f.bpm, 1.0));
-            p.timeL = delayDivisionBeats (b, division) * spb * sc;
-            p.timeR = delayDivisionBeats (b, division2) * spb * sc;
+            p.timeL = timeBeats<float> (b, division) * spb;
+            p.timeR = timeBeats<float> (b, division2) * spb;
         }
         p.cutoff = V (b, cutoff);
         p.bandwidth = V (b, spread);
@@ -418,11 +401,14 @@ class FilterModule final : public FxModule
 public:
     FilterModule() : FxModule (K ("fxfilter.level"))
     {
-        model = K ("fxfilter.model"); style = K ("fxfilter.style"); cutoff = K ("fxfilter.cutoff"); res = K ("fxfilter.resonance"); drive = K ("fxfilter.drive");
-        blend = K ("fxfilter.blend"); mix = K ("fxfilter.mix"); var = K ("fxfilter.var");
-        keytrack = K ("fxfilter.keytrack"); pan = K ("fxfilter.pan"); combOffset = K ("fxfilter.comb_offset"); formantX = K ("fxfilter.formant.x");
-        formantY = K ("fxfilter.formant.y"); formantRes = K ("fxfilter.formant.resonance"); formantSpread = K ("fxfilter.formant.spread");
-        formantTranspose = K ("fxfilter.formant.transpose"); cleanMode = K ("fxfilter.clean_mode");
+        fi.on = -1; fi.level = -1; fi.env1 = -1; fi.destination = -1; fi.bus1Send = -1; fi.bus2Send = -1;
+        fi.model = K ("fxfilter.model"); fi.style = K ("fxfilter.style"); fi.cutoff = K ("fxfilter.cutoff");
+        fi.resonance = K ("fxfilter.resonance"); fi.drive = K ("fxfilter.drive"); fi.blend = K ("fxfilter.blend");
+        fi.mix = K ("fxfilter.mix"); fi.var = K ("fxfilter.var"); fi.keytrack = K ("fxfilter.keytrack");
+        fi.pan = K ("fxfilter.pan"); fi.combOffset = K ("fxfilter.comb_offset"); fi.formantX = K ("fxfilter.formant.x");
+        fi.formantY = K ("fxfilter.formant.y"); fi.formantRes = K ("fxfilter.formant.resonance");
+        fi.formantSpread = K ("fxfilter.formant.spread"); fi.formantTranspose = K ("fxfilter.formant.transpose");
+        fi.cleanMode = K ("fxfilter.clean_mode");
     }
     int moduleIndex() const noexcept override { return 5; }
     void prepare (double sr) override { fx.prepare (sr, true, true, true, false); }   // at the rate of the host
@@ -435,38 +421,15 @@ public:
     void configure (const FxFrame& f, const float* b) noexcept override
     {
         FilterSettings s;
+        const auto P = [b] (int idx) noexcept { return fxValue (b, idx); };
+        // the same knobs as those of the voice filters; key tracking follows the last played note and mix is applied externally
+        fillFilterBase (s, fi, P, P, fi.cleanMode >= 0 && b[fi.cleanMode] >= 0.5f, f.lastNote, 0.0f, f.lowCost);
         s.noSmoothing = f.noSmoothing;
-        s.fast = f.lowCost;
         s.scalarOnly = f.scalarLoops;
-        s.model = choice (b, model);
-        s.style = choice (b, style);
-        // the same knobs as those of the voice filters; key tracking follows the last played note
-        s.cutoffHz = V (b, cutoff);
-        const float kt = V (b, keytrack);
-        if (kt != 0.0f)
-            s.cutoffHz *= semitonesToRatio ((f.lastNote - kKeyTrackOriginKey) * kt * 0.01f);
-        const float side = V (b, pan) * 0.01f, panShift = side * side * side * (32.0f / 12.0f);
-        if (panShift != 0.0f)
-        {
-            s.cutoffHzR = s.cutoffHz * std::exp2 (panShift);
-            s.cutoffHz *= std::exp2 (-panShift);
-        }
-        s.clean = cleanMode >= 0 && b[cleanMode] >= 0.5f;
-        s.combOffset = V (b, combOffset);
-        s.formantX = pct (b, formantX);
-        s.formantY = pct (b, formantY);
-        s.formantRes = pct (b, formantRes);
-        s.formantSpread = pct (b, formantSpread);
-        s.formantTranspose = V (b, formantTranspose);
-        s.resonance = pct (b, res);
-        s.driveKnob = pct (b, drive);
-        s.driveDb = 0.2f * V (b, drive);   // the eight classic models: 100 % = 20 dB
-        s.blend = pct (b, blend);
         s.mix = 1.0f;
-        s.var = pct (b, var);
         fx.draw (f.content != nullptr ? &f.content->filterGraphs[2] : nullptr);
         fx.set (s);
-        wetGain = wetMix (clamp01 (pct (b, mix)));
+        wetGain = wetMix (clamp01 (pct (b, fi.mix)));
         {
             const float amplitude = std::sin (wetGain * 1.57079632679f);
             wetGain = amplitude * amplitude;
@@ -502,7 +465,7 @@ private:
     FilterUnit fx;
     float wetGain = 1.0f, dryGain = 0.0f;
     ControlRamp wetGainRamp, dryGainRamp;
-    int model, style, cutoff, res, drive, blend, mix, var, keytrack, pan, combOffset, formantX, formantY, formantRes, formantSpread, formantTranspose, cleanMode;
+    FilterIdx fi {};
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------- flanger
@@ -511,7 +474,7 @@ class FlangerModule final : public FxModule
 public:
     FlangerModule() : FxModule (K ("flanger.level"))
     {
-        mix = K ("flanger.mix"); feedback = K ("flanger.feedback"); rate = K ("flanger.rate"); sync = K ("flanger.sync"); division = K ("flanger.division");
+        mix = K ("flanger.mix"); feedback = K ("flanger.feedback"); rate = K ("flanger.rate"); sync = K ("flanger.sync"); division = K ("flanger.rate_beat");
         depth = K ("flanger.depth"); phase = K ("flanger.phase_offset"); startPhase = K ("flanger.start_phase");
     }
     int moduleIndex() const noexcept override { return 6; }
@@ -564,7 +527,7 @@ class PhaserModule final : public FxModule
 public:
     PhaserModule() : FxModule (K ("phaser.level"))
     {
-        mix = K ("phaser.mix"); feedback = K ("phaser.feedback"); rate = K ("phaser.rate"); sync = K ("phaser.sync"); division = K ("phaser.division");
+        mix = K ("phaser.mix"); feedback = K ("phaser.feedback"); rate = K ("phaser.rate"); sync = K ("phaser.sync"); division = K ("phaser.rate_beat");
         depth = K ("phaser.depth"); center = K ("phaser.center"); poles = K ("phaser.poles"); phase = K ("phaser.phase_offset"); depth2 = K ("phaser.depth2");
         startPhase = K ("phaser.start_phase");
     }
@@ -786,7 +749,7 @@ public:
     BodeModule() : FxModule (K ("bode.level"))
     {
         mono = K ("bode.mono_input"); shift = K ("bode.shift"); range = K ("bode.range"); width = K ("bode.width"); delay = K ("bode.delay");
-        sync = K ("bode.sync"); division = K ("bode.division"); feed = K ("bode.feed"); balance = K ("bode.balance"); blur = K ("bode.blur"); mix = K ("bode.mix");
+        sync = K ("bode.sync"); division = K ("bode.delay_beat"); feed = K ("bode.feed"); balance = K ("bode.balance"); blur = K ("bode.blur"); mix = K ("bode.mix");
         retrig = K ("bode.retrig"); outMix = K ("bode.out_mix"); swap = K ("bode.swap");
     }
     int moduleIndex() const noexcept override { return 11; }
@@ -817,7 +780,7 @@ public:
         p.bpm = s != 0;
         p.tempoBpm = f.bpm;
         p.delay = V (b, delay) * 0.001f;
-        p.delayBeats = static_cast<double> (delayDivisionBeats (b, division)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0));
+        p.delayBeats = timeBeats<double> (b, division);
         p.feedback = clamp01 (pct (b, feed));
         p.balance = std::clamp (pct (b, balance), -1.0f, 1.0f);
         p.blur = clamp01 (pct (b, blur));
@@ -862,7 +825,7 @@ public:
     ConvolveModule() : FxModule (K ("convolve.level"))
     {
         ir = K ("convolve.ir"); size = K ("convolve.size"); tone = K ("convolve.tone"); phiMin = K ("convolve.phi_min"); predelay = K ("convolve.predelay");
-        sync = K ("convolve.sync"); division = K ("convolve.division"); attack = K ("convolve.attack"); decay = K ("convolve.decay"); damp = K ("convolve.damp");
+        sync = K ("convolve.sync"); division = K ("convolve.predelay_beat"); attack = K ("convolve.attack"); decay = K ("convolve.decay"); damp = K ("convolve.damp");
         irGain = K ("convolve.ir_gain"); mix = K ("convolve.mix");
     }
     ~ConvolveModule() override
@@ -925,7 +888,7 @@ public:
         live.bpm = s != 0;
         live.tempoBpm = f.bpm;
         live.preDelay = V (b, predelay) * 0.001f;
-        live.preDelayBeats = static_cast<double> (delayDivisionBeats (b, division)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0));
+        live.preDelayBeats = timeBeats<double> (b, division);
         // Only one build or transition at a time. Sample the latest controls once the fade ends.
         if (fadeLeft == 0 && jobBusy.load (std::memory_order_acquire) == 0)
         {
@@ -989,7 +952,7 @@ public:
         const int s = choice (b, sync);
         double delay = V (b, predelay) * 0.001;
         if (s != 0 && f.bpm > 10.0)
-            delay = static_cast<double> (delayDivisionBeats (b, division)) * (s == 2 ? 1.5 : (s == 3 ? 2.0 / 3.0 : 1.0)) * (60.0 / f.bpm);
+            delay = timeBeats<double> (b, division) * (60.0 / f.bpm);
         sh.delaySeconds = static_cast<float> (std::clamp (delay, 0.0, fx::kConvolveMaxPredelaySec));
         const float mixNow = clamp01 (pct (b, mix));
         SpecCache& c = specCache;

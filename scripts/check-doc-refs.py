@@ -23,13 +23,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-SKIP = ("TODO.md", "docs/usermanual/", "docs/measurements/README.md", "docs/dsp-knowledge/host-parameters.md", "docs/screens/", "presets/")
+SKIP = ("TODO.md", "SynthyBoy-review-2026-12.md", "SynthyBoyVST-review.md", "docs/usermanual/", "docs/measurements/README.md", "docs/dsp-knowledge/host-parameters.md", "docs/screens/", "presets/")
 SUFFIX = re.compile(r"\.(cpp|h|c|inc|py|sh|json|md|txt|cmake|csv|png|jpg|yml|lock|xml|pl|scl|kbm|tun|wav|flac|so|sbwt|xpl)$")
 PATH_CHARS = re.compile(r"^[\w./<>*\-+{},\[\]]+$")
 NAME = re.compile(r"^(?:[A-Za-z_]\w*::)+~?[A-Za-z_]\w*(?: ?\(.*\))?$|^k[A-Z]\w+$|^[A-Za-z_]\w*(?:::\w+)* ?\(\)$|^synthyboy_[a-z0-9_]+$")
 TICK = re.compile(r"`([^`\n]+)`")
 PACKAGE = ("VST/", "Content/", "Presets/", "SynthyBoy/", ".hw-local/")   # the layout of an installed package and the workspace folder beside the repository
-EXTERNAL = ("docs/NOTES.md", "docs/PORTING.md", "docs/SDK-PORTING.md", "docs/presets.md", "docs/ui-reference.md", "docs/host-contract.md", "framework/", "wrapper/", "tools/release.py", "tools/validate.py", "tools/host-sim/", "plugin-manager/", "skin-studio-2/", "docs/SKIN_VARIANTS.md")   # files of the MPC plugin SDK and the Open MPC tools
+EXTERNAL = ("docs/NOTES.md", "docs/PORTING.md", "docs/SDK-PORTING.md", "docs/presets.md", "docs/ui-reference.md", "docs/host-contract.md", "framework/", "wrapper/", "tools/release.py", "tools/validate.py", "tools/host-sim/", "plugin-manager/", "skin-studio-2/", "docs/SKIN_VARIANTS.md", "src/common/dsp/")   # files of the MPC plugin SDK and the Open MPC tools
 OUTSIDE = "<!-- check-doc-refs: the paths of this page are outside the repository -->"
 HOST_ACTION = re.compile(r"^[A-Z][A-Za-z]*(\[\])?/([\w<>]+/)*$")   # an action name of the host's skin format, e.g. IndexedEnabling/1/2/
 

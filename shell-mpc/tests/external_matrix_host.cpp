@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "external_matrix.h"
-#include "clip_bridge.h"
 #include "local_mod_bus.h"
 #include <cstdio>
 #include <thread>
@@ -127,52 +126,6 @@ int main()
         const int before=writes.load();
         for(int i=0;i<40;++i){bridge.poll(0,&content,read);std::this_thread::sleep_for(std::chrono::milliseconds(10));}
         check(writes.load()==before&&!bridge.armed(0),"saved feedback target fails closed at runtime");
-    }
-    auto clip=importSelectedClip(path,rpc);
-    check(clip.ok&&clip.beats==1.0&&clip.shape.points.size()==7,"selected native clip imported as velocity curve");
-    check(clip.ok&&clip.shape.points[2].x==0.25f&&clip.shape.points[3].y==1.0f,"overlaps use maximum velocity");
-    std::vector<std::string> records;
-    check(!clipRecords("NOTE tick=0\nEND count=2\n","NOTE ",2048,records),"reject truncated clip response");
-    check(!clipVelocityShape(960,{"NOTE tick=0 note=60 vel=999 len=240 prob=100"}).ok,"reject invalid note");
-    int hellos=0;
-    BridgeRpc staleClip=[&](const std::string& p,const std::string& cmd,bool list){
-        if(cmd=="HELLO\n"&&++hellos==2)return std::string("OK proto=2 ready=1 caps=native_clips_rw,epoch epoch=99 rev=11 sel_col=1 sel_row=0\n");
-        return rpc(p,cmd,list);
-    };
-    check(!importSelectedClip(path,staleClip).ok,"project switch during clip read rejected");
-    std::vector<std::string> dense;
-    for(int i=0;i<80;++i)dense.push_back("NOTE tick="+std::to_string(i*10)+" note=60 vel=127 len=2 prob=100");
-    check(!clipVelocityShape(960,dense).ok,"over-point-limit clip rejected rather than truncated");
-    check(!importSelectedClip(path+".missing").ok,"missing clip service leaves shape untouched");
-    {ClipShapeImport worker;const auto ticket=worker.request(path,rpc);std::shared_ptr<const ClipShapeResult> result;
-      for(int i=0;i<100&&!(result=worker.result());++i)std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      check(result&&result->ok&&result->ticket==ticket,"worker returns ticketed clip result");}
-    const std::vector<synthyboy::ContentClipNote> notes{{0,.25f,1,60}};
-    auto plan=previewClipWrite(path,notes,rpc);
-    check(plan.ok&&clipWrites.load()==0&&plan.plan.selection.epoch==8,"preview does not modify native clip");
-    auto badPlan=plan.plan;badPlan.notes[0].length=2;
-    check(clipBatch(badPlan).empty(),"out of loop note rejected");
-    project.store(9);
-    check(!writeClip(path,plan.plan,rpc).ok&&clipWrites.load()==0,"stale preview cannot write");
-    project.store(8);
-    check(writeClip(path,plan.plan,rpc).ok&&clipWrites.load()==1,"native epoch-guarded additive batch");
-    {ClipShapeImport worker;const auto ticket=worker.preview(notes,path,rpc);std::shared_ptr<const ClipShapeResult> result;
-      for(int i=0;i<100&&!(result=worker.result());++i)std::this_thread::sleep_for(std::chrono::milliseconds(10));
-      check(result&&result->ok&&result->ticket==ticket,"preview worker");
-      const auto writeTicket=worker.write(ticket,path,rpc);
-      check(writeTicket!=0&&worker.write(ticket,path,rpc)==0,"confirmation ticket single use");
-      for(int i=0;i<100;++i){result=worker.result();if(result&&result->ticket==writeTicket)break;std::this_thread::sleep_for(std::chrono::milliseconds(10));}
-      check(result&&result->ok&&result->ticket==writeTicket&&clipWrites.load()==2,"confirmed append worker completed");}
-    {
-        ClipShapeImport worker;
-        const auto ticket=worker.preview(notes,path,rpc);
-        worker.cancelPreview();
-        std::shared_ptr<const ClipShapeResult> result;
-        for(int i=0;i<100&&!(result=worker.result());++i)std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        check(result&&result->ticket==ticket&&!result->ok&&worker.write(ticket,path,rpc)==0,"cancelled preview cannot be resurrected by late worker");
-        const auto writePlan=previewClipWrite(path,notes,rpc);
-        const int before=clipWrites.load();
-        check(writePlan.ok&&!writeClip(path,writePlan.plan,rpc,[]{return true;}).ok&&clipWrites.load()==before,"cancelled confirmed write never dispatches");
     }
     // Actual in-process endpoint transport and a three-node cycle (different
     // destinations). The graph is independent of the host-selected track.

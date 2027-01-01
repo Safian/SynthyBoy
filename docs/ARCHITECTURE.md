@@ -52,6 +52,7 @@ Instances share tables, caches and helpers within a process. [Core seam checks](
 | `core/include/synthyboy/helper_thread_hook.h` | the thread start hook | the shell sets its thread policy once for every helper thread |
 | `core/include/synthyboy/measure_switch.h` | measurement switches | A/B switches of a measuring build |
 | `core/engine/dsp/section_timing.cpp` | per-thread timing totals | measurement |
+| `core/filters-extra/src/pole_zero.cpp` | atomic `next` serial counter in `PoleZeroGraphs::stamp()` | unique revision ids across instances |
 
 ### 3.2 Oscillators
 
@@ -71,7 +72,7 @@ Two voice filters can run in series, parallel or split routing. Models include c
 - **Effects:** the [racks and splitters](usermanual/en/fx.md) share an instance pool. The [FX budget](dsp-knowledge/fx-budget.md) controls admission on tier low.
 - **Voices:** note IDs track legato, portamento, same-note handling and voice stealing. The requested polyphony is subject to the tier and device caps.
 
-The shell provides [external modulation](usermanual/en/modulation.md#external-mpc-destinations) and [Clip Bridge](usermanual/en/lfos.md) independently of the core and package. External destinations need runtime arming. Local endpoints use a directed graph and a project identity. Missing services leave normal playback intact. Clip Bridge turns a snapshot into a drawn LFO or appends stored preset notes to a clip on request.
+The shell provides [external modulation](usermanual/en/modulation.md#external-mpc-destinations) independently of the core and package. External destinations need runtime arming. Local endpoints use a directed graph and a project identity. Missing services leave normal playback intact.
 
 ### 3.6 Quality tiers (platform scaling)
 

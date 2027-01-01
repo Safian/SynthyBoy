@@ -25,6 +25,7 @@
 #include "osc/lib_osc.h"
 #include "test_runner.h"
 #include "test_util.h"
+#include "synthyboy/notes.h"
 
 using namespace synthyboy;
 
@@ -565,6 +566,50 @@ TEST (osc_granular_and_spectral_types_play_the_sample)
         CHECK_NEAR (hz, 440.0, 2.0);
         CHECK_NEAR (db (amp), expect[t - 2], 1.5);
     }
+}
+
+/** A library type (sample, granular, spectral) as the FM source of a wavetable oscillator: a note event or a host block inside a control period must not change what the reader hears. */
+TEST (osc_library_modulator_does_not_depend_on_the_block_length)
+{
+    for (const int type : { kOscTypeSample, kOscTypeGranular, kOscTypeSpectral })
+        for (const float amount : { 29.0f, 46.0f })
+        {
+            const auto play = [&] (int block)
+            {
+                Rig rig (false);
+                rig.store.add ("test", "sine.wav", sineWav (440.0, 0.8, 44100, 2.0));
+                ContentFileRef ref;
+                ref.pack = "test";
+                ref.file = "sine.wav";
+                ref.name = "sine";
+                attachSample (rig.content, 2, ref, 44100, 88200, 1);
+                rig.e->setContentStore (&rig.store);
+                rig.e->setContent (rig.content);
+                set (*rig.e, "osc1.wavetable", 0.0f);
+                set (*rig.e, "osc1.warp.type", static_cast<float> (synth::kWarpFmLinA));
+                set (*rig.e, "osc1.warp.amount", amount);
+                set (*rig.e, "osc2.on", 1.0f);
+                set (*rig.e, "osc2.type", static_cast<float> (type));
+                set (*rig.e, "osc2.destination", 6.0f);
+                set (*rig.e, "osc2.random_phase", 0.0f);
+                set (*rig.e, "osc2.sample.root", 69.0f);
+                set (*rig.e, "osc2.sample.loop_mode", 1.0f);
+                settle (*rig.e);
+                return sbtest::render (*rig.e, { sbtest::noteOn (0, 60) }, 14208, block);
+            };
+            const auto whole = play (256), split = play (37);
+            double diff = 0.0, sum = 0.0;
+            for (size_t i = 0; i < whole.left.size(); ++i)
+            {
+                const double d = static_cast<double> (whole.left[i]) - split.left[i];
+                diff += d * d;
+                sum += static_cast<double> (whole.left[i]) * whole.left[i];
+            }
+            CHECK (sum > 1.0);
+            const double db = 10.0 * std::log10 (std::max (diff, 1e-30) / std::max (sum, 1e-30));
+            std::printf ("  library modulator type %d amount %.0f: split against whole %.1f dB\n", type, static_cast<double> (amount), db);
+            CHECK (db < -70.0);
+        }
 }
 
 // S5: a sample type without content is not silent: the missing file is tolerated and flagged, the oscillator plays its built-in wavetable (docs/ARCHITECTURE.md section 5, test_content_policy)
@@ -1585,7 +1630,7 @@ TEST (imported_granular_unity_gain_and_classic_lfo_smooth_and_rate_modulation)
         set (*e, "osc1.type", 0.0f);
         set (*e, "lfo1.shape", 1.0f); // triangle starting at -1 (unipolar 0)
         set (*e, "lfo1.sync", sync);
-        set (*e, "lfo1.division", 8.0f); // 1/4 = 2 Hz at 120 BPM
+        set (*e, "lfo1.rate_beat", static_cast<float> (synthyboy::notes::at (synthyboy::notes::kQuarter))); // 2 Hz at 120 BPM
         set (*e, "lfo1.rate", rateHz);
         set (*e, "lfo1.smooth", smoothTime > 0.0f ? 1.0f : 0.0f);
         if (smoothTime > 0.0f) set (*e, "lfo1.smooth_time", smoothTime);

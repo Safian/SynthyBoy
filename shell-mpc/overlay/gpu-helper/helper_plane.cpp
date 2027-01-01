@@ -221,12 +221,6 @@ LayerFields Helper::makeHideFields() const noexcept
     return f;
 }
 
-void Helper::releaseSurfaceBo (void* p)
-{
-    if (p && gsurf_)
-        api_.gbm_surface_release_buffer (gsurf_, static_cast<struct gbm_bo*> (p));
-}
-
 void Helper::hidePlane()
 {
     curFb_ = 0;

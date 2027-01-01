@@ -14,9 +14,9 @@ Switches between the setup and the dials.
 
 Every new key starts the pass again, not only the first key of a chord.
 
-### 3. RETRIG beats
+### 3. RETRIG BEATS
 
-Starts the pass again on every multiple of this length. A pattern is cut there and begins with its first step. Needs a TIMING that follows the tempo.
+Starts the pass again on every multiple of this length. A pattern is cut there and begins with its first step. Needs SYNC.
 
 ### 4. WRAP
 

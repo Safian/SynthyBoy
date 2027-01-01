@@ -255,46 +255,6 @@ public:
         return r;
     }
 
-    /** Verifies on `src` (already opened on this buffer, or opened/closed here) that `expectedView` at `rotation` and `expectedSlot` is still shown, without a native modal. */
-    bool matchesSource (IFrameSource& src, int expectedView, int expectedSlot, int rotation, bool qlinkPanelOk,
-                        bool requireSentinel = false, const MarkerSpec* modal = nullptr, int modalMarkers = 0) const
-    {
-        if (expectedView < 0 || expectedView >= count_)
-            return false;
-        int w = 0, h = 0;
-        if (! src.begin (w, h))
-            return false;
-        struct End { IFrameSource& s; ~End() { s.end(); } } endGuard { src };
-        if (! markerOnSource (src, markers_[expectedView * 2 + 0], rotation, w, h))
-            return false;
-        if (! markerOnSource (src, markers_[expectedView * 2 + 1], rotation, w, h))
-        {
-            const bool rightPanel = qlinkPanelOk && instances_ && markers_[expectedView * 2 + 1].rect.x >= kPanelLineX + 2
-                && instances_[expectedView].x + instances_[expectedView].w < kPanelLineX && qlinkPanelOnSource (src, rotation, w, h);
-            if (! rightPanel)
-                return false;
-        }
-        if (instances_ && instances_[expectedView].w > 0 && expectedSlot >= 0 && expectedSlot < mpckit::kMaxInstances)
-        {
-            Detection tmp;
-            readInstanceFromSource (src, instances_[expectedView], rotation, w, h, tmp);
-            if (tmp.slot != expectedSlot)
-                return false;
-        }
-        if (requireSentinel && backgrounds_ && backgrounds_[expectedView].rect.w > 0
-            && ! markerOnSource (src, MarkerSpec { backgrounds_[expectedView].rect, backgrounds_[expectedView].rgb }, rotation, w, h))
-            return false;
-        if (modal != nullptr && modalMarkers > 0)
-        {
-            bool modalOpen = true;
-            for (int i = 0; i < modalMarkers && modalOpen; ++i)
-                modalOpen = markerOnSource (src, modal[i], rotation, w, h);
-            if (modalOpen)
-                return false;
-        }
-        return true;
-    }
-
 private:
     void rememberAwakePatches (int view, int rotation, int slot, int w, int h, bool rightCovered)
     {

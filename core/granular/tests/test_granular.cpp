@@ -285,8 +285,8 @@ TEST (granular_reverse_grains_play_backwards_and_loop_modes_keep_the_head_in_ran
                 hi = std::max (hi, v.playhead());
             }
         }
-        CHECK (lo >= 0.25 - 1.0e-6 || mode == synthyboy::sampleosc::LoopMode::reverse);
-        CHECK (hi <= 0.75 + 1.0e-6 || mode == synthyboy::sampleosc::LoopMode::reverse);
+        CHECK (lo >= 0.25 - 1.0e-6);
+        CHECK (hi <= 0.75 + 1.0e-6);
     }
     // one shot: the cloud ends after the head ran out and the grains are over
     GrainParams o;
@@ -673,6 +673,7 @@ TEST (granular_loop_grains_crossfade_boundary)
     {
         // Q7.2: Grain parameters
         GrainParams p;
+        p.loopMode = LoopMode::forward;
         p.loopLo = tc.loopLo;
         p.loopHi = tc.loopHi;
         p.loopGrains = true;
@@ -795,6 +796,7 @@ TEST (granular_mip_selection_blocks_fractional_octave_aliasing)
     p.windowAmount = 0.0f;
     p.manual = true;
     p.position = 0.1f;
+    p.loopMode = LoopMode::forward;
     p.loopGrains = true;
     p.loopLo = 0.0f;
     p.loopHi = 1.0f;
@@ -1065,4 +1067,164 @@ TEST (granular_level_counts_at_most_the_grains_that_may_sound)
     };
     CHECK_NEAR (first (4) / first (16), std::exp (0.122 * (4.0 - 2.0)), 1.0e-3);
     CHECK_NEAR (first (40) / first (16), 1.0, 1.0e-6);
+}
+
+TEST (granular_reverse_mode_scans_forward_to_loop_end_then_loops_backwards)
+{
+    Tone tone (440.0, 2.0);
+    const auto view = tone.data.view();
+    GrainParams p;
+    p.loopMode = LoopMode::reverse;
+    p.loopLo = 0.25f;
+    p.loopHi = 0.75f;
+    p.scanSpeed = 1.0f;
+
+    GranularVoice v;
+    v.prepare (44100.0);
+    v.noteOn (&view, p, 3u, 0.0f, false, 0.0f);
+    CHECK_NEAR (v.playhead(), 0.0, 1.0e-6);
+
+    // 0.2 s: head scans forward from 0.0 toward 0.25 (still below loopLo).
+    render (v, p, 8820, 256);
+    CHECK_NEAR (v.playhead(), 0.10, 0.01);
+
+    // +1.4 s (1.6 s total): reaches 0.75 at 1.5 s, flips to reverse, now near 0.70.
+    render (v, p, 61740, 256);
+    const double afterFlip = v.playhead();
+    CHECK (afterFlip >= 0.65 && afterFlip < 0.75);
+
+    // +0.2 s: continues moving backwards inside [0.25, 0.75].
+    render (v, p, 8820, 256);
+    CHECK (v.playhead() < afterFlip && v.playhead() >= 0.25);
+
+    // +1.0 s: crosses 0.25 and wraps back down from 0.75.
+    render (v, p, 44100, 256);
+    CHECK (v.playhead() >= 0.25 && v.playhead() <= 0.75);
+}
+
+TEST (granular_loop_grains_is_gated_on_active_loop_mode)
+{
+    // [0.10, 0.30] is silent; [0.50, 1.0] carries a 440 Hz tone.
+    constexpr double kSr = 44100.0;
+    std::vector<float> buf (static_cast<size_t> (kSr * 2.0), 0.0f);
+    for (size_t i = buf.size() / 2; i < buf.size(); ++i)
+        buf[i] = static_cast<float> (0.5 * std::sin (2.0 * kPi * 440.0 * static_cast<double> (i) / kSr));
+    SampleData sd;
+    CHECK (sd.loadFromFrames (buf.data(), nullptr, static_cast<int64_t> (buf.size()), kSr));
+    const auto view = sd.view();
+
+    GrainParams p;
+    p.loopLo = 0.10f;
+    p.loopHi = 0.30f;
+    p.loopGrains = true;
+    p.manual = true;
+    p.position = 0.60f;
+    p.densityHz = 4.0f;
+    p.lengthSec = 0.3f;
+    p.windowAmount = 0.0f;
+
+    auto runMode = [&] (LoopMode mode, bool release, bool reference)
+    {
+        GranularVoice v;
+        v.prepare (kSr);
+        v.setReferenceKernels (reference);
+        p.loopMode = mode;
+        v.noteOn (&view, p, 5u, 0.0f, false, 0.0f);
+        if (release)
+            v.releaseLoop();
+        return rms (render (v, p, 4096, 256), 256);
+    };
+
+    for (bool ref : { false, true })
+    {
+        // LoopMode::none: loopGrains does not wrap grains into silent [0.10, 0.30].
+        CHECK (runMode (LoopMode::none, false, ref) > 0.2);
+        // LoopMode::tailed before release: loopGrains wraps grains into silent [0.10, 0.30].
+        CHECK (runMode (LoopMode::tailed, false, ref) < 1.0e-5);
+        // LoopMode::tailed after releaseLoop(): loopGrains stops wrapping.
+        CHECK (runMode (LoopMode::tailed, true, ref) > 0.2);
+    }
+}
+
+TEST (granular_forward_loop_first_500ms_jump_start_and_loop_grains)
+{
+    // 2.0 s sample: [0.0, 0.10) = 220 Hz, [0.10, 0.30] = 880 Hz, (0.30, 1.0] = silence.
+    constexpr double kSr = 44100.0;
+    constexpr int kFrames = 88200;
+    std::vector<float> buf (kFrames, 0.0f);
+    for (int i = 0; i < kFrames; ++i)
+    {
+        const double frac = static_cast<double> (i) / static_cast<double> (kFrames);
+        if (frac < 0.10)
+            buf[static_cast<size_t> (i)] = static_cast<float> (0.5 * std::sin (2.0 * kPi * 220.0 * static_cast<double> (i) / kSr));
+        else if (frac <= 0.30)
+            buf[static_cast<size_t> (i)] = static_cast<float> (0.5 * std::sin (2.0 * kPi * 880.0 * static_cast<double> (i) / kSr));
+    }
+    SampleData sd;
+    CHECK (sd.loadFromFrames (buf.data(), nullptr, kFrames, kSr));
+    const auto view = sd.view();
+
+    GrainParams base;
+    base.loopMode = LoopMode::forward;
+    base.loopLo = 0.10f;
+    base.loopHi = 0.30f;
+    base.scanSpeed = 0.3f;
+    base.densityHz = 20.0f;
+    base.lengthSec = 0.4f;
+    base.pitchRatio = 1.0f;
+    base.windowAmount = 0.5f;
+
+    auto runCase = [&] (bool loopGrains, bool jumpStart, bool vector, bool reference, int& noteOnGrains, int& firstBlockGrains, float scanSpeed = 0.3f)
+    {
+        GrainParams p = base;
+        p.loopGrains = loopGrains;
+        p.scanSpeed = scanSpeed;
+        GranularVoice v;
+        v.prepare (kSr);
+        v.setVectorKernels (vector);
+        v.setReferenceKernels (reference);
+        v.noteOn (&view, p, 7u, 0.0f, jumpStart, 0.0f);
+        noteOnGrains = v.activeGrains();
+        std::vector<float> out = render (v, p, 256, 256);
+        firstBlockGrains = v.activeGrains();
+        auto rest = render (v, p, 22050 - 256, 256); // remainder of first 500 ms
+        out.insert (out.end(), rest.begin(), rest.end());
+        return out;
+    };
+
+    for (bool jumpStart : { false, true })
+    {
+        int onNoLoop = 0, onLoopVec = 0, onLoopScalar = 0, onLoopRef = 0;
+        int grainsNoLoop = 0, grainsLoopVec = 0, grainsLoopScalar = 0, grainsLoopRef = 0;
+        const auto noLoop = runCase (false, jumpStart, true, false, onNoLoop, grainsNoLoop);
+        const auto loopVec = runCase (true, jumpStart, true, false, onLoopVec, grainsLoopVec);
+        const auto loopScalar = runCase (true, jumpStart, false, false, onLoopScalar, grainsLoopScalar);
+        const auto loopRef = runCase (true, jumpStart, true, true, onLoopRef, grainsLoopRef);
+
+        // Pre-roll forward grains before 0.0 must be culled regardless of loopGrains, so jumpStart starts with 1 grain (not folded pre-roll).
+        const int expectedOn = jumpStart ? 1 : 0;
+        CHECK_EQ (onNoLoop, expectedOn);
+        CHECK_EQ (onLoopVec, expectedOn);
+        CHECK_EQ (onLoopScalar, expectedOn);
+        CHECK_EQ (onLoopRef, expectedOn);
+        CHECK_EQ (grainsNoLoop, 1);
+        CHECK_EQ (grainsLoopVec, 1);
+        CHECK_EQ (grainsLoopScalar, 1);
+        CHECK_EQ (grainsLoopRef, 1);
+
+        // Without loopGrains, early grains read [0.0, 0.10) at 220 Hz; with loopGrains, grains wrap into [0.10, 0.30] at 880 Hz.
+        CHECK_NEAR (crossingHz (noLoop, 1000, 6000) / 220.0, 1.0, 0.15);
+        CHECK_NEAR (crossingHz (loopVec, 1000, 6000) / 880.0, 1.0, 0.15);
+        CHECK (rms (noLoop, 512) > 0.05);
+        CHECK (rms (loopVec, 512) > 0.05);
+        CHECK (nearlyEqual (loopVec, loopScalar));
+        CHECK (nearlyEqual (loopVec, loopRef));
+    }
+
+    // Even when scanSpeed > pitchRatio (so wrapped then + inc * age < fileFrames), wrapped pre-roll forward grains still must not fold into [loopLo, loopHi].
+    int fastOn = 0, fastBlock = 0;
+    const auto fastOut = runCase (true, true, true, false, fastOn, fastBlock, 2.0f);
+    CHECK_EQ (fastOn, 1);
+    CHECK_EQ (fastBlock, 1);
+    CHECK (rms (fastOut, 512) > 0.05);
 }

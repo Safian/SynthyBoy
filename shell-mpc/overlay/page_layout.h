@@ -38,13 +38,4 @@ inline void layoutRow (const ui::Rect& r, const int* fixed, const int* weight, i
     }
 }
 
-/** The cells of one titled block: `n` equal cells side by side inside the block (the title strip `titleH` on top, `pad` at the sides and the bottom); the last cell takes the remainder. */
-inline void blockCells (const ui::Rect& block, int titleH, int pad, int n, int gap, ui::Rect* out) noexcept
-{
-    const ui::Rect in { block.x + pad, block.y + titleH, std::max (0, block.w - 2 * pad), std::max (0, block.h - titleH - pad) };
-    const int cw = (in.w - gap * (n - 1)) / std::max (1, n);
-    for (int i = 0; i < n; ++i)
-        out[i] = { in.x + i * (cw + gap), in.y, i == n - 1 ? in.w - i * (cw + gap) : cw, in.h };
-}
-
 }}} // namespace synthyboy_mpc::overlay::pagegeo

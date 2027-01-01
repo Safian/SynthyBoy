@@ -226,7 +226,8 @@ static void nativeWriteOscSettings (PluginInstance* inst, VstInt32, int offset, 
         return;
     }
     if (inst->nativeOsc.snapshot().powered() && cell.target >= 0
-        && std::fabs (parameter - inst->nativeOscSettingValue (cell)) > 1.0e-6f)
+        && (std::fabs (parameter - inst->nativeOscSettingValue (cell)) > 1.0e-6f
+            || (! nativeui::osc::settingsAction (cell.kind) && inst->nativeOscSettings.hasPending (field))))
     {
         MPCKIT_LOG ("host-edit", info, "native input instance=%u oscField=%d target=%d norm=%.9g",
                     inst->logId, field, cell.target, static_cast<double> (parameter));
@@ -683,11 +684,40 @@ static void nativeWriteScreenOpener (PluginInstance* inst, VstInt32, int offset,
     }
     else if (opener <= s::DetailAux)
     {
-        if (inst->tryRequestScreenList())
-            inst->nativeModDetailNavigation.post (inst->nativeModDetailNavigation.at (nativeui::stepperOffset (opener) - nativeui::kModDetailControl), 1.0f);
+        const auto snapshot = inst->nativeModDetailNavigation.at (nativeui::stepperOffset (opener) - nativeui::kModDetailControl);
+        if (! inst->nativeModDetailNavigation.suspended() && snapshot.cell().target >= 0 && inst->tryRequestScreenList())
+            inst->nativeModDetailNavigation.storePendingUnreported (snapshot, 1.0f);
     }
-    else if (! inst->nativeModNavigation.suspended() && inst->tryRequestScreenList())
-        inst->nativeModNavigation.post (inst->nativeModNavigation.at (nativeui::stepperOffset (opener) - nativeui::kModNavigation), 1.0f);
+    else
+    {
+        const auto snapshot = inst->nativeModNavigation.at (nativeui::stepperOffset (opener) - nativeui::kModNavigation);
+        if (! inst->nativeModNavigation.suspended() && snapshot.cell().target >= 0 && inst->tryRequestScreenList())
+            inst->nativeModNavigation.storePendingUnreported (snapshot, 1.0f);
+    }
+}
+
+/** One step of POINT in the editor that is shown, the LFO shape editor or the curve page; from no single selected point the first step selects point 1. It stops at the ends. */
+static void nativeStepPoint (PluginInstance* inst, int step, uint64_t generation)
+{
+    if (const auto lfo = inst->nativeLfoEditor.display(); lfo.shown)
+    {
+        namespace n = nativeui::lfoeditor;
+        const auto range = n::rangeOf (n::kPoint, lfo.points, lfo.scale);
+        const int next = static_cast<int> (range.decode (inst->nativeLfoEditor.displayValue (n::kPoint))) + step;
+        if (next >= 1 && next <= lfo.points)
+            inst->nativeLfoEditor.post (inst->nativeLfoEditor.at (n::kPoint), range.encode (next));
+        return;
+    }
+    const auto binding = inst->nativeFilter.at (nativeui::FilterPoint);
+    if (binding.cell().target < 0)
+        return;
+    const auto domain = synthyboy_mpc::ui::scurve::numericDomain (0, static_cast<int> (inst->nativeFilterCurve[nativeui::kFilterCurvePoints].load (std::memory_order_relaxed)));
+    const float span = static_cast<float> (domain.max - domain.min);
+    float value = inst->nativeFilterCurve[0].load (std::memory_order_relaxed);
+    inst->nativeFilter.peekPending (binding, value);   // a second tap before the page took the first
+    const int next = static_cast<int> (std::lround (value * span)) + step;
+    if (next >= 0 && next <= domain.max - domain.min)
+        inst->nativeFilter.postForPreset (binding, static_cast<float> (next) / span, generation);
 }
 
 /** A button with a handle of its own that writes one fixed value of a shared handle (nativeui::actionbutton); never stored. */
@@ -713,6 +743,8 @@ static void nativeWriteActionButton (PluginInstance* inst, VstInt32, int offset,
         if (page.cell().target >= 0)
             inst->nativeModTargets.post (page, 1.0f, generation);
     }
+    else if (button == a::kPointPrevious || button == a::kPointNext)
+        nativeStepPoint (inst, button == a::kPointNext ? 1 : -1, generation);
     else
         inst->nativeModBoard.post (inst->nativeModBoard.at (nativeui::modboard::Source),
                                    static_cast<float> (a::kSources[button - a::FirstSource]) / static_cast<float> (synthyboy::modSourceCount()));
@@ -816,7 +848,8 @@ static void setInternalParameter(AEffect* e, VstInt32 index, float parameter)
         return;
     if (PluginInstance::isReservedParam (index))
         return;
-    inst->displayWake.wake();   // what the host writes (a page's handle, a Q proxy, a selector) is reported back by the display thread: at once, not at the end of its idle period
+    // Wake the display thread on exit (after the write/post has been published) so it never wakes before the mailbox is populated and sleeps another idle period.
+    struct WakeOnExit { PluginInstance* p; ~WakeOnExit() noexcept { p->displayWake.wake(); } } wakeOnExit { inst };
 
     // The Mixer Mute / Solo handles in the restore window behave like the engine parameters: a write that equals the desired mixer bit is the host's echo of the saved value (ignored), a
     // different value is the user's own tap: it is applied below and ends the window.

@@ -237,6 +237,7 @@ struct ContentArp
     float regionEndBeats = 0.0f;  // the loop of the pattern, 0 = 4 beats
     bool noteRetrig = false;      // the pattern starts with the note, else it follows the song position
     bool firstNoteRetrig = false; // only the first key of a chord starts it
+    bool launchRetrig = true;     // false: waits for the song grid instead of starting on the first key
     float beatRetrigBeats = 0.0f; // > 0: it also starts again on every multiple of this many beats of the song position
     bool velocityDecay = false;   // the velocity moves from the played one to velocityTarget (0..127) in velocityDecaySeconds
     float velocityDecaySeconds = 0.0f, velocityTarget = 1.0f;

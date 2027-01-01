@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <initializer_list>
 
 namespace synthyboy_mpc {
 
@@ -123,9 +124,41 @@ inline size_t replaceWord (char* buf, size_t len, const char* word, const char* 
     return len;
 }
 
+/** What follows `prefix` in `text` (# stands for a number or letter of one or two characters), nullptr: `text` does not begin with it. */
+inline const char* after (const char* text, const char* prefix) noexcept
+{
+    const auto alnum = [] (char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); };
+    for (; *prefix != '\0'; ++prefix)
+        if (*prefix == '#' && alnum (*text))
+            text += alnum (text[1]) ? 2 : 1;
+        else if (*prefix != *text++)
+            return nullptr;
+    return text;
+}
+
 inline bool isLowerVowel (char c) noexcept { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; }
 
 } // namespace names_detail
+
+/** The title of a Q-Link: a parameter name without the module the page is about ("Osc A Grain Length" -> "Length", "Arp / Seq Sync" -> "Sync"). "On" alone says nothing and keeps it. Points into `name`. */
+inline const char* knobTitle (const char* name) noexcept
+{
+    const char* title = name;
+    for (const char* module : { "Arp / Seq ", "Arp ", "Seq ", "Random LFO # ", "LFO # ", "Env # ", "Filter # ", "Filter ", "Voice Control ", "Master ", "Noise ", "Mod # ", "Bus # ", "Osc # " })
+        if (const char* rest = names_detail::after (name, module))
+        {
+            title = rest;
+            break;
+        }
+    if (names_detail::after (name, "Osc # ") != nullptr)
+        for (const char* type : { "Multisample ", "Sample ", "Grain ", "Spectral " })
+            if (const char* rest = names_detail::after (title, type))
+            {
+                title = rest;
+                break;
+            }
+    return std::strcmp (title, "On") == 0 || *title == '\0' ? name : title;
+}
 
 /** `full` shortened to at most `maxChars` characters (the NUL is extra; `cap` >= maxChars + 1 is the capacity of `out`): the text itself when it fits; else 1. the words of the list replaced one entry at
     a time until it fits, 2. the lower case vowels inside words of more than 4 letters dropped from the last word to the first until it fits, 3. a cut (trailing blanks removed). Deterministic, no allocation. */

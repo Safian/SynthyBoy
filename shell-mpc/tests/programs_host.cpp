@@ -13,6 +13,7 @@
 #include "synthyboy/params.h"
 #include "synthyboy/preset.h"
 #include "synthyboy/state.h"
+#include "vendor_calls.h"
 
 #include <algorithm>
 #include <atomic>
@@ -109,7 +110,31 @@ int main (int argc, char** argv)
     check (nameOf (e, 0) == "Init", "program 0 is named Init");
     check (program (e) == 0, "program 0 is current after loading");
 
-    if (! packaged)
+    if (std::string (argv[2]) == "files")
+    {
+        // a package with MPC preset files: the host lists those, grouped, and loads one with effSetChunk; the plugin has one program that selects nothing
+        const synthyboy::PresetEntry preset = synthyboy::scanPresetDirectory (std::string (argv[1], std::strrchr (argv[1], '/')) + "/../Content/presets").at (5);
+        std::ifstream in (preset.path, std::ios::binary);
+        std::stringstream ss; ss << in.rdbuf(); const std::string text = ss.str();
+        synthyboy::PresetMeta meta; synthyboy::StateContent content; synthyboy::ParamValues want = synthyboy::ParamValues::defaults();
+        synthyboy::loadPreset (text.data(), text.size(), meta, want, content);
+        auto pick = [&] (int number, const std::string& name, const std::string& state)
+        {
+            std::string c = "{\"mpcProgram\":" + std::to_string (number) + ",\"mpcProgramName\":\"" + name + "\"," + state.substr (1);
+            e->dispatcher (e, effSetChunk, 0, static_cast<VstIntPtr> (c.size()), c.data(), 0.0f);
+        };
+        check (e->numPrograms == 1, "one program");
+        pick (1, preset.meta.name, synthyboy::saveState (want, content));
+        check (matches (e, want, preset.meta.name.c_str()), "a preset file sets the sound");
+        check (nameOf (e, 0) == preset.meta.name.substr (0, kVstMaxProgNameLen), "the one program has the name of the preset");
+        select (e, 0); select (e, 3);
+        check (program (e) == 0 && matches (e, want, preset.meta.name.c_str()), "selecting a program leaves the sound");
+        pick (0, "Init", "{\"format\":\"synthyboy-state\",\"version\":1,\"params\":{}}");
+        check (matches (e, defaults, "Init"), "the Init file gives the default values");
+        e->dispatcher (e, effVendorSpecific, synthyboy_mpc::kVendorSynchronousLoads, 1, nullptr, 0.0f);
+        check (e->numPrograms > 1, "offline tools still get the program list");
+    }
+    else if (! packaged)
     {
         check (e->numPrograms == 1, "outside a plugin folder there is exactly one program");
         select (e, 0);

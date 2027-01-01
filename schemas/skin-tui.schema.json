@@ -7,7 +7,6 @@
  "x-unproven-component-types": [
   "Separator",
   "ComboBox",
-  "KnobOverlay",
   "TextEditOverlay",
   "Envelope",
   "EnvelopeOverlay",
@@ -31,7 +30,8 @@
   "Focus",
   "MenuOverlay",
   "NumericOverlay",
-  "Slider"
+  "Slider",
+  "KnobOverlay"
  ],
  "type": "object",
  "required": [

@@ -31,12 +31,10 @@ namespace synthyboy
 {
 namespace synth
 {
-namespace
-{
 /** The global swing (master.swing, master.swing_division): a time warp of the sequencers' clock. Steps are planned on a straight ("nominal") time; what lies at beat q of it sounds at
     q + d * tri (q), with tri the distance to the nearest even multiple of the division u and d = (swing - 50) / 50. Note starts, note ends and the clock of the arpeggiator follow it.
     d = 0 leaves the time as it is. */
-struct Swing
+struct SequencerSwing
 {
     double d = 0.0, u = 0.25, samplesPerBeat = 1.0, clock = 0.0, beats = 0.0;   // the sample `clock` lies on the beat `beats`
 
@@ -64,6 +62,10 @@ struct Swing
     }
 };
 
+namespace
+{
+using Swing = SequencerSwing;
+
 Swing swingOf (const float* base, double samplesPerBeat, double clock, double beats) noexcept
 {
     static const int amount = findParamIndex (hashKey ("master.swing")), division = findParamIndex (hashKey ("master.swing_division"));
@@ -76,20 +78,38 @@ Swing swingOf (const float* base, double samplesPerBeat, double clock, double be
     return s;
 }
 
-/** On the beats of the song: the clip player and the arpeggiator. */
+/** On the beats of the song. */
 template <typename Globals>
 Swing songSwing (const float* base, const Globals& g, double blockClock, double blockBeats) noexcept
 {
     return swingOf (base, 60.0 / std::max (20.0, g.bpm) * std::max (8000.0, g.sampleRate), blockClock, blockBeats);
 }
 
-/** The arpeggiator. Without the beat a step counts as a sixteenth and the division runs on the free clock. */
-template <typename Globals>
-Swing arpSwing (const float* base, const seq::Config& config, double stepSamples, const Globals& g, double blockClock, double blockBeats) noexcept
-{
-    return config.timing == seq::kHz ? swingOf (base, 4.0 * stepSamples, 0.0, 0.0) : songSwing (base, g, blockClock, blockBeats);
-}
 } // namespace
+
+/** The swing of the arpeggiator. A division shorter than a step would leave every step where it is, so the pairs are at least two steps long. Steps on the song swing on its beats, steps that count from the
+    key on their own: the first one is straight, the second one moves. Without the beat a step counts as a sixteenth. */
+SequencerSwing SynthEngine::arpSwing() const noexcept
+{
+    const double step = arpSwingStepBeats();
+    Swing s = arpFromKey || ! seqConfig.sync ? swingOf (base.data(), arpStepSamples() / step, arpAnchorSample, arpAnchorBeats)
+                                                         : songSwing (base.data(), globals, seqBlockClock, seqBlockBeats);
+    s.u = std::max (s.u, step);
+    return s;
+}
+
+double SynthEngine::arpSwingStepBeats() const noexcept
+{
+    return ! seqConfig.sync ? 0.25 : seqConfig.stepBeats();
+}
+
+/** The next step that counts from the key, `steps` after the one that plays now. */
+void SynthEngine::arpAdvanceFromKey (double steps) noexcept
+{
+    arpNextStepSample += steps * arpStepSamples();
+    arpAnchorSample = arpNextStepSample;
+    arpAnchorBeats += steps * arpSwingStepBeats();
+}
 
 double SynthEngine::clipGridNextSample() const noexcept
 {
@@ -181,7 +201,8 @@ void SynthEngine::resetSequencers() noexcept
     extOffsetRunning = false;
     extStepRunning = false;
     seqSampleClock = seqBlockClock = seqBlockBeats = 0.0;
-    arpNextStepSample = arpStartSample = 0.0;
+    arpNextStepSample = arpStartSample = arpAnchorSample = arpAnchorBeats = 0.0;
+    arpFromKey = false;
     extNextStepSample = 0.0;
     seqRngState = 0x9E3779B9u;
     for (auto& a : arpActiveNotes.slots) a = {};
@@ -258,7 +279,10 @@ void SynthEngine::arpBuildOrder (bool shuffle) noexcept
 
 void SynthEngine::arpStart() noexcept
 {
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    arpFromKey = ! seqConfig.songGrid() || seqConfig.start == seq::kStartKey || (! globals.playing && seqConfig.start == seq::kStartSong);
+    arpAnchorSample = seqSampleClock;
+    arpAnchorBeats = 0.0;
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     arpStepIdx = arpCount = 0;
     arpLastIdx = -1;
     arpRunning = true;
@@ -300,7 +324,6 @@ double SynthEngine::arpBeatsToStep (double from, int64_t& k) const noexcept
     START GRID sits on the same grid, and on the beat clock of updateArp while the host stands still. `skip`: the next step lies at least this part of a step ahead. */
 void SynthEngine::arpSyncToSong (double skip) noexcept
 {
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
     if (arpFirst || arpToRetrig)
         return;
     if (! arpRunning || ! seqConfig.songGrid() || (! globals.playing && seqConfig.start == seq::kStartSong))
@@ -308,6 +331,8 @@ void SynthEngine::arpSyncToSong (double skip) noexcept
         arpOnSong = false;
         return;
     }
+    arpFromKey = false;
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     const double samplesPerBeat = 60.0 / std::max (20.0, globals.bpm) * std::max (8000.0, globals.sampleRate);
     double now = seqBlockBeats + (arpTime - seqBlockClock) / samplesPerBeat;
     if (seqLoopEnd > seqLoopStart && seqBlockBeats < seqLoopEnd && now >= seqLoopEnd)
@@ -346,7 +371,7 @@ void SynthEngine::arpSyncToSong (double skip) noexcept
 /** Plays the step that is due and places the next one. */
 void SynthEngine::arpPlayStep() noexcept
 {
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     const int64_t k = arpStepIdx;
     arpTriggerStep();
     if (arpFirst)
@@ -361,10 +386,10 @@ void SynthEngine::arpPlayStep() noexcept
         const double beats = seqBlockBeats + (arpTime - seqBlockClock) / samplesPerBeat;
         const int64_t cycle = static_cast<int64_t> (std::floor (beats / seqConfig.beatRetrig + 1.0e-6)) + 1;
         const double retrigger = arpTime + (static_cast<double> (cycle) * seqConfig.beatRetrig - beats) * samplesPerBeat;
-        arpNextStepSample += (seqConfig.stepTime (k + 1) - seqConfig.stepTime (k)) * arpStepSamples();
+        arpAdvanceFromKey (seqConfig.stepTime (k + 1) - seqConfig.stepTime (k));
         if (arpNextStepSample > retrigger - 1.0)
         {
-            arpToRetrig = false;
+            arpToRetrig = arpFromKey = false;
             arpOnSong = true;
             arpStepIdx = cycle * seq::Config::stepsOfCycle (seqConfig.cycleSteps());
             arpNextStepSample = retrigger;
@@ -373,7 +398,7 @@ void SynthEngine::arpPlayStep() noexcept
     }
     if (! arpOnSong)
     {
-        arpNextStepSample += (seqConfig.stepTime (k + 1) - seqConfig.stepTime (k)) * arpStepSamples();
+        arpAdvanceFromKey (seqConfig.stepTime (k + 1) - seqConfig.stepTime (k));
         return;
     }
     arpNextStepSample += arpBeatsToStep (seqConfig.stepTime (k) * seqConfig.stepBeats(), arpStepIdx) / seqConfig.stepBeats() * arpStepSamples();
@@ -434,8 +459,13 @@ void SynthEngine::arpApplySettings() noexcept
         arpStart();
     else
     {
-        if (before.stepBeats() != seqConfig.stepBeats() || before.cycleSteps() != seqConfig.cycleSteps())
+        if (before.sync != seqConfig.sync || before.stepBeats() != seqConfig.stepBeats() || before.cycleSteps() != seqConfig.cycleSteps())
+        {
             arpOnSong = arpToRetrig = false;   // the steps of the new rate have other numbers
+            arpFromKey = true;                 // off the song the next one begins a pair
+            arpAnchorSample = arpNextStepSample;
+            arpAnchorBeats = 0.0;
+        }
         const bool reordered = before.mode != seqConfig.mode || before.engine != seqConfig.engine;
         if (reordered || before.fold != seqConfig.fold || before.foldKey != seqConfig.foldKey)
             arpBuildOrder (reordered);
@@ -445,7 +475,7 @@ void SynthEngine::arpApplySettings() noexcept
 /** Sounds a note now, or after `delaySamples`. The velocity ramp moves the velocity from the played one to its target. */
 void SynthEngine::arpEmit (int key, int channel, float velocity, double delaySamples, double durSamples) noexcept
 {
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     if (seqConfig.velRamp)
     {
         const double seconds = (arpTime - arpStartSample) / std::max (8000.0, globals.sampleRate);
@@ -469,7 +499,7 @@ void SynthEngine::arpEmit (int key, int channel, float velocity, double delaySam
 
 void SynthEngine::arpSound (int key, int channel, float velocity, double durSamples) noexcept
 {
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     for (auto& slot : arpActiveNotes.slots)
         if (! slot.active)
         {
@@ -487,7 +517,7 @@ void SynthEngine::arpSound (int key, int channel, float velocity, double durSamp
 
 void SynthEngine::arpTriggerStep() noexcept
 {
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     const int64_t onGrid = arpStepIdx++;
     const double restartedAgo = seqConfig.restartedAgo (onGrid);
     if (restartedAgo >= 0.0)
@@ -552,7 +582,7 @@ void SynthEngine::arpTriggerStep() noexcept
                     play (seq::chordKey (seqConfig, arpChord, arpChordLen, index, up), arpChord[seq::chordPlace (arpChordLen, index, up)]);
             }
         }
-        const Swing swing = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats);
+        const Swing swing = arpSwing();
         for (int i = 0; i < numStrummed; ++i)
         {
             const Strummed& n = strummed[static_cast<size_t> (i)];
@@ -597,7 +627,7 @@ void SynthEngine::arpTriggerStep() noexcept
 
 void SynthEngine::arpKeyOn (const Event& e) noexcept
 {
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     if (! seqConfig.inZone (e.key))
     {
         noteOn (e);
@@ -857,7 +887,7 @@ void SynthEngine::extClipKeyOff (const Event& e) noexcept
 int SynthEngine::nextSequencerFrames (int pos, int maxFrames) const noexcept
 {
     const Swing song = songSwing (base.data(), globals, seqBlockClock, seqBlockBeats);
-    const Swing arp = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats);
+    const Swing arp = arpSwing();
     const double songNow = song.nominal (seqSampleClock), arpNow = arp.nominal (seqSampleClock);
     double minSample = 1e30, minArp = 1e30;   // nominal times
     if (arpRunning && numArpHeld > 0 && arpNextStepSample > arpNow)
@@ -900,7 +930,7 @@ int SynthEngine::nextSequencerFrames (int pos, int maxFrames) const noexcept
 void SynthEngine::playSequencers() noexcept
 {
     const double songTime = songSwing (base.data(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
-    const double arpTime = arpSwing (base.data(), seqConfig, arpStepSamples(), globals, seqBlockClock, seqBlockBeats).nominal (seqSampleClock);
+    const double arpTime = arpSwing().nominal (seqSampleClock);
     arpActiveNotes.trim();
     for (int i = 0; i < arpActiveNotes.limit; ++i)
     {

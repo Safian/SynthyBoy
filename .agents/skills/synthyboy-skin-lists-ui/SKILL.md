@@ -40,6 +40,7 @@ Details and evidence: [docs/dsp-knowledge/skin-host-behaviour.md](../../../docs/
 - A definition uses plain alias names only (in `handle remapping` values and `additionalInvalidatingHandles`); every modifier (`FromGesture/`, `IndexedEnabling/`, `RangedEnabling/`, `WithName[]/`, `ResetOnGestureEnd/`) is written on `Parameter N` in the instance remap.
 - Gate on exact 0/1 handles with `IndexedEnabling/1/2/`, on a "not zero" step handle with `RangedEnabling/1/<last>/<steps>/`; `NonZero/` hides nothing on a device and the validator rejects it.
 - A `Label` or `Image` above a control in paint order takes its touch even when empty or `acceptsHWFocus: "No"`: gate it off when inactive or draw it below.
+- A `Focus` (`WhenFocussed`) part must sit above any opaque face `Image` and labels in `componentsData` and below the transparent `list_opener_button()`, otherwise the opaque face hides the focus outline.
 - Preserve duplicate `version` keys with the [skin formatter](#skin-editing).
 
 ## Text input is the native keyboard
@@ -89,7 +90,7 @@ Resolve host parameter indices using the [component parameter rules](../../../co
 | `render-recipe.py` | `OUT.png MODULE:FUNCTION 'JSON-KWARGS' [--then MODULE:FUNCTION 'JSON-KWARGS']...` | Calls a component picture recipe and saves its picture. |
 | `skin-tab-place.py` | `TAB [--file FILE] [--set "NAME=X Y W H"]... [--shift "REGEX=DX DY"]... [--retype "OLD=NEW"]... [--list [REGEX]]` | Moves, resizes or retypes the instances placed directly in a hand-kept tab of `skin/TUI.json` (lossless; `--list` prints them). |
 | `check-skin-overlap.py` | `SKIN_JSON [TAB...] [--size WxH] [--list \| --tree \| --stacks \| --active]` | Bounds and partial overlaps. List leaf boxes or instances. Use `--stacks` alone for same-type sibling boxes across definitions and tabs. Use `--active` for input conflicts after expanding bindings and gates. Independent gates require review. |
-| `skin-clone-node.py` | `FILE DEFKEY SOURCE [--new NAME] [--after NAME] [--bounds "X Y W H"] [--handle ENTRY]...` | Edits one child part of a hand-kept definition, or inserts a copy of it. |
+| `skin-clone-node.py` | `FILE DEFKEY SOURCE [--new NAME] [--after NAME] [--type KEY] [--map K=V]... [--bounds "X Y W H"] [--handle ENTRY]...` | Edits one child part of a hand-kept definition, or inserts a copy of it. |
 | `skin-table-keys.py` | `[--table NAME [--values KEY...]]` | Row count and key use of the `*.skin_*` tables of `components/sizes.json`. |
 | `skin-tab-nodes.py` | `[--skin-dir DIR] [--tabs NAME...] [--defs KEY...] [--children KEY...]` | Expanded component count per tab (page-loading rule 1) and per definition or child part. |
 | `skin-colour-uses.py` | `COLOUR\|any [--by-definition] [--keys REGEX]` | Where a colour literal appears in the skin JSON. |

@@ -55,7 +55,6 @@ public:
 
     bool active() const noexcept { return loading_; }
     bool visible() const noexcept { return visible_; }
-    int animStep() const noexcept { return step_; }
 
     /** Draw a compact, theme-compliant loading pill centred at the top of the tab strip.
         Draws nothing when hidden or within the debounce window. Not a cached cell: it is the last thing of a picture, and a cell behind the live ops of a page

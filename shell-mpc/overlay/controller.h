@@ -50,6 +50,7 @@
 #include "../ui/theme.h"
 #include "renderer.h"
 #include "touch_input.h"
+#include "../host_bridge.h"
 #include "../safe_file.h"
 #include "../list_container.h"
 #include "../write_files.h"
@@ -277,6 +278,8 @@ public:
         }
     }
 
+    /** Optional MPC OS 3.11+ Lua host bridge (host_bridge.h). Not owned; called before the first tick. */
+    void setHostBridge (IHostBridge* bridge) noexcept { hostBridge_ = bridge; }
     /** The mouse: its events and the host's pointer plane (mouse_router.h). Not owned; called before the first tick. */
     void setMouse (IMouseInput* mouse, IPointerSource* pointer)
     {
@@ -518,6 +521,8 @@ private:
                 arrivals_.pressExpired();
             }
             Detection d;
+            if (hostBridge_ != nullptr)
+                hostBridge_->pollState (nowMs);
             const char* nativeEditor = nativeEditorStatus();
             if (rotationKnown())
             {
@@ -581,6 +586,7 @@ private:
                     keyCand_->drop();
                     nativeParameterModal_ = true;
                     nativeTabSource_ = -1;
+                    lastModalUpdateMs_ = -1.0e9;
                     presenter_.hide();
                     hideGpu (nowMs);
                     shownView_ = -1;   // onShown republishes the page's Q mapping after the host menu
@@ -588,6 +594,7 @@ private:
                 }
                 setState (nativeEditor);
                 deliverTouch (nowMs);
+                pumpNativeParameterModal (nowMs);
                 return kTouchPollMs;
             }
             if (nativeParameterModal_)
@@ -613,7 +620,33 @@ private:
                 d.qlinkPanel = true;
                 ++keyHolds_;
             }
-            standbyStep (nowMs, d);
+            bool hostCovered = false;
+            std::string hostCoverWhy;
+            if (hostBridge_ != nullptr && hostBridge_->live())
+            {
+                const HostBridgeState hst = hostBridge_->state();
+                if (! hst.mode.empty() && hst.mode != "Track Edit")
+                {
+                    hostCovered = true;
+                    hostCoverWhy = "host mode: " + hst.mode;
+                }
+                else if (! hst.popup.empty() && hst.popup != "No Popup" && hst.popup != "Q-Links")
+                {
+                    hostCovered = true;
+                    hostCoverWhy = "host popup: " + hst.popup;
+                }
+            }
+            if (hostCovered)
+            {
+                d.view = -1;
+                d.partialView = -1;
+                d.rightView = -1;
+                d.qlinkPanel = false;
+            }
+            else
+            {
+                standbyStep (nowMs, d);
+            }
             const bool whole = d.view >= 0 && ! d.qlinkPanel;   // both markers seen: nothing of the host over the strip's right marker
             wasWhole_ = whole;
             // which instance's page it is: the view's own markers are on screen, and the instance picture says whose page it is
@@ -624,7 +657,7 @@ private:
             {
                 std::lock_guard g (mu_);
                 std::fill (std::begin (blankGrace_), std::end (blankGrace_), false);   // no page of ours on screen: nothing to hold
-                why = ! d.readable ? "framebuffer not readable" : (! rotationKnown() && rotationAmbiguous_ ? "rotation ambiguous (markers match under several rotations)" : "no view on screen");
+                why = hostCovered ? hostCoverWhy : (! d.readable ? "framebuffer not readable" : (! rotationKnown() && rotationAmbiguous_ ? "rotation ambiguous (markers match under several rotations)" : "no view on screen"));
             }
             else
             {
@@ -740,7 +773,10 @@ private:
         }
         deliverTouch (nowMs);
         if (nativeParameterModal_)
+        {
+            pumpNativeParameterModal (nowMs);
             return kTouchPollMs;
+        }
         pictureOffDue = lookAtBuffers (nowMs) || pictureOffDue;
         if (! pageLeaving_)
             updateKey (pageChecked);
@@ -1442,9 +1478,19 @@ private:
         }
     }
 
+    void pumpNativeParameterModal (double nowMs)
+    {
+        if (current_ < 0 || activeSlot_ < 0 || nowMs - lastModalUpdateMs_ < timing_.frameEveryMs)
+            return;
+        lastModalUpdateMs_ = nowMs;
+        bool changed = false;
+        if (updateView (nowMs, changed, true) && changed)
+            needFrame_ = true;
+    }
+
     /** The part of a picture every renderer shares: the view reads its data from the instance of the slot on screen. false: that instance is gone. `stateHeld_` says afterwards whether the view read a state
         that is being replaced (IInstance::stateTransition): such an update is not drawn. */
-    bool updateView (double nowMs, bool& changed)
+    bool updateView (double nowMs, bool& changed, bool forModal = false)
     {
         changed = false;
         std::lock_guard g (mu_);
@@ -1470,7 +1516,7 @@ private:
             ensureUiPage (activeSlot_, current_);
         IView& view = *views_[static_cast<size_t> (current_)];
         const uint64_t qRevision = v->qBindingRevision();
-        const bool refreshQ = switchedInstance || shownView_ != current_ || shownQRevision_ != qRevision;
+        const bool refreshQ = ! forModal && (switchedInstance || shownView_ != current_ || shownQRevision_ != qRevision);
         if (refreshQ)
         {
             shownView_ = current_;
@@ -1491,7 +1537,7 @@ private:
         in.io = v;
         in.ui = &ui_[activeSlot_];   // under mu_ (held here): the view reads it during update ()
         in.standbyNativeBackground = standbyNativeBackground_ && dimFactor_.load() < kNoDarkening;
-        if (layerOffTold_)
+        if (! forModal && layerOffTold_)
             tellLayerOffLocked ("");
         const uint64_t transition = v->stateTransition();
         in.freshState = (transition & 1u) == 0 && transition != completeTransition_;
@@ -1501,6 +1547,8 @@ private:
             completeTransition_ = transition;
         if (refreshQ)
             v->finishQBindingUpdate (qRevision);
+        else if (forModal)
+            v->setQGroup (nullptr, 0);
         ++updatesThisSecond_;
         if (changed)
         {
@@ -1775,6 +1823,11 @@ private:
         gpuView_ = -1;
         closeUiExcept (-1);
         tellLayerOff();
+        if (hostBridge_ != nullptr && hostBridge_->live() && why != lastDisableToast_)
+        {
+            lastDisableToast_ = why;
+            hostBridge_->showToast ("SynthyBoy Display", why);
+        }
         setState ("disabled: " + why);
         writeStatus (true);
     }
@@ -2143,6 +2196,17 @@ private:
         }
         if (extraStatus_)
             o << extraStatus_();
+        if (hostBridge_ != nullptr && hostBridge_->live())
+        {
+            const HostBridgeState hst = hostBridge_->state();
+            o << "host_bridge: connected\nhost_mode: " << hst.mode
+              << "\nhost_popup: " << hst.popup
+              << "\nhost_version: " << hst.version << "\n";
+        }
+        else
+        {
+            o << "host_bridge: offline\n";
+        }
         writeGpuStatus (o);
         writePaceStatus (o);
         int count, slotted;
@@ -2293,13 +2357,15 @@ private:
     ui::OverlayLoader stateLoader_;
     int pictureView_ = -1, pictureSlot_ = -1;   // whose picture was handed over last
     unsigned long pictureGeneration_ = 0;
-    double lastWarmUpdateMs_ = -1000.0, footerWatchUntilMs_ = 0.0;
+    double lastWarmUpdateMs_ = -1000.0, lastModalUpdateMs_ = -1.0e9, footerWatchUntilMs_ = 0.0;
     PageArrivals arrivals_;
     int bufferPage_[IFrameSource::kBuffers] = { PageDetector::kNoBuffer, PageDetector::kNoBuffer, PageDetector::kNoBuffer, PageDetector::kNoBuffer };   // lookAtBuffers (): the page last seen in each of the host's framebuffers
     bool bufferPainted_[IFrameSource::kBuffers] = {};   // its page changed since the page on screen was found
     bool pageLeaving_ = false;              // the host has painted another page and not shown it yet: our plane is off
     double retryGapMs_ = 0.0, retryAtMs_ = 0.0, retriedAtMs_ = 0.0;   // disable () / retryLayer ()
     std::string disabledWhy_;
+    IHostBridge* hostBridge_ = nullptr;
+    std::string lastDisableToast_;
     bool layerOffTold_ = false;             // under mu_: the instances show the reason
     unsigned long gpuFramesAtSecond_ = 0, gpuFramesAtShow_ = 0;
     std::function<std::string()> extraStatus_;

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -425,8 +426,11 @@ void Rig::set (const std::string& key, float value)
 {
 
     const auto* info = findParamByKey (key.c_str());
-    if (info == nullptr)
-        return;
+    if (info == nullptr)   // a renamed parameter must not leave a context that tests nothing
+    {
+        std::fprintf (stderr, "param audit: no parameter %s\n", key.c_str());
+        std::exit (2);
+    }
     engine_->setParam (info->id, faultFor (key, value));
 }
 

@@ -113,32 +113,6 @@ bool SampleData::loadFromMemory (const void* data, size_t size, const char* file
     return true;
 }
 
-bool SampleData::loadFromFile (const char* filePath)
-{
-    clear();
-    WavInfo info;
-    std::vector<float> left, right;
-    if (! readWavFile (filePath, left, right, info))
-        return false;
-
-    numChannels_ = info.numChannels;
-    numFrames_ = info.numFrames;
-    sampleRate_ = info.sampleRate;
-    rootNote_ = info.rootNote;
-    fineTuneCents_ = info.fineTuneCents;
-    loopStart_ = info.loopStart;
-    loopEnd_ = info.loopEnd;
-    loopType_ = info.loopType;
-    hasSmplLoop_ = info.hasSmplLoop;
-
-    leftData_[0] = std::move (left);
-    rightData_[0] = std::move (right);
-
-    buildMipLevels();
-    updateViews();
-    return true;
-}
-
 bool SampleData::loadFromFrames (const float* left, const float* right, int64_t numFrames, double sampleRate,
                                 int rootNote, float fineTuneCents)
 {
@@ -458,13 +432,6 @@ std::vector<OverviewPoint> SampleData::computeOverview (int numPixels, int chann
     }
 
     return res;
-}
-
-void SampleData::computeOverviewStereo (int numPixels, std::vector<OverviewPoint>& outLeft,
-                                       std::vector<OverviewPoint>& outRight) const
-{
-    outLeft = computeOverview (numPixels, 0);
-    outRight = computeOverview (numPixels, (numChannels_ == 2) ? 1 : 0);
 }
 
 } // namespace sampleosc

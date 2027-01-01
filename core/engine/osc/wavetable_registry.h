@@ -44,7 +44,6 @@ public:
         When changed to a non-empty directory, sweeps orphan `.sbwt.tmp.*` files older than 60 s and prunes to `cacheMaxBytes`
         (queued on the worker thread when `asyncCacheWrites` is enabled). */
     void setCacheDirectory (const std::string& dir);
-    std::string cacheDirectory() const;
 
     /** Sets the LRU size cap in bytes for the on-disk cache (`0` = no cap, the default). Non-real-time. */
     void setCacheMaxBytes (uint64_t maxBytes) noexcept;

@@ -1,5 +1,5 @@
 {
-  "function_names": {"lfo-rise": "LFO fade in", "output-level": "Output level", "output-route": "Output routing", "pan": "Pan", "oscillator-source": "Oscillator source and waveform", "oscillator-options": "Open Oscillator Setup", "waveform-view": "Oscillator waveform view", "oscillator-navigation": "Open oscillator detail pages", "oscillator-power": "Oscillator power", "unison": "Unison voices, detune and spread", "warp": "Waveform warp and its per-voice spread", "wavetable-position": "Wavetable position and its per-voice spread", "pitch": "Oscillator pitch", "phase": "Oscillator start phase", "phase-legato": "Phase legato", "transpose-snap": "Quantize oscillator transpose to a scale", "velocity": "Oscillator velocity response", "note-range": "Oscillator note range", "lfo-rate": "LFO rate", "lfo-timing": "LFO timing", "mpe": "MPE", "fx-select": "Select an effect", "fx-add": "Add an effect", "fx-remove": "Remove an effect", "drive": "Drive"},
+  "function_names": {"lfo-rise": "LFO fade in", "output-level": "Output level", "output-route": "Output routing", "pan": "Pan", "oscillator-source": "Oscillator source and waveform", "oscillator-options": "Open Oscillator Setup", "waveform-view": "Oscillator waveform view", "oscillator-navigation": "Open oscillator detail pages", "oscillator-power": "Oscillator power", "unison": "Unison voices, detune and spread", "warp": "Waveform warp and its per-voice spread", "wavetable-position": "Wavetable position and its per-voice spread", "pitch": "Oscillator pitch", "phase": "Oscillator start phase", "phase-legato": "Phase legato", "transpose-snap": "Quantize oscillator transpose to a scale", "velocity": "Oscillator velocity response", "note-range": "Oscillator note range", "lfo-rate": "LFO rate", "lfo-timing": "LFO timing", "lfo-sync": "LFO tempo sync", "lfo-sync-key": "LFO key follow", "mpe": "MPE", "fx-select": "Select an effect", "fx-add": "Add an effect", "fx-remove": "Remove an effect", "drive": "Drive"},
   "screens": [
     {
       "id": "play",
@@ -42,8 +42,8 @@
         ["lfo-display", "LFO display", null, 864, 170],
         ["lfo-shape", "Shape", null, 864, 514],
         ["lfo-trigger-mode", "Mode", null, 1072, 514],
-        ["lfo-rate", "Rate", "Sets the LFO speed: hertz in HZ, a note value in BPM. In KEY the played note sets it.", 864, 598],
-        ["lfo-timing", "LFO timing", null, 968, 592],
+        ["lfo-rate", "Rate", "Sets the LFO speed: a note length with SYNC, straight, dotted (D) or triplet (T), else hertz. With KEY the played note sets it.", 864, 598],
+        ["lfo-timing", "LFO timing", null, 968, 590],
         ["lfo-rise", "Fade In", null, 1072, 598],
         ["lfo-smoothing", "Smooth", "Switches smoothing of the LFO output on or off.", 1176, 598]
       ]
@@ -147,7 +147,7 @@
     },
     {
       "id": "arp",
-      "marker_offsets": {"HOLD": [40, 28], "TIMING": [-8, -22], "START": [-8, -21], "MODE": [-8, -22]},
+      "marker_offsets": {"HOLD": [40, 28], "SYNC": [40, 28], "START": [-8, -21], "MODE": [-8, -22]},
       "title": "Arpeggiator",
       "chapter": "arp-seq",
       "section": "arp",
@@ -160,13 +160,13 @@
         ["step-setup", "SETUP", "Shows the [setup](arp-setup.md) in place of the dials: restart, pattern and velocity ramp.", 920, 110],
         ["step-hold", "HOLD", "Keeps the notes playing after you release the keys. The next key starts a new chord.", 1112, 110],
         ["step-display", "Next steps", "Shows the next 16 steps for the held keys. The bright note plays now.", 8, 170],
-        ["tempo-sync", "TIMING", "Sets the unit of RATE: free in Hz, or tied to the tempo as straight, dotted or triplet steps.", 976, 210],
-        ["step-start", "START", "KEY starts with your first key. SONG waits for the grid of the running song. GRID plays the first step with your key and the following ones on the grid, also while the song stands still.", 976, 364],
+        ["tempo-sync", "SYNC", "Ties RATE to the tempo. Off, RATE is free in Hz.", 976, 210],
+        ["step-start", "START", "KEY starts with your first key. SONG waits for the grid of the running song. GRID plays the first step with your key and the following ones on the grid, also while the song stands still.", 976, 318],
         ["arpeggiator-mode", "MODE", "Chooses the order of the notes. PATTERN opens the [pattern editor](arp-pattern.md).", 1112, 210],
-        ["step-rate", "RATE", "Sets the length of a step in the unit of TIMING.", 22, 589],
+        ["step-rate", "RATE", "Sets the length of a step: with SYNC a note length, straight, dotted (D) or triplet (T), else a rate in Hz.", 22, 589],
         ["step-gate", "GATE", "Sets the length of the notes in percent of a step. Above 100% the notes overlap.", 146, 589],
-        ["step-swing", "SWING", "The swing of the instrument: 50% is straight, above it every second note of DIVISION comes late, below it early.", 270, 589],
-        ["global-swing", "DIVISION", "Sets the note length SWING works on. Dimmed while SWING is 50%.", 394, 589],
+        ["step-swing", "SWING", "The swing of the instrument, 25% to 75%: 50% is straight, above it every second note of DIVISION comes late, below it early. 67% is the triplet feel, 75% the dotted one.", 270, 589],
+        ["global-swing", "DIVISION", "Sets the note length SWING works on. A length shorter than an arpeggiator step counts as the step. Dimmed while SWING is 50%, which moves nothing.", 394, 589],
         ["step-chance", "CHANCE", "Sets the probability that a step plays.", 518, 589],
         ["arpeggiator-range", "RANGE", "Repeats the pass over the chord up to eight more times, each moved further by SHIFT.", 679, 589],
         ["arpeggiator-shift", "SHIFT", "Sets the distance between the copies in semitones.", 835, 589],
@@ -202,7 +202,7 @@
       "chapter": "arp-seq",
       "section": "seq",
       "image": "seq",
-      "note": "SEQ is selected, the tab NOTES is open and the pattern has 16 steps. TIMING, START, HOLD, the power button, MORE and the group TIME work as on the [Arpeggiator](arp.md) page.",
+      "note": "SEQ is selected, the tab NOTES is open and the pattern has 16 steps. SYNC, START, HOLD, the power button, MORE and the group TIME work as on the [Arpeggiator](arp.md) page.",
       "controls": [
         ["step-engine", "ARP / SEQ", "Chooses the [arpeggiator](arp.md) or the step sequencer.", 206, 118],
         ["step-lane", "NOTE / VELOCITY / LENGTH", "Chooses what the window edits.", 550, 118],
@@ -261,7 +261,7 @@
       "controls": [
         ["step-setup", "SETUP", "Switches between the setup and the dials.", 920, 110],
         ["step-retrigger", "RETRIG KEY", "Every new key starts the pass again, not only the first key of a chord.", 8, 553],
-        ["step-retrigger", "RETRIG beats", "Starts the pass again on every multiple of this length. A pattern is cut there and begins with its first step. Needs a TIMING that follows the tempo.", 112, 553],
+        ["step-retrigger", "RETRIG BEATS", "Starts the pass again on every multiple of this length. A pattern is cut there and begins with its first step. Needs SYNC.", 150, 589],
         ["step-wrap", "WRAP", "Sets how many times a pattern may move by SHIFT above the chord before it starts again without a move. 0 never moves.", 347, 589],
         ["step-chord", "CHORD", "Every note of the pattern plays the whole chord, built up from its row.", 478, 553],
         ["step-fold", "FOLD", "Moves the held keys by octaves into the octave above KEY before the pattern plays them.", 478, 613],
@@ -283,9 +283,7 @@
         ["step-clear", "Clear pattern", "Removes all notes of the pattern you see.", 14, 122],
         ["step-copy", "Copy steps", "Copies the 16 steps you see to the next 16.", 14, 184],
         ["step-random", "Random notes in scale", "Draws new pitches from the scale of the Master page and keeps the rhythm.", 14, 246],
-        ["clip-exchange", "Selected MPC clip to SEQ", "Reads the clip you selected on the MPC. Needs the Clip Bridge.", 14, 308],
-        ["clip-exchange", "SEQ to selected MPC clip", "Appends one pass of the pattern to the clip. Needs the Clip Bridge.", 14, 370],
-        ["undo", "Undo", "Takes back the last edit of the page.", 14, 432]
+        ["undo", "Undo", "Takes back the last edit of the page.", 14, 308]
       ]
     },
     {
@@ -493,20 +491,21 @@
       "chapter": "lfos",
       "section": "blocks",
       "image": "lfo",
-      "note": "This capture shows Hz timing. BPM and Key modes reveal their own rate controls.",
+      "note": "This capture shows SYNC on, where RATE runs through note lengths. With SYNC off it runs in Hz.",
       "controls": [
         ["lfo-shape", "Shape", "Chooses a factory waveform or a drawn shape.", 95, 118],
         ["modulation-targets", "Targets", "Opens the modulation routes driven by this LFO.", 1188, 118],
         ["lfo-shape-editor", "Edit", "Shows the editor controls around the curve.", 1096, 118],
-        ["lfo-rate", "Rate", "Sets the LFO speed: hertz in HZ, a note value in BPM. In KEY the played note sets it.", 58, 598],
+        ["lfo-rate", "Rate", "Sets the LFO speed: a note length with SYNC, straight, dotted (D) or triplet (T), else hertz. With KEY the played note sets it.", 58, 598],
         ["lfo-rise", "Fade In", "Sets how long the modulation depth takes to fade in.", 670, 598],
         ["lfo-smoothing", "Smooth", "Switches smoothing of the LFO output on or off.", 1128, 556],
         ["lfo-smoothing-time", "Smooth time", "Sets how gradually the LFO output changes when smoothing is on.", 1152, 598],
-        ["lfo-timing", "Timing", "Chooses a free rate in Hz, a tempo rate (BPM, dotted or triplet) or a rate that follows the note you play.", 976, 210],
+        ["lfo-sync", "SYNC", "Ties the rate to the project tempo. With SYNC and KEY both off, the rate is free in Hz.", 976, 210],
+        ["lfo-sync-key", "KEY", "Makes the rate follow the note you play. Transpose and Tune take the place of Rate.", 976, 266],
         ["lfo-trigger-mode", "Mode", "Chooses how the LFO starts, repeats or holds.", 1112, 210],
         ["lfo-phase", "Phase", "Sets the starting position or offset within the LFO cycle.", 262, 598],
         ["lfo-delay", "Delay", "Sets the time before the LFO starts affecting its targets.", 466, 598],
-        ["lfo-host-clock", "Song sync", "Ties the phase to the song position while the song plays, so the wave starts at the same place every time. Works only in Free-run with Hz or BPM timing.", null, null],
+        ["lfo-host-clock", "Song sync", "Ties the phase to the song position while the song plays, so the wave starts at the same place every time. Works only in Free-run and not with KEY.", null, null],
         ["lfo-direction", "Direction", "Selects forward, reverse or ping-pong playback of the LFO shape.", 976, 462],
         ["lfo-swing", "Swing", "Adds timing swing to the LFO motion.", 848, 598],
         ["lfo-stereo-phase", "Stereo", "Sets the LFO phase offset between left and right.", 1000, 598],
@@ -519,15 +518,14 @@
       "chapter": "lfos",
       "section": "blocks",
       "image": "rnd",
-      "note": "The capture shows RND 1 in Perlin and Hz modes.",
+      "note": "The capture shows RND 1 in Perlin mode with a free rate.",
       "controls": [
         ["lfo-select", "Source", "Identifies the current RND subtab. Use the source tabs to switch LFOs.", 3, 118],
         ["random-lfo-style", "Style", "Chooses the algorithm that generates the random modulation.", 107, 118],
         ["modulation-targets", "Targets", "Opens the modulation routes driven by this random LFO.", 1188, 118],
         ["lfo-rate", "Rate", "Sets how rapidly the random modulation changes.", 1000, 598],
-        ["lfo-sync-hz", "Hz", "Uses a free rate measured in hertz.", 976, 210],
-        ["lfo-sync-bpm", "BPM", "Sets the rate from the project tempo. Dotted and Triplet are the same divisions with dotted and triplet lengths.", 976, 240],
-        ["lfo-sync-key", "Key", "Makes the rate follow the note you play. Transpose and Tune take the place of Rate.", 976, 330],
+        ["lfo-sync", "SYNC", "Ties the rate to the project tempo. With SYNC and KEY both off, the rate is free in Hz.", 976, 210],
+        ["lfo-sync-key", "KEY", "Makes the rate follow the note you play. Transpose and Tune take the place of Rate.", 976, 266],
         ["random-lfo-voices", "Per voice", "Gives every voice a random movement of its own, the same on the left and the right.", 976, 462],
         ["random-lfo-stereo", "Stereo", "Gives every voice a random movement of its own, and the right channel another one.", 976, 492],
         ["lfo-mono", "Mono", "Runs one random movement for all voices.", 976, 522],
@@ -732,7 +730,7 @@
       "chapter": "filters",
       "section": "blocks",
       "image": "filter_formant",
-      "note": "Filter 1 with the Formant model. Choose a style of the Formant group in the Style list of Filter 1 or Filter 2; the display shows the XY pad and the response of the formants, and F1+F2 is hidden. The dials of the Formant model stand in place of Cutoff, Reso, Drive, Blend and Var. Keytrack and Env 1 do not act on this model, so they are dimmed.",
+      "note": "Filter 1 with the Formant model. Choose a style of the Formant group in the Style list of Filter 1 or Filter 2; the display shows the XY pad and the response of the formants, and F1+F2 is hidden. The dials of the Formant model stand in place of Cutoff, Reso, Drive, Blend and Var. Keytrack does not act on this model, so it is dimmed. ENV 1 gates the output of the filter as with every model.",
       "controls": [
         ["power", "Power", "Turns the selected filter on or off.", 132, 110],
         ["filter-chain", "Chain", "Shows and chooses the order of the two filters: parallel, Filter 1 into Filter 2, or Filter 2 into Filter 1. One setting for both filters.", 188, 110],
@@ -845,14 +843,14 @@
       "chapter": "filters",
       "section": "header",
       "image": "note",
-      "note": "The screenshot shows the default curve with LEGATO on and no targets assigned.",
+      "note": "The screenshot shows the default curve with LEGATO off and no targets assigned.",
       "controls": [
         ["modulation-curve", "Init", "Resets the Note modulation curve to the default straight line.", 1011, 118],
         ["modulation-curve", "Undo", "Undoes the last curve edit.", 1069, 118],
         ["modulation-curve", "Del Point", "Deletes the selected intermediate point.", 1140, 118],
         ["modulation", "Targets", "Opens the modulation destinations for this curve.", 1188, 118],
         ["modulation-curve", "Curve graph", "Tap to add or select a point, drag to move it, and drag the segment to bend it.", 8, 170],
-        ["modulation-curve", "Point", "Selects a point for numeric editing.", 142, 677],
+        ["modulation-curve", "Point", "Selects a point for numeric editing.", 60, 677],
         ["modulation-curve", "X", "Sets the input note at the selected point.", 318, 677],
         ["modulation-curve", "Y", "Sets the modulation output at the selected point.", 494, 677],
         ["modulation-curve", "Curve", "Bends the segment after the selected point.", 670, 677],
@@ -869,14 +867,14 @@
       "chapter": "filters",
       "section": "header",
       "image": "velo",
-      "note": "The screenshot shows the default curve with LEGATO on and no targets assigned.",
+      "note": "The screenshot shows the default curve with LEGATO off and no targets assigned.",
       "controls": [
         ["modulation-curve", "Init", "Resets the Velocity modulation curve to the default straight line.", 1011, 118],
         ["modulation-curve", "Undo", "Undoes the last curve edit.", 1069, 118],
         ["modulation-curve", "Del Point", "Deletes the selected intermediate point.", 1140, 118],
         ["modulation", "Targets", "Opens the modulation destinations for this curve.", 1188, 118],
         ["modulation-curve", "Curve graph", "Tap to add or select a point, drag to move it, and drag the segment to bend it.", 8, 170],
-        ["modulation-curve", "Point", "Selects a point for numeric editing.", 142, 677],
+        ["modulation-curve", "Point", "Selects a point for numeric editing.", 60, 677],
         ["modulation-curve", "X", "Sets the input velocity at the selected point.", 318, 677],
         ["modulation-curve", "Y", "Sets the modulation output at the selected point.", 494, 677],
         ["modulation-curve", "Curve", "Bends the segment after the selected point.", 670, 677],
@@ -1376,7 +1374,7 @@
         ["lfo-shape-smooth", "Smooth", "Smooths transitions between points.", 1137, 416],
         ["lfo-shape-cycle-link", "Cycle Link", "Links the shape values at the start and end of the cycle.", 976, 669],
         ["lfo-shape-loop-link", "Loop Link", "Connects the values at the loop boundaries.", 1132, 669],
-        ["lfo-shape-point", "Point number", "Chooses the point to edit.", 142, 669],
+        ["lfo-shape-point", "Point number", "Chooses the point to edit.", 60, 669],
         ["lfo-shape-point-x", "X", "Sets the time of a selected inner point or the horizontal centre of a selection.", 318, 669],
         ["lfo-shape-point-y", "Y", "Sets the level of a selected point or the vertical centre of a selection.", 494, 669],
         ["lfo-shape-point-curve", "Curve", "Select a point to bend its segment. Curve is inactive in this view.", null, null],
@@ -1411,7 +1409,7 @@
       "section": "the-16-effects",
       "image": "fx_chorus",
       "controls": [
-        ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", 252, 286],
+        ["tempo-sync", "SYNC", "Ties the time or rate of the effect to the project tempo. Off, it is free.", 252, 286],
         ["filter-type", "FILTER", "Chooses whether the filter takes the highs or the lows from the copies.", 632, 286],
         ["chorus-delay", "DELAY", "Sets the starting delay of the first copy in each channel, up to 20 ms.", 44, 376],
         ["chorus-delay", "DELAY 2", "Sets the starting delay of the second copy in each channel, up to 20 ms.", 204, 376],
@@ -1420,7 +1418,7 @@
         ["output-level", "LEVEL", "Sets the output gain of the effect.", 684, 376],
         ["modulation-depth", "DEPTH", "Sets how far the delay times move, up to 26 ms.", 44, 582],
         ["feedback", "FEEDBACK", "Sends the copies around again for a more resonant sound.", 204, 582],
-        ["modulation-rate", "RATE", "Sets the speed of the effect modulation: hertz in free timing, a note value from Freeze and 32 bars to 1/16 in the Tempo modes of SYNC.", 364, 582]
+        ["modulation-rate", "RATE", "Sets the speed of the effect modulation: hertz, or with SYNC a note length from Freeze and 32 bars to 1/16, also dotted (D) and triplet (T).", 364, 582]
       ]
     },
     {
@@ -1468,15 +1466,15 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": "fx_delay_main",
-      "note": "This view uses Free (ms). In the Tempo modes TIME L and TIME R show note values. Mono has no second time.",
+      "note": "SYNC is off here. With SYNC, TIME L and TIME R show note values. Mono has no second time.",
       "controls": [
         ["delay-style", "STYLE", "Chooses the echo routing style and whether it uses a second delay.", 252, 286],
-        ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", 442, 286],
+        ["tempo-sync", "SYNC", "Ties the time or rate of the effect to the project tempo. Off, it is free.", 442, 286],
         ["feedback", "FEEDBACK", "Changes how much signal is fed back into the effect.", 44, 376],
         ["filter-cutoff", "CUTOFF", "Sets the center of the band that passes the feedback filter.", 204, 376],
         ["filter-bandwidth", "BANDWIDTH", "Sets the width of the band that passes the feedback filter. Lower values thin out the repeats.", 364, 376],
         ["wet-dry-mix", "MIX", "Balances the original signal with the processed signal.", 524, 376],
-        ["delay-time", "TIME L", "Sets the left delay: up to 501 ms in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.", 44, 582],
+        ["delay-time", "TIME L", "Sets the left delay: up to 501 ms, or with SYNC a note length from 4 bars to 1/64, also dotted (D) and triplet (T).", 44, 582],
         ["delay-time", "TIME R", "Sets the right delay when the style uses two times, like TIME L.", 204, 582]
       ]
     },
@@ -1605,13 +1603,13 @@
       "section": "the-16-effects",
       "image": "fx_flanger",
       "controls": [
-        ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", 252, 286],
+        ["tempo-sync", "SYNC", "Ties the time or rate of the effect to the project tempo. Off, it is free.", 252, 286],
         ["feedback", "FEEDBACK", "Sharpens the peaks of the sweep.", 44, 376],
         ["wet-dry-mix", "MIX", "Balances the original signal with the processed signal.", 204, 376],
         ["output-level", "LEVEL", "Sets the output gain of the effect.", 364, 376],
         ["modulation-depth", "DEPTH", "Sets how far the sweep moves.", 44, 582],
         ["modulation-phase", "PHASE", "Offsets the sweep of the right channel.", 204, 582],
-        ["modulation-rate", "RATE", "Sets the speed of the effect modulation: hertz in free timing, a note value from Freeze and 32 bars to 1/16 in the Tempo modes of SYNC.", 364, 582]
+        ["modulation-rate", "RATE", "Sets the speed of the effect modulation: hertz, or with SYNC a note length from Freeze and 32 bars to 1/16, also dotted (D) and triplet (T).", 364, 582]
       ]
     },
     {
@@ -1621,7 +1619,7 @@
       "section": "the-16-effects",
       "image": "fx_phaser",
       "controls": [
-        ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", 252, 286],
+        ["tempo-sync", "SYNC", "Ties the time or rate of the effect to the project tempo. Off, it is free.", 252, 286],
         ["feedback", "FEEDBACK", "Sharpens the peaks between the notches.", 44, 376],
         ["modulation-phase", "PHASE", "Offsets the sweep of the right channel.", 204, 376],
         ["wet-dry-mix", "MIX", "Balances the original signal with the processed signal.", 364, 376],
@@ -1630,7 +1628,7 @@
         ["phaser-poles", "POLES", "Sets the number of filter stages from 1 to 18. More stages add more notches.", 204, 582],
         ["modulation-depth", "DEPTH", "Sets how far the notches move.", 364, 582],
         ["modulation-center", "CENTER", "Sets the center frequency of the sweep.", 524, 582],
-        ["modulation-rate", "RATE", "Sets the speed of the effect modulation: hertz in free timing, a note value from Freeze and 32 bars to 1/16 in the Tempo modes of SYNC.", 684, 582]
+        ["modulation-rate", "RATE", "Sets the speed of the effect modulation: hertz, or with SYNC a note length from Freeze and 32 bars to 1/16, also dotted (D) and triplet (T).", 684, 582]
       ]
     },
     {
@@ -1642,7 +1640,7 @@
       "note": "This view shows Hall. Plate has no DECAY. Vintage shows DECAY and BRIGHTNESS in the places of SIZE and DECAY.",
       "controls": [
         ["reverb-algorithm", "ALGORITHM", "Chooses Plate, Hall, Vintage, Space or Abyss.", 252, 286],
-        ["predelay", "PRE-DELAY", "Sets the delay between the input and the effect response: milliseconds in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.", 44, 376],
+        ["predelay", "PRE-DELAY", "Sets the delay between the input and the effect response in milliseconds.", 44, 376],
         ["reverb-space", "SIZE", "Changes the size of the simulated space. In Plate it also sets the length of the tail.", 204, 376],
         ["reverb-space", "DECAY", "Sets how long the reverb tail lasts. Not used by Plate.", 364, 376],
         ["reverb-tone", "LOW CUT", "Removes low frequencies from the reverb.", 524, 376],
@@ -1696,7 +1694,7 @@
       "chapter": "fx",
       "section": "the-16-effects",
       "image": "fx_utility",
-      "note": "MONO FREQ appears while MONO BASS is on.",
+      "note": "MONO FREQ works while MONO BASS is on and is dimmed otherwise.",
       "controls": [
         ["stereo-width", "WIDTH", "Sets the stereo width of the effect.", 44, 376],
         ["pan", "PAN", "Moves the processed signal left or right.", 204, 376],
@@ -1733,8 +1731,8 @@
       "section": "the-16-effects",
       "image": "fx_bode_delay",
       "controls": [
-        ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", 252, 286],
-        ["delay-time", "DELAY", "Sets the feedback delay: milliseconds in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.", 44, 376],
+        ["tempo-sync", "SYNC", "Ties the time or rate of the effect to the project tempo. Off, it is free.", 252, 286],
+        ["delay-time", "DELAY", "Sets the feedback delay: milliseconds, or with SYNC a note length from 4 bars to 1/64, also dotted (D) and triplet (T).", 44, 376],
         ["bode-blur", "BLUR", "Smears the repeats in time.", 204, 376],
         ["stereo-width", "WIDTH", "Spreads the two shifted bands to the left and right.", 364, 376],
         ["stereo-routing", "SWAP", "Swaps the shifted bands between the left and right outputs.", 24, 602],
@@ -1750,8 +1748,8 @@
       "image": "fx_convolve_main",
       "controls": [
         ["impulse-response", "IMPULSE", "Opens the impulses of the preset and the folders to load a WAV file from.", 252, 286],
-        ["tempo-sync", "SYNC", "Chooses free timing or a beat division synchronized to the project tempo.", 442, 286],
-        ["predelay", "PRE-DELAY", "Sets the delay between the input and the effect response: milliseconds in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.", 44, 376],
+        ["tempo-sync", "SYNC", "Ties the time or rate of the effect to the project tempo. Off, it is free.", 442, 286],
+        ["predelay", "PRE-DELAY", "Sets the delay between the input and the effect response: milliseconds, or with SYNC a note length from 4 bars to 1/64, also dotted (D) and triplet (T).", 44, 376],
         ["impulse-response", "SIZE", "Plays the impulse response shorter or longer, from 10 to 1000%.", 204, 376],
         ["reverb-tone", "TONE", "Limits the effect to a band. The middle position leaves the full range.", 364, 376],
         ["impulse-envelope", "ATTACK", "Fades the impulse response in, up to 3 seconds.", 524, 376],

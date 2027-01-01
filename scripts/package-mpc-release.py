@@ -504,7 +504,7 @@ def package_mpc(
     if not version:
         version_xml = plugin_dir / "version.xml"
         if version_xml.is_file():
-            m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\.\d+\s*</version>", version_xml.read_text(encoding="utf-8"))
+            m = re.search(r"<version>\s*(\d+\.\d+\.\d+)\s*</version>", version_xml.read_text(encoding="utf-8"))
             if m:
                 version = m.group(1)
     if not version:

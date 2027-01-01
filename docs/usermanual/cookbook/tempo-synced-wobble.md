@@ -11,7 +11,7 @@ Start with **PRESET → Init**. Route Osc A to **F1**. Turn Filter 1 on, choose 
 ## Build the sound
 
 1. Set the MPC project to **174 BPM**. Choose **Osc A → WAVE → Saw**, one voice. Set **Filter 1** cutoff to 350 Hz and resonance to 25.
-2. Open **LFO 1**. Choose **TRI**, **TIMING → BPM**, **RATE → 1/8** and **MODE → Retrigger**. Leave DELAY and FADE IN at zero.
+2. Open **LFO 1**. Choose **TRI**, **SYNC** on, **RATE → 1/8** and **MODE → Retrigger**. Leave DELAY and FADE IN at zero.
 3. Tap **TARGETS → ADD TARGET → Filter 1 → Filter 1 Cutoff**. Set depth to **+30%**, choose **UNI** and keep the route on.
 4. Start playback and hold a low note for a bar of 4/4. Try **1/16** for the next bar, then return to **1/8**.
 

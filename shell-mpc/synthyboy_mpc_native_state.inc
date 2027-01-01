@@ -205,15 +205,15 @@
     nativeui::lfo::Bank nativeLfo;
     uint64_t nativeLfoAnnounced = 0;
     nativeui::lfoeditor::Bank nativeLfoEditor;
-    std::array<bool, nativeui::lfoeditor::kCount> nativeLfoEditorAcks {};   // display thread only
+    std::array<std::atomic<bool>, nativeui::lfoeditor::kCount> nativeLfoEditorAcks {};
     nativeui::seqeditor::Bank nativeSeqEditor;
     std::array<std::atomic<bool>, nativeui::seqeditor::kHandles> nativeSeqEditorAcks {};
     nativeui::lfodetail::Bank nativeLfoDetail;
-    std::array<bool, nativeui::lfodetail::kCount> nativeLfoDetailAcks {};   // display thread only
+    std::array<std::atomic<bool>, nativeui::lfodetail::kCount> nativeLfoDetailAcks {};
     static_assert (nativeui::kLfoDetailHandles == nativeui::lfodetail::kHandles);
     static_assert (nativeui::kMacroTextLines == nativeui::nativetext::kMacroLines);
     nativeui::lfopick::Bank nativeLfoPick;
-    std::array<bool, nativeui::lfopick::kCount> nativeLfoPickAcks {};   // display thread only
+    std::array<std::atomic<bool>, nativeui::lfopick::kCount> nativeLfoPickAcks {};
     // Program/chunk restoration can run concurrently with the overlay. Both writers
     // publish complete banks here; reads of these banks and audio callbacks do not lock
     // (native text, key-entry and choice-opener handles use short mutexes on the host UI thread).
@@ -274,16 +274,16 @@
     nativeui::NativeCellBank<nativeui::kPzActionSlots> nativePzActions;
     std::atomic<uint64_t> nativePzToolbarPreset {};
     std::atomic<int> nativePzPresentation {0};
-    std::array<bool, nativeui::kPzActionSlots> nativePzAcks {};
+    std::array<std::atomic<bool>, nativeui::kPzActionSlots> nativePzAcks {};
     std::mutex oscPresentationMutex;
     std::atomic<bool> preparedOscTabDue { false }, preparedOscSettingsDue { false }, preparedOscDetailDue { false };
     nativeui::osc::Bank nativeOsc;
     nativeui::osc::SettingsBank nativeOscSettings;
     nativeui::oscdetail::Bank nativeOscDetail;
-    std::array<bool, nativeui::oscdetail::kBindings> nativeOscDetailAcks {};
+    std::array<std::atomic<bool>, nativeui::oscdetail::kBindings> nativeOscDetailAcks {};
     std::atomic<int> nativeOscWarpMask { 0 };
     std::shared_ptr<const std::string> nativeOscSourceLabel;
-    std::array<bool, nativeui::osc::kSettingsAll> nativeOscSettingAcks {};   // display thread only
+    std::array<std::atomic<bool>, nativeui::osc::kSettingsAll> nativeOscSettingAcks {};
 
     void publishOscAbcState (int warpMask, const char* label)
     {
@@ -382,7 +382,7 @@
     std::atomic<uint64_t> nativeMacroTargetPreset {};
     int nativeMacroTargetAck = -1;
     nativeui::targets::Bank nativeModTargets;
-    std::array<bool, nativeui::targets::kHandles> nativeModTargetAcks {};
+    std::array<std::atomic<bool>, nativeui::targets::kHandles> nativeModTargetAcks {};
     nativeui::NativeCellBank<nativeui::mod::kFields> nativeMod;
     nativeui::NativeCellBank<nativeui::mod::kNavigation> nativeModNavigation;
     nativeui::NativeCellBank<nativeui::moddetail::kHandles> nativeModDetailNavigation;

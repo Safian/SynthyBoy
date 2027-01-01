@@ -27,7 +27,8 @@ constexpr int kFilterIndicators = 1;  // the dual-response toggle
 constexpr int kFilterIndicatorLastFrame = 3;
 constexpr int kFilterDualAvailableBit = 4;  // an internal bit, published on a skin gate of its own (kFilterDualAvailable)
 constexpr int kFilterCurveFields = FilterLegato - FilterPoint;
-constexpr int kFilterCurveStateValues = 2 * kFilterCurveFields;   // normalised, then plain
+constexpr int kFilterCurvePoints = 2 * kFilterCurveFields;   // the state value with the number of points
+constexpr int kFilterCurveStateValues = kFilterCurvePoints + 1;   // normalised, then plain, then the number of points
 constexpr const char* kFilterNames[FilterSlots] = {
     "Filter Power", "Filter Cutoff", "Filter Resonance", "Filter Drive", "Filter Mix",
     "Filter Keytrack", "Filter Env 1", "Filter Var", "Filter Comb Offset", "Filter Blend", "Filter Routing",

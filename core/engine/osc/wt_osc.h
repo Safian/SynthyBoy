@@ -444,8 +444,6 @@ public:
             curWarpTop[s] = std::clamp (t.warpAmount[s] + 0.5f * std::fabs (t.warpSpread[s]), 0.0f, 1.0f);
         }
         const int U = std::clamp (t.voices, 1, kMaxVoices);
-        const bool odd = (U & 1) != 0;
-        const int pairs = (U + 1) / 2;
         const double nyq = 0.5 * sampleRate;
         float ac = 1.0f, ad = 0.0f; // amplitudes of the centre pair and of the others
         // stereo spread: own channel a, other channel b (the sub: equal power)
@@ -459,42 +457,21 @@ public:
         else
         {
             // the unison law: a measured gain per voice count, centre and outer gains on the blend axis, the own / other channel gains of the spread
-            using namespace classicunison;
-            const float b = clamp01 (t.blend);
-            const float own = interp (kOwn, kSpreadAt, 7, w), other = interp (kOther, kSpreadAt, 7, w), total = own + other;
-            const float g = kG[U];
-            sa = own / total;
-            sb = other / total;
-            if (U == 1)
-            {
-                ac = 1.0f;
-                ad = 0.0f;
-            }
-            else
-            {
-                ac = g * (U == 2 ? 1.0f : interp (kCentre, kBlendAt, 11, b)) * (odd ? 1.0f : total);
-                ad = g * interp (kOuter, kBlendAt, 11, b) * total;
-            }
+            const auto ug = classicunison::voiceGains (U, clamp01 (t.blend), w, false);
+            ac = ug.ac;
+            ad = ug.ad;
+            sa = ug.sa;
+            sb = ug.sb;
         }
         // oscillator pan, 0 dB at the centre; the left lane takes the pan of the left channel, the right lane that of the right one
         const float panL = classicunison::panLeft (t.pan), panR = classicunison::panRight (t.panRight);
-        const int bump = odd ? 0 : 1;
-        const float divisor = static_cast<float> (std::max (1, U - 1));
-        // the detune offset of each pair depends on the voice count, the mode, the curve and the range only (not on pitch, frame, level or pan)
-        const bool offHit = !reference_ && offOk && offU == U && offMode == t.mode && offSub == t.sub && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
-        if (!offHit)
+        const int n = forEachUnisonLane (t, [&] (int lane, int pairIdx, float semisOffTotal, bool isCentre, bool isLeft, bool isFlat) noexcept
         {
-            offU = static_cast<uint8_t> (U);
-            offMode = static_cast<uint8_t> (t.mode);
-            offSub = t.sub;
-            offCurve = t.curve;
-            offRange = t.detuneSemis;
-            offOk = !reference_;
-        }
-        int n = 0;
-        auto addVoice = [&] (float semisOffTotal, float amp, float gainL, float gainR, int rank) noexcept
-        {
-            curInc[n] = voiceInc (n, t.semis + semisOffTotal, nyq, sampleRate);
+            const float amp = pairIdx == 0 ? ac : ad;
+            const float gainL = isCentre ? sa + sb : (isLeft ? sa : sb);
+            const float gainR = isCentre ? sa + sb : (isLeft ? sb : sa);
+            const int rank = isCentre ? U / 2 : unison::pitchRank (pairIdx, U, isFlat);
+            curInc[lane] = voiceInc (lane, t.semis + semisOffTotal, nyq, sampleRate);
             if (U == 1 && bandOnly (t))
             {
                 bandPanL = amp * gainL * panL;
@@ -505,35 +482,14 @@ public:
                     prevBandPanR = bandPanR;
                 }
             }
-            curGainL[n] = amp * gainL * panL * t.level;
-            curGainR[n] = amp * gainR * panR * t.level;
+            curGainL[lane] = amp * gainL * panL * t.level;
+            curGainR[lane] = amp * gainR * panR * t.level;
             if (rank == 0)
-                modulatorLane = n;
-            curFrameOf[n] = std::clamp (t.frame + t.frameSpread * unison::frameShare (rank), 0.0f, 1.0f);
+                modulatorLane = lane;
+            curFrameOf[lane] = std::clamp (t.frame + t.frameSpread * unison::frameShare (rank), 0.0f, 1.0f);
             for (int s = 0; s < 2; ++s)
-                curWarpA[s][n] = std::clamp (t.warpAmount[s] + t.warpSpread[s] * unison::warpShare (rank), 0.0f, 1.0f);
-            ++n;
-        };
-        for (int i = 0; i < pairs; ++i)
-        {
-            const float amp = i == 0 ? ac : ad;
-            if (odd && i == 0)
-            {
-                addVoice (unison::stackSemis (t.stack, 0, t.stackRepeat), amp, sa + sb, sa + sb, U / 2);
-                continue;
-            }
-            float tt = (static_cast<float> (2 * i + bump)) / divisor;
-            tt = std::clamp (tt, 0.0f, 1.0f);
-            if (!offHit)
-                for (int side = 0; side < 2; ++side)
-                    offValue[2 * i + side] = powerShape (unison::modeShape (tt, t.mode, detuneDraw[2 * i + side]), t.curve) * t.detuneSemis;
-            const bool leftFlat = unison::leftIsFlat (i, U);
-            const float leftSemis = leftFlat ? -offValue[2 * i] : offValue[2 * i], rightSemis = leftFlat ? offValue[2 * i + 1] : -offValue[2 * i + 1];
-            const float stackL = unison::stackSemis (t.stack, unison::stackStep (i, U, leftFlat), t.stackRepeat);
-            const float stackR = unison::stackSemis (t.stack, unison::stackStep (i, U, ! leftFlat), t.stackRepeat);
-            addVoice (stackL + leftSemis, amp, sa, sb, unison::pitchRank (i, U, leftFlat));   // the left channel voice
-            addVoice (stackR + rightSemis, amp, sb, sa, unison::pitchRank (i, U, ! leftFlat));    // the right channel voice
-        }
+                curWarpA[s][lane] = std::clamp (t.warpAmount[s] + t.warpSpread[s] * unison::warpShare (rank), 0.0f, 1.0f);
+        });
         curCount = n;
         prevModulatorGain = curModulatorGain;
         curModulatorGain = 0.5f * (panL + panR) * t.level;
@@ -667,42 +623,11 @@ public:
             float oldInc[kMaxVoices];
             for (int i = 0; i < oldCount; ++i)
                 oldInc[i] = curInc[i];
-            const int U = std::clamp (t.voices, 1, kMaxVoices);
             const double nyq = 0.5 * sampleRate;
-            const int firstPair = U & 1;
-            const int pairs = (U + 1) / 2;
-            const int bump = 1 - firstPair;
-            const float divisor = static_cast<float> (std::max (1, U - 1));
-            const bool offHit = offOk && offU == U && offMode == t.mode && offSub == t.sub && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
-            if (!offHit)
-            {
-                offU = static_cast<uint8_t> (U);
-                offMode = static_cast<uint8_t> (t.mode);
-                offSub = t.sub;
-                offCurve = t.curve;
-                offRange = t.detuneSemis;
-                offOk = true;
-            }
-            auto writeInc = [&] (int lane, float semisOffTotal) noexcept
+            const int U = forEachUnisonLane (t, [&] (int lane, int, float semisOffTotal, bool, bool, bool) noexcept
             {
                 curInc[lane] = voiceInc (lane, t.semis + semisOffTotal, nyq, sampleRate);
-            };
-            if (firstPair != 0)
-                writeInc (0, unison::stackSemis (t.stack, 0, t.stackRepeat));
-            for (int i = firstPair; i < pairs; ++i)
-            {
-                float tt = (static_cast<float> (2 * i + bump)) / divisor;
-                tt = std::clamp (tt, 0.0f, 1.0f);
-                if (!offHit)
-                    for (int side = 0; side < 2; ++side)
-                        offValue[2 * i + side] = powerShape (unison::modeShape (tt, t.mode, detuneDraw[2 * i + side]), t.curve) * t.detuneSemis;
-                const bool leftFlat = unison::leftIsFlat (i, U);
-                const float leftSemis = leftFlat ? -offValue[2 * i] : offValue[2 * i], rightSemis = leftFlat ? offValue[2 * i + 1] : -offValue[2 * i + 1];
-                // Pair indices end at (U - 1) / 2, so the last right lane is U - 1.
-                const int leftLane = 2 * i - firstPair;
-                writeInc (leftLane, unison::stackSemis (t.stack, unison::stackStep (i, U, leftFlat), t.stackRepeat) + leftSemis);
-                writeInc (leftLane + 1, unison::stackSemis (t.stack, unison::stackStep (i, U, ! leftFlat), t.stackRepeat) + rightSemis);
-            }
+            });
             curCount = U;
             for (int i = U; i < kMaxVoices; ++i)
                 curInc[i] = curInc[0];
@@ -3134,6 +3059,48 @@ private:
         update (t, pendingRate, unused);
         if (pendingMorph)
             updateMorph (pendingRate, false, nullptr);
+    }
+    /** Walks unison lanes in pair order (centre if odd, then left/right pairs), updating the detune offset cache on miss. Returns voice count U. */
+    template <typename Fn>
+    int forEachUnisonLane (const OscTick& t, Fn&& fn) noexcept
+    {
+        const int U = std::clamp (t.voices, 1, kMaxVoices);
+        const bool odd = (U & 1) != 0;
+        const int pairs = (U + 1) / 2;
+        const int bump = odd ? 0 : 1;
+        const float divisor = static_cast<float> (std::max (1, U - 1));
+        // the detune offset of each pair depends on the voice count, the mode, the curve and the range only (not on pitch, frame, level or pan)
+        const bool offHit = !reference_ && offOk && offU == U && offMode == t.mode && offSub == t.sub && sameBits (offCurve, t.curve) && sameBits (offRange, t.detuneSemis);
+        if (!offHit)
+        {
+            offU = static_cast<uint8_t> (U);
+            offMode = static_cast<uint8_t> (t.mode);
+            offSub = t.sub;
+            offCurve = t.curve;
+            offRange = t.detuneSemis;
+            offOk = !reference_;
+        }
+        int n = 0;
+        for (int i = 0; i < pairs; ++i)
+        {
+            if (odd && i == 0)
+            {
+                fn (n++, i, unison::stackSemis (t.stack, 0, t.stackRepeat), true, false, false);
+                continue;
+            }
+            float tt = (static_cast<float> (2 * i + bump)) / divisor;
+            tt = std::clamp (tt, 0.0f, 1.0f);
+            if (!offHit)
+                for (int side = 0; side < 2; ++side)
+                    offValue[2 * i + side] = powerShape (unison::modeShape (tt, t.mode, detuneDraw[2 * i + side]), t.curve) * t.detuneSemis;
+            const bool leftFlat = unison::leftIsFlat (i, U);
+            const float leftSemis = leftFlat ? -offValue[2 * i] : offValue[2 * i], rightSemis = leftFlat ? offValue[2 * i + 1] : -offValue[2 * i + 1];
+            const float stackL = unison::stackSemis (t.stack, unison::stackStep (i, U, leftFlat), t.stackRepeat);
+            const float stackR = unison::stackSemis (t.stack, unison::stackStep (i, U, ! leftFlat), t.stackRepeat);
+            fn (n++, i, stackL + leftSemis, false, true, leftFlat);
+            fn (n++, i, stackR + rightSemis, false, false, ! leftFlat);
+        }
+        return n;
     }
     // the results of the sines and of the detune curve of the last full update (keyed on their inputs: the same values as computing them again); see update ()
     bool reference_ = false;

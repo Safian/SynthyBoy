@@ -188,6 +188,7 @@ public:
         Dial,        // normalised 0 .. 1 of the parameter
         Number,      // a whole-number field in the units of the parameter
         NumberOct,   // transpose: OCT = steps of 12 semitones
+        NumberSem,   // transpose: SEM = semitones inside the octave (-11 .. +11)
         Choice,      // a choice parameter
         Toggle,
         UpDown,
@@ -918,6 +919,7 @@ public:
         {
             case T::Number: kind = n::SettingsNumber; break;
             case T::NumberOct: kind = n::SettingsOctave; break;
+            case T::NumberSem: kind = n::SettingsSemitone; break;
             case T::Toggle: kind = n::SettingsToggle; break;
             case T::Picto: kind = n::SettingsType; break;
             case T::Choice: case T::PictoPlain: kind = n::SettingsMenu; break;
@@ -936,6 +938,8 @@ public:
             return 0.0f;
         if (cell.kind == n::SettingsOctave)
             return static_cast<float> (octOf (static_cast<int> (std::lround (plain))) + 4) / 8;
+        if (cell.kind == n::SettingsSemitone)
+            return static_cast<float> (semOf (static_cast<int> (std::lround (plain))) + 11) / 22.0f;
         if (cell.kind == n::SettingsType)
         {
             const auto end = std::end (n::kTypeChoices);
@@ -971,6 +975,11 @@ public:
         {
             const int octave = static_cast<int> (std::lround (value * 8.0f)) - 4;
             plain = static_cast<float> (replaceOctave (static_cast<int> (std::lround (previous)), octave));
+        }
+        else if (item.type == T::NumberSem)
+        {
+            const int sem = static_cast<int> (std::lround (value * 22.0f)) - 11;
+            plain = static_cast<float> (replaceSemitone (static_cast<int> (std::lround (previous)), sem));
         }
         else if (item.type == T::Picto)
         {
@@ -1151,7 +1160,7 @@ public:
             }
             for (const auto& item : main_)
                 if (item.param >= 0 && item.full && item.hasCell && item.cell.rect.contains (x, y)
-                    && (item.type == T::Dial || item.type == T::Number || item.type == T::NumberOct || item.type == T::UpDown)
+                    && (item.type == T::Dial || item.type == T::Number || item.type == T::NumberOct || item.type == T::NumberSem || item.type == T::UpDown)
                     && synthyboy::modDestinationChoiceOf (static_cast<size_t> (item.param)) != 0
                     && std::find (nativeSettingsPaint_.begin(), nativeSettingsPaint_.end(), item.id) != nativeSettingsPaint_.end())
                     return { item.id, item.param };
@@ -1335,6 +1344,7 @@ public:
     static int octOf (int transpose) noexcept { return transpose / 12; }
     static int semOf (int transpose) noexcept { return transpose - 12 * (transpose / 12); }
     static int replaceOctave (int transpose, int octave) noexcept { return transposeFrom (octave, semOf (transpose)); }
+    static int replaceSemitone (int transpose, int sem) noexcept { return transposeFrom (octOf (transpose), sem); }
 
 private:
     static DetailPage tabTarget (const char* key) noexcept
@@ -1525,7 +1535,7 @@ private:
             bind (main_, kTuneOct, T::NumberOct, "transpose", "OCT");
             if (full_.hasNativeTune())
             {
-                bind (main_, kTuneSem, T::Dial, "transpose");
+                bind (main_, kTuneSem, T::NumberSem, "transpose", "SEM");
                 if (kind == oscmodel::Kind::Spectral || kind == oscmodel::Kind::Sub)
                     bind (main_, kTuneFin, T::Dial, "tune");
                 bind (main_, kTuneCrs, T::Dial, "pitch_coarse");
@@ -1716,6 +1726,7 @@ private:
                 if (it.id == kTuneFin) c.format = oscmodel::NumberFormat::IntSigned;
             }
             else if (it.type == T::NumberOct) { c.min = -4; c.max = 4; c.step = 1; c.def = 0; }
+            else if (it.type == T::NumberSem) { c.min = -11; c.max = 11; c.step = 1; c.def = 0; }
             else if (it.type == T::Dial)
             {
                 c.bipolar = pi.min < 0.0f && pi.max > 0.0f;
@@ -2089,8 +2100,8 @@ private:
         const int density = mode ("gran.density_mode"), length = mode ("gran.length_mode");
         const bool grains = density == 2;
         const char* suffix = it.id == kPanel + static_cast<int> (oscmodel::PanelSlot::Dens)
-            ? (grains ? "gran.density_grains" : density == 1 ? "gran.density_sync" : "gran.density")
-            : (length == 1 ? "gran.length_sync" : length == 2 && ! grains ? "gran.length_percent" : "gran.length");
+            ? (grains ? "gran.density_grains" : density == 1 ? "gran.density_beat" : "gran.density")
+            : (length == 1 ? "gran.length_beat" : length == 2 && ! grains ? "gran.length_percent" : "gran.length");
         if (it.key.compare (prefix_.size(), std::string::npos, suffix) == 0)
             return;
         it.key = prefix_ + suffix;
@@ -2177,6 +2188,7 @@ private:
                 }
                 case T::Number: c.value = plain; break;
                 case T::NumberOct: c.value = octOf (static_cast<int> (std::lround (plain))); break;
+                case T::NumberSem: c.value = semOf (static_cast<int> (std::lround (plain))); break;
                 case T::Choice:
                 {
                     showStepper (c, it.param, plain);
@@ -2630,8 +2642,6 @@ private:
         if (missing)
             missingText_ = name.empty() ? std::string ("content missing") : "content missing: " + name;
     }
-public:
-    bool isNativeRootLoadShown() const noexcept { return loadShown_ || nativeRootLoad(); }
 private:
     std::string missingText_;
 
@@ -3347,6 +3357,8 @@ private:
             return QRouter::encode (kVirtualSource, QRouter::kVirtual);
         if (it.type == T::NumberOct && it.param >= 0)
             return QRouter::encode (it.param, QRouter::kOct);   // Q 1 of the Tune group: the octaves of the transpose
+        if (it.type == T::NumberSem && it.param >= 0)
+            return QRouter::encode (it.param, QRouter::kSem);   // Q 2 of the Tune group: the semitones inside the octave
         return it.param;
     }
     /** The controls of the main page the engine does not read now (nativeui::ignored): what core/engine/voice/voice.cpp and core/engine/osc read for the type, its file and its modes. */

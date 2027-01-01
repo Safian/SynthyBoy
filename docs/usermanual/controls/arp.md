@@ -30,9 +30,9 @@ Keeps the notes playing after you release the keys. The next key starts a new ch
 
 Shows the next 16 steps for the held keys. The bright note plays now.
 
-### 7. TIMING
+### 7. SYNC
 
-Sets the unit of RATE: free in Hz, or tied to the tempo as straight, dotted or triplet steps.
+Ties RATE to the tempo. Off, RATE is free in Hz.
 
 ### 8. START
 
@@ -44,7 +44,7 @@ Chooses the order of the notes. PATTERN opens the [pattern editor](arp-pattern.m
 
 ### 10. RATE
 
-Sets the length of a step in the unit of TIMING.
+Sets the length of a step: with SYNC a note length, straight, dotted (D) or triplet (T), else a rate in Hz.
 
 ### 11. GATE
 
@@ -52,11 +52,11 @@ Sets the length of the notes in percent of a step. Above 100% the notes overlap.
 
 ### 12. SWING
 
-The swing of the instrument: 50% is straight, above it every second note of DIVISION comes late, below it early.
+The swing of the instrument, 25% to 75%: 50% is straight, above it every second note of DIVISION comes late, below it early. 67% is the triplet feel, 75% the dotted one.
 
 ### 13. DIVISION
 
-Sets the note length SWING works on. Dimmed while SWING is 50%.
+Sets the note length SWING works on. A length shorter than an arpeggiator step counts as the step. Dimmed while SWING is 50%, which moves nothing.
 
 ### 14. CHANCE
 

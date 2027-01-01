@@ -4,6 +4,7 @@
 #pragma once
 
 #include "synthyboy/modulation.h"
+#include "synthyboy/notes.h"
 #include "synthyboy/params.h"
 
 namespace synthyboy
@@ -11,8 +12,12 @@ namespace synthyboy
 namespace rows
 {
 constexpr const char* const kOffOn[] = { "Off", "On" };
-constexpr const char* const kDivisions[] = { "Freeze", "32 bars", "16 bars", "8 bars", "4 bars", "2 bars", "1 bar", "1/2 note",
-                                             "1/4 note", "1/8 note", "1/16 note", "1/32 note", "1/64 note" };
+// D dotted, T triplet, from the longest note to the shortest (notes::at gives the place)
+constexpr const char* const kNotes[] = { "Freeze", "32 bars D", "32 bars", "16 bars D", "32 bars T", "16 bars", "8 bars D", "16 bars T", "8 bars", "4 bars D", "8 bars T", "4 bars",
+                                         "2 bars D", "4 bars T", "2 bars", "1 bar D", "2 bars T", "1 bar", "1/2D", "1 bar T", "1/2", "1/4D", "1/2T", "1/4", "1/8D", "1/4T", "1/8",
+                                         "1/16D", "1/8T", "1/16", "1/32D", "1/16T", "1/32", "1/64D", "1/32T", "1/64", "1/128D", "1/64T", "1/128", "1/256D", "1/128T", "1/256",
+                                         "1/512D", "1/256T", "1/512", "1/512T" };
+static_assert (sizeof kNotes / sizeof *kNotes == notes::kCount);
 constexpr const char* const kFilterModels[] = { "Analog", "Dirty", "Ladder", "Digital", "Diode", "Formant", "Comb", "Phaser", "Multi SVF",
                                                 "Slope", "EQ 6 dB", "Ring Mod", "Sample Hold", "Smear", "French LP", "Add Bass", "Scream",
                                                 "New Wsp", "DJ Mixer", "Diffusor", "EMS Ladder", "PZ SVF",
@@ -75,6 +80,12 @@ constexpr ParamInfo window (const char* key, const char* name, const char* group
 {
     return { hashKey (key), key, name, group, 0.0f, static_cast<float> (n - 1), static_cast<float> (def), 1.0f, 1.0f, Scale::stepped, Unit::none,
              kParamAutomatable | kParamStepped, list + first, static_cast<uint16_t> (n), ChoiceSet::list, 0, 0 };
+}
+
+/** A note value: the window of kNotes, with a straight division as the default. */
+constexpr ParamInfo note (const char* key, const char* name, const char* group, notes::Window w, int division)
+{
+    return window (key, name, group, kNotes, w.first, w.count, notes::at (division) - w.first);
 }
 
 constexpr ParamInfo onOff (const char* key, const char* name, const char* group, bool def)

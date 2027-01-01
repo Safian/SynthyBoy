@@ -26,3 +26,6 @@ docs/screens/videos/
 
 # Local MPC SSH destinations
 devices.env
+
+# Local dsp-knowledge skill
+.agents/skills/dsp-knowledge/

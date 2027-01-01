@@ -37,7 +37,7 @@ cd pm && COPYFILE_DISABLE=1 tar cf - "OpenMPC - VST - Plugin Manager" | ssh -o B
 Use `tar | ssh`: the device has BusyBox and scp/rsync may be missing. XL: `/nvme/VST2 Plugins`.
 
 ## Install the SynthyBoy package
-Use the [device build and install guide](../../../docs/MPC.md#build). For an existing package, pass its `Safian - VST - SynthyBoy` folder to `scripts/k61-install.sh` or `scripts/xl-install.sh`. These restart the app. Save work first and compare the installed module’s MD5.
+Use the [device build and install guide](../../../docs/MPC.md#build). For an existing package, pass its `Safian - VST - SynthyBoy` folder to `scripts/k61-install.sh` or `scripts/xl-install.sh`. These restart the app. Save work first and compare the installed module’s MD5. To copy folders of a device to this computer and compare every file, use `scripts/device-backup.sh k61|xl OUT_DIR PATH...` (it only reads on the device).
 
 ## After copying
 - After manual copying restart the MPC application or device to discover the new plugin.

@@ -60,7 +60,6 @@
 #include "event_inbox.h"
 #include "external_matrix.h"
 #include "local_mod_bus.h"
-#include "clip_bridge.h"
 #include "output_stage.h"
 #include "safe_file.h"
 #include "plugin_paths.h"
@@ -71,6 +70,7 @@
 #include "native_osc_settings_bank.h"
 #include "native_env_bank.h"
 #include "warp_choice_groups.h"
+#include "../core/engine/osc/warp.h"
 #include "filter_style_groups.h"
 
 #ifndef SYNTHYBOY_VST2_VERSION

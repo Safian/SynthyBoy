@@ -9,7 +9,7 @@ set_target_properties(synthyboy_filter_response PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_options(synthyboy_filter_response PRIVATE -Wall -Wextra -Wpedantic)
 
 # the curve of a factory preset: every line of the output is checked (point count, finite numbers, the axis from 20 Hz to 20 kHz)
-set(SB_FR_PRESET "${PROJECT_SOURCE_DIR}/content/presets/Bass/rubber_hammer.sbpreset")
+set(SB_FR_PRESET "${PROJECT_SOURCE_DIR}/content/presets/Midbass/rubber_hammer.sbpreset")
 add_test(NAME synthyboy_filter_response_cli
          COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:synthyboy_filter_response> -DPRESET=${SB_FR_PRESET} -DPOINTS=64
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/check_cli_output.cmake")

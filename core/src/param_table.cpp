@@ -62,7 +62,7 @@ constexpr const char* const kWarpTypes1[] = { "None", "Sync", "Formant", "Quanti
 constexpr const char* const kWarpTypes2[] = { "None", "Sync", "Formant", "Quantize", "Squeeze", "Pulse", "RM from Osc 1", "RM from Osc 3", SB_WARPS ("Osc 1", "Osc 3", "Osc 4") };
 constexpr const char* const kWarpTypes3[] = { "None", "Sync", "Formant", "Quantize", "Squeeze", "Pulse", "RM from Osc 1", "RM from Osc 2", SB_WARPS ("Osc 1", "Osc 2", "Osc 4") };
 constexpr const char* const kWarpTypes4[] = { "None", "Sync", "Formant", "Quantize", "Squeeze", "Pulse", "RM from Osc 1", "RM from Osc 2", SB_WARPS ("Osc 1", "Osc 2", "Osc 3") };
-constexpr const char* const kLfoSync[] = { "Free (Hz)", "Tempo", "Tempo dotted", "Tempo triplet", "Key follow" };
+constexpr const char* const kLfoSync[] = { "Free (Hz)", "Tempo", "Key follow" };
 constexpr const char* const kLfoSyncTypes[] = { "Retrigger", "Free-run", "Envelope", "Sustain envelope", "Loop at point", "Loop and hold" };
 constexpr const char* const kRandomSyncTypes[] = { "Retrigger", "Free-run" };
 constexpr const char* const kRandomVoices[] = { "Per voice", "Stereo", "Mono" };
@@ -72,12 +72,14 @@ constexpr const char* const kLfoDirections[] = { "Forward", "Reverse", "Ping pon
 constexpr const char* const kSeqEngines[] = { "Arp", "Seq" };
 constexpr const char* const kArpModes[] = { "Up", "Down", "Up + Down", "As played", "Random", "Random once", "Random drift", "Pattern" };
 constexpr const char* const kSeqMotions[] = { "Forward", "Reverse", "Ping pong", "Random" };
-constexpr const char* const kSeqTimings[] = { "Hz", "BPM", "Dotted", "Triplet" };
 constexpr const char* const kSeqStarts[] = { "Key", "Song", "Grid" };
-constexpr const char* const kSeqBeatRetrigs[] = { "Off", "1/16", "1/8", "1/8 D", "1/4", "1/4 D", "1/2", "1/2 D", "1/2 DD", "1 bar" };
+constexpr const char* const kSeqBeatRetrigs[] = { "Off", "1/16", "1/8", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1/2DD", "1 bar" };
 constexpr const char* const kSeqVelRamps[] = { "Off", "On", "Retrigger" };
 constexpr const char* const kArpStepActions[] = { "Note", "Chord" };
-constexpr const char* const kSeqDivisions[] = { "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", "1/128", "1/256" };
+// D dotted, T triplet, from the longest step to the shortest (seq::noteOf gives the place)
+constexpr const char* const kSeqNotes[] = { "2 bars D", "2 bars", "1 bar D", "2 bars T", "1 bar", "1/2D", "1 bar T", "1/2", "1/4D", "1/2T",
+                                               "1/4", "1/8D", "1/4T", "1/8", "1/16D", "1/8T", "1/16", "1/32D", "1/16T", "1/32",
+                                               "1/64D", "1/32T", "1/64", "1/128D", "1/64T", "1/128", "1/256D", "1/128T", "1/256", "1/256T" };
 constexpr const char* const kSwingDivisions[] = { "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", "1/128" };
 constexpr const char* const kEnvUnits[] = { "Milliseconds", "Beats" };
 constexpr const char* const kScaleKeys[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
@@ -121,8 +123,7 @@ constexpr const char* const kRatioSources[] = { "Base note", "Osc 1", "Osc 2", "
 constexpr const char* const kGrainWindows[] = { "Hann", "Welch", "Gaussian", "Blackman-Harris", "Sinc", "Tukey", "Triangle", "Trapezoid", "ExpDec", "Exp Dec Rev" };
 constexpr const char* const kGrainRateModes[] = { "Free", "BPM Sync", "Grains" };
 constexpr const char* const kGrainLengthModes[] = { "Free", "BPM Sync", "Percent" };
-constexpr const char* const kGrainDivisions[] = { "32 Bars", "16 Bars", "8 Bars", "4 Bars", "2 Bars", "1/1", "1/1T", "1/1.", "1/2", "1/2T", "1/2.", "1/4", "1/4T", "1/4.", "1/8", "1/8T", "1/8.", "1/16", "1/16T", "1/16.",
-                                                  "1/32", "1/32T", "1/32.", "1/64", "1/64T", "1/64.", "1/128", "1/128T", "1/128.", "1/256", "1/512" };
+
 constexpr const char* const kSpawnPatterns[] = { "Together", "Even", "Exp", "Random" };
 constexpr const char* const kVoiceCtlLfoScaleModes[] = { "Free", "Snap" };
 
@@ -237,11 +238,11 @@ constexpr float kVoiceCutoffMin = 8.1758f, kVoiceCutoffMax = 22094.6f;
     pick ("osc" #N ".gran.window_shape", "Osc " #N " Grain Window Shape", "Osc " #N " / Granular", kGrainWindows, 0), \
     pick ("osc" #N ".gran.density_mode", "Osc " #N " Grain Density Mode", "Osc " #N " / Granular", kGrainRateModes, 2), \
     cont ("osc" #N ".gran.density", "Osc " #N " Grain Density", "Osc " #N " / Granular", 0.01f, 1000.0f, 3.90625f, Unit::Hz, kMod, 2, 0.25f), \
-    pick ("osc" #N ".gran.density_sync", "Osc " #N " Grain Density Division", "Osc " #N " / Granular", kGrainDivisions, 17), \
+    note ("osc" #N ".gran.density_beat", "Osc " #N " Grain Density Division", "Osc " #N " / Granular", notes::kGrain, notes::kSixteenth), \
     cont ("osc" #N ".gran.density_grains", "Osc " #N " Grain Density Grains", "Osc " #N " / Granular", 0.5f, 30.0f, 7.5f, Unit::none, kMod), \
     pick ("osc" #N ".gran.length_mode", "Osc " #N " Grain Length Mode", "Osc " #N " / Granular", kGrainLengthModes, 0), \
     cont ("osc" #N ".gran.length", "Osc " #N " Grain Length", "Osc " #N " / Granular", 1.0f, 10000.0f, 625.0f, Unit::ms, kMod, 1, 0.5f), \
-    pick ("osc" #N ".gran.length_sync", "Osc " #N " Grain Length Division", "Osc " #N " / Granular", kGrainDivisions, 17), \
+    note ("osc" #N ".gran.length_beat", "Osc " #N " Grain Length Division", "Osc " #N " / Granular", notes::kGrain, notes::kSixteenth), \
     cont ("osc" #N ".gran.length_percent", "Osc " #N " Grain Length Percent", "Osc " #N " / Granular", 5.0f, 800.0f, 203.75f, Unit::percent, kMod, 0), \
     onOff ("osc" #N ".gran.jump_start", "Osc " #N " Grain Jump Start", "Osc " #N " / Granular", true), \
     whole ("osc" #N ".gran.max_grains", "Osc " #N " Grain Max Grains", "Osc " #N " / Granular", 1.0f, 128.0f, 128.0f, Unit::none, kAuto), \
@@ -326,7 +327,7 @@ constexpr float kVoiceCutoffMin = 8.1758f, kVoiceCutoffMax = 22094.6f;
     pick ("lfo" #N ".shape", "LFO " #N " Shape", "LFO " #N, kLfoShapes, 0), \
     cont ("lfo" #N ".rate", "LFO " #N " Rate", "LFO " #N, 0.01f, 200.0f, 2.0f, Unit::Hz, kMod, 2, 0.25f), \
     pick ("lfo" #N ".sync", "LFO " #N " Sync", "LFO " #N, kLfoSync, 0), \
-    pick ("lfo" #N ".division", "LFO " #N " Rate BPM", "LFO " #N, kDivisions, 8), \
+    note ("lfo" #N ".rate_beat", "LFO " #N " Rate BPM", "LFO " #N, notes::kLfo, notes::kQuarter), \
     pick ("lfo" #N ".sync_type", "LFO " #N " Trigger", "LFO " #N, kLfoSyncTypes, 0), \
     cont ("lfo" #N ".phase", "LFO " #N " Phase", "LFO " #N, 0.0f, 360.0f, 0.0f, Unit::degrees, kMod, 0), \
     cont ("lfo" #N ".fade_in", "LFO " #N " Fade In", "LFO " #N, 0.0f, 8000.0f, 0.0f, Unit::ms, kMod, 1, 0.4f), \
@@ -345,7 +346,7 @@ constexpr float kVoiceCutoffMin = 8.1758f, kVoiceCutoffMax = 22094.6f;
     pick ("rlfo" #N ".style", "Random LFO " #N " Style", "Random LFO " #N, kRandomStyles, 0), \
     cont ("rlfo" #N ".rate", "Random LFO " #N " Rate", "Random LFO " #N, 0.01f, 200.0f, 2.0f, Unit::Hz, kMod, 2, 0.25f), \
     pick ("rlfo" #N ".sync", "Random LFO " #N " Sync", "Random LFO " #N, kLfoSync, 0), \
-    pick ("rlfo" #N ".division", "Random LFO " #N " Rate BPM", "Random LFO " #N, kDivisions, 9), \
+    note ("rlfo" #N ".rate_beat", "Random LFO " #N " Rate BPM", "Random LFO " #N, notes::kLfo, notes::kEighth), \
     pick ("rlfo" #N ".sync_type", "Random LFO " #N " Trigger", "Random LFO " #N, kRandomSyncTypes, 0), \
     pick ("rlfo" #N ".voices", "Random LFO " #N " Voices", "Random LFO " #N, kRandomVoices, 0), \
     whole ("rlfo" #N ".keytrack_transpose", "Random LFO " #N " Key Follow Transpose", "Random LFO " #N " / Key Follow", -60.0f, 36.0f, -12.0f, Unit::semitone, kMod), \
@@ -557,15 +558,15 @@ constexpr ParamInfo kRaw[] = {
     // arpeggiator and step sequencer; the swing also moves the clip player, 50 is straight
     onOff ("seq.on", "Arp / Seq Enable", "Arp / Seq", false),
     pick ("seq.engine", "Arp / Seq Engine", "Arp / Seq", kSeqEngines, 0),
-    cont ("master.swing", "Master Swing", "Master", 12.5f, 87.5f, 50.0f, Unit::percent, kAuto, 1),
+    cont ("master.swing", "Master Swing", "Master", 25.0f, 75.0f, 50.0f, Unit::percent, kAuto, 1),
     pick ("master.swing_division", "Master Swing Division", "Master", kSwingDivisions, 3),
     pick ("seq.mode", "Arp Mode", "Arp / Seq", kArpModes, 0),
     pick ("seq.motion", "Seq Motion", "Arp / Seq", kSeqMotions, 0),
     onOff ("seq.hold", "Arp / Seq Hold", "Arp / Seq", false),
-    pick ("seq.timing", "Arp / Seq Timing", "Arp / Seq", kSeqTimings, 1),
+    onOff ("seq.sync", "Arp / Seq Sync", "Arp / Seq", true),
     pick ("seq.start", "Arp / Seq Start", "Arp / Seq", kSeqStarts, 0),
     logc ("seq.rate", "Arp / Seq Rate", "Arp / Seq", 1.0f, 250.0f, 8.0f, Unit::Hz, kMod, 2),
-    modPick ("seq.division", "Arp / Seq Rate BPM", "Arp / Seq", kSeqDivisions, 5),
+    modPick ("seq.rate_beat", "Arp / Seq Rate BPM", "Arp / Seq", kSeqNotes, 16),
     cont ("seq.gate", "Arp / Seq Gate", "Arp / Seq", 0.0f, 200.0f, 100.0f, Unit::percent, kMod, 0),
     SB_PCT ("seq.chance", "Arp / Seq Chance", "Arp / Seq", 100.0f, kMod),
     whole ("seq.range", "Arp Range", "Arp / Seq", 0.0f, 8.0f, 0.0f, Unit::none, kMod),

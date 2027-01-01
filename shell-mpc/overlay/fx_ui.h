@@ -1220,19 +1220,14 @@ private:
     }
 
 
-    static float beatsOfDivision (int d) noexcept
+    /** The delay time in milliseconds: free, or a note value at the tempo of the host. */
+    float delayMs (const Item& item, int type, IInstanceView& inst, const char* timeKey, const char* noteKey) const
     {
-        static const float kBeats[9] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f };
-        return kBeats[std::clamp (d, 0, 8)];
-    }
-    /** The delay time in milliseconds: free, or a note value at the tempo of the host (straight, dotted, triplet). */
-    float delayMs (const Item& item, int type, IInstanceView& inst, const char* timeKey, const char* divKey) const
-    {
-        const int sync = static_cast<int> (std::lround (plainOfKey (item, type, inst, "delay.sync", 1.0f)));
-        if (sync <= 0)
+        if (plainOfKey (item, type, inst, "delay.sync", 1.0f) < 0.5f)
             return plainOfKey (item, type, inst, timeKey, 300.0f) - 1.0f;   // the free TIME counts from 1 ms (core/engine/fx/fx_effects.h)
-        const float factor = sync == 2 ? 1.5f : (sync == 3 ? 2.0f / 3.0f : 1.0f);
-        return beatsOfDivision (static_cast<int> (std::lround (plainOfKey (item, type, inst, divKey, 5.0f)))) * factor * static_cast<float> (60000.0 / std::max (20.0, inst.bpm()));
+        namespace notes = synthyboy::notes;
+        const int note = notes::kFxTime.first + static_cast<int> (std::lround (plainOfKey (item, type, inst, noteKey, static_cast<float> (notes::at (notes::kQuarter) - notes::kFxTime.first))));
+        return notes::beats<float> (note) * static_cast<float> (60000.0 / std::max (20.0, inst.bpm()));
     }
 
     void pullDisplay (IInstanceView& inst, const Item& item, int type, ui::FxDisplay& d)
@@ -1295,8 +1290,8 @@ private:
             }
             case K::Delay:
             {
-                d.delay.timeMs1 = delayMs (item, type, inst, "delay.time", "delay.division");
-                d.delay.timeMs2 = delayMs (item, type, inst, "delay.time2", "delay.division2");
+                d.delay.timeMs1 = delayMs (item, type, inst, "delay.time", "delay.time_beat");
+                d.delay.timeMs2 = delayMs (item, type, inst, "delay.time2", "delay.time2_beat");
                 d.delay.feedback = plainOfKey (item, type, inst, "delay.feedback", 40.0f) * 0.01f;
                 d.delay.style = static_cast<int> (std::lround (plainOfKey (item, type, inst, "delay.style", 1.0f)));
                 d.delay.offsetL = plainOfKey (item, type, inst, "delay.offset_left", 1.0f);

@@ -3,7 +3,7 @@
 See the [project scope](README.md) and [architecture](docs/ARCHITECTURE.md). MPC Desktop, desktop project swapping and other plugin hosts are out of scope.
 
 ## Rules
-- Alpha builds need no backward compatibility. See [project risks](docs/VERSIONS.md).
+- Builds before 1.0 need no backward compatibility. See [project risks](docs/VERSIONS.md).
 - Keep rules, docs and comments short. State current facts. Omit dates, history and attribution except in measurement records and required notices.
 - Reuse existing files, assets, tokens and logic. Keep one source per fact.
   - skin pictures: `skin/`; fonts: `shell-mpc/overlay/fonts/`; colour and size tokens: `components/colors.json` + `components/sizes.json`.
@@ -27,7 +27,7 @@ See the [project scope](README.md) and [architecture](docs/ARCHITECTURE.md). MPC
 
 ## Build and check
 
-**Alpha defaults for all workers and coordinators. A direct user instruction overrides them for that task.**
+**Pre-1.0 defaults for all workers and coordinators. A direct user instruction overrides them for that task.**
 
 - Review the diff, fix issues and remove completed backlog items. Keep unresolved items open, including those awaiting hardware evidence or user input.
 - Regenerate required product files. Leave tests untouched. No automatic builds, tests, audits, sanitizers, device access or photos.

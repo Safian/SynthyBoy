@@ -114,6 +114,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         // VST2: value is the program index, index is unused
         int prog = static_cast<int>(value);
         synthyboy_mpc::startupTimes().noteProgramCall (synthyboy_mpc::StartupTimes::kPcSetProgram, prog);
+        if (! inst->hostHasPrograms()) return 1;   // the presets are the package's preset files: the host must not replace the restored sound by selecting its only program again
         int numProgs = inst->numPrograms();
         // Out of range: do nothing
         if (prog < 0 || prog >= numProgs) return 1;
@@ -198,7 +199,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
     {
         if (!inst) return 0;
         synthyboy_mpc::startupTimes().noteProgramCall (synthyboy_mpc::StartupTimes::kPcGetProgram, 0);
-        return inst->currentProgram.load (std::memory_order_relaxed);
+        return inst->hostHasPrograms() ? inst->currentProgram.load (std::memory_order_relaxed) : 0;
     }
 
     case effSetProgramName:
@@ -225,8 +226,8 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
             synthyboy_mpc::startupTimes().noteProgramCall (synthyboy_mpc::StartupTimes::kPcGetProgramNameIndexed, static_cast<int> (value));
         if (!inst || !name || index < 0) return 0;
         // value = the VST2 category (-1: no category); the list is flat, the category is ignored. The buffer is char[kVstMaxProgNameLen + 1]: the name is cut to what fits.
-        if (index >= inst->numPrograms()) return 0;
-        const std::string listName = index == 0 ? std::string ("Init") : inst->programs[static_cast<size_t> (index - 1)].name;
+        if (index >= inst->hostNumPrograms()) return 0;
+        const std::string listName = ! inst->hostHasPrograms() ? currentProgramName (inst) : index == 0 ? std::string ("Init") : inst->programs[static_cast<size_t> (index - 1)].name;
         synthyboy_mpc::putBounded (name, kVstMaxProgNameLen + 1, synthyboy_mpc::truncateUtf8 (listName, synthyboy_mpc::kProgramNameMax).c_str());
         return 1;
     }
@@ -453,9 +454,17 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                 MPCKIT_LOG ("host-edit", info, "effSetChunk decoded instance=%u program=%d notePoints=%zu velocityPoints=%zu",
                             inst->logId, idx, newContent.noteCurve.size(), newContent.velocityCurve.size());
 
+                std::string name;
+                const bool hasName = idx != -1 && synthyboy_mpc::programNameFromChunk (chunk, static_cast<size_t> (size), name);
+                const int r = idx != -1 ? synthyboy_mpc::resolveProgram (inst->programs, idx, hasName, name) : -1;
+                // The MPC sends a browser XPL as a bank chunk too: a known program without a saved instance key. Its content is built like that of effSetProgram, off the host's thread when it is not ready.
+                const bool presetPick = r >= 0 && identity.empty();
+                const bool audible = ! (presetPick && inst->backgroundLoadWanted (newValues, newContent));
+                const float trimDb = programTierTrimDb (inst, r);
+
                 inst->programEpochClose();   // a chunk restore keeps its refresh: nothing measured says the host re-reads after it
                 const PluginInstance::QBindingRestore qBindingRestore (*inst);
-                (void) applyStateImpl (inst, newValues, std::move (newContent), true, [&] {
+                const uint64_t serial = applyStateImpl (inst, newValues, std::move (newContent), audible, [&] {
                     inst->restoreOpen();   // the restore window: the host's write-back of the saved parameter values is an echo (PluginInstance::restoreActive)
                     {
                         // the selectors of the project; a chunk without them leaves them as they are. The display thread tells the host (the proxies' values follow the instances)
@@ -502,19 +511,13 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                     }
                     else
                     {
-                        // Has a program number: try to read the name
-                        std::string name;
-                        bool hasName = synthyboy_mpc::programNameFromChunk(chunk, static_cast<size_t>(size), name);
-                        int r = synthyboy_mpc::resolveProgram (inst->programs, idx, hasName, name);
-
+                        inst->tierTrimDb.store (trimDb, std::memory_order_relaxed);   // the chunk does not carry the trim of the preset: it is the preset file's
                         if (r >= 0)
                         {
                             inst->currentProgram.store (r, std::memory_order_relaxed);
                             inst->setNoProgram (false, std::string());
                             inst->protectedProgram.store (r, std::memory_order_relaxed);
-                            // The MPC sends a browser XPL as a bank chunk too. Only a resolved factory
-                            // program without a saved instance key can start the picker handoff.
-                            return r > 0 && identity.empty();
+                            return presetPick;   // only a picked preset can start the picker handoff
                         }
                         else
                         {
@@ -525,7 +528,9 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
                         }
                     }
                     return false;
-                });
+                }, true);   // the limiter and the trim take effect with the sound, as for a program
+                if (! audible)
+                    inst->startProgramLoad (serial, newValues);
                 inst->requestPlayPresentation();
             }
             else
@@ -707,6 +712,7 @@ static VstIntPtr dispatch(AEffect* e, VstInt32 opcode, VstInt32 index,
         if (inst && index == synthyboy_mpc::kVendorSynchronousLoads)
         {
             inst->synchronousLoads.store (value != 0, std::memory_order_relaxed);
+            e->numPrograms = static_cast<VstInt32> (inst->hostNumPrograms());
             return 1;
         }
         return 0;

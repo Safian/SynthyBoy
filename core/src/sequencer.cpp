@@ -16,14 +16,14 @@ namespace
 {
 struct Indices
 {
-    int on, engine, mode, motion, hold, timing, start, rate, division, gate, chance, range, shift, transpose, keyLow, keyHigh, steps, retrig, beatRetrig, stepAction, wrap, fold, foldKey, velRamp, velTime, velTarget;
+    int on, engine, mode, motion, hold, sync, start, rate, note, gate, chance, range, shift, transpose, keyLow, keyHigh, steps, retrig, beatRetrig, stepAction, wrap, fold, foldKey, velRamp, velTime, velTarget;
 };
 
 const Indices& indices() noexcept
 {
     static const auto at = [] (const char* key) { return findParamIndex (hashKey (key)); };
-    static const Indices ix { at ("seq.on"), at ("seq.engine"), at ("seq.mode"), at ("seq.motion"), at ("seq.hold"), at ("seq.timing"), at ("seq.start"),
-                              at ("seq.rate"), at ("seq.division"), at ("seq.gate"), at ("seq.chance"), at ("seq.range"), at ("seq.shift"),
+    static const Indices ix { at ("seq.on"), at ("seq.engine"), at ("seq.mode"), at ("seq.motion"), at ("seq.hold"), at ("seq.sync"), at ("seq.start"),
+                              at ("seq.rate"), at ("seq.rate_beat"), at ("seq.gate"), at ("seq.chance"), at ("seq.range"), at ("seq.shift"),
                               at ("seq.transpose"), at ("seq.key_low"), at ("seq.key_high"), at ("seq.steps"), at ("seq.retrig"),
                               at ("seq.beat_retrig"), at ("seq.step_action"), at ("seq.wrap"), at ("seq.fold"), at ("seq.fold_key"), at ("seq.vel_ramp"),
                               at ("seq.vel_time"), at ("seq.vel_target") };
@@ -47,7 +47,7 @@ static double rateKnobOfHz (double hz) noexcept
 const int* seq::modulatedParams() noexcept
 {
     const Indices& ix = indices();
-    static const int list[kNumModulated] = { ix.rate, ix.division, ix.gate, ix.chance, ix.range, ix.shift, ix.transpose, ix.wrap, ix.foldKey, ix.velTarget };
+    static const int list[kNumModulated] = { ix.rate, ix.note, ix.gate, ix.chance, ix.range, ix.shift, ix.transpose, ix.wrap, ix.foldKey, ix.velTarget };
     return list;
 }
 
@@ -61,9 +61,9 @@ seq::Config seq::configOf (const float* plain, const float* modulation) noexcept
     c.engine = whole (ix.engine);
     c.mode = whole (ix.mode);
     c.motion = whole (ix.motion);
-    c.timing = whole (ix.timing);
+    c.sync = plain[ix.sync] >= 0.5f;
     c.start = whole (ix.start);
-    c.division = whole (ix.division);
+    c.note = whole (ix.note);
     c.rateHz = plain[ix.rate];
     c.gate = plain[ix.gate];
     c.chance = plain[ix.chance];
@@ -96,7 +96,8 @@ seq::Config seq::configOf (const float* plain, const float* modulation) noexcept
     const float* d = modulation;
     if (d[0] != 0.0f)   // the law gives octaves of the whole range: the share of it moves the rate knob
         c.rateHz = held (ix.rate, static_cast<float> (hzOfRateKnob (rateKnobOfHz (c.rateHz) + d[0] / std::log2 (paramTable()[ix.rate].max / paramTable()[ix.rate].min))));
-    if (d[1] != 0.0f) c.division = static_cast<int> (std::lround (held (ix.division, plain[ix.division] + d[1])));   // counted from the middle of the division that is set
+    if (d[1] != 0.0f)   // the full depth is nine divisions, counted from the middle of the one that is set; a dotted or triplet rate stays one
+        c.note = noteOf (divisionOf (c.note) + static_cast<int> (std::lround (d[1] * static_cast<float> (kNumDivisions - 1) / static_cast<float> (kNumNotes - 1))), feelOf (c.note));
     if (d[2] != 0.0f) c.gate = held (ix.gate, c.gate + 100.0f * d[2]);
     if (d[3] != 0.0f) c.chance = held (ix.chance, c.chance + 100.0f * d[3]);
     if (d[4] != 0.0f) c.range = part (ix.range, d[4]);
@@ -136,7 +137,7 @@ bool adoptImportedArp (StateContent& content, ParamValues& values)
     put (ix.mode, pattern || a.mode != static_cast<int> (ContentArpMode::pattern) ? a.mode : 0);
     put (ix.motion, seq::kForward);
     put (ix.hold, 0.0);
-    put (ix.start, pattern && a.noteRetrig ? seq::kStartKey : seq::kStartGrid);
+    put (ix.start, ! a.launchRetrig ? seq::kStartSong : pattern && a.noteRetrig ? seq::kStartKey : seq::kStartGrid);
     put (ix.retrig, a.noteRetrig && ! a.firstNoteRetrig ? 1.0 : 0.0);
     put (ix.rate, hzOfRateKnob (a.rate));
     put (ix.gate, a.gatePercent);
@@ -162,25 +163,40 @@ bool adoptImportedArp (StateContent& content, ParamValues& values)
     if (! pattern)
     {
         const int k = std::clamp (static_cast<int> (std::lround (9.0 * static_cast<double> (a.rate) + 0.5)), 0, seq::kNumDivisions - 1);
-        put (ix.timing, ! a.beatSync ? seq::kHz : a.dotted ? seq::kDotted : seq::kBpm);
-        put (ix.division, a.dotted ? k + 1 : k);   // the import counts a dotted step as 3/4 of the longer division
+        put (ix.sync, a.beatSync ? 1.0 : 0.0);
+        put (ix.note, a.dotted ? seq::noteOf (k + 1, seq::kDotted) : seq::noteOf (k, seq::kStraight));   // the import counts a dotted step as 3/4 of the longer division
         return true;
     }
 
     // The import places its notes freely in beats of the pattern. The steps are 1/16 of the pattern, or as much finer as every note needs to lie on one; what lies on none keeps its offset.
-    const int speed = importedPatternSpeed (a.rate);
     const double loop = a.regionEndBeats > 0.0f ? std::max (0.03125, static_cast<double> (a.regionEndBeats)) : 4.0;
+    const int speed = a.beatSync ? importedPatternSpeed (a.rate) : 0;
     const int coarsest = std::clamp (5 + speed, 0, seq::kNumDivisions - 1);
     const auto stepAt = [speed] (int division) { return 0.25 * std::exp2 (5 + speed - division); };   // in beats of the pattern
     int division = coarsest;
     while (division < seq::kNumDivisions && ! onGrid (a.pattern, loop, stepAt (division)))
         ++division;
     if (division == seq::kNumDivisions)
+    {
         division = coarsest;
+        if (! a.beatSync)
+        {
+            while (division > 0 && ! onGrid (a.pattern, loop, stepAt (division)))
+                --division;
+            if (! onGrid (a.pattern, loop, stepAt (division)))
+            {
+                division = coarsest;
+                while (division > 0 && loop / stepAt (division) > kMaxSequencerSteps + 1.0e-3)
+                    --division;
+            }
+        }
+    }
     const double step = stepAt (division);
     const int steps = std::clamp (static_cast<int> (std::ceil (loop / step - 1.0e-3)), 1, kMaxSequencerSteps);
-    put (ix.timing, seq::kBpm);
-    put (ix.division, division);
+    put (ix.sync, a.beatSync ? 1.0 : 0.0);
+    if (! a.beatSync)
+        put (ix.rate, hzOfRateKnob (a.rate) * (0.25 / step));
+    put (ix.note, seq::noteOf (division, seq::kStraight));
     put (ix.steps, steps);
     std::vector<ContentStepNote> out;
     for (const auto& n : a.pattern)

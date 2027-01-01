@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 #include "external_matrix.h"
+#include "host_bridge.h"
 #include "ui/osc_names.h"
 #include <map>
 #include <climits>
@@ -85,9 +86,17 @@ public:
     {
         if(path!=kLocalBridgePath)
         {
-            if(cmd=="hello\n"){auto reply=bridgeRpc(path,cmd,list);return bridgeProject(reply)>=0?reply:"OK ready=1 project=1\n";}
-            if(cmd=="tracks\n")return tracks(bridgeEntries(bridgeRpc(path,cmd,list),true,false));
-            return bridgeRpc(path,cmd,list);
+            std::string reply=bridgeRpc(path,cmd,list);
+            if(reply.empty())
+            {
+                auto& bridge=FileHostBridge::instance();
+                bridge.pollState(0.0);
+                if(bridge.live())
+                    reply=bridge.externalModRpc(cmd,list);
+            }
+            if(cmd=="hello\n")return bridgeProject(reply)>=0?reply:"OK ready=1 project=1\n";
+            if(cmd=="tracks\n")return tracks(bridgeEntries(reply,true,false));
+            return reply;
         }
         if(cmd=="hello\n")return "OK ready=1 project=1\n";
         if(cmd=="tracks\n")return tracks({});

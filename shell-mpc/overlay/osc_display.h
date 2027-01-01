@@ -263,16 +263,6 @@ public:
     int view() const noexcept { return view_; }
     /** A view switch is running (the weights are between the old view's and the new view's). */
     bool animating() const noexcept { return animating_; }
-    /** True while an animation or recent parameter change keeps the display in motion. */
-    bool isHot() const noexcept { return hot_; }
-    /** True while active voice heads, sub phases, or granular grains are animating inside the display. */
-    bool hasLivePlay() const noexcept
-    {
-        for (int v = 0; v < ui::display::Data::kMaxHeads; ++v)
-            if (live_.heads[v] >= 0.0f || live_.phases[v] >= 0.0f)
-                return true;
-        return live_.numGrains > 0;
-    }
     /** The weight of the STACK view as the picture is drawn with it now (0 .. 1; 0 = 2D). */
     float stackWeight() const noexcept { return wStack_; }
     /** The frames that are computed now (0 = none). */

@@ -110,9 +110,9 @@ struct Panels
     int rows[kMaxRows] = {};
 };
 
-// the sync of the effects: 0 Free (Hz), 1 Tempo, 2 Tempo dotted, 3 Tempo triplet
+// the sync of the effects: 0 free (Hz or ms), 1 tempo (the note value carries straight, dotted and triplet)
 constexpr uint32_t kReverbPlate = 1u << 0, kReverbHall = 1u << 1, kReverbVintage = 1u << 2, kReverbSpace = 1u << 3, kReverbAbyss = 1u << 4, kReverbAll = 31u;
-constexpr uint32_t kSyncFree = 1u << 0, kSyncTempo = (1u << 1) | (1u << 2) | (1u << 3);
+constexpr uint32_t kSyncFree = 1u << 0, kSyncTempo = 1u << 1;
 // Hyper with voices, Convolve with an impulse: any choice but the first
 constexpr uint32_t kNotFirst = ~1u;
 // the styles of the Delay (delay.style: 0 Mono, 1 Stereo, 2 Ping pong, 3 Mid ping pong, 4 Tap->Delay): every style but Mono reads the second time (core/engine/fx/fx_effects.h: the right side of Mono uses the left time)
@@ -174,9 +174,9 @@ inline const Layout& layoutOf (int kind) noexcept
             pan ("MAIN",
                  ch (c ("chorus.sync", "SYNC"), c ("chorus.filter_mode", "FILTER")),
                  c ("chorus.delay1", "DELAY"), c ("chorus.delay2", "DELAY 2"), c ("chorus.filter_cutoff", "CUTOFF"), c ("chorus.mix", "MIX"), c ("chorus.level", "LEVEL"),
-                 c ("chorus.depth", "DEPTH"), c ("chorus.feedback", "FEEDBACK"), rate ("chorus.rate", "chorus.division", "chorus.sync")) },
+                 c ("chorus.depth", "DEPTH"), c ("chorus.feedback", "FEEDBACK"), rate ("chorus.rate", "chorus.rate_beat", "chorus.sync")) },
             3, {
-                row ("MODULATION", rate ("chorus.rate", "chorus.division", "chorus.sync"), c ("chorus.sync"), c ("chorus.depth"), c ("chorus.feedback")),
+                row ("MODULATION", rate ("chorus.rate", "chorus.rate_beat", "chorus.sync"), c ("chorus.sync"), c ("chorus.depth"), c ("chorus.feedback")),
                 row ("DELAY & FILTER", c ("chorus.delay1"), c ("chorus.delay2"), c ("chorus.filter_cutoff"), c ("chorus.filter_mode")),
                 row ("OUTPUT", c ("chorus.mix"), c ("chorus.level")) },
             { 0, 0, 0 } },
@@ -214,15 +214,15 @@ inline const Layout& layoutOf (int kind) noexcept
             pan ("MAIN",
                  ch (c ("delay.style", "STYLE"), c ("delay.sync", "SYNC")),
                  c ("delay.feedback", "FEEDBACK"), c ("delay.filter_cutoff", "CUTOFF"), c ("delay.filter_spread", "BANDWIDTH"), c ("delay.mix", "MIX"), none(),
-                 rate ("delay.time", "delay.division", "delay.sync", "TIME L"),
-                 pair (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime, "TIME R"), when2 ("delay.division2", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime, "TIME R"))),
+                 rate ("delay.time", "delay.time_beat", "delay.sync", "TIME L"),
+                 pair (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime, "TIME R"), when2 ("delay.time2_beat", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime, "TIME R"))),
             pan ("OUTPUT",
                  ch (),
                  c ("delay.offset_left", "OFFSET L"), c ("delay.offset", "OFFSET R"), c ("delay.level", "LEVEL"), c ("delay.hq", "HQ")) },
             3, {
                 row ("TIME", c ("delay.style"), c ("delay.sync"),
-                     rate ("delay.time", "delay.division", "delay.sync", "TIME L"),
-                     pair (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime, "TIME R"), when2 ("delay.division2", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime, "TIME R"))),
+                     rate ("delay.time", "delay.time_beat", "delay.sync", "TIME L"),
+                     pair (when2 ("delay.time2", "delay.sync", kSyncFree, "delay.style", kStyleSecondTime, "TIME R"), when2 ("delay.time2_beat", "delay.sync", kSyncTempo, "delay.style", kStyleSecondTime, "TIME R"))),
                 row ("FEEDBACK & MIX", c ("delay.feedback"), c ("delay.filter_cutoff"), c ("delay.filter_spread"), c ("delay.mix")),
                 row ("OUTPUT", c ("delay.offset_left", "OFFSET L"), c ("delay.offset", "OFFSET R"), c ("delay.level"), c ("delay.hq", "HQ")) },
             { 0, 0, 1 } },
@@ -299,9 +299,9 @@ inline const Layout& layoutOf (int kind) noexcept
             pan ("MAIN",
                  ch (c ("flanger.sync", "SYNC")),
                  c ("flanger.feedback", "FEEDBACK"), c ("flanger.mix", "MIX"), c ("flanger.level", "LEVEL"), none(), none(),
-                 c ("flanger.depth", "DEPTH"), c ("flanger.phase_offset", "PHASE"), rate ("flanger.rate", "flanger.division", "flanger.sync")) },
+                 c ("flanger.depth", "DEPTH"), c ("flanger.phase_offset", "PHASE"), rate ("flanger.rate", "flanger.rate_beat", "flanger.sync")) },
             2, {
-                row ("MODULATION", rate ("flanger.rate", "flanger.division", "flanger.sync"), c ("flanger.sync"), c ("flanger.depth"), c ("flanger.phase_offset", "PHASE")),
+                row ("MODULATION", rate ("flanger.rate", "flanger.rate_beat", "flanger.sync"), c ("flanger.sync"), c ("flanger.depth"), c ("flanger.phase_offset", "PHASE")),
                 row ("FEEDBACK & OUT", c ("flanger.feedback"), c ("flanger.mix"), c ("flanger.level")) },
             { 0, 0 } },
         // 8: Phaser
@@ -309,9 +309,9 @@ inline const Layout& layoutOf (int kind) noexcept
             pan ("MAIN",
                  ch (c ("phaser.sync", "SYNC")),
                  c ("phaser.feedback", "FEEDBACK"), c ("phaser.phase_offset", "PHASE"), c ("phaser.mix", "MIX"), c ("phaser.level", "LEVEL"), none(),
-                 c ("phaser.depth2", "DEPTH 2"), c ("phaser.poles", "POLES"), c ("phaser.depth", "DEPTH"), c ("phaser.center", "CENTER"), rate ("phaser.rate", "phaser.division", "phaser.sync")) },
+                 c ("phaser.depth2", "DEPTH 2"), c ("phaser.poles", "POLES"), c ("phaser.depth", "DEPTH"), c ("phaser.center", "CENTER"), rate ("phaser.rate", "phaser.rate_beat", "phaser.sync")) },
             3, {
-                row ("MODULATION", rate ("phaser.rate", "phaser.division", "phaser.sync"), c ("phaser.sync"), c ("phaser.depth"), c ("phaser.center")),
+                row ("MODULATION", rate ("phaser.rate", "phaser.rate_beat", "phaser.sync"), c ("phaser.sync"), c ("phaser.depth"), c ("phaser.center")),
                 row ("FEEDBACK & OUT", c ("phaser.feedback"), c ("phaser.phase_offset", "PHASE"), c ("phaser.mix"), c ("phaser.level")),
                 row ("SWEEP", c ("phaser.depth2", "DEPTH 2"), c ("phaser.poles")) },
             { 0, 0, 0 } },
@@ -365,19 +365,19 @@ inline const Layout& layoutOf (int kind) noexcept
                  c ("bode.mix", "MIX"), c ("bode.level", "LEVEL")),
             pan ("DELAY",
                  ch (c ("bode.sync", "SYNC")),
-                 rate ("bode.delay", "bode.division", "bode.sync", "DELAY"), c ("bode.blur", "BLUR"), c ("bode.width", "WIDTH"), none(), none(),
+                 rate ("bode.delay", "bode.delay_beat", "bode.sync", "DELAY"), c ("bode.blur", "BLUR"), c ("bode.width", "WIDTH"), none(), none(),
                  c ("bode.swap", "SWAP"), c ("bode.mono_input", "MONO IN"), c ("bode.retrig", "RETRIG")) },
             4, {
                 row ("SHIFT", c ("bode.shift"), c ("bode.range"), c ("bode.out_mix", "BANDS"), c ("bode.balance")),
                 row ("FEEDBACK & MIX", c ("bode.feed", "FEEDBACK"), c ("bode.mix"), c ("bode.level")),
-                row ("DELAY", rate ("bode.delay", "bode.division", "bode.sync", "DELAY"), c ("bode.sync"), c ("bode.blur"), c ("bode.width")),
+                row ("DELAY", rate ("bode.delay", "bode.delay_beat", "bode.sync", "DELAY"), c ("bode.sync"), c ("bode.blur"), c ("bode.width")),
                 row ("STEREO", c ("bode.swap", "SWAP"), c ("bode.mono_input", "MONO IN"), c ("bode.retrig", "RETRIG")) },
             { 0, 0, 1, 1 } },
         // 13: Convolve (14 params)
         Layout { synthyboy::kFxTypeConvolve, "Convolve", 2, {
             pan ("MAIN",
                  ch (c ("convolve.ir", "IMPULSE"), c (when ("convolve.sync", "convolve.ir", kNotFirst, "SYNC"))),
-                 pair (when2 ("convolve.predelay", "convolve.sync", kSyncFree, "convolve.ir", kNotFirst, "PRE-DELAY"), when2 ("convolve.division", "convolve.sync", kSyncTempo, "convolve.ir", kNotFirst, "PRE-DELAY")), c (when ("convolve.size", "convolve.ir", kNotFirst, "SIZE")), c (when ("convolve.tone", "convolve.ir", kNotFirst, "TONE")),
+                 pair (when2 ("convolve.predelay", "convolve.sync", kSyncFree, "convolve.ir", kNotFirst, "PRE-DELAY"), when2 ("convolve.predelay_beat", "convolve.sync", kSyncTempo, "convolve.ir", kNotFirst, "PRE-DELAY")), c (when ("convolve.size", "convolve.ir", kNotFirst, "SIZE")), c (when ("convolve.tone", "convolve.ir", kNotFirst, "TONE")),
                  c (when ("convolve.attack", "convolve.ir", kNotFirst, "ATTACK")), c (when ("convolve.decay", "convolve.ir", kNotFirst, "DECAY")),
                  c (when ("convolve.mix", "convolve.ir", kNotFirst, "MIX"))),
             pan ("TAIL",
@@ -385,7 +385,7 @@ inline const Layout& layoutOf (int kind) noexcept
                  c (when ("convolve.damp", "convolve.ir", kNotFirst, "DAMP")), c (when ("convolve.ir_gain", "convolve.ir", kNotFirst, "IR GAIN")), c ("convolve.level", "LEVEL"), c (when ("convolve.phi_min", "convolve.ir", kNotFirst, "MIN PHASE"))) },
             4, {
                 row ("IMPULSE", c ("convolve.ir"), c ("convolve.size"), c ("convolve.tone"),
-                     rate ("convolve.predelay", "convolve.division", "convolve.sync", "PRE-DELAY")),
+                     rate ("convolve.predelay", "convolve.predelay_beat", "convolve.sync", "PRE-DELAY")),
                 row ("ENVELOPE", c ("convolve.attack"), c ("convolve.decay"), c ("convolve.mix")),
                 row ("TAIL", c ("convolve.sync"), c ("convolve.phi_min", "MIN PHASE"), c ("convolve.damp", "DAMP"), c ("convolve.ir_gain", "IR GAIN")),
                 row ("OUTPUT", c ("convolve.level")) },

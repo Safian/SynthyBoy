@@ -38,7 +38,9 @@ inline RowsWindow targetsWindow (const IInstanceView& v, int source, int request
         const int slot = slots[first + i];
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (slot);
         ModRowsPage::Entry& e = w.entries[i];
-        ui::setText (e.name, sizeof e.name, slotDestinationLabel (v, slot, static_cast<int> (std::lround (v.param (sp.destination)))).c_str());
+        const std::string destLabel = slotDestinationLabel (v, slot, static_cast<int> (std::lround (v.param (sp.destination))));
+        const bool isAux = sp.source >= 0 && std::lround (v.param (sp.source)) != source;
+        ui::setText (e.name, sizeof e.name, (isAux ? "VIA " + destLabel : destLabel).c_str());
         e.depth = std::clamp (static_cast<double> (v.param (sp.amount)) / 100.0, -1.0, 1.0);
         e.bidirectional = sp.bipolar >= 0 && v.param (sp.bipolar) >= 0.5f;
         e.bypassed = sp.bypass >= 0 && v.param (sp.bypass) >= 0.5f;

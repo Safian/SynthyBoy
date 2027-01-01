@@ -26,7 +26,7 @@
         {
             const auto link = nativeLfoEditor.at (field);
             const bool moved = nativeLfoEditor.needsReport (link);
-            const bool acknowledged = std::exchange (nativeLfoEditorAcks[field], false);
+            const bool acknowledged = nativeLfoEditorAcks[field].exchange (false, std::memory_order_acq_rel);
             reportNativeValue (e, base + n::kValues + field, nativeLfoEditor.value (field),
                                shown && (moved || acknowledged));
             if (moved)
@@ -72,7 +72,7 @@
         {
             const auto link = nativeLfoPick.at (field);
             const bool moved = nativeLfoPick.needsReport (link);
-            const bool acknowledged = std::exchange (nativeLfoPickAcks[field], false);
+            const bool acknowledged = nativeLfoPickAcks[field].exchange (false, std::memory_order_acq_rel);
             if (moved)
                 nativeLfoPick.report (link);
             reportNativeValue (e, base + n::fieldHandle (field), nativeLfoPick.value (field),
@@ -92,7 +92,7 @@
         {
             const auto link = nativeLfoDetail.at (field);
             const bool moved = nativeLfoDetail.needsReport (link);
-            const bool acknowledged = std::exchange (nativeLfoDetailAcks[field], false);
+            const bool acknowledged = nativeLfoDetailAcks[field].exchange (false, std::memory_order_acq_rel);
             if (moved)
                 nativeLfoDetail.report (link);
             reportNativeValue (e, base + n::fieldHandle (field), nativeLfoDetail.value (field),
@@ -285,14 +285,14 @@
         }
         const bool moved = active != nativeLfoAnnounced;
         const int layout = static_cast<int> (std::lround (values[n::kLayout] * n::kLayoutLast));
-        const bool syncChanged = values[n::kSync] != nativeUiReported[nativeui::kLfoBase + n::kSync];
+
         for (int field = 0; field < n::kCount; ++field)
         {
             // These cells are visible in every standard layout, even when their writes are disarmed.
             // Report the stored values so a disabled cell never inherits another LFO's display.
             const bool readOnly = layout >= 1 && layout <= 3 && (field == n::kRise || field == n::kHost || field == n::kMono);
             if (field != n::kLayout && ((active & n::bit (field)) != 0 || readOnly))
-                reportNativeValue (e, nativeui::kLfoBase + field, values[field], moved || (field == n::kDivision && syncChanged));
+                reportNativeValue (e, nativeui::kLfoBase + field, values[field], moved);
         }
         reportNativeValue (e, nativeui::kLfoBase + n::kLayout, values[n::kLayout]);
         nativeLfo.report (active);
@@ -304,10 +304,9 @@
         for (int slot = 0; slot < nativeui::kPzActionSlots; ++slot)
         {
             const auto link = nativePzActions.at (slot);
-            reportNativeValue (e, nativeui::pzToolbarOffset (slot), 0.0f, nativePzAcks[slot]
+            reportNativeValue (e, nativeui::pzToolbarOffset (slot), 0.0f, nativePzAcks[slot].exchange (false, std::memory_order_acq_rel)
                                || (link.cell().target >= 0 && nativePzActions.needsReport (link)));
             nativePzActions.report (link);
-            nativePzAcks[slot] = false;
         }
         reportNativeValue (e, nativeui::kPzAvailability, nativeUiValue (nativeui::kPzAvailability));
         reportNativeValue (e, nativeui::kPzSource, nativeUiValue (nativeui::kPzSource));
@@ -420,12 +419,11 @@
             const int handle = field < n::kCells ? n::kValue + field : n::kNavigation + field - n::kBack;
             const int offset = rootLoad ? nativeui::kOscRootLoad : base + handle;
             reportNativeValue (e, offset, rootLoad ? 0.0f : oscDetailValue (handle, cell),
-                               (rebound && (cell.target >= 0 || cell.source >= 0)) || nativeOscDetailAcks[field]);
+                               (rebound && (cell.target >= 0 || cell.source >= 0)) || nativeOscDetailAcks[field].exchange (false, std::memory_order_acq_rel));
             if (field < n::kCells)
                 reportNativeValue (e, base + n::kKind + field, oscDetailValue (n::kKind + field, cell));
             if (rebound)
                 nativeOscDetail.report (snapshot);
-            nativeOscDetailAcks[field] = false;
         }
         for (const int offset : { nativeui::kOscDetailLoadView, nativeui::kOscRootLoadView })
             reportNativeValue (e, offset, oscDetailPresentationValue (offset));
@@ -447,9 +445,8 @@
             const bool moved = nativeOscSettings.needsReport (snapshot);
             const int offset = field < nativeui::osc::kSettings ? nativeui::kOscSettings + field
                 : nativeui::kOscAbcSettings + field - nativeui::osc::kSettings;
-            reportNativeValue (e, offset, nativeUiValue (offset), moved || nativeOscSettingAcks[field]);
+            reportNativeValue (e, offset, nativeUiValue (offset), moved || nativeOscSettingAcks[field].exchange (false, std::memory_order_acq_rel));
             nativeOscSettings.report (snapshot);
-            nativeOscSettingAcks[field] = false;
         }
         reportNativeValue (e, nativeui::kOscWarp1Enabled, nativeUiValue (nativeui::kOscWarp1Enabled));
         reportNativeValue (e, nativeui::kOscWarp2Enabled, nativeUiValue (nativeui::kOscWarp2Enabled));
@@ -774,15 +771,14 @@
             const auto cell = link.cell();
             const bool rebound = nativeModTargets.needsReport (link);
             reportNativeValue (e, base + field, nativeModTargetValue (field, cell),
-                               nativeModTargetAcks[field] || (rebound && cell.target >= 0));
-            nativeModTargetAcks[field] = false;
+                               nativeModTargetAcks[field].exchange (false, std::memory_order_acq_rel) || (rebound && cell.target >= 0));
             names |= rebound && cell.target >= 0;
             nativeModTargets.report (link);
         }
         for (int field = n::kPageGate; field < n::kHandles; ++field)
         {
-            reportNativeValue (e, base + field, nativeUiValue (base + field), field == n::kPrevPage && nativeModTargetAcks[field]);
-            nativeModTargetAcks[field] = false;
+            const bool prevAck = nativeModTargetAcks[field].exchange (false, std::memory_order_acq_rel);
+            reportNativeValue (e, base + field, nativeUiValue (base + field), field == n::kPrevPage && prevAck);
         }
         reportNativeValue (e, nativeui::kModSourceAddPosition, nativeUiValue (nativeui::kModSourceAddPosition));
         reportNativeValue (e, base + n::kView, view);

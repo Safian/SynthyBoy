@@ -120,7 +120,7 @@ inline RowCell rowCellOf (int id, int base) noexcept
 enum class RowEdit : uint8_t { None, Written, Removed };
 
 /** A change of cell `cell` of the row whose matrix slot is `slot`: the depth, the polarity, the on / off switch (it says ON: bypassed is its opposite), or the remove request. */
-inline RowEdit editRow (IInstanceView& v, int slot, int cell, const ui::Change& c)
+inline RowEdit editRow (IInstanceView& v, int slot, int cell, const ui::Change& c, int rowSource = 0)
 {
     using K = ui::ChangeKind;
     if (slot < 0)
@@ -134,7 +134,7 @@ inline RowEdit editRow (IInstanceView& v, int slot, int cell, const ui::Change& 
         writePlain (v, sp.bypass, c.index != 0 ? 0.0 : 1.0);
     else if (cell == 3 && c.kind == K::Request)
     {
-        resetModSlot (v, slot);
+        removeSourceSlot (v, slot, rowSource);
         return RowEdit::Removed;
     }
     else

@@ -30,5 +30,8 @@ set_tests_properties(synthyboy_test_param_semantics PROPERTIES LABELS "slow;audi
 
 
 # Stage 1: the scan of every key (quick density). The exit code is the verdict: a key that is DEAD and not exempt (contexts.cpp, exemptionReason) fails the test.
-add_test(NAME synthyboy_param_audit_scan COMMAND synthyboy_param_audit --quick --out "${CMAKE_CURRENT_BINARY_DIR}/scan")
-set_tests_properties(synthyboy_param_audit_scan PROPERTIES LABELS "slow;audit" TIMEOUT 3600)
+# Four shards, each with every fourth key: a key has its own engine, so its result does not depend on the shard.
+foreach(shard RANGE 0 3)
+    add_test(NAME synthyboy_param_audit_scan_${shard} COMMAND synthyboy_param_audit --quick --shard ${shard}/4 --out "${CMAKE_CURRENT_BINARY_DIR}/scan")
+    set_tests_properties(synthyboy_param_audit_scan_${shard} PROPERTIES LABELS "slow;audit" TIMEOUT 3600)
+endforeach()

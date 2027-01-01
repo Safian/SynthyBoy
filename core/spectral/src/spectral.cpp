@@ -951,18 +951,44 @@ static void lockToPeaks (float* phase, const float* oth, const uint16_t* peaks, 
     run (peaks[numPeaks - 1] + 1, kBins - 1, peaks[numPeaks - 1]);
 }
 
+template <class ApplyEntry>
+static void prepareChannelFrame (const SpectralParams& p, const Analysis& an, int ch, double frame, double hostRate,
+    Scratch& scratch, float* smear, float* lastPhase, int64_t* lastAt, bool backwards, bool fast, ApplyEntry&& applyEntryFn) noexcept
+{
+    float twist = 0.0f;
+    shapeFrame (p, an, std::min (ch, an.channels() - 1), frame, hostRate, scratch, smear, twist, fast, lastPhase, lastAt, backwards);
+    applyEntryFn();
+    if (twist != 0.0f)   // the phase twist turns every phase by this part of a cycle per frame
+        for (int j = 0; j < kBins; ++j)
+            scratch.of[j] += twist * kTwoPi / kHop;
+}
+
+static void finishChannelFrame (float* re, float* im, float* synthPhase, float* of, bool enter, bool fast, bool neon) noexcept
+{
+    re[0] = 0.0f;               // bin 0 is silent, and the Nyquist bin is real
+    im[0] = 0.0f;
+    im[kBins - 1] = 0.0f;
+    if (! enter)
+        return;
+    if (fast)   // the next frame has the phases of this one once more (measured)
+    {
+        for (int j = 0; j < kBins; ++j)
+            of[j] = -of[j];
+        kernels::advancePhases (synthPhase, of, kBins, neon);
+    }
+    else
+        for (int j = 0; j < kBins; ++j)
+            synthPhase[j] = wrapPi (std::fmod (synthPhase[j] - of[j] * kHop, kTwoPi));
+}
+
 void SpectralVoice::renderChannel (const SpectralParams& p, int ch, double frame, int past) noexcept
 {
     const Analysis& an = *analysis_;
     Channel& c = channel_[ch];
     Scratch& scratch = *p.scratch;
     float* const re_ = scratch.re; float* const im_ = scratch.im; float* const om_ = scratch.om; float* const of_ = scratch.of; float* const oth_ = scratch.oth;
-    float twist = 0.0f;
-    shapeFrame (p, an, std::min (ch, an.channels() - 1), frame, hostRate_, scratch, c.smear, twist, false, c.lastPhase, &c.lastAt, backwards_);
-    applyEntry (p, ch, om_);
-    if (twist != 0.0f)   // the phase twist turns every phase by this part of a cycle per frame
-        for (int j = 0; j < kBins; ++j)
-            of_[j] += twist * kTwoPi / kHop;
+    prepareChannelFrame (p, an, ch, frame, hostRate_, scratch, c.smear, c.lastPhase, &c.lastAt, backwards_, false,
+        [&] () noexcept { applyEntry (p, ch, om_); });
 
     // phases: advance by the frequency of the partial; the first frame and the one with which a transient enters (Transients) take the phases of the analysis; Phase Lock ties the bins around a peak to it
     if (! phaseInit_[ch])
@@ -993,9 +1019,7 @@ void SpectralVoice::renderChannel (const SpectralParams& p, int ch, double frame
         re_[j] = magnitude * std::cos (angle);
         im_[j] = j == kBins - 1 ? 0.0f : magnitude * std::sin (angle);
     }
-    if (entry_ == Entry::enter)   // the next frame has the phases of this one once more (measured)
-        for (int j = 0; j < kBins; ++j)
-            c.synthPhase[j] = wrapPi (std::fmod (c.synthPhase[j] - of_[j] * kHop, kTwoPi));
+    finishChannelFrame (re_, im_, c.synthPhase, of_, entry_ == Entry::enter, false, false);
     for (int j = 1; j < kFftSize / 2; ++j)
     {
         re_[kFftSize - j] = re_[j];
@@ -1039,12 +1063,8 @@ void SpectralVoice::renderChannelFast (const SpectralParams& p, int ch, double f
     Scratch& scratch = *p.scratch;
     float* const re_ = scratch.re; float* const im_ = scratch.im; float* const om_ = scratch.om; float* const of_ = scratch.of; float* const oth_ = scratch.oth;
     const bool neon = kernels::haveNeon();
-    float twist = 0.0f;
-    shapeFrame (p, an, std::min (ch, an.channels() - 1), frame, hostRate_, scratch, c.smear, twist, true, c.lastPhase, &c.lastAt, backwards_);
-    applyEntry (p, ch, om_);
-    if (twist != 0.0f)   // the phase twist turns every phase by this part of a cycle per frame
-        for (int j = 0; j < kBins; ++j)
-            of_[j] += twist * kTwoPi / kHop;
+    prepareChannelFrame (p, an, ch, frame, hostRate_, scratch, c.smear, c.lastPhase, &c.lastAt, backwards_, true,
+        [&] () noexcept { applyEntry (p, ch, om_); });
 
     // phases: advance by the frequency of the partial; the first frame and the one with which a transient enters (Transients) take the phases of the analysis; Phase Lock ties the bins around a peak to it
     bool fusedAdvance = false, locked = false;
@@ -1075,15 +1095,7 @@ void SpectralVoice::renderChannelFast (const SpectralParams& p, int ch, double f
     {
         kernels::spectrumFromAngles (c.synthPhase, om_, re_, im_, kBins, neon);
     }
-    re_[0] = 0.0f;               // bin 0 is silent, and the Nyquist bin is real
-    im_[0] = 0.0f;
-    im_[kBins - 1] = 0.0f;
-    if (entry_ == Entry::enter)   // the next frame has the phases of this one once more (measured)
-    {
-        for (int j = 0; j < kBins; ++j)
-            of_[j] = -of_[j];
-        kernels::advancePhases (c.synthPhase, of_, kBins, neon);
-    }
+    finishChannelFrame (re_, im_, c.synthPhase, of_, entry_ == Entry::enter, true, neon);
     kernels::RealIfft::instance().inverse (re_, im_, scratch.zr, scratch.zi, neon);
     kernels::overlapAdd (c.ring, (ola_ - past) & (kFftSize - 1), scratch.zr, scratch.zi, kOutputScale, neon, past);
 }

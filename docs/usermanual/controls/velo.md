@@ -4,7 +4,7 @@
 
 ![Numbered Velocity curve controls](images/velo.jpg)
 
-The screenshot shows the default curve with LEGATO on and no targets assigned.
+The screenshot shows the default curve with LEGATO off and no targets assigned.
 
 ### 1. Init
 

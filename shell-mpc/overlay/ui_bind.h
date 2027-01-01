@@ -423,9 +423,14 @@ inline std::array<int, kSourceIds> targetCountsBySource (const IInstanceView& v)
     for (int s = 0; s < kMaxTargetSlots; ++s)
     {
         const auto sp = synthyboy::modSlotParams (s);
+        if (! hasTarget (v, s, sp))
+            continue;
         const long source = sp.source >= 0 ? std::lround (v.param (sp.source)) : 0;
-        if (source > 0 && source < kSourceIds && hasTarget (v, s, sp))
+        if (source > 0 && source < kSourceIds)
             ++counts[static_cast<size_t> (source)];
+        const long aux = sp.auxSource >= 0 ? std::lround (v.param (sp.auxSource)) : 0;
+        if (aux > 0 && aux < kSourceIds && aux != source)
+            ++counts[static_cast<size_t> (aux)];
     }
     return counts;
 }
@@ -437,9 +442,11 @@ inline int slotsOfSource (const IInstanceView& v, int source, int* slots, int ma
     for (int s = 0; s < synthyboy::kNumModSlots && n < max; ++s)
     {
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
-        if (sp.source < 0 || sp.destination < 0)
+        if (sp.source < 0 || sp.destination < 0 || ! hasTarget (v, s, sp))
             continue;
-        if (std::lround (v.param (sp.source)) == source && hasTarget (v, s, sp))
+        const long mainSrc = std::lround (v.param (sp.source));
+        const long auxSrc = sp.auxSource >= 0 ? std::lround (v.param (sp.auxSource)) : 0;
+        if (mainSrc == source || auxSrc == source)
             slots[n++] = s;
     }
     return n;
@@ -453,7 +460,7 @@ inline uint64_t modsSignature (const IInstanceView& v) noexcept
     for (int s = 0; s < synthyboy::kNumModSlots; ++s)
     {
         const synthyboy::ModSlotParams sp = synthyboy::modSlotParams (s);
-        for (const int p : { sp.source, sp.destination, sp.amount })
+        for (const int p : { sp.source, sp.destination, sp.amount, sp.auxSource })
         {
             const float f = p >= 0 ? v.param (p) : 0.0f;
             uint32_t bits = 0;
@@ -518,6 +525,19 @@ inline void resetModSlot (IInstanceView& inst, int slot)
     for (int p : {sp.destination, sp.amount, sp.power, sp.bipolar, sp.stereo, sp.bypass, sp.auxSource, sp.auxInv, sp.auxPower, sp.rise, sp.fall, sp.delay})
         if (p >= 0)
             writePlain (inst, p, info (p).def);
+}
+
+/** Remove `rowSource` from `slot`: clears only `auxSource` when `rowSource` is the VIA (aux) source, otherwise resets the slot. */
+inline void removeSourceSlot (IInstanceView& inst, int slot, int rowSource)
+{
+    const auto sp = synthyboy::modSlotParams (slot);
+    if (rowSource > 0 && sp.source >= 0 && std::lround (inst.param (sp.source)) != rowSource
+        && sp.auxSource >= 0 && std::lround (inst.param (sp.auxSource)) == rowSource)
+    {
+        writePlain (inst, sp.auxSource, 0.0);
+        return;
+    }
+    resetModSlot (inst, slot);
 }
 
 /** Claim a reusable slot. An imported incomplete route may still own a curve even without scalar bindings.

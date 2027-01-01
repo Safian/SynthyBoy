@@ -13,7 +13,6 @@
 #include "../kit/synthyboy_params.h"
 #include "../native_fx_cells.h"
 #include "../external_matrix_model.h"
-#include "../clip_bridge_model.h"
 #include "../native_fx_header.h"
 #include "../native_fx_chain.h"
 #include "../native_fx_bands.h"
@@ -86,11 +85,6 @@ public:
     virtual bool externalModActive (int) const noexcept { return false; }
     virtual bool externalArmed(int) const noexcept {return false;}
     virtual ExternalBlock externalBlocked(int) const noexcept {return ExternalBlock::None;}
-    virtual uint64_t requestClipShape() {return 0;}
-    virtual uint64_t previewClipWrite(std::vector<synthyboy::ContentClipNote>) {return 0;}
-    virtual uint64_t confirmClipWrite(uint64_t) {return 0;}
-    virtual void cancelClipPreview() {}
-    virtual std::shared_ptr<const ClipShapeResult> clipShapeResult() {return {};}
     bool externalTargetPresent(int slot) const noexcept
     {try {return externalTarget(slot).valid();}catch(...){return false;}}
 

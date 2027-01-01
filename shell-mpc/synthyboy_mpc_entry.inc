@@ -265,7 +265,7 @@ extern "C"
         effect->processReplacing = pluginProcessReplacing;
         effect->setParameter = pluginSetParameter;
         effect->getParameter = pluginGetParameter;
-        effect->numPrograms = static_cast<VstInt32>(inst->numPrograms());
+        effect->numPrograms = static_cast<VstInt32>(inst->hostNumPrograms());
         effect->numParams = synthyboy_mpc::hostmap::hostParamCount();
         effect->numInputs = 0;
         effect->numOutputs = 2;

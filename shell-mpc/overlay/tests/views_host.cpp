@@ -1626,11 +1626,7 @@ int main()
             check ((nInst.nativeState.fields & nu::lfo::bit (nu::lfo::kRise)) != 0,
                    "LfoUi nativeView enables kRise when sync_type != 1");
             const auto enabled = [&] (int field) { return (nInst.nativeState.fields & nu::lfo::bit (field)) != 0; };
-            check (std::strcmp (nu::lfo::divisionVariantSuffix (0.25f, 8), "") == 0
-                   && std::strcmp (nu::lfo::divisionVariantSuffix (0.5f, 8), " D") == 0
-                   && std::strcmp (nu::lfo::divisionVariantSuffix (0.75f, 8), " T") == 0
-                   && std::strcmp (nu::lfo::divisionVariantSuffix (0.75f, 0), "") == 0,
-                   "BPM division labels distinguish straight, dotted, triplet and Freeze");
+
             check (! enabled (nu::lfo::kHost) && ! enabled (nu::lfo::kMono),
                    "Retrigger disarms HOST and MONO");
             const auto waveform = pageLfo.nativeRect (nu::lfo::kShape);
@@ -1650,7 +1646,7 @@ int main()
             check (pageLfo.qTargets()[2] != -1,
                    "LfoUi Rate Q-group keeps kRise in Free-run");
             check (enabled (nu::lfo::kHost) && ! enabled (nu::lfo::kMono), "Free-run in Hz enables HOST but not MONO");
-            nInst.set ("lfo3.sync", 4.0f);
+            nInst.set ("lfo3.sync", 2.0f);
             pageLfo.update (nInst, pageStack, (now += 50.0), pageIn);
             check (! enabled (nu::lfo::kHost), "Free-run in KEY disarms HOST");
             nInst.set ("lfo3.sync", 0.0f);

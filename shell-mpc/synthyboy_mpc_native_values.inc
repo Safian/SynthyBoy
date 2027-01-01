@@ -18,7 +18,16 @@
         return field >= 0 && field < n::kCount ? table.info[field] : nullptr;
     }
 
-    float nativeFilterValue (int slot) const noexcept { return nativeFilterValue (slot, nativeFilter.at (slot).cell()); }
+    float nativeFilterValue (int slot) const noexcept
+    {
+        const auto snapshot = nativeFilter.at (slot);
+        float pendingNorm = 0.0f;
+        if (! nativeui::filterAxisCaption (slot) && slot != nativeui::FilterAction
+            && snapshot.cell().target >= 0 && ! (slot >= nativeui::FilterPoint && slot < nativeui::FilterLegato)
+            && nativeFilter.peekPending (snapshot, pendingNorm))
+            return pendingNorm;
+        return nativeFilterValue (slot, snapshot.cell());
+    }
     float nativeFilterValue (int slot, nativeui::FxCell cell) const noexcept
     {
         if (nativeui::filterAxisCaption (slot))
@@ -346,7 +355,7 @@
         if (nativeui::isSeqEditorOffset (offset))
         {
             const int handle = offset - nativeui::kSeqEditor;
-            return nativeui::seqeditor::isReadout (handle) ? nativeSeqEditor.readout (handle) : nativeSeqEditor.value (handle);
+            return nativeui::seqeditor::isReadout (handle) ? nativeSeqEditor.readout (handle) : nativeSeqEditor.displayValue (handle);
         }
         if (nativeui::isModDetailAppliesOffset (offset))
         {
@@ -543,7 +552,7 @@
             {
                 case n::kViewHandle: return static_cast<float> (display.view) / n::LastView;
                 case n::kPointState: return static_cast<float> (display.point) / n::LastPointState;
-                default: return n::handleField (handle) >= 0 ? nativeLfoDetail.value (n::handleField (handle)) : 0.0f;
+                default: return n::handleField (handle) >= 0 ? nativeLfoDetail.displayValue (n::handleField (handle)) : 0.0f;
             }
         }
         if (offset >= nativeui::kFxChain)
@@ -558,10 +567,17 @@
                 return nativeLfoEditor.display().scale ? 1.0f : 0.0f;
             if (field >= n::kAvailability)
                 return nativeLfoEditor.at (n::kOptional[field - n::kAvailability]).cell().target >= 0 ? 1.0f : 0.0f;
-            return nativeLfoEditor.value (field - n::kValues);
+            return nativeLfoEditor.displayValue (field - n::kValues);
         }
         if (const int field = nativeOscSettingField (offset); field >= 0)
-            return field == nativeui::osc::kSettings + nativeui::osc::AbcSource ? nativeui::screenlist::kRest : nativeOscSettingValue (nativeOscSettings.at (field).cell());
+        {
+            if (field == nativeui::osc::kSettings + nativeui::osc::AbcSource)
+                return nativeui::screenlist::kRest;
+            const auto snapshot = nativeOscSettings.at (field);
+            float pendingNorm = 0.0f;
+            return nativeOscSettings.peekPending (snapshot, pendingNorm)
+                ? pendingNorm : nativeOscSettingValue (snapshot.cell());
+        }
         if (offset >= nativeui::kOscAbcTitle && offset < nativeui::kFxHeader)
             return offset == nativeui::kOscAbcTitle ? nativeOsc.snapshot().abcTitleValue() : 0.0f;
         if (offset >= nativeui::kFxHeader)
@@ -607,7 +623,15 @@
         if (offset == nativeui::kEnvView)
             return static_cast<float> (nativeEnvEditor.layout());
         if (offset >= nativeui::kEnvFields)
-            return nativeEnvValue (offset - nativeui::kEnvFields, nativeEnvEditor.at (offset - nativeui::kEnvFields).cell().target);
+        {
+            const int field = offset - nativeui::kEnvFields;
+            const auto snapshot = nativeEnvEditor.at (field);
+            float pendingNorm = 0.0f;
+            if (field != nativeui::env::TagCount && field != nativeui::env::Targets && field != nativeui::env::Fit
+                && snapshot.cell().target >= 0 && nativeEnvEditor.peekPending (snapshot, pendingNorm))
+                return pendingNorm;
+            return nativeEnvValue (field, snapshot.cell().target);
+        }
         if (offset >= nativeui::kModFields)
         {
             const int real = nativeMod.at (offset - nativeui::kModFields).cell().target;
@@ -639,8 +663,18 @@
                 return nativeFilterStyleMode();
             const auto menu = nativeFilterMenu (offset);
             if (menu.slot >= 0)
+            {
+                float pendingNorm = 0.0f;
+                if (menu.cell().target >= 0 && nativeui::fxStyleModel (menu.cell().kind) < 0
+                    && nativeFilter.peekPending (menu, pendingNorm))
+                    return pendingNorm;
                 return nativeFilterMenuValue (menu.cell());
-            return nativeFxValue (nativeFxEndpoint (offset).cell());
+            }
+            const auto endpoint = nativeFxEndpoint (offset);
+            float pendingNorm = 0.0f;
+            if (endpoint.cell().target >= 0 && nativeFxCells.peekPending (endpoint, pendingNorm))
+                return pendingNorm;
+            return nativeFxValue (endpoint.cell());
         }
         return 0.0f;
     }
@@ -733,13 +767,14 @@
     }
 
     /** The display text of a bound FX cell (a choice reads as its name, a style as the name of the filter model's style, anything else through the engine's own formatter). */
-    void fxCellDisplay (const nativeui::FxCell& cell, char* buf, size_t cap) const
+    void fxCellDisplay (const nativeui::FxCell& cell, char* buf, size_t cap, float normOverride = -1.0f) const
     {
         buf[0] = '\0';
         if (cell.target < 0 || cell.source < 0)
             return;
         const auto& source = *nativeui::fxSourceInfo (cell.source);
-        const float plain = synthyboy::fromNormalised (source, qReadNorm (cell.target));
+        const float norm = normOverride >= 0.0f ? normOverride : qReadNorm (cell.target);
+        const float plain = synthyboy::fromNormalised (source, norm);
         const int model = nativeui::fxStyleModel (cell.kind);
         const int choice = static_cast<int> (std::lround (plain));
         if (model >= 0)
@@ -756,8 +791,7 @@
             const bool there = snapshot != nullptr && snapshot->state != nullptr && at < snapshot->state->impulses.size() && ! snapshot->state->impulses[at].file.empty();
             synthyboy_mpc::putBounded (buf, cap, there ? synthyboy_mpc::ui::contentname::display (snapshot->state->impulses[at].name, snapshot->state->impulses[at].file).c_str() : "Empty");
         }
-        else if (nativeui::fxIsDivision (source.key) && choice >= 0 && choice < source.numChoices)
-            nativeui::lfo::divisionText (buf, cap, source.choices[choice], 0.0f, choice);   // straight, dotted and triplet stand in SYNC
+
         else if (source.choices != nullptr && choice >= 0 && choice < source.numChoices)
             synthyboy_mpc::putBounded (buf, cap, synthyboy_mpc::ui::shownChoice (source.key, choice, source.choices[choice]));
         else

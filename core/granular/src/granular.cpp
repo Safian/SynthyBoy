@@ -171,6 +171,72 @@ inline int mipFor (const SampleView& s, double rate) noexcept
 }
 
 enum class LoopXFade { none, beforeWrap, afterWrap };
+
+struct LoopXFadePlan
+{
+    double lg0 = 0.0, lg1 = 0.0, loopLen = 0.0;
+    bool wrap = false;
+    LoopXFade fwdMode = LoopXFade::none, revMode = LoopXFade::none;
+    double fwdXf = 0.0, revXf = 0.0;
+};
+
+/** Computes the grain loop bounds and crossfade mode/length for forward and reverse grains when looping and loopGrains are active. */
+inline LoopXFadePlan computeLoopXfade (const GrainParams& p, double fileFrames, bool looping) noexcept
+{
+    LoopXFadePlan lp;
+    lp.lg0 = std::min (p.loopLo, p.loopHi) * fileFrames;
+    lp.lg1 = std::max (p.loopLo, p.loopHi) * fileFrames;
+    lp.loopLen = lp.lg1 - lp.lg0;
+    lp.wrap = looping && p.loopGrains && lp.loopLen > 8.0;
+    const double xfade = lp.wrap ? std::min (0.5, static_cast<double> (clamp01 (p.loopCrossfade))) * lp.loopLen : 0.0;
+    if (lp.wrap && xfade > 1.0)
+    {
+        // Forward (step > 0): F1 pre-roll available, F2 post-roll available, F3 fallback
+        if (lp.lg0 - xfade >= 0.0)
+        {
+            lp.fwdMode = LoopXFade::beforeWrap;
+            lp.fwdXf = xfade;
+        }
+        else if (lp.lg1 + xfade <= fileFrames - 1.0)
+        {
+            lp.fwdMode = LoopXFade::afterWrap;
+            lp.fwdXf = xfade;
+        }
+        else if (lp.lg0 >= 1.0)
+        {
+            lp.fwdMode = LoopXFade::beforeWrap;
+            lp.fwdXf = std::min (xfade, lp.lg0);
+        }
+        else if (fileFrames - 1.0 - lp.lg1 >= 1.0)
+        {
+            lp.fwdMode = LoopXFade::afterWrap;
+            lp.fwdXf = std::min (xfade, fileFrames - 1.0 - lp.lg1);
+        }
+
+        // Reverse (step < 0): R1 post-roll available, R2 pre-roll available, R3 fallback
+        if (lp.lg1 + xfade <= fileFrames - 1.0)
+        {
+            lp.revMode = LoopXFade::beforeWrap;
+            lp.revXf = xfade;
+        }
+        else if (lp.lg0 - xfade >= 0.0)
+        {
+            lp.revMode = LoopXFade::afterWrap;
+            lp.revXf = xfade;
+        }
+        else if (fileFrames - 1.0 - lp.lg1 >= 1.0)
+        {
+            lp.revMode = LoopXFade::beforeWrap;
+            lp.revXf = std::min (xfade, fileFrames - 1.0 - lp.lg1);
+        }
+        else if (lp.lg0 >= 1.0)
+        {
+            lp.revMode = LoopXFade::afterWrap;
+            lp.revXf = std::min (xfade, lp.lg0);
+        }
+    }
+    return lp;
+}
 } // namespace
 
 GrainWindow makeWindow (WindowShape shape, float amount, float skew) noexcept
@@ -232,6 +298,7 @@ void GranularVoice::prepare (double hostSampleRate) noexcept
 void GranularVoice::reset() noexcept
 {
     active_ = false;
+    reverseEntered_ = false;
     sample_ = nullptr;
     followed_ = -1;
     if (! grainsLive_)
@@ -286,6 +353,7 @@ void GranularVoice::noteOn (const SampleView* sample, const GrainParams& p, uint
     active_ = true;
     released_ = false;
     headDone_ = false;
+    reverseEntered_ = false;
     headDirection_ = 1;
     // the seeds of the notes are small numbers, whose first xorshift outputs are all near 0: they are spread over the 32 bits first (the finaliser of MurmurHash3)
     seed = (seed ^ (seed >> 16)) * 0x85ebca6bu;
@@ -294,10 +362,8 @@ void GranularVoice::noteOn (const SampleView* sample, const GrainParams& p, uint
     rng_ = seed != 0 ? seed : 0x2545F491u;
 
     const float lo = std::min (p.regionLo, p.regionHi), hi = std::max (p.regionLo, p.regionHi);
-    const bool backwards = p.scanSpeed < 0.0f || p.loopMode == LoopMode::reverse;
+    const bool backwards = p.scanSpeed < 0.0f;
     head_ = backwards ? hi : lo;
-    if (p.loopMode == LoopMode::reverse)
-        head_ = std::max (lo, std::min (hi, std::max (p.loopLo, p.loopHi)));
     head_ += static_cast<double> (clamp01 (startFraction)) * (hi - lo) * (backwards ? -1.0 : 1.0);
     head_ = std::max (static_cast<double> (lo), std::min (static_cast<double> (hi), head_));
     if (p.manual)
@@ -316,9 +382,13 @@ void GranularVoice::noteOn (const SampleView* sample, const GrainParams& p, uint
         {
             const int age = static_cast<int> (static_cast<double> (j) * period);
             double then = head_ - perSample * age;
+            bool wrapped = false;
             if (then < 0.0)
+            {
                 then += 1.0;   // before the start of the file it runs round to the end: a forward grain from there reads past the end and is silent
-            spawn (p, 0, age, then);
+                wrapped = true;
+            }
+            spawn (p, 0, age, then, wrapped);
         }
         spawnTimer_ = period * (1.0 + static_cast<double> (spawnFraction));
     }
@@ -326,7 +396,7 @@ void GranularVoice::noteOn (const SampleView* sample, const GrainParams& p, uint
         spawnTimer_ = period * static_cast<double> (spawnFraction);
 }
 
-void GranularVoice::spawn (const GrainParams& p, int delay, int age, double headFraction) noexcept
+void GranularVoice::spawn (const GrainParams& p, int delay, int age, double headFraction, bool wrapped) noexcept
 {
     const int limit = std::min (p.maxGrains, kMaxGrains);
     Grain* slot = nullptr;
@@ -353,12 +423,20 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
     // Random Position: +- a share of the file (not of the region) by the fourth power of the knob, and round the ends of the file
     const double reach = static_cast<double> (p.randOffset) * p.randOffset * p.randOffset * p.randOffset * kRandomPositionReach;
     double fraction = headFraction + (static_cast<double> (random01()) * 2.0 - 1.0) * reach;
-    if (! p.loopGrains)
+    const bool looping = isLooping (p);
+    const bool loopGrains = looping && p.loopGrains;
+    if (! loopGrains)
     {
         if (fraction < 0.0)
+        {
             fraction += 1.0;
+            wrapped = true;
+        }
         else if (fraction > 1.0)
+        {
             fraction -= 1.0;
+            wrapped = true;
+        }
     }
     const bool backwards = random01() < p.randDir;
     const double pitchRand = static_cast<double> (random01());
@@ -367,9 +445,11 @@ void GranularVoice::spawn (const GrainParams& p, int delay, int age, double head
         : static_cast<double> (p.pitchRatio) * std::exp2 ((pitchRand * 2.0 - 1.0) * static_cast<double> (p.randPitch) / 12.0);
     const double fileRate = sample_ != nullptr ? sample_->sampleRate : sampleRate_;
     g.inc = std::max (1.0e-4, std::min (64.0, rate)) * fileRate / sampleRate_ * (backwards ? -1.0 : 1.0);
-    g.pos = fraction * static_cast<double> (sample_->numFrames) + 1.0 + g.inc * g.age;   // the reference reads one sample ahead
-    if (age > 0 && ! p.loopGrains && ! backwards && g.pos >= static_cast<double> (sample_->numFrames))
-        return;   // a grain of the cloud before the note that has read past the end of the file: it does not take a place among the grains that may sound
+    const double fileFrames = static_cast<double> (sample_->numFrames);
+    g.pos = fraction * fileFrames + 1.0 + g.inc * g.age;   // the reference reads one sample ahead
+    const double l0 = std::min (p.loopLo, p.loopHi), l1 = std::max (p.loopLo, p.loopHi);
+    if (age > 0 && ! backwards && ((g.pos >= fileFrames && (! loopGrains || wrapped || headFraction < l0 || headFraction > l1)) || (loopGrains && wrapped)))
+        return;   // a grain of the cloud before the note that has read past the end of the file or wrapped past its start: it does not take a place among the grains that may sound
     const float panRand = random01();
     const float level = p.gain * (1.0f - p.randGain * random01());
     // The more grains sound at the same time, in all the clouds of the unison together, the lower each of them is. A single cloud whose grains never overlap plays them as they are.
@@ -415,14 +495,13 @@ GranularVoice::HeadStep GranularVoice::headStep (const GrainParams& p) const noe
     h.step = static_cast<double> (p.scanSpeed) / (fileSeconds * sampleRate_);
     h.lo = std::min (p.regionLo, p.regionHi);
     h.hi = std::max (p.regionLo, p.regionHi);
-    h.looping = p.loopMode != LoopMode::none && ! (p.loopMode == LoopMode::tailed && released_);
+    h.looping = isLooping (p);
     if (h.looping)
     {
         if (p.loopHi < p.loopLo)
             h.step = -h.step;
-        if (p.loopMode == LoopMode::reverse)
-            h.step = -h.step;
         h.pingPong = p.loopMode == LoopMode::pingPong;
+        h.reverseLoop = p.loopMode == LoopMode::reverse;
         h.l0 = std::max (h.lo, std::min (static_cast<double> (p.loopLo), static_cast<double> (p.loopHi)));
         h.l1 = std::min (h.hi, std::max (static_cast<double> (p.loopLo), static_cast<double> (p.loopHi)));
     }
@@ -444,6 +523,8 @@ void GranularVoice::advanceHead (const GrainParams&, const HeadStep& h) noexcept
     }
     if (h.pingPong)
         step *= static_cast<double> (headDirection_);
+    else if (h.reverseLoop && reverseEntered_)
+        step = -step;
     const double l0 = h.l0, l1 = h.l1;
     head_ += step;
     if (l1 - l0 < 1.0e-6)
@@ -466,6 +547,31 @@ void GranularVoice::advanceHead (const GrainParams&, const HeadStep& h) noexcept
         }
         return;
     }
+    if (h.reverseLoop)
+    {
+        // Reverse scans forward until reaching the loop wall, then latches reverseEntered_ and loops backwards (matching SpectralVoice).
+        if (! reverseEntered_)
+        {
+            if (step > 0.0 && head_ >= l1)
+            {
+                reverseEntered_ = true;
+                head_ = l1 - std::fmod (head_ - l1, l1 - l0);
+            }
+            else if (step < 0.0 && head_ <= l0)
+            {
+                reverseEntered_ = true;
+                head_ = l0 + std::fmod (l0 - head_, l1 - l0);
+            }
+        }
+        else
+        {
+            if (step < 0.0 && head_ <= l0)
+                head_ = l1 - std::fmod (l0 - head_, l1 - l0);
+            else if (step > 0.0 && head_ >= l1)
+                head_ = l0 + std::fmod (head_ - l1, l1 - l0);
+        }
+        return;
+    }
     if (step > 0.0 && head_ >= l1)
         head_ = l0 + std::fmod (head_ - l1, l1 - l0);
     else if (step < 0.0 && head_ <= l0)
@@ -474,63 +580,11 @@ void GranularVoice::advanceHead (const GrainParams&, const HeadStep& h) noexcept
 
 bool GranularVoice::renderGrainsReference (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept
 {
-    // loop markers for the grains (Loop Grains)
-    const double fileFrames = static_cast<double> (sample_->numFrames);
-    const double lg0 = std::min (p.loopLo, p.loopHi) * fileFrames, lg1 = std::max (p.loopLo, p.loopHi) * fileFrames;
-    const double loopLen = lg1 - lg0;
-    const bool wrap = p.loopGrains && loopLen > 8.0;
-    const double xfade = wrap ? std::min (0.5, static_cast<double> (clamp01 (p.loopCrossfade))) * loopLen : 0.0;
-
-    LoopXFade fwdMode = LoopXFade::none;
-    double fwdXf = 0.0;
-    LoopXFade revMode = LoopXFade::none;
-    double revXf = 0.0;
-    if (wrap && xfade > 1.0)
-    {
-        // Forward (step > 0): F1 pre-roll available, F2 post-roll available, F3 fallback
-        if (lg0 - xfade >= 0.0)
-        {
-            fwdMode = LoopXFade::beforeWrap;
-            fwdXf = xfade;
-        }
-        else if (lg1 + xfade <= fileFrames - 1.0)
-        {
-            fwdMode = LoopXFade::afterWrap;
-            fwdXf = xfade;
-        }
-        else if (lg0 >= 1.0)
-        {
-            fwdMode = LoopXFade::beforeWrap;
-            fwdXf = std::min (xfade, lg0);
-        }
-        else if (fileFrames - 1.0 - lg1 >= 1.0)
-        {
-            fwdMode = LoopXFade::afterWrap;
-            fwdXf = std::min (xfade, fileFrames - 1.0 - lg1);
-        }
-
-        // Reverse (step < 0): R1 post-roll available, R2 pre-roll available, R3 fallback
-        if (lg1 + xfade <= fileFrames - 1.0)
-        {
-            revMode = LoopXFade::beforeWrap;
-            revXf = xfade;
-        }
-        else if (lg0 - xfade >= 0.0)
-        {
-            revMode = LoopXFade::afterWrap;
-            revXf = xfade;
-        }
-        else if (fileFrames - 1.0 - lg1 >= 1.0)
-        {
-            revMode = LoopXFade::beforeWrap;
-            revXf = std::min (xfade, fileFrames - 1.0 - lg1);
-        }
-        else if (lg0 >= 1.0)
-        {
-            revMode = LoopXFade::afterWrap;
-            revXf = std::min (xfade, lg0);
-        }
-    }
+    const LoopXFadePlan lp = computeLoopXfade (p, static_cast<double> (sample_->numFrames), isLooping (p));
+    const double lg0 = lp.lg0, lg1 = lp.lg1, loopLen = lp.loopLen;
+    const bool wrap = lp.wrap;
+    const LoopXFade fwdMode = lp.fwdMode, revMode = lp.revMode;
+    const double fwdXf = lp.fwdXf, revXf = lp.revXf;
 
     bool any = false;
     for (int gi = 0; gi < count; ++gi)
@@ -846,63 +900,11 @@ void plainRun (const GrainRead& read, double pos, double step, const GrainWindow
 
 bool GranularVoice::renderGrains (Grain* grains, int count, const GrainParams& p, float* left, float* right, int numFrames, const float* stepMod) noexcept
 {
-    // loop markers for the grains (Loop Grains)
-    const double fileFrames = static_cast<double> (sample_->numFrames);
-    const double lg0 = std::min (p.loopLo, p.loopHi) * fileFrames, lg1 = std::max (p.loopLo, p.loopHi) * fileFrames;
-    const double loopLen = lg1 - lg0;
-    const bool wrap = p.loopGrains && loopLen > 8.0;
-    const double xfade = wrap ? std::min (0.5, static_cast<double> (clamp01 (p.loopCrossfade))) * loopLen : 0.0;
-
-    LoopXFade fwdMode = LoopXFade::none;
-    double fwdXf = 0.0;
-    LoopXFade revMode = LoopXFade::none;
-    double revXf = 0.0;
-    if (wrap && xfade > 1.0)
-    {
-        // Forward (step > 0): F1 pre-roll available, F2 post-roll available, F3 fallback
-        if (lg0 - xfade >= 0.0)
-        {
-            fwdMode = LoopXFade::beforeWrap;
-            fwdXf = xfade;
-        }
-        else if (lg1 + xfade <= fileFrames - 1.0)
-        {
-            fwdMode = LoopXFade::afterWrap;
-            fwdXf = xfade;
-        }
-        else if (lg0 >= 1.0)
-        {
-            fwdMode = LoopXFade::beforeWrap;
-            fwdXf = std::min (xfade, lg0);
-        }
-        else if (fileFrames - 1.0 - lg1 >= 1.0)
-        {
-            fwdMode = LoopXFade::afterWrap;
-            fwdXf = std::min (xfade, fileFrames - 1.0 - lg1);
-        }
-
-        // Reverse (step < 0): R1 post-roll available, R2 pre-roll available, R3 fallback
-        if (lg1 + xfade <= fileFrames - 1.0)
-        {
-            revMode = LoopXFade::beforeWrap;
-            revXf = xfade;
-        }
-        else if (lg0 - xfade >= 0.0)
-        {
-            revMode = LoopXFade::afterWrap;
-            revXf = xfade;
-        }
-        else if (fileFrames - 1.0 - lg1 >= 1.0)
-        {
-            revMode = LoopXFade::beforeWrap;
-            revXf = std::min (xfade, fileFrames - 1.0 - lg1);
-        }
-        else if (lg0 >= 1.0)
-        {
-            revMode = LoopXFade::afterWrap;
-            revXf = std::min (xfade, lg0);
-        }
-    }
+    const LoopXFadePlan lp = computeLoopXfade (p, static_cast<double> (sample_->numFrames), isLooping (p));
+    const double lg0 = lp.lg0, lg1 = lp.lg1, loopLen = lp.loopLen;
+    const bool wrap = lp.wrap;
+    const LoopXFade fwdMode = lp.fwdMode, revMode = lp.revMode;
+    const double fwdXf = lp.fwdXf, revXf = lp.revXf;
     const SampleView& smp = *sample_;
     // a pointwise warp plays only where a slot has a type and an amount (the engine hands the function over always)
     const bool shaped = p.shapeFn != nullptr && ((p.shapeType[0] >= 0 && p.shapeAmount[0] > 0.0f) || (p.shapeType[1] >= 0 && p.shapeAmount[1] > 0.0f));

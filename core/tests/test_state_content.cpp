@@ -599,9 +599,43 @@ TEST (arpeggiator_settings_follow_their_modulation)
         return seq::configOf (v.plain, d);
     };
     CHECK (still.gate == 100.0f && with ("seq.gate", 0.5f).gate == 150.0f && with ("seq.gate", 2.0f).gate == 200.0f);
-    CHECK (with ("seq.division", 1.8f).division == still.division + 2);
+    CHECK (with ("seq.rate_beat", 5.8f).note == still.note + 6);
     // RANGE 0 .. 8 has nine equal parts (measured): 20, 30, 60 and 100 % of the range
     CHECK (with ("seq.range", 1.6f).range == 1 && with ("seq.range", 2.4f).range == 2 && with ("seq.range", 4.8f).range == 5 && with ("seq.range", 8.0f).range == 8);
     // the rate knob: 8 Hz lies at 0.4167, 28.33 % of the range further is 0.7 = 36 ms
     CHECK (std::abs (1000.0f / with ("seq.rate", 0.28333f * std::log2 (250.0f)).rateHz - 36.0f) < 0.05f);
+}
+
+TEST (imported_arp_launch_retrig_round_trips_and_adopts_seq_start)
+{
+    StateContent def;
+    CHECK (def.arp.launchRetrig == true);
+    def.arp.enabled = true;
+    StateContent off = def;
+    off.arp.launchRetrig = false;
+    CHECK (! (def == off));
+
+    const auto textDef = saveState (ParamValues::defaults(), def);
+    const auto textOff = saveState (ParamValues::defaults(), off);
+    CHECK (textDef.find ("\"launch_retrig\"") == std::string::npos);
+    CHECK (textOff.find ("\"launch_retrig\":false") != std::string::npos);
+
+    const int startIdx = indexOfKey ("seq.start");
+    auto vDef = ParamValues::defaults();
+    StateContent outDef;
+    CHECK (loadStateWithContent (textDef.data(), textDef.size(), vDef, outDef).content == ContentStatus::ok);
+    CHECK_EQ (static_cast<int> (std::lround (vDef.plain[startIdx])), static_cast<int> (seq::kStartGrid));
+
+    auto vOff = ParamValues::defaults();
+    StateContent outOff;
+    CHECK (loadStateWithContent (textOff.data(), textOff.size(), vOff, outOff).content == ContentStatus::ok);
+    CHECK_EQ (static_cast<int> (std::lround (vOff.plain[startIdx])), static_cast<int> (seq::kStartSong));
+
+    std::string explicitTrue = textOff;
+    const size_t pos = explicitTrue.find ("\"launch_retrig\":false");
+    explicitTrue.replace (pos, 21, "\"launch_retrig\":true");
+    auto vTrue = ParamValues::defaults();
+    StateContent outTrue;
+    CHECK (loadStateWithContent (explicitTrue.data(), explicitTrue.size(), vTrue, outTrue).content == ContentStatus::ok);
+    CHECK_EQ (static_cast<int> (std::lround (vTrue.plain[startIdx])), static_cast<int> (seq::kStartGrid));
 }

@@ -26,7 +26,7 @@ public:
     inline int assumedSlot (Controller& c, int view) const;
     /** Follows a view-owned popup across marker loss and return; returns true while the page's UI stack must stay open. */
     inline bool afterCheck (Controller& c, const Detection& d, int view, int slot, double nowMs);
-    inline int stackSlot() const noexcept { return popupSlot_; }
+    inline int stackSlot() const noexcept { return popupSlot_ >= 0 ? popupSlot_ : graceSlot_; }
     /** True when the view went off screen only because the host popup is over it (do not hide the view). */
     inline bool keepsView (const Controller& c, int view, bool holdStack) const noexcept;
     /** Pumps a view-owned popup while no page markers are on screen; returns true if the step is done. */
@@ -35,6 +35,9 @@ public:
     inline void status (std::ostream& out) const;
 
 private:
+    static constexpr double kOpenerGraceMs = 150.0;   // host Show Overlay can obscure page markers a few ms before setParameter delivers the list opener
+
+    inline void endGraceLocked (Controller& c, bool hideView);
     inline void closePopupListLocked (Controller& c);
     inline void pumpPopupList (Controller& c, double nowMs);
 
@@ -44,6 +47,9 @@ private:
     bool popupMarkersLost_ = false;
     bool popupTapDown_ = false;          // closing tap is down (released by `service`)
     unsigned popupCloseTaps_ = 0;
+    unsigned popupCloseBridge_ = 0;
+    int graceView_ = -1, graceSlot_ = -1;
+    double graceUntilMs_ = 0.0;
 };
 
 }} // namespace synthyboy_mpc::overlay

@@ -85,7 +85,15 @@ endif()
 if(UNIX AND NOT APPLE)
     set(VERSION_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/mpc_exports.map")
     file(WRITE ${VERSION_SCRIPT} "{
-        global: VSTPluginMain;
+        global:
+            VSTPluginMain;
+            sb_bridge_heartbeat;
+            sb_bridge_os_311;
+            sb_bridge_mode_track_edit;
+            sb_bridge_mode_other;
+            sb_bridge_popup_none;
+            sb_bridge_popup_qlinks;
+            sb_bridge_popup_other;
         local: *;
     };")
     target_link_options(synthyboy_mpc PRIVATE
@@ -464,7 +472,9 @@ if(NOT CMAKE_CROSSCOMPILING)
         "${PROGRAMS_PKG_DIR}/fewer-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>" "${PROGRAMS_PKG_DIR}/fewer-presets/${_pk}/Content/presets")
     add_test(NAME programs_host_no_presets COMMAND programs_host
         "${PROGRAMS_PKG_DIR}/no-presets/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>" none)
-    foreach(plugin_test programs_host programs_host_no_presets)
+    add_test(NAME programs_host_preset_files COMMAND programs_host
+        "${PROGRAMS_PKG_DIR}/preset-files/${_pk}/VST/$<TARGET_FILE_NAME:synthyboy_mpc>" files)
+    foreach(plugin_test programs_host programs_host_no_presets programs_host_preset_files)
         set_tests_properties(${plugin_test} PROPERTIES ENVIRONMENT
             "MPCKIT_LOG_FILE=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.dev.log;SYNTHYBOY_MPC_PROFILE_REPORT=${CMAKE_CURRENT_BINARY_DIR}/${plugin_test}.profile.txt")
     endforeach()

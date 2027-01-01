@@ -187,7 +187,7 @@ def build_cell_definition(kind, width, height, *, image_name=None, skins_dir=Non
 
     elif kind in ("list", "group"):
         definition = dropdown_definition(width, height, actions=list_open_actions(), skins_dir=skins_dir, face_height=FACE_HEIGHT)
-        definition["componentsData"] = [focus_ring_part(), *definition["componentsData"], list_opener_button()]
+        definition["componentsData"] = [*definition["componentsData"], focus_ring_part(), list_opener_button()]
         definition["disableCoarseDataWheel"] = True
         return definition
 

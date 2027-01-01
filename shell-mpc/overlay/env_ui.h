@@ -1135,7 +1135,7 @@ private:
         const uibind::RowCell rc = uibind::rowCellOf (c.id, kTargetsRow);
         if (rc.row < 0)
             return false;
-        const uibind::RowEdit edit = uibind::editRow (v, targetRows_[rc.row].slot, rc.cell, c);
+        const uibind::RowEdit edit = uibind::editRow (v, targetRows_[rc.row].slot, rc.cell, c, targetRows_[rc.row].source);
         if (edit != uibind::RowEdit::None)
             modsDirty_ = true;
         if (edit == uibind::RowEdit::Removed)

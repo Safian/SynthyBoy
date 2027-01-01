@@ -51,6 +51,8 @@ public:
         active = -1;
         preK = static_cast<float> (1.0 - std::exp (-1.0 / (0.065 * sr)));
         typeFadeStep = 1.0f / std::max (1.0f, 0.010f * static_cast<float> (sr));
+        preFadeStep = 1.0f / std::max (1.0f, 0.030f * static_cast<float> (sr));
+        preGlide = 0.0005f * static_cast<float> (sr);
         reset();
     }
     /** The reserved bytes of the rings (one block; touched only as far as a setting needs) and the number of blocks. */
@@ -67,7 +69,8 @@ public:
         for (auto& r : pre) r.clear();
         clearActive();
         active = -1;
-        preNow = -1.0f;
+        preNow = preNext = -1.0f;
+        preHeld = 0;
         wipeAt = 0;
         wiping = false;
         typeFade = 1.0f;
@@ -180,24 +183,49 @@ private:
     {
         const bool isVintage = active == reverbmodel::kVintage;
         const float target = std::clamp (p.predelay, 0.0f, kMaxPreDelay) * static_cast<float> (sr) + (isVintage ? vintage.transport() : 0.0f);
-        if (preNow < 0.0f)
-            preNow = target;
-        const bool preMoving = preNow != target;
-        for (auto& q : pre) q.need (std::max (preNow, target) + 4.0f);
+        for (auto& q : pre) q.need (std::max ({ preNow, preNext, target }) + 8.0f);
+        if (preNow < 0.0f)   // the line is new and its silence is real
+        {
+            preNow = preNext = target;
+            preHeld = pre[0].mask;
+        }
+        const auto tap = [&] (int c, float delay) noexcept -> float {
+            if (! isVintage) return pre[c].linear (clock, delay);
+            const int i0 = static_cast<int> (delay);
+            const float f = delay - static_cast<float> (i0);
+            const uint32_t k = clock - static_cast<uint32_t> (i0);
+            if (f == 0.0f) return pre[c].at (k);
+            const float y0 = i0 > 0 ? pre[c].at (k + 1) : pre[c].at (k), y1 = pre[c].at (k), y2 = pre[c].at (k - 1), y3 = pre[c].at (k - 2);
+            const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+            return ((c3 * f + c2) * f + c1) * f + y1;
+        };
         const float invP = 1.0f / static_cast<float> (std::max (period, 1));
         const bool ramp = dryRamp.active (period) || wetRamp.active (period);
         const MixGains g (p.mix);
-        int i0 = static_cast<int> (preNow);
-        float f = preNow - static_cast<float> (i0);
         for (int i = 0; i < n; ++i)
         {
-            if (preMoving && preNow != target)
+            // A moved pre-delay fades from the old place of the line to the new one: a moving read position would bend the pitch of the reverb. Only a step too small to hear glides.
+            // The old place plays on until the line has recorded the new one.
+            if (preNext != preNow)
             {
-                preNow += (target - preNow) * preK;
-                if (std::fabs (target - preNow) < 1.0e-3f)
-                    preNow = target;
-                i0 = static_cast<int> (preNow);
-                f = preNow - static_cast<float> (i0);
+                preFade += preFadeStep;
+                if (preFade >= 1.0f)
+                    preNow = preNext;
+            }
+            else if (preNow != target && static_cast<float> (preHeld) >= target + 3.0f * (target > 0.0f))
+            {
+                if (std::fabs (target - preNow) > preGlide || target == 0.0f || preNow == 0.0f)
+                {
+                    preNext = target;
+                    preFade = 0.0f;
+                }
+                else
+                {
+                    preNow += (target - preNow) * preK;
+                    if (std::fabs (target - preNow) < 1.0e-3f)
+                        preNow = target;
+                    preNext = preNow;
+                }
             }
             const float x[2] = { l[i], r[i] };
             float w[2] = { 0.0f, 0.0f };
@@ -208,18 +236,21 @@ private:
                 w[0] *= typeFade;
                 w[1] *= typeFade;
             }
-            if (preNow > 0.0f)
+            if (preNow > 0.0f || preNext > 0.0f || target > 0.0f)
+            {
+                preHeld = std::min (preHeld + 1, pre[0].mask);
+                const bool fading = preNext != preNow;
+                const float s = preFade * preFade * (3.0f - 2.0f * preFade);
                 for (int c = 0; c < 2; ++c)
                 {
                     pre[c].at (clock) = w[c];
-                    w[c] = isVintage ? [&] () noexcept {
-                        const uint32_t k = clock - static_cast<uint32_t> (i0);
-                        if (f == 0.0f) return pre[c].at (k);
-                        const float y0 = i0 > 0 ? pre[c].at (k + 1) : pre[c].at (k), y1 = pre[c].at (k), y2 = pre[c].at (k - 1), y3 = pre[c].at (k - 2);
-                        const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
-                        return ((c3 * f + c2) * f + c1) * f + y1;
-                    }() : pre[c].linear (clock, preNow);
+                    w[c] = tap (c, preNow);
+                    if (fading)
+                        w[c] += s * (tap (c, preNext) - w[c]);
                 }
+            }
+            else
+                preHeld = 0;
             ++clock;
             if (isVintage)
                 vintage.startOutput (x[0], x[1], w[0], w[1]);
@@ -241,7 +272,8 @@ private:
     ReverbRing pre[2];
     ControlRamp dryRamp, wetRamp;
     double sr = 48000.0;
-    float preNow = -1.0f, preK = 0.0f, typeFade = 1.0f, typeFadeStep = 0.0f;
+    float preNow = -1.0f, preNext = -1.0f, preFade = 0.0f, preFadeStep = 0.0f, preGlide = 0.0f, preK = 0.0f, typeFade = 1.0f, typeFadeStep = 0.0f;   // preNow -> preNext: the two pre-delays (samples) of a fade
+    uint32_t preHeld = 0;   // the samples of the pre-delay line that are recorded in one piece
     uint32_t clock = 0;
     int active = -1;
     bool configured = false, wiping = false;

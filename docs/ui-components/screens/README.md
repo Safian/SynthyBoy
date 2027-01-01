@@ -15,7 +15,7 @@ All choice and content lists use the [shared list contract](../../../.agents/ski
 | Note and Velo curve screens (tab bodies) | Note, Velo (`filternote`, `filtervelo`) | `defs_filter.json`, `defs_mod.json` | `note.jpg`, `velo.jpg` | `filter_ui.h`, `scalar_curve_ui.h` | EDIT, LEGATO AND GRID | [filter.md](filter.md) |
 | Play (tab body) | Play (`play1`) | `defs_play.json` | `play.jpg` | `play_view.h`, `play_osc.h`, `play_env_lfo.h` | oscillator Basic, envelope ADSR, LFO RATE, a fourth group | [play.md](play.md) |
 | Macros (tab body) | Macros (`macros`) | `defs_macro.json` | `macros.jpg` | `macro_ui.h` | MACROS 1-4, 5-8, 9-12, 13-16 | [macros.md](macros.md) |
-| ARP / SEQ (tab body) | Arp (`arpseq`) | `defs_arp.json` | `arp.jpg`, `seq.jpg` | `arp_seq_ui.h` | TIME, then NOTES, STEP, FEEL or SETUP | [arp-seq.md](arp-seq.md) |
+| ARP / SEQ (tab body) | Arp (`arpseq`) | `defs_arp.json` | `arp.jpg`, `seq.jpg` | `arp_seq_ui.h` | TIME, then NOTES, STEP, FEEL or SETUP; SYNC, MODE or MOTION, START and page; KEYS, ARP / SEQ and lane | [arp-seq.md](arp-seq.md) |
 | Mixer (tab body) | Mix (`mixer`) | `defs_mixer.json` | `mixer.jpg` | `mixer_ui.h` | the ten LEVEL faders, banks of four | [mixer.md](mixer.md) |
 | FX (tab body) | FX (`fx`) | `defs_fx.json` | `fx.jpg` | `fx_ui.h`, `fx_editor_model.h` | the rows of four values of the open effect | [fx.md](fx.md) |
 | Mod (tab body) | Mod (`mod`) | `defs_mod.json` | `mod.jpg` | `mod_ui.h`, `mod_model.h`, `mod_rows_page.h` | matrix groups, slot page, targets rows | [mod.md](mod.md) |

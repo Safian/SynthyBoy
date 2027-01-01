@@ -16,7 +16,7 @@ The value of `kSeqEditor + seqeditor::kView` selects the editor:
 | 7 sequencer, 8 pattern, FEEL | as NOTES | STEP, STRUM, STRUM RND; FEEL (OFFSET, CHANCE, RANDOM) in place of TIME |
 | 1 arpeggiator, 9 pattern, 10 sequencer, SETUP | as without SETUP | RETRIG, PATTERN and VELOCITY RAMP in place of both groups |
 
-0 shows nothing until the page has published its state. TIMING, START, MODE or MOTION are the same in every view, the group TIME in the views 2 to 6. The order of the numbers gives every control one range of views. SETUP and the tab are states of the page, not of the preset. A control without effect is dimmed (`publishQGroup`): the group PATTERN outside a pattern, WRAP also at SHIFT 0, the beats of RETRIG in HZ, the ramp dials while it is off, DIVISION at a SWING of 50%, the dials of a step without a note, STRUM in the sequencer. SHIFT is left out for the sequencer, which does not read it.
+0 shows nothing until the page has published its state. SYNC, START, MODE or MOTION are the same in every view, the group TIME in the views 2 to 6. The order of the numbers gives every control one range of views. SETUP and the tab are states of the page, not of the preset. A control without effect is dimmed (`publishQGroup`): the group PATTERN outside a pattern, WRAP also at SHIFT 0, the beats of RETRIG in HZ, the ramp dials while it is off, DIVISION at a SWING of 50%, the dials of a step without a note, STRUM in the sequencer. SHIFT is left out for the sequencer, which does not read it.
 
 Every control is native. The overlay draws the contents of the window, the numbers on the step buttons and the line under the playing one. It owns the touch of the window, of the buttons behind the last step and, while the page is off, of everything but the power button.
 
@@ -33,7 +33,7 @@ Every control is native. The overlay draws the contents of the window, the numbe
 
 ## MORE
 
-The rows are commands (`seqeditor::Command`) in the shared list. The list hides the page, so the bank stays suspended with its bindings and the page runs the command when it is back. The clip commands use the [clip bridge](../../../shell-mpc/clip_bridge_model.h): an import reads the notes, an export is a preview that the user confirms.
+The rows are commands (`seqeditor::Command`) in the shared list. The list hides the page, so the bank stays suspended with its bindings and the page runs the command when it is back.
 
 ## Tab exit
 
@@ -41,7 +41,7 @@ The rows are commands (`seqeditor::Command`) in the shared list. The list hides 
 
 ## Q groups
 
-TIME [RATE, GATE, SWING, CHANCE] (DIVISION beside SWING is touch only), NOTES [the first four of the group; KEYS HIGH is touch only beside three dials], STEP [STEP, NOTE, VELOCITY, LENGTH], FEEL [OFFSET, CHANCE, RANDOM] and [STEP, STRUM, STRUM RND], SETUP [RETRIG beats, WRAP, FOLD KEY] and [TIME, TARGET].
+TIME [RATE, GATE, SWING, CHANCE] (DIVISION beside SWING is touch only), NOTES [the first four of the group; KEYS HIGH is touch only beside three dials], STEP [STEP, NOTE, VELOCITY, LENGTH], FEEL [OFFSET, CHANCE, RANDOM] and [STEP, STRUM, STRUM RND], SETUP [RETRIG beats, WRAP, FOLD KEY] and [TIME, TARGET]. In every view bank 3 is [SYNC, MODE or MOTION, START, the page of steps] and bank 4 the header from left to right [ARP / SEQ, the lane of the window, SETUP, HOLD], which its frame surrounds. The page, the lane and SETUP are states of the page (`QRouter::kSeqPage`, `kSeqLane`, `kSeqSetup`). The page and the lane have no knob for an arpeggiator without a pattern. START has none while it is dimmed.
 
 ## C++ owners
 

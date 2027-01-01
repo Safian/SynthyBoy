@@ -1,6 +1,6 @@
 # Installing SynthyBoy on Akai MPC
 
-**Use a disposable project during the [alpha](../VERSIONS.md#presets-and-projects).** Keep the exact plugin version for any test saves. SynthyBoy is independent of inMusic and Akai Professional. Akai's user guides warn that third-party plugins can freeze or crash an MPC, use excessive processing power or cause audio glitches.
+**Keep the exact plugin version for any test saves during the [public beta](../VERSIONS.md#presets-and-projects).** SynthyBoy is independent of inMusic and Akai Professional. Akai's user guides warn that third-party plugins can freeze or crash an MPC, use excessive processing power or cause audio glitches.
 
 ## Supported hardware
 
@@ -11,7 +11,7 @@ Use MPC OS 3.10.1 or later. Select the matching package for your MPC.
 | MPC Key 61 | `armv7` | `/sdcard/VST2 Plugins/` |
 | MPC XL | `aarch64` | `/nvme/VST2 Plugins/` |
 
-Version 0.5.9 was tested on both devices with MPC OS 3.11.0.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
+Version 0.9.0 was tested on both devices with MPC OS 3.11.0.12. Other models in the [release architecture list](../RELEASE.md#release-package-for-the-mpc) have no hardware confirmation here. See [quality and devices](quality-and-devices.md) for playback differences.
 
 ## Where to copy the package
 
@@ -41,13 +41,23 @@ For [user wavetables](factory-content.md) and [custom LFO shapes](en/lfos.md#the
 ## Updating to a new version
 
 1. Close the project and unload SynthyBoy. Overwriting a loaded shared library can crash the MPC application, and replacing skin files while it runs can leave stale cached images.
-2. Back up files added under the plugin's `Content/`. Custom files stored elsewhere on the drive are separate from the package.
+2. Back up `Content/SynthyBoy/` in the plugin folder, if it is there: on a device without an SD card it holds your own wavetables and saved LFO shapes. Copy it back after replacing the folder. The scripted Open MPC installer keeps it. Custom files stored elsewhere on the drive are separate from the package.
 3. Connect the drive or use the MPC's USB Storage / Controller mode. Replace the whole package folder, eject the drive cleanly, then restart the MPC application or reboot.
 4. A project can retain its original Q-Link map for the track. Remove and reinsert SynthyBoy on that track to use the current map.
 
 ## Removing SynthyBoy
 
 Unload the plugin, remove its package folder from `VST2 Plugins`, then restart the application. The host can report a missing plugin when opening a project that references it.
+
+## Optional host bridge (MPC OS 3.11 or later)
+
+SynthyBoy works on its own. On MPC OS 3.11 or later, you can also install the optional `SynthyBoyHostBridge` Lua companion script from `mpc-host-bridge/SynthyBoyHostBridge/`:
+
+1. Copy the `SynthyBoyHostBridge` folder into `MPC Documents/Devices/SynthyBoyHostBridge/` on internal storage (**User**).
+2. In **Preferences > Enhancements**, turn on **Enable Enhancements** and **Unverified Controller Scripts**.
+3. Restart the MPC application (or toggle **Unverified Controller Scripts** off and on).
+
+No external MIDI controller, root filesystem change or `LD_PRELOAD` patch is required. The bridge provides host mode/popup tracking for the display overlay, clean popup dismissal, native on-screen feedback messages, and track mixer / BPM targets for external modulation when `paramBridge` is not running. To remove it, delete the `SynthyBoyHostBridge` folder from `MPC Documents/Devices/`.
 
 ## Key 61: switch off the Q-Link status pop-up
 

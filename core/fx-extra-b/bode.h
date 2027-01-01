@@ -137,5 +137,11 @@ private:
     int m_dryPos = 0;
     int classicDryDelay = 11;
     double m_carrierPhase = 0.0;
+    struct SmoothState
+    {
+        float feedback = 0.0f, upBack = 0.5f, upL = 0.0f, upR = 1.0f, mix = 1.0f, level = 1.0f;
+        double samples = 0.0, phaseInc = 0.0;
+        bool valid = false;
+    } m_smooth;
 };
 } // namespace synthyboy::fx

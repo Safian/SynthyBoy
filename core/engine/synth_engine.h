@@ -35,7 +35,7 @@ namespace synth
 constexpr uint32_t kSavingLatencyKey = 1u << 30;
 
 /** The default of SynthEngine::setLowTierUnisonCap: the one place of the number. */
-constexpr int kDefaultLowTierUnisonCap = 3;
+constexpr int kDefaultLowTierUnisonCap = 4;
 /** The default of SynthEngine::setLowTierKillFade: a stolen voice (Kill mode) fades out in 3 ms at tier low instead of 50 ms, so it stops costing a full voice after a few control periods. */
 constexpr float kDefaultLowTierKillSeconds = 0.003f;
 /** The default of SynthEngine::setLowTierMorphSpread: keep the morph spread across the unison voices at tier low (two morph cycles instead of one shared one). */
@@ -53,6 +53,8 @@ constexpr int kPresetDeferredEvents = 64;
     derived. A position that has an effect prefix but is read by a voice is not effect only (paramHasEffectPrefix tells the prefix alone). For the tests. */
 bool paramIsEffectOnly (size_t index) noexcept;
 bool paramHasEffectPrefix (size_t index) noexcept;
+
+struct SequencerSwing;
 
 class SynthEngine final : public IEngine
 {
@@ -197,6 +199,9 @@ private:
     void arpSound (int key, int channel, float velocity, double durSamples) noexcept;
     void arpBuildOrder (bool shuffle) noexcept;
     void arpStart() noexcept;
+    SequencerSwing arpSwing() const noexcept;
+    double arpSwingStepBeats() const noexcept;
+    void arpAdvanceFromKey (double steps) noexcept;
     void arpStopRunning() noexcept;
     double arpBeatsToStep (double from, int64_t& k) const noexcept;
     void arpSyncToSong (double skip = 0.0) noexcept;
@@ -545,6 +550,8 @@ private:
     double seqLoopStart = 0.0, seqLoopEnd = 0.0;   // the loop of the song in beats; end not above start: none
     double arpSongBeats = 0.0;                     // the position of the song at the block before
     bool arpOnSong = false;                        // the next step was placed from the position of the song
+    bool arpFromKey = false;                       // the steps count from the key: the swing runs on their beats, not on the song's
+    double arpAnchorSample = 0.0, arpAnchorBeats = 0.0;   // the next of these steps: its time without swing and its beats since the key
     bool arpRunning = false;
     uint32_t seqRngState = 0x9E3779B9u;
 

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Safian Szabolcs
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The one place that turns the parameters of filter 1 / 2 (as the voice hears them) into FilterSettings: Voice::tick and the display's
-// FilterResponse (core/src/filter_response.cpp) both call it, so the curve is the one of the filter that sounds.
+// The one place that turns the parameters of a filter (filter 1 / 2 or the FX filter) into FilterSettings: Voice::tick, the display's
+// FilterResponse (core/src/filter_response.cpp) and FilterModule::configure (core/engine/fx/fx_modules.cpp) all share it.
 #pragma once
 
 #include <cmath>
@@ -68,11 +68,12 @@ inline float memoRatio (float st, uint32_t& key, float& value) noexcept
 }
 } // namespace detail
 
-/** Fills `s` from the parameters of filter group `fi`. P (index) is the value of a parameter in its plain unit for the left lane, PR (index) for the right lane (they
-    differ only where a modulation slot has the stereo flag); cleanMode is the (unmodulated) clean mode switch, noteSemis the key of the note with its glide (key tracking is relative to kKeyTrackOriginKey),
-    vcCutSemis the cutoff offset of the voice control, fast the quality tier low flag; memo (null: every call is made) keeps the results of the exp2 calls of the voice between the periods. */
+/** Populates every field of `s` shared by the voice filters and the FX filter (all fields except `mix`, `noSmoothing` and `scalarOnly`). P (index) is the value
+    of a parameter in its plain unit for the left lane, PR (index) for the right lane (they differ only where a modulation slot has the stereo flag); cleanMode is the
+    (unmodulated) clean mode switch, noteSemis the key of the note with its glide (key tracking is relative to kKeyTrackOriginKey), vcCutSemis the cutoff offset of the
+    voice control, fast the quality tier low flag; memo (null: every call is made) keeps the results of the exp2 calls of the voice between the periods. */
 template <class GetL, class GetR>
-inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P, GetR&& PR, bool cleanMode, float noteSemis, float vcCutSemis, bool fast, FilterSetupMemo* memo = nullptr) noexcept
+inline void fillFilterBase (FilterSettings& s, const FilterIdx& fi, GetL&& P, GetR&& PR, bool cleanMode, float noteSemis, float vcCutSemis, bool fast, FilterSetupMemo* memo = nullptr) noexcept
 {
     s.fast = fast;
     s.model = static_cast<int> (P (fi.model) + 0.5f);
@@ -122,8 +123,15 @@ inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P
     s.formantSpread = P (fi.formantSpread) * 0.01f;
     s.formantTranspose = P (fi.formantTranspose);
     s.blend = P (fi.blend) * 0.01f;
-    s.mix = P (fi.mix) * 0.01f;
     s.var = P (fi.var) * 0.01f;
+}
+
+/** Fills `s` from the parameters of voice filter group `fi` (including `mix`). */
+template <class GetL, class GetR>
+inline void fillFilterSettings (FilterSettings& s, const FilterIdx& fi, GetL&& P, GetR&& PR, bool cleanMode, float noteSemis, float vcCutSemis, bool fast, FilterSetupMemo* memo = nullptr) noexcept
+{
+    fillFilterBase (s, fi, P, PR, cleanMode, noteSemis, vcCutSemis, fast, memo);
+    s.mix = P (fi.mix) * 0.01f;
 }
 } // namespace synth
 } // namespace synthyboy

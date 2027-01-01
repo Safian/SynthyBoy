@@ -757,12 +757,12 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "lfo1.sync", "value": 0},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/KEY"},
-      {"op": "expect", "target": "lfo1.sync", "value": 4},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/KEY 0"},
+      {"op": "expect", "target": "lfo1.sync", "value": 2},
       {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/HZ", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/KEY 2", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },
@@ -772,12 +772,12 @@
     "steps": [
       {"op": "snapshot", "name": "baseline"},
       {"op": "expect", "target": "lfo1.sync", "value": 0},
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/BPM"},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/SYNC 0"},
       {"op": "expect", "target": "lfo1.sync", "value": 1},
       {"op": "expect", "target": "lfo1.sync", "change": "only", "from": "baseline"}
     ],
     "restore": [
-      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/HZ", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
+      {"op": "tap", "control": "lfo1/Screen Top/LFO 1 Native Full Editor/LFO 1 Native Timing/SYNC 1", "if_changed": {"from": "baseline", "target": "lfo1.sync"}},
       {"op": "expect", "target": "*", "change": "restored", "from": "baseline"}
     ]
   },

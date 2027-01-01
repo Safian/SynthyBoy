@@ -1,6 +1,6 @@
 # Your first five minutes with Elephant Walk
 
-Take a drum and bass wobble that follows your MPC tempo, open it up, make it dirty and change its rhythm. Start with the [factory sound](factory-sounds.md#bass) and headphones or monitors at a low level. Use a disposable project during the [alpha](../VERSIONS.md#presets-and-projects).
+Take a drum and bass wobble that follows your MPC tempo, open it up, make it dirty and change its rhythm. Start with the [factory sound](factory-sounds.md#wobble) and headphones or monitors at a low level. SynthyBoy is in [public beta](../VERSIONS.md#presets-and-projects): keep the exact plugin version you used for saved test presets and MPC projects.
 
 The pictures show where to tap. The preset names, values and routes in them may differ from yours.
 
@@ -32,7 +32,7 @@ On the same page, turn **Q-Link 4 · Grit** from 0% to about **50%**. Compare it
 
 ## 4. Change the rhythm
 
-Open **LFO 1**. **WAVEFORM** is **SINE** and **TIMING** is **BPM**, so **RATE** shows a note value. Hold C2 and turn it from **1/4** to **1/8**, then to **1/2**.
+Open **LFO 1**. **WAVEFORM** is **SINE** and **SYNC** is on, so **RATE** shows a note value. Hold C2 and turn it from **1/4** to **1/8**, then to **1/2**.
 
 ![LFO page showing the waveform, timing controls and Targets button](../screens/lfo.jpg)
 

@@ -11,7 +11,7 @@ Start with **PRESET → Init**. Route Osc A to **F1**. Turn Filter 1 on, choose 
 ## Build the sound
 
 1. Choose **Osc A → WAVE → Saw to Square** at **FRAME** 50%. Set **Filter 1** cutoff to 1.4 kHz and resonance to 15. Use **Env 1** attack 100 ms, decay 400 ms, sustain 0 dB and release 500 ms.
-2. On the second LFO tab, choose **RND 1**. Set **STYLE** to **PERLIN**, **SYNC** to **HZ**, **RATE** to 0.37 Hz and mode to **Free-run**.
+2. On the second LFO tab, choose **RND 1**. Set **STYLE** to **PERLIN**, **SYNC** off, **RATE** to 0.37 Hz and mode to **Free-run**.
 3. Use **RND 1 → TARGETS → ADD TARGET** to route it to **Filter 1 Cutoff** at **+15% BI**. Hold one note and listen for changes in brightness.
 4. Set **LFO 1** to **SINE**, **HZ**, **0.13 Hz**, **Free-run**. Add **Osc A Frame** as its target at **+35% BI**. Sustain a note for at least 16 seconds.
 

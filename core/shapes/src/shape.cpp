@@ -66,14 +66,6 @@ void ShapeData::initSquare() noexcept
     points[3] = { 1.0f, 0.0f, 0.0f, false, false };
 }
 
-void ShapeData::initSine() noexcept
-{
-    numPoints = 3;
-    points[0] = { 0.0f, 0.0f, 0.0f, false, true };
-    points[1] = { 0.5f, 1.0f, 0.0f, false, true };
-    points[2] = { 1.0f, 0.0f, 0.0f, false, true };
-}
-
 bool ShapeData::isValid() const noexcept
 {
     if (numPoints < kMinPoints || numPoints > kMaxPoints)

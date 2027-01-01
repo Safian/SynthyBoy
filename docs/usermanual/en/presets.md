@@ -4,15 +4,15 @@ For a guided first sound, try [Elephant Walk](../quick-start.md). For a blank st
 
 ## Program list
 
-Program 0 is **Init**. The [factory pack](../factory-sounds.md) adds presets in six categories: Bass, FX, Keys, Lead, Pad and Pluck. The list is flat, ordered by category and then by name.
+**Init** comes first. The [factory pack](../factory-sounds.md) adds presets in twelve groups: Sub, Reese, Wobble, Neuro, Midbass, Lead, Arp, Pluck, Keys, Pad, Riser and FX. Presets added in later versions stand at the end of their group.
 
-**Alpha** — Avoid saving projects with SynthyBoy. For test saves, keep the [exact plugin version](../../VERSIONS.md#presets-and-projects).
+**Public beta** — Small corrections are still possible before 1.0. Keep the [exact plugin version](../../VERSIONS.md#presets-and-projects) you used for saved test presets and MPC projects.
 
-SynthyBoy preset files use the extension `.sbpreset`. When reopening a project, SynthyBoy matches the preset by name. If no name matches, the saved sound remains and the name field stays blank.
+SynthyBoy preset files use the extension `.sbpreset`. When reopening a project, SynthyBoy restores the saved sound and its name from the project.
 
 ## Browsing presets
 
-- **The PRESET field** in the plugin header (on a plugin track): tap it to open the list and tap a preset to load it at once.
+- **The PRESET field** in the plugin header (on a plugin track): tap it to open the list, choose a group and tap a preset to load it at once.
 - **Changing the preset while notes sound**: the [old sound fades out](../../dsp-knowledge/preset-swap.md). Release and press a held key again to play it with the new sound.
 - **The Sounds browser** (Sounds Mode): the MPC's own instrument browser. The host uses the `.xpl` files under the package's `Presets/` folder. Browser options can vary by MPC OS version.
 
@@ -28,7 +28,7 @@ The pad-pressure settings (PAD PRESS and PAD, see [Master and voice control](mas
 
 ## Move a sound to another MPC
 
-1. Keep the same SynthyBoy version on both devices during alpha.
+1. Keep the same SynthyBoy version on both devices during the public beta.
 2. Copy the saved program and any [referenced audio files](../factory-content.md#which-presets-use-which-files), preserving their folders.
 3. Play the same notes at the same velocity. A missing layer can indicate a [missing file](../factory-content.md#when-files-are-missing). A narrower chord can result from [device limits](../quality-and-devices.md).
 

@@ -89,6 +89,8 @@ private:
     float resonance_ = 0.0f, var_ = 0.0f, phase_[2] = {}, swing_[2] = {}, phase2_[2] = {}, swing2_[2] = {}, held_[2] = {};
     int filled_ = 0, type_ = -1, left_ = 0, sections_ = 1;
     Kind kind_ = sCombs;
+    StageFilterParams set_;
+    bool setValid_ = false, followed_ = false;
     int awake_ = 0, hold_ = 0, wait_ = 0;
     bool doubled_ = true, effect_ = false;
     float rate_ = 96000.0f, bodyA_ = 0.0f, lowCutA_ = 0.0f, distA_[2] = {}, screamLow_ = 0.0f, sallenLate_ = 0.0f;

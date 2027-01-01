@@ -6,7 +6,7 @@
 
 ### 1. SYNC
 
-Chooses free timing or a beat division synchronized to the project tempo.
+Ties the time or rate of the effect to the project tempo. Off, it is free.
 
 ### 2. FILTER
 
@@ -42,4 +42,4 @@ Sends the copies around again for a more resonant sound.
 
 ### 10. RATE
 
-Sets the speed of the effect modulation: hertz in free timing, a note value from Freeze and 32 bars to 1/16 in the Tempo modes of SYNC.
+Sets the speed of the effect modulation: hertz, or with SYNC a note length from Freeze and 32 bars to 1/16, also dotted (D) and triplet (T).

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 add_library(synthyboy_granular STATIC src/granular.cpp)
-target_include_directories(synthyboy_granular PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(synthyboy_granular PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/core/include")   # synthyboy/notes.h
 target_link_libraries(synthyboy_granular PUBLIC synthyboy_sampleosc)
 target_compile_features(synthyboy_granular PUBLIC cxx_std_17)
 set_target_properties(synthyboy_granular PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)

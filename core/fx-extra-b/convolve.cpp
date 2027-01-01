@@ -189,6 +189,7 @@ void Convolve::prepare (double sampleRate, int)
     m_preDelayBufL.assign (static_cast<size_t> (m_preDelayCapacity), 0.0f);
     m_preDelayBufR.assign (static_cast<size_t> (m_preDelayCapacity), 0.0f);
     m_preDelayWritePos = 0;
+    m_preDelayNow = m_preDelayNext = -1;
 
     m_toneCacheValid = false;
 
@@ -216,6 +217,7 @@ void Convolve::reset() noexcept
     std::fill (m_preDelayBufL.begin(), m_preDelayBufL.end(), 0.0f);
     std::fill (m_preDelayBufR.begin(), m_preDelayBufR.end(), 0.0f);
     m_preDelayWritePos = 0;
+    m_preDelayNow = m_preDelayNext = -1;
 
     for (auto& channel : m_toneState)
         channel[0] = channel[1] = 0.0;
@@ -816,7 +818,12 @@ void Convolve::process (float* l, float* r, int n) noexcept
     preDelaySec = std::clamp (preDelaySec, 0.0, kConvolveMaxPredelaySec);
     const int preDelaySamples = static_cast<int> (std::round (preDelaySec * m_sampleRate));
     const int preDelayCap = m_preDelayCapacity;
-    const bool hasPreDelay = preDelaySamples > 0 && preDelayCap > 0;
+    if (m_preDelayNow < 0)   // the line is new and its silence is real
+    {
+        m_preDelayNow = m_preDelayNext = preDelaySamples;
+        m_preDelayHeld = preDelayCap;
+    }
+    const float preFadeStep = 1.0f / (0.030f * static_cast<float> (m_sampleRate));
 
     const int headStart = m_headStart;
     const int headCount = kPartitionSize - headStart;
@@ -828,8 +835,8 @@ void Convolve::process (float* l, float* r, int n) noexcept
     float* const blockInR = m_blockInR.data();
     const float* const tailL = m_currentTailBlockL.data();
     const float* const tailR = m_currentTailBlockR.data();
-    float* const preBufL = hasPreDelay ? m_preDelayBufL.data() : nullptr;
-    float* const preBufR = hasPreDelay ? m_preDelayBufR.data() : nullptr;
+    float* const preBufL = m_preDelayBufL.data();
+    float* const preBufR = m_preDelayBufR.data();
 
     int headHistPos = m_headHistPos;
     int blockPos = m_blockPos;
@@ -897,20 +904,41 @@ void Convolve::process (float* l, float* r, int n) noexcept
             wetR = band (m_toneState[1], wetR);
         }
 
-        // Apply Pre-Delay (branchless wrap, no integer division)
-        if (hasPreDelay)
+        // The pre-delay: a moved one fades from the old place of the line to the new one, as soon as the line has recorded that
+        if (m_preDelayNext != m_preDelayNow)
         {
-            int readPos = preDelayWritePos - preDelaySamples;
-            if (readPos < 0) readPos += preDelayCap;
-            const float delayedL = preBufL[readPos];
-            const float delayedR = preBufR[readPos];
+            m_preDelayFade += preFadeStep;
+            if (m_preDelayFade >= 1.0f)
+                m_preDelayNow = m_preDelayNext;
+        }
+        else if (m_preDelayNow != preDelaySamples && m_preDelayHeld >= preDelaySamples)
+        {
+            m_preDelayNext = preDelaySamples;
+            m_preDelayFade = 0.0f;
+        }
+        if (preDelayCap > 0 && (m_preDelayNow > 0 || m_preDelayNext > 0 || preDelaySamples > 0))
+        {
             preBufL[preDelayWritePos] = wetL;
             preBufR[preDelayWritePos] = wetR;
+            m_preDelayHeld = std::min (m_preDelayHeld + 1, preDelayCap);
+            const auto tap = [&] (const float* buf, int delay) noexcept
+            {
+                const int readPos = preDelayWritePos - delay;
+                return buf[readPos < 0 ? readPos + preDelayCap : readPos];
+            };
+            wetL = tap (preBufL, m_preDelayNow);
+            wetR = tap (preBufR, m_preDelayNow);
+            if (m_preDelayNext != m_preDelayNow)
+            {
+                const float s = m_preDelayFade * m_preDelayFade * (3.0f - 2.0f * m_preDelayFade);
+                wetL += s * (tap (preBufL, m_preDelayNext) - wetL);
+                wetR += s * (tap (preBufR, m_preDelayNext) - wetR);
+            }
             if (++preDelayWritePos == preDelayCap)
                 preDelayWritePos = 0;
-            wetL = delayedL;
-            wetR = delayedR;
         }
+        else
+            m_preDelayHeld = 0;
 
         if (xfadeRemaining > 0)
         {

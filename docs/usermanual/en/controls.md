@@ -35,7 +35,7 @@ Touching a control moves the frame to it. A dimmed control has no effect in the 
 
 **MPC Key 61.** A bank controls up to four adjacent parameters. A yellow frame shows the active bank. The **Q-Link** button moves the frame to the next bank. Touching a control moves it to the bank of that control. Each bank keeps its place on the page. In lists of modulation routes and on detail pages the knobs follow the row or group you touched last. The MPC remembers the selected bank for each page. If the screen flickers, [turn off the status pop-up](../INSTALL.md#key-61-switch-off-the-q-link-status-pop-up).
 
-**MPC XL.** Pages with up to four groups use fixed positions across the 16 knobs. There is no bank outline or Q marker. The displays show the assigned parameter names and values. The display of an unassigned knob stays empty.
+**MPC XL.** Pages with up to four groups use fixed positions across the 16 knobs. There is no bank outline or Q marker. The displays show the names and values of the assigned controls. The module stands before a name only where two knobs of the page would read the same, as on the Mixer. The display of an unassigned knob stays empty.
 
 **Try it.** Load **Elephant Walk**, open **Play → Macros** and select the first bank on Key 61. Hold C2 and turn Q-Link 3 slowly. Listen for the top end opening up as **Open** rises. On XL, turn Q-Link 3 directly.
 

@@ -7,7 +7,7 @@
 //
 //     low | medium | high [, voices=1..32] [, unison=1..16] [, morph=half|full] [, math=fast|exact] [, control=economy|full] [, start=stagger|off] [, fx=low|all] [, samples=low|medium|high] [, grains=0..9999] [, startbudget=100..10000]
 //
-// "low" is what the MPC build has always run (8 voices, 3 unison voices per oscillator, every economy group, the heavy effects bypassed); "medium" and "high" are the tiers of
+// "low" is what the MPC build has always run (8 voices, 4 unison voices per oscillator for even counts / 3 for odd, every economy group, the heavy effects bypassed); "medium" and "high" are the tiers of
 // quality.h. Example: "low,unison=7,morph=full" keeps the cheap approximations and gives seven unison voices and the full spectral morph.
 //
 // Which profile a device gets is the table kDeviceProfiles below, keyed by the name the kernel gives the device (/proc/device-tree/model). A name that is not in the table gets
@@ -38,7 +38,7 @@ namespace synthyboy_mpc {
 struct Profile
 {
     int maxVoices = 8;       // polyphony cap
-    int unison = 3;          // unison voices per oscillator, at most
+    int unison = 4;          // unison voices per oscillator, at most
     int samples = 0;         // interpolation of the sample oscillators: 0 low, 1 medium, 2 high (the engine's tier number)
     uint32_t fxMask = synthyboy::qualityForTier (synthyboy::Tier::low).fxMask;
     uint32_t economy = synthyboy::kEconomyAll;
@@ -57,7 +57,7 @@ struct Profile
 /** The grain limit of the bases medium and high. HYPOTHESIS: four times the one of low for the cores of the XL; not measured. */
 constexpr int kGrainsHigh = 1024;
 
-/** The three bases. "low" is the MPC build's quality since the first package: tier low with the engine's unison cap of 3. */
+/** The three bases. "low" is the MPC build's quality since the first package: tier low with the engine's unison cap of 4. */
 inline Profile profileLow() noexcept { return Profile {}; }
 inline Profile profileMedium() noexcept
 {

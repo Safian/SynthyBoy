@@ -1,0 +1,72 @@
+# The fixed places of the released presets, first to last (Init is before them). An MPC project stores the position of its preset.
+# Never remove or move a line. Rename a preset in place. New ones: python3 scripts/sync-browser-presets.py --lock
+Deep
+Night Bus
+Whale Breath
+Bounce
+Tar Pit
+Snake Wrestler
+Deep Sea
+Notch Runner
+Sync Tension
+Bode Drift
+Cabinet Growl
+Talking
+Hoover Dam
+Midnight Highway
+Ping Pong
+Elephant Walk
+Wum Wum
+Wobo Wam
+Wobo Wobo
+Wam Wam
+Wam Bite
+CyberShark
+CyberShark Frenzy
+Yawning Lion
+Swamp Boss
+Sweaty Basement
+Three Legged Frog
+Broken Elevator
+Venom Bite
+Diesel Serpent
+Rusty Corkscrew
+Steel Tunnel
+Angry Goose
+Evacuate Now
+Ghost Tanker
+Dentist Says Ahh
+Rubber Hammer
+Loose Bolts
+Acid Puddle
+Jump Up Roller
+Jump Up Triplet
+Hands Up Sunrise
+Lonely Lighthouse
+Zipper Teeth
+Subway Runner
+Liquid
+Mist Drift
+Rave Stab
+Pinball Rain
+Midnight Marimba
+Nylon Sunset
+Sunday Slippers
+Haunted Carousel
+Funky Raccoon
+Blanket Fort
+Submarine Window
+Jungle at 5 AM
+Glass Monastery
+Bowed Mist Strings
+Liquid Chord Cloud
+Spectral Choir Drift
+Steam Rocket
+Rising Grain
+Waking Beast
+Angry Kettle
+Hamster Wheel
+Endless Stairs
+Vacuum Cleaner
+Pirate Radio
+Spectral Gong Drone

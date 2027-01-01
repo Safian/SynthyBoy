@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "test_fx_common.h"
+#include "synthyboy/notes.h"
 
 namespace
 {
@@ -494,7 +495,7 @@ TEST (fx_t013_bpm_synced_lfo_phase_aligns_to_song_beats)
     m2->prepare (kSr);
     ModuleValues values (kFxTypeChorus);
     values["chorus.sync"] = 1.0f;
-    values["chorus.division"] = 8.0f; // 1/4 note = 1 beat
+    values["chorus.rate_beat"] = static_cast<float> (synthyboy::notes::at (synthyboy::notes::kQuarter)); // 1 beat
     values["chorus.mix"] = 100.0f;
 
     synth::FxFrame f;

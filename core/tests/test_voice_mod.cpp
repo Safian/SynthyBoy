@@ -4,6 +4,7 @@
 
 #include "test_voice_common.h"
 #include "matrix/mod_matrix.h"
+#include "synthyboy/notes.h"
 
 TEST (voice_concert_pitch_and_tuning_scales)
 {
@@ -647,7 +648,7 @@ TEST (voice_voice_control_scales_shared_and_local_lfo_clocks)
         const std::string prefix = random ? "rlfo1." : "lfo1.";
         set (*e, (prefix + "rate").c_str(), rate);
         set (*e, (prefix + "sync").c_str(), static_cast<float> (sync));
-        set (*e, (prefix + "division").c_str(), 8.0f + std::log2 (rate/2.0f));
+        set (*e, (prefix + "rate_beat").c_str(), static_cast<float> (synthyboy::notes::at (synthyboy::notes::kQuarter)) + 3.0f * std::log2 (rate/2.0f));
         set (*e, (prefix + "keytrack_transpose").c_str(), 12.0f*std::log2 (rate));
         set (*e, (prefix + "sync_type").c_str(), static_cast<float> (trigger));
         if (!random)
@@ -666,7 +667,7 @@ TEST (voice_voice_control_scales_shared_and_local_lfo_clocks)
     };
     struct Case { bool random; int trigger; bool mono; bool host; };
     for (const Case c : { Case {false, 0, false, false}, {false, 1, false, false}, {false, 2, true, false}, {true, 0, false, false}, {true, 1, false, false}, {false, 1, false, true} })
-        for (int sync : {0,1,4})
+        for (int sync : {0,1,2})
         for (int mode = 0; mode < 2; ++mode)
         {
             const float expected = 1.0f, scale = mode ? 240.0f : 200.0f;   // Snap: 240 % is the step of the ratio 2
@@ -912,7 +913,7 @@ TEST (voice_backward_crossmod_split_invariance_and_all_bus_retake)
 
 }
 
-TEST (voice_sub_type_ignores_unison_warp_morph_frame_mod_rand_fine_sem)
+TEST (voice_sub_type_ignores_unison_warp_morph_rand_fine_sem_and_honors_frame_mod)
 {
     auto renderOne = [] (const std::vector<std::pair<std::string, float>>& kv)
     {
@@ -956,7 +957,7 @@ TEST (voice_sub_type_ignores_unison_warp_morph_frame_mod_rand_fine_sem)
     }
 
     // 2. Controls that MUST have NO effect for type == Sub (on Osc 1..4):
-    //    unison, warp1/2, morph, frame_spread, smooth_interp, frame modulation, random_phase, fine (tune), semitone (transpose % 12), pitch_mode
+    //    unison, warp1/2, morph, frame_spread, smooth_interp, random_phase, fine (tune), semitone (transpose % 12), pitch_mode
     const auto base = renderOne ({
         { "osc1.on", 1 }, { "osc1.type", static_cast<float> (kOscTypeSub) }, { "osc1.frame", 60 },
         { "osc1.transpose", -12 }, { "osc1.pitch_coarse", 0.25f }, { "osc1.level", 60 }, { "osc1.pan", -25 },
@@ -974,12 +975,11 @@ TEST (voice_sub_type_ignores_unison_warp_morph_frame_mod_rand_fine_sem)
         { "osc1.warp.type", 4 }, { "osc1.warp.amount", 90 },
         { "osc1.warp2.type", 5 }, { "osc1.warp2.amount", 90 },
         { "osc1.morph.type", 2 }, { "osc1.morph.amount", 80 },
-        { "osc1.frame_spread", 75 }, { "osc1.smooth_interp", 1 },
-        { "lfo1.rate", 5.0f }, { "mod01.source", srcChoice ("lfo1") }, { "mod01.destination", dstChoice ("osc1.frame") }, { "mod01.amount", 100 }
+        { "osc1.frame_spread", 75 }, { "osc1.smooth_interp", 1 }
     });
     CHECK (base.left == polluted.left && base.right == polluted.right);
 
-    // 3. Controls that DO have effect for type == Sub: octave (transpose/12*12), pitch_coarse (CRS), phase, pan, level, destination
+    // 3. Controls that DO have effect for type == Sub: octave (transpose/12*12), pitch_coarse (CRS), modulated frame, phase, pan, level, destination
     const auto octDown = renderOne ({
         { "osc2.on", 1 }, { "osc2.type", static_cast<float> (kOscTypeSub) }, { "osc2.frame", 0 },
         { "osc2.transpose", -12 }, { "osc2.level", 60 }, { "osc2.destination", 3 }
@@ -994,6 +994,22 @@ TEST (voice_sub_type_ignores_unison_warp_morph_frame_mod_rand_fine_sem)
     });
     CHECK (freqOf (octZero.left, 2000, 8192) > freqOf (octDown.left, 2000, 8192) * 1.9);
     CHECK (freqOf (crsUp.left, 2000, 8192) > freqOf (octZero.left, 2000, 8192) * 1.9);
+
+    const auto frameDirect = renderOne ({
+        { "osc1.on", 1 }, { "osc1.type", static_cast<float> (kOscTypeSub) }, { "osc1.frame", 60 },
+        { "osc1.level", 60 }, { "osc1.destination", 3 }
+    });
+    const auto frameModded = renderOne ({
+        { "osc1.on", 1 }, { "osc1.type", static_cast<float> (kOscTypeSub) }, { "osc1.frame", 0 },
+        { "osc1.level", 60 }, { "osc1.destination", 3 },
+        { "mod01.source", srcChoice ("fixed") }, { "mod01.destination", dstChoice ("osc1.frame") }, { "mod01.amount", 60 }
+    });
+    CHECK (frameDirect.left == frameModded.left && frameDirect.right == frameModded.right);
+    const auto frameZero = renderOne ({
+        { "osc1.on", 1 }, { "osc1.type", static_cast<float> (kOscTypeSub) }, { "osc1.frame", 0 },
+        { "osc1.level", 60 }, { "osc1.destination", 3 }
+    });
+    CHECK (frameModded.left != frameZero.left);
 }
 
 TEST (voice_voicectl_osc_d_and_warp_z_and_ratio_src_and_mod_source_and_mixer_strips)
@@ -1272,7 +1288,7 @@ TEST (voice_shared_lfo_clocks_follow_rate_modulation)
         return d;
     };
     struct Case { bool random; int trigger; bool mono; int sync; const char* key; float knob; };
-    for (const Case c : { Case { false, 1, false, 0, "rate", 2.0f }, { false, 2, true, 0, "rate", 2.0f }, { true, 1, false, 0, "rate", 2.0f }, { false, 2, true, 4, "keytrack_transpose", -48.0f }, { true, 1, false, 4, "keytrack_transpose", -48.0f } })
+    for (const Case c : { Case { false, 1, false, 0, "rate", 2.0f }, { false, 2, true, 0, "rate", 2.0f }, { true, 1, false, 0, "rate", 2.0f }, { false, 2, true, 2, "keytrack_transpose", -48.0f }, { true, 1, false, 2, "keytrack_transpose", -48.0f } })
     {
         const size_t idx = static_cast<size_t> (findParamByKey (((c.random ? "rlfo1." : "lfo1.") + std::string (c.key)).c_str()) - paramTable());
         // the rate of an LFO moves along its fourth-root dial (pos^4 * 100 Hz), the other keys along their destination law

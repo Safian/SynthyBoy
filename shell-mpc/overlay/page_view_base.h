@@ -235,7 +235,7 @@ public:
     bool fingerDown() const noexcept override { return ui_.fingerDown(); }
     void dropGesture() noexcept override { ui_.dropGesture(); }
     /** The page left the screen (a drawer or a dialog of the host over its markers): the finger that was down on it belongs to the host now and its Up never arrives here; a gesture kept would make the controller ask for a picture on every tick (fingerDown ()). */
-    void onHidden() override { ui_.dropGesture(); leave (ui_, io_, 0); }
+    void onHidden() override { ui_.dropGesture(); leave (ui_, io_, 0); if (io_ != nullptr) io_->setQFrameOff (false); }
 
     /** A page element that has `leftTab (instance)` (the Env and LFO tabs: a selected, unused item falls back to the last used one, ui_bind.h `leaveSelector`) is told when its view leaves the screen. */
     template <class U, class I>

@@ -875,7 +875,7 @@ private:
             }
             return { 0, 0, kFxDial };
         }
-        if (slot < FilterPoint && ! curveView() && (hasNativeCell (slot) || (slot == FilterStyle && styleCount_ == 1)))
+        if (slot < FilterPoint && ! curveView() && (hasNativeCell (slot) || slot == FilterModel || (slot == FilterStyle && styleCount_ == 1)))
         {
             const bool selOn = isSelectedFilterOn (inst);
             const bool allow = slot == FilterPower
@@ -971,7 +971,7 @@ private:
                 using Editor = ui::ScalarCurveEditor;
                 constexpr int ids[] { Editor::kIdPoint, Editor::kIdX, Editor::kIdY, Editor::kIdCurve, Editor::kIdGridX, Editor::kIdGridY };
                 const int field = slot - FilterPoint;
-                const auto domain = ui::scurve::kNumericDomains[field];
+                const auto domain = ui::scurve::numericDomain (field, curveUi().screen.canvas.model.n);
                 const float plain = domain.min + value * (domain.max - domain.min);
                 const float stepped = domain.min + std::round ((plain - domain.min) / domain.step) * domain.step;
                 curveUi().handle (ui::Change::indexed (ids[field], 0, stepped), inst, nowMs_);
@@ -1031,11 +1031,12 @@ private:
                 static_cast<float> (ed.gridY.state.value), ed.snap.state.on ? 1.0f : 0.0f };
             for (int i = 0; i <= FilterGridY - FilterPoint; ++i)
             {
-                const auto domain = ui::scurve::kNumericDomains[i];
+                const auto domain = ui::scurve::numericDomain (i, ed.canvas.model.n);
                 values[i] = (plain[i] - domain.min) / (domain.max - domain.min);
             }
             values[FilterSnap - FilterPoint] = plain[FilterSnap - FilterPoint];
             std::copy (plain, plain + kFilterCurveFields, values + kFilterCurveFields);
+            values[kFilterCurvePoints] = static_cast<float> (ed.canvas.model.n);
         }
         int indicators[kFilterIndicators] {};
         indicators[0] = (isDual() ? 1 : 0) | ((! curveView() && powerOn_) ? 2 : 0)
@@ -1526,7 +1527,7 @@ private:
         const uibind::RowCell rc = uibind::rowCellOf (c.id, kTargetsRow);
         if (rc.row < 0)
             return false;
-        const uibind::RowEdit edit = uibind::editRow (inst, targetRows_[rc.row].slot, rc.cell, c);
+        const uibind::RowEdit edit = uibind::editRow (inst, targetRows_[rc.row].slot, rc.cell, c, targetRows_[rc.row].source);
         if (edit != uibind::RowEdit::None)
             modsDirty_ = true;
         if (edit == uibind::RowEdit::Removed)
@@ -1808,6 +1809,8 @@ private:
             qSlots_.beginIgnored();
             qSlots_.ignore (v, nativeui::ignored::CurveLegato, ! masterrules::monoLegato ([&v] (int p) { return v.param (p); }), cu.legatoParam());
             qSlots_.ignore (v, nativeui::ignored::CurveCurve, canvas.state.selected == canvas.model.n - 1, QRouter::encode (3, QRouter::kVirtual));   // no segment starts at the last point
+            qSlots_.ignore (v, nativeui::ignored::PointPrevious, canvas.state.selected <= 0);
+            qSlots_.ignore (v, nativeui::ignored::PointNext, canvas.state.selected >= canvas.model.n - 1);
             qSlots_.publish (v, ui::ScalarCurveEditor::kMaxGroups, [&cu] (int g, int* t) { cu.qTargets (g, t); });
         }
         else if (pageTop_ == 0)

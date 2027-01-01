@@ -8,7 +8,7 @@ By submitting a pull request, you agree to license the contribution under [AGPL-
 
 ## Build and test
 
-Run only the requested steps under the [alpha policy](AGENTS.md#build-and-check).
+Run only the requested steps under the [pre-1.0 policy](AGENTS.md#build-and-check).
 
 Native development needs Git, CMake 3.22+, Ninja, a C++17 compiler and Python 3.
 

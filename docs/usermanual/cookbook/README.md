@@ -2,7 +2,7 @@
 
 [User manual](../README.md) · [Preset files and setup](assets/README.md) · [Factory samples](../factory-content.md#factory-samples)
 
-Build a sound from **Init** or open the matching preset to compare. Use a disposable project and check [alpha compatibility](../../VERSIONS.md#presets-and-projects) before saving. Keep the monitor level low while comparing patches.
+Build a sound from **Init** or open the matching preset to compare. SynthyBoy is in [public beta](../../VERSIONS.md#presets-and-projects): keep the exact plugin version you used for saved test presets and MPC projects. Keep the monitor level low while comparing patches.
 
 On the MPC, use **Osc** to select a source and **Mix** to change its level. In a recipe, **F1** means Filter 1. MIDI note 60 is middle C, regardless of how your keyboard labels octaves. Pictures identify the controls. Use the values in the steps.
 

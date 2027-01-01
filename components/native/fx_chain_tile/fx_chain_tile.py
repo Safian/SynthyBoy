@@ -376,7 +376,7 @@ def build_add_tile_definition():
     aw, ah = _size("fx_chain.add")
     rect = (0, 0, aw, ah)
     return {"version": 2, "actions": list_open_actions(), "backgroundData": _background(), "ignoreMousePresses": False, "disableCoarseDataWheel": False,
-            "componentsData": [focus_ring_part(), _image_component("Face add", f"fx_tile_add_{aw}x{ah}.png", rect), list_opener_button()]}
+            "componentsData": [_image_component("Face add", f"fx_tile_add_{aw}x{ah}.png", rect), focus_ring_part(), list_opener_button()]}
 
 
 def write_skin_pictures(skins_dir):

@@ -121,6 +121,6 @@ Tap the **SMOOTH** label to switch smoothing on or off. Green means it is on. Tu
 
 When smoothing is off, the dial and its value are greyed out and the LFO bypasses smoothing. Switch it back on to use the stored time again.
 
-Selecting **RND 1–4** changes the controls. Use **STYLE** to choose the random algorithm, the **HZ / BPM / KEY** column to choose its timing and the **PER VOICE / STEREO / MONO** column to choose how the voices move. The **SMOOTH** switch and time are available for the shape LFOs.
+Selecting **RND 1–4** changes the controls. Use **STYLE** to choose the random algorithm, **SYNC** or **KEY** to tie its rate to the tempo or to the note you play and the **PER VOICE / STEREO / MONO** column to choose how the voices move. The **SMOOTH** switch and time are available for the shape LFOs.
 
 [Shape and random LFOs](../en/lfos.md)

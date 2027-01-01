@@ -64,7 +64,7 @@ Additional checks on request
 - `scripts/xl-ui-test/test_*.py` (ctest `synthyboy_py_xl_ui_*`, helpers of the device runner, no device needed) and `.agents/skills/mpc-open-screen/test_mpc_screen.py` (ctest `synthyboy_py_mpc_open_screen`, `mpc-screen.py` against a fake device) are registered in `scripts/tests/CMakeLists.txt`.
 - `shell-mpc/overlay/tests/compute_bench.cpp`: a benchmark of one filter curve, run on a device; not a test.
 - `shell-mpc/tests/run_arm_denormal_check.sh --cross-check`: the static ARM32 and AArch64 binaries of the denormal check (the native run is in `accept.py`).
-- [`synthyboy_param_audit_scan`](../../tools/param-audit/CMakeLists.txt) runs the quick parameter scan. It writes `keys.jsonl` and exits with status 1 if any verdict is `DEAD`. The separate `synthyboy_test_param_semantics` checks parameter behavior.
+- The [parameter audit scan](../../tools/param-audit/CMakeLists.txt) runs the quick scan in four shards. Each writes one JSONL file and exits with status 1 if any verdict is `DEAD`. The separate `synthyboy_test_param_semantics` checks parameter behavior.
 - [`synthyboy_knob_audit`](../../tools/param-audit/knob_audit.cpp) (built by name, not a test) sets every switch and list of a page and turns each knob the page still offers: a knob without effect has to be dimmed or bound to another value. `--dimmed` finds the opposite. Its bases cannot cover every patch, so check a finding against the engine.
 - A shell host test outside `accept.py`: `cmake -S . -B build-shell -G Ninja -DSYNTHYBOY_BUILD_TESTS=ON -DSYNTHYBOY_BUILD_MPC_SHELL=ON -DMPC_SDK_DIR=$MPC_SDK && cmake --build build-shell -j4 && ctest --test-dir build-shell -LE slow -R _host`
   (the shell host tests are built by `all` there).

@@ -41,6 +41,9 @@ struct Data
     // Shape: n values -1 .. 1 of the left lane over the time since the note started, in cycles (0 .. 1: the x axis of LfoDisplay::compute)
     const float* y = nullptr;
     int n = 0;
+    // Optional processed curve drawn bright over a faint raw shape (Dual-Curve in the shape editor).
+    const float* overlayY = nullptr;
+    int overlayN = 0;
     // the lead-in in front of the cycle: the shares 0 .. 1 of a cycle's time that the DELAY and the RISE take (the owner computes them from the rate; the display only draws them, at most 30 % of the width)
     float delayShare = 0.0f, riseShare = 0.0f;
     int gridX = 0, gridY = 0;    // divisions of the cycle (vertical lines) and of the height (horizontal lines) of the grid of the shape editor (2 .. 32); gridX 0 = quarters, gridY 0 = no horizontal lines
@@ -209,41 +212,65 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             const float capW = static_cast<float> (std::strlen (cap)) * (T.fSmall - 1.0f) * 0.62f;
             sb.text (std::max (x0 + 6.0f, x1 - 80.0f - capW), top + 13.0f, T.fSmall - 1.0f, cap, a (T.textDim, d.dim ? 70 : 150));
         }
-        const int step = (rich() || d.editing) ? 1 : 2;   // never decimate in the editor; reduced tier drops every second point but keeps local extremes
-        // Preserve both endpoints; decimate only the samples strictly between them.
-        const int n = std::min (step == 1 ? d.n : 2 + (d.n - 1) / 2, kMaxPoints);
-        if (step == 1)
+        auto sampleRows = [&] (const float* srcY, int srcN) -> int
         {
-            for (int i = 0; i < n; ++i)
-                rows[i] = std::min (bottom + 40.0f, std::max (top - 40.0f, rowOf (plot, d.y[std::min (d.n - 1, i)])));
-        }
-        else
-        {
-            auto isExtreme = [&] (int k) -> bool {
-                if (k <= 0 || k >= d.n - 1) return false;
-                const float prev = d.y[k - 1], cur = d.y[k], next = d.y[k + 1];
-                return (cur > prev && cur > next) || (cur < prev && cur < next);
-            };
-            rows[0] = std::clamp (rowOf (plot, d.y[0]), top - 40.0f, bottom + 40.0f);
-            rows[n - 1] = std::clamp (rowOf (plot, d.y[d.n - 1]), top - 40.0f, bottom + 40.0f);
-            for (int i = 1; i < n - 1; ++i)
+            const int step = (rich() || d.editing) ? 1 : 2;   // never decimate in the editor; reduced tier drops every second point but keeps local extremes
+            const int n = std::min (step == 1 ? srcN : 2 + (srcN - 1) / 2, kMaxPoints);
+            if (step == 1)
             {
-                const int s1 = 2 * i - 1;
-                const int s2 = std::min (d.n - 2, 2 * i);
-                const bool ext1 = s1 > 0 && s1 < d.n - 1 && isExtreme (s1);
-                const bool ext2 = s2 > 0 && s2 < d.n - 1 && isExtreme (s2);
-                int srcIdx = s2;
-                if (ext1 && ext2)
-                    srcIdx = std::abs (d.y[s1]) >= std::abs (d.y[s2]) ? s1 : s2;
-                else if (ext1)
-                    srcIdx = s1;
-                else if (ext2)
-                    srcIdx = s2;
-                rows[i] = std::min (bottom + 40.0f, std::max (top - 40.0f, rowOf (plot, d.y[srcIdx])));
+                for (int i = 0; i < n; ++i)
+                    rows[i] = std::min (bottom + 40.0f, std::max (top - 40.0f, rowOf (plot, srcY[std::min (srcN - 1, i)])));
+            }
+            else
+            {
+                auto isExtreme = [&] (int k) -> bool {
+                    if (k <= 0 || k >= srcN - 1) return false;
+                    const float prev = srcY[k - 1], cur = srcY[k], next = srcY[k + 1];
+                    return (cur > prev && cur > next) || (cur < prev && cur < next);
+                };
+                rows[0] = std::clamp (rowOf (plot, srcY[0]), top - 40.0f, bottom + 40.0f);
+                rows[n - 1] = std::clamp (rowOf (plot, srcY[srcN - 1]), top - 40.0f, bottom + 40.0f);
+                for (int i = 1; i < n - 1; ++i)
+                {
+                    const int s1 = 2 * i - 1;
+                    const int s2 = std::min (srcN - 2, 2 * i);
+                    const bool ext1 = s1 > 0 && s1 < srcN - 1 && isExtreme (s1);
+                    const bool ext2 = s2 > 0 && s2 < srcN - 1 && isExtreme (s2);
+                    int srcIdx = s2;
+                    if (ext1 && ext2)
+                        srcIdx = std::abs (srcY[s1]) >= std::abs (srcY[s2]) ? s1 : s2;
+                    else if (ext1)
+                        srcIdx = s1;
+                    else if (ext2)
+                        srcIdx = s2;
+                    rows[i] = std::min (bottom + 40.0f, std::max (top - 40.0f, rowOf (plot, srcY[srcIdx])));
+                }
+            }
+            return n;
+        };
+        const bool dualCurve = d.overlayY != nullptr && d.overlayN >= 2;
+        const int n = sampleRows (d.y, d.n);
+        if (dualCurve)
+        {
+            // Raw authored shape as faint wireframe under the handles.
+            if (sb.curve (rows, n, plot.x, plot.w) >= 0)
+            {
+                sb.style (1.0f, false);
+                sb.stroke (T.hair + 0.4f, a (T.textDim, d.dim ? 45 : 115));
+                sb.paintOff();
+            }
+            const int on = sampleRows (d.overlayY, d.overlayN);
+            if (sb.curve (rows, on, plot.x, plot.w) >= 0)
+            {
+                if (rich())
+                    sb.fillGradient (mid, top, mid, a (T.lfo[0], d.dim ? 25 : 60), a (T.lfo[0], 0));
+                sb.paintX (x0, x1, a (st[0], alpha), a (st[1], alpha), a (st[2], alpha), a (st[3], alpha));
+                sb.style (1.0f, false);
+                sb.stroke (T.curve * 0.5f + 0.15f, 255);
+                sb.paintOff();
             }
         }
-        const int first = sb.curve (rows, n, plot.x, plot.w);
-        if (first >= 0)
+        else if (sb.curve (rows, n, plot.x, plot.w) >= 0)
         {
             if (rich())
                 sb.fillGradient (mid, top, mid, a (T.lfo[0], d.dim ? 25 : 60), a (T.lfo[0], 0));
@@ -251,14 +278,6 @@ inline void draw (gpu::SceneBuilder& sb, const Rect& r, const Data& d, bool cach
             sb.style (1.0f, false);
             sb.stroke (T.curve * 0.5f + 0.15f, 255);
             sb.paintOff();
-        }
-        // Start marker from phase (0 .. 1): moves across the clean shape cycle
-        if (d.phase > 0.0f && d.phase <= 1.0f)
-        {
-            const float px = colOf (plot, d.phase);
-            sb.line (px, top, px, bottom, 1.2f, a (T.q, 220));
-            sb.disc (px, top + 4.0f, 3.2f, a (T.q, 255));
-            sb.disc (px, top + 4.0f, 1.5f, 0xffffffffu);
         }
         if (d.loopX >= 0.0f)
         {
@@ -312,7 +331,7 @@ inline void drawLive (gpu::SceneBuilder& sb, const Rect& r, const Data& d)
         {
             if (d.cx[i] < 0.0f)
                 continue;
-            const float x = colOf (plot, d.cx[i]) + 0.5f, y = rowOf (plot, d.cy[i]);
+            const float x = colOf (plot, d.cx[i]), y = rowOf (plot, d.cy[i]);
             sb.line (x, top, x, bottom, 1.0f, a (0xffffff, i == 0 ? 110 : 55));
             sb.disc (x, y, i == 0 ? 3.6f : 2.6f, a (st[3], i == 0 ? 255 : 170));
             sb.disc (x, y, i == 0 ? 1.8f : 1.2f, a (0xffffff, 255));

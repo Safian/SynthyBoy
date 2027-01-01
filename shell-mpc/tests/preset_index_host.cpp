@@ -52,15 +52,15 @@ int main (int argc, char** argv)
     check (same (loadPrograms (dir, &source), scanned) && source == "index", "loadPrograms takes the index");
 
     // a preset file added: the listing no longer matches, the scan decides (and finds the new one)
-    fs::copy_file (fs::path (dir) / "Bass" / "rubber_hammer.sbpreset", fs::path (dir) / "Bass" / "extra_copy.sbpreset", ec);
+    fs::copy_file (fs::path (dir) / "Midbass" / "rubber_hammer.sbpreset", fs::path (dir) / "Midbass" / "extra_copy.sbpreset", ec);
     const auto withExtra = loadPrograms (dir, &source);
     check (source.rfind ("scan", 0) == 0 && withExtra.size() == scanned.size() + 1 && same (withExtra, scanPrograms (dir)), "a new file makes the index stale: the scan is used");
-    fs::remove (fs::path (dir) / "Bass" / "extra_copy.sbpreset", ec);
+    fs::remove (fs::path (dir) / "Midbass" / "extra_copy.sbpreset", ec);
     check (loadPresetIndex (dir, fromIndex, why), "the index is current again");
 
     // a changed size (a preset edited in place)
     {
-        std::ofstream f ((fs::path (dir) / "Bass" / "rubber_hammer.sbpreset").string(), std::ios::binary | std::ios::app);
+        std::ofstream f ((fs::path (dir) / "Midbass" / "rubber_hammer.sbpreset").string(), std::ios::binary | std::ios::app);
         f << " ";
     }
     check (! loadPresetIndex (dir, fromIndex, why) && source.size() > 0, "a changed size makes the index stale");

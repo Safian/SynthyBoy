@@ -7,7 +7,7 @@ Code: [granular.cpp](../../core/granular/src/granular.cpp), [granular.h](../../c
 | Mode | Grains per second | Length |
 | --- | --- | --- |
 | Free | `gran.density` | `gran.length` |
-| BPM Sync | one per `gran.density_sync` | `gran.length_sync` |
+| BPM Sync | one per `gran.density_beat` | `gran.length_beat` |
 | Grains / Percent | `gran.density_grains` / length: that many grains sound at the same time | `gran.length_percent` of the time between two grains, 5 to 800 % |
 
 Defaults: Grains 7.5, length 625 ms. The density knob follows a fourth power, the length knob a square.
@@ -49,8 +49,14 @@ The levels: [m-1289](../measurements/README.md#m-1289).
 
 ## Start of a note
 
-- Jump Start (on by default): the cloud sounds as if it had run before the note. A grain of age `a` started where the head was then, |scan speed| x `a` earlier in either direction of the scan, wrapping before the start of the file; a forward grain past the end of the file is not started. Random lengths count grains up to the longest length. Without it the first grain starts at age 0.
+- Jump Start (on by default): the cloud sounds as if it had run before the note. A grain of age `a` started where the head was then, |scan speed| x `a` earlier in either direction of the scan, wrapping before the start of the file; a forward grain past the end of the file is not started (including when `loopGrains` is on if the wrapped start or pre-roll origin lies outside `[loopLo, loopHi]`). Random lengths count grains up to the longest length. Without it the first grain starts at age 0.
 - [m-1203](../measurements/README.md#m-1203). Test: `granular_jump_start_continues_a_running_cloud`.
+
+## Loops
+
+- `loopGrains` and its loop crossfade are active only while a loop mode is active (`loopMode != none`, and not `tailed` after `releaseLoop`).
+- Reverse loop mode starts at `lo` (or `hi` when `scanSpeed < 0`), scans forward into the loop until hitting the loop end, then latches and loops backwards inside `[l0, l1]`.
+- Tests: `granular_reverse_mode_scans_forward_to_loop_end_then_loops_backwards`, `granular_loop_grains_is_gated_on_active_loop_mode`, `granular_forward_loop_first_500ms_jump_start_and_loop_grains`.
 
 ## The cloud as a modulator
 

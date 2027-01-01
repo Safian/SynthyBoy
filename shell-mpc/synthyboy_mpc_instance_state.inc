@@ -12,7 +12,6 @@
     synthyboy::StateContent content;
     int localModNode=0;
     synthyboy_mpc::ExternalMatrixBridge externalMatrix{"/run/paramBridge.sock",synthyboy_mpc::LocalModBus::rpc};
-    synthyboy_mpc::ClipShapeImport clipShapeImport;
 #if MPCKIT_DEV_LOG
     synthyboy_mpc::PerformanceDebug performanceDebug;
 #endif
@@ -30,6 +29,11 @@
     // Programs
     std::vector<synthyboy_mpc::ProgramEntry> programs;   // built once at start, never changed afterwards: no lock; program 0 is Init, program i the preset programs[i - 1]. currentProgram is always a preset or Init.
     int numPrograms() const noexcept { return static_cast<int> (programs.size()) + 1; }
+    // The package has MPC preset files (Presets/*.xpl): the host builds its grouped preset lists from them and sets a preset with effSetChunk. The plugin then has no program list of its own, as the SDK
+    // asks (docs/presets.md "Choose one"): one program, number 0, and effSetProgram does nothing. Offline tools (synchronousLoads) still get the list.
+    bool presetFiles = false;
+    bool hostHasPrograms() const noexcept { return ! presetFiles || synchronousLoads.load (std::memory_order_relaxed); }
+    int hostNumPrograms() const noexcept { return hostHasPrograms() ? numPrograms() : 1; }
     std::atomic<int> currentProgram {0};
     std::atomic<uint64_t> stateGeneration { 0 };
     std::atomic<uint64_t> programAppliedUs { 0 };
@@ -409,7 +413,7 @@
         {
             const bool taken = inst.nativeLfoEditor.take (state, field, value);
             if (taken && nativeui::lfoeditor::kFields[field].type == nativeui::lfoeditor::kAction)
-                inst.nativeLfoEditorAcks[field] = true;
+                inst.nativeLfoEditorAcks[field].store (true, std::memory_order_release);
             return taken;
         }
         void setNativeSeqEditor (const nativeui::seqeditor::State& state) noexcept override { inst.nativeSeqEditor.publish (state); }
@@ -429,7 +433,7 @@
             namespace n = nativeui::lfodetail;
             const bool taken = inst.nativeLfoDetail.take (state, field, value);
             if (taken && field != n::Target && field != n::Amount)
-                inst.nativeLfoDetailAcks[field] = true;
+                inst.nativeLfoDetailAcks[field].store (true, std::memory_order_release);
             return taken;
         }
         bool nativeLfoPick() const noexcept override { return true; }
@@ -438,7 +442,7 @@
         {
             const bool taken = inst.nativeLfoPick.take (state, field, value);
             if (taken)
-                inst.nativeLfoPickAcks[field] = true;
+                inst.nativeLfoPickAcks[field].store (true, std::memory_order_release);
             return taken;
         }
         bool nativePlayEnvLfoControls() const noexcept override { return true; }
@@ -603,7 +607,7 @@
                 float value;
                 if (inst.nativePzActions.take (slot, {filter, command, nativeui::kFxToggle}, value))
                 {
-                    inst.nativePzAcks[slot] = true;
+                    inst.nativePzAcks[slot].store (true, std::memory_order_release);
                     action = command;
                     return true;
                 }
@@ -634,7 +638,7 @@
             if (! inst.nativeOscSettings.take (field, expected, value))
                 return false;
             if (nativeui::osc::settingsAction (expected.kind))
-                inst.nativeOscSettingAcks[field] = true;
+                inst.nativeOscSettingAcks[field].store (true, std::memory_order_release);
             return true;
         }
         void setNativeOscAbcState (int warpMask, const char* label) override
@@ -657,7 +661,7 @@
             if (! inst.nativeOscDetail.take (state, field, value))
                 return false;
             if (field >= nativeui::oscdetail::kCells || state.fields[field].kind == nativeui::oscdetail::Action)
-                inst.nativeOscDetailAcks[field] = true;
+                inst.nativeOscDetailAcks[field].store (true, std::memory_order_release);
             return true;
         }
         void suspendNativeOsc() noexcept override
@@ -764,9 +768,9 @@
         {
             if (! inst.nativeModTargets.take (state, slot, value))
                 return false;
-            inst.nativeModTargetAcks[slot] = true;
+            inst.nativeModTargetAcks[slot].store (true, std::memory_order_release);
             if (slot == nativeui::targets::Page && value < 0.5f)
-                inst.nativeModTargetAcks[nativeui::targets::kPrevPage] = true;   // the Previous handle was pressed: its value returns to 0
+                inst.nativeModTargetAcks[nativeui::targets::kPrevPage].store (true, std::memory_order_release);   // the Previous handle was pressed: its value returns to 0
             return true;
         }
         void setNativeModMatrix (int view, const nativeui::FxCell* fields, const int* rows) noexcept override
@@ -1060,11 +1064,6 @@
         bool externalModActive (int slot) const noexcept override { return inst.externalMatrix.modActive (slot); }
         bool externalArmed(int slot) const noexcept override {return !inst.externalMatrix.slotPending(slot,stateGeneration())&&inst.externalMatrix.armed(slot);}
         synthyboy_mpc::ExternalBlock externalBlocked(int slot) const noexcept override {return inst.externalMatrix.blocked(slot);}
-        uint64_t requestClipShape() override {return inst.clipShapeImport.request();}
-        uint64_t previewClipWrite(std::vector<synthyboy::ContentClipNote> notes) override {return inst.clipShapeImport.preview(std::move(notes));}
-        uint64_t confirmClipWrite(uint64_t ticket) override {return inst.clipShapeImport.write(ticket);}
-        void cancelClipPreview() override {inst.clipShapeImport.cancelPreview();}
-        std::shared_ptr<const synthyboy_mpc::ClipShapeResult> clipShapeResult() override {return inst.clipShapeImport.result();}
         std::shared_ptr<const synthyboy::StateContent> content() const override { const auto p = std::atomic_load (&inst.overlayContent); return p ? p->state : nullptr; }
         synthyboy_mpc::overlay::OscContentSnapshot oscContent() const override
         {

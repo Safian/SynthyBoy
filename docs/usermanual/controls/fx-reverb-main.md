@@ -12,7 +12,7 @@ Chooses Plate, Hall, Vintage, Space or Abyss.
 
 ### 2. PRE-DELAY
 
-Sets the delay between the input and the effect response: milliseconds in free timing, a note value from 4 bars to 1/64 in the Tempo modes of SYNC.
+Sets the delay between the input and the effect response in milliseconds.
 
 ### 3. SIZE
 

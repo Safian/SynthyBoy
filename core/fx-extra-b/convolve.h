@@ -156,6 +156,8 @@ private:
     std::vector<float> m_preDelayBufR;
     int m_preDelayCapacity = 0;
     int m_preDelayWritePos = 0;
+    int m_preDelayNow = -1, m_preDelayNext = -1, m_preDelayHeld = 0;   // the two pre-delays (samples) of a fade; the samples recorded in one piece
+    float m_preDelayFade = 0.0f;
 
     // Real-time 1-pole tilt filter states and cached coefficients
     ToneFilter m_tone;
